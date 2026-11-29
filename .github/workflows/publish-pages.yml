@@ -1,0 +1,80 @@
+name: Publish Pages for a published release
+
+# The Pages stage of a release, on its own. `release.yml` skips it whenever the next version cut
+# reaches main while the release is still running, which leaves npm published and the versioned
+# playback runtime a 404. Run this with that release's tag to finish the stage; it refuses anything
+# but the newest published release, so it cannot bury a newer site. See docs/releases/README.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The published release tag whose Pages to publish, e.g. v4.0.22'
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  # A release run publishes the same branch; never both at once.
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  site:
+    permissions:
+      contents: write
+      pages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: release
+    steps:
+      - name: Check out the workflow tooling
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: tooling
+          persist-credentials: false
+      - name: Check out the release source
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          path: release
+          persist-credentials: false
+          # The guard compares the tag's commit with main's history.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: release/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: release/.nvmrc
+          cache: pnpm
+          cache-dependency-path: release/pnpm-lock.yaml
+      - name: Verify that this tag can be published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_RELEASE_TAG: ${{ inputs.tag }}
+        run: node ../tooling/scripts/assert-publishable-pages.ts
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build:lib
+      - run: pnpm run build:site
+      - name: Publish the published release's site with history retained
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          git diff --exit-code
+          export RELEASE_SHA="$(git rev-parse HEAD)"
+          node ../tooling/scripts/assert-publishable-pages.ts
+          node --input-type=module <<'NODE'
+          import {deploySite} from './scripts/deploy-site.ts';
+          import {releasePagesCommitMessage} from '../tooling/scripts/request-pages-build.ts';
+          const repo = `https://x-access-token:${process.env.GH_TOKEN}@github.com/${process.env.GITHUB_REPOSITORY}.git`;
+          await deploySite('site-dist', {repo, message: releasePagesCommitMessage(process.env.RELEASE_SHA), user: {name: 'github-actions[bot]', email: '41898282+github-actions[bot]@users.noreply.github.com'}});
+          NODE
+          pages_commit="$(git ls-remote --exit-code origin refs/heads/gh-pages | cut -f1)"
+          node ../tooling/scripts/request-recovered-pages-build.ts "$pages_commit" "$RELEASE_SHA"

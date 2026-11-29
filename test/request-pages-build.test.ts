@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
 
-import {requestPagesBuild} from '../scripts/request-pages-build.ts';
+import {releasePagesCommitMessage, requestPagesBuild} from '../scripts/request-pages-build.ts';
+import {requestRecoveredPagesBuild} from '../scripts/request-recovered-pages-build.ts';
 
 const commit = 'a'.repeat(40);
 const source = 'b'.repeat(40);
@@ -85,4 +86,38 @@ test('does not accept a successful build for another commit', async () => {
 test('fails if the exact commit build errors', async () => {
   const {api} = fixture({statuses: ['errored']});
   await assert.rejects(requestPagesBuild(commit, source, {api, sleep}), /build failed/u);
+});
+
+test('recovery checks the tagged release commit, not the workflow or main commit', async () => {
+  const {api, calls} = fixture({message: releasePagesCommitMessage(source)});
+  const result = await requestRecoveredPagesBuild(commit, source, {
+    verifyRelease() {
+      assert(!calls.some((call) => call.startsWith('POST')));
+      return {version: '4.0.39', sha: source, head: 'c'.repeat(40), name: 'kamishibai'};
+    },
+    request: (pagesCommit, sourceCommit, ports) =>
+      requestPagesBuild(pagesCommit, sourceCommit, {...ports, api, sleep}),
+  });
+  assert.equal(result.commit, commit);
+  assert.equal(calls.filter((call) => call.startsWith('POST')).length, 1);
+});
+
+test('recovery never requests a build when the release changes before the POST', async () => {
+  for (const verifyRelease of [
+    () => ({version: '4.0.39', sha: 'c'.repeat(40), head: 'd'.repeat(40), name: 'kamishibai'}),
+    () => {
+      throw new Error('npm serves a newer release');
+    },
+  ]) {
+    const {api, calls} = fixture();
+    await assert.rejects(
+      requestRecoveredPagesBuild(commit, source, {
+        verifyRelease,
+        request: (pagesCommit, sourceCommit, ports) =>
+          requestPagesBuild(pagesCommit, sourceCommit, {...ports, api, sleep}),
+      }),
+      /verified release commit changed|newer release/u,
+    );
+    assert(!calls.some((call) => call.startsWith('POST')));
+  }
 });

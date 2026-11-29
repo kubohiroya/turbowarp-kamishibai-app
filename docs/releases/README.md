@@ -84,6 +84,22 @@ npm側のtrusted publisher設定はworkflow先頭のコメントに従います�
 
 途中で失敗した場合は、どこまで公開されたかをIssueへ記録します。Release・npm・Pagesは別の段階なので、一部の成功を全体の公開完了とは扱いません。再実行も対象操作の承認を得て、既存の添付物・registryと凍結記録の一致を確認してから行います。
 
+### Pagesだけを後から配信する
+
+次のcutが公開中のmainへ入ると、`scripts/assert-current-release.ts`がdist-tagの同期とPagesを止めます。tagがmainの説明する内容と違う版を指すようになるので、この停止自体は正しい動作です。ただしnpmとReleaseは公開済みなので、その版のエディターで組んだ作品が取りに行く版付き再生ランタイムが404のまま残ります。
+
+この段だけを後から実行するのが[Publish Pages for a published release](../../.github/workflows/publish-pages.yml)です。`workflow_dispatch`でtagを渡すと、`scripts/assert-publishable-pages.ts`が次を確かめてから配信します。
+
+- checkoutがそのtagで、tagのcommitがその版のpackageを持つ。
+- `release-metadata/<version>.json`が`frozen`か`published`で、bytesが確定している。
+- release commitがいまのmainに載っている。捨てられた枝から切ったtagは配信しません。
+- npmの`latest`がその版である。`npm publish`自身が動かす指標なので、これは最新の公開版だけを通し、新しい版のサイトを古い版で上書きしません。
+- GitHub Releaseが凍結記録と同じSHA-256のSB3を持つ。
+
+検証とPagesビルド要求には、実行したワークフローと同じコミットにあるスクリプトを使います。サイト（依存関係を含む）は対象tagからビルドします。ビルド要求の直前にも対象tagのSHAと公開条件を再検証し、配信先ではそのSHAに対応するPagesコミットの成功を待ちます。
+
+`next`はこの経路では触りません。次の版の公開で`latest`とともに揃います。
+
 ## 3. 公開結果を確認する
 
 Release workflowの成功後、次の実物を確認して対象Issueへ結果とURLを記録します。
