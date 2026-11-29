@@ -7,6 +7,7 @@ import {
   dsl4BrowserTurboWarpStageMaximumProjectBytes,
 } from '../dsl4/browser-turbowarp-stage.js';
 import {createDsl4TurboWarpPreviewSessionFactory} from '../dsl4/platform/turbowarp-preview-session.js';
+import {readDsl4BrowserPreferredLanguages} from '../dsl4/platform/browser-language-preferences.js';
 import {
   createDsl4RuntimeApplicationMenu,
   dsl4RuntimeApplicationMenuDefaultIcons,
@@ -564,6 +565,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
         const createSession = createDsl4TurboWarpPreviewSessionFactory({
           ...runtimeOptions,
           featureFlags,
+          preferredStoryLanguages: readDsl4BrowserPreferredLanguages(globalObject.navigator),
           runtimeComponent: component,
           runtime: activeStage.getRuntime(),
           ...(isRecord(featureFlags) && featureFlags.dsl4PresentationEffects === true

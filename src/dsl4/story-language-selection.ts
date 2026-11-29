@@ -13,12 +13,6 @@ export const dsl4LocalizedStoryFlagError = 'K4-LOCALIZATION-FLAG-001';
 export const dsl4LocalizedStoryFlagMessage =
   'dsl4LocalizedStory must be enabled for stories with localized dialogue';
 
-function browserLanguages(): readonly string[] {
-  const navigator = globalThis.window?.navigator;
-  if (navigator?.languages?.length) return navigator.languages;
-  return navigator?.language ? [navigator.language] : [];
-}
-
 function localeBaseName(language: string) {
   try {
     return new Intl.Locale(language).baseName;
@@ -62,7 +56,7 @@ function initialLanguage(
 /** Keep selections outside the story so they do not change its identity or save data. */
 export function createDsl4StoryLanguageSelection(
   storyDocument: Readonly<Record<string, unknown>>,
-  preferredLanguages?: readonly string[],
+  preferredLanguages: readonly string[] = [],
 ) {
   const localization = storyDocument.localization as Dsl4StoryLocalization | undefined;
   if (localization === undefined) return null;
@@ -79,9 +73,12 @@ export function createDsl4StoryLanguageSelection(
     );
   const subtitleLanguages = available('subtitle');
   const audioLanguages = available('voiceAsset');
-  const preferred = preferredLanguages ?? browserLanguages();
-  let subtitleLanguage = initialLanguage(subtitleLanguages, preferred, localization.default);
-  let audioLanguage = initialLanguage(audioLanguages, preferred, localization.default);
+  let subtitleLanguage = initialLanguage(
+    subtitleLanguages,
+    preferredLanguages,
+    localization.default,
+  );
+  let audioLanguage = initialLanguage(audioLanguages, preferredLanguages, localization.default);
 
   function getStoryLanguages(): Dsl4StoryLanguages {
     return Object.freeze({subtitleLanguages, audioLanguages, subtitleLanguage, audioLanguage});

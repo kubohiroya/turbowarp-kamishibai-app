@@ -60,6 +60,7 @@ import {
   resolveDsl4FeatureFlags,
 } from '../../dist/dsl4/feature-flags.js';
 import type {Dsl4StoryLanguages} from '../../dist/dsl4/story-language-selection.js';
+import {readDsl4BrowserPreferredLanguages} from '../../dist/dsl4/platform/browser-language-preferences.js';
 import {createDsl4BrowserRemoteAssetLoader} from '../../dist/dsl4/platform/browser-remote-asset-loader.js';
 import {createDsl4ProjectTMRuntime} from '../../dist/dsl4/platform/posenet-bundle.js';
 import {
@@ -147,7 +148,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.41';
+const extensionVersion = '4.0.42';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -2639,6 +2640,7 @@ class KamishibaiDsl4RuntimeExtension {
         mount: resolveRuntimeMount(Scratch),
         runtimeHostOptions: {
           runtimeVersion: extensionVersion,
+          preferredStoryLanguages: readDsl4BrowserPreferredLanguages(globalThis.navigator),
           // Stories whose keymap goes back (history.previousAction and the other history
           // commands) run here too; before 4.0.40 only the Editor preview allowed them, and such a
           // story failed to start in a published work. The artifact still records whether its

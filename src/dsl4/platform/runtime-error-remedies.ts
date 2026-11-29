@@ -752,6 +752,54 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-LOCALIZATION-(?:FLAG|RUNTIME)-001$/u,
+    title: ['この環境では言語別の台詞を再生できません', 'Localized dialogue is unavailable'],
+    explanation: [
+      '言語別の台詞には対応する紙芝居ランタイムが必要です。',
+      'This story uses localized dialogue and requires a compatible Kamishibai runtime.',
+    ],
+    recovery: [
+      '対応する版で開き直してください。CLI で配布用 SB3 を作る場合は --localized-story を指定してください。',
+      'Open the story with a compatible runtime. When building an SB3 with the CLI, pass --localized-story.',
+    ],
+  },
+  {
+    when: /^K4-LOCALIZATION-VOICE-/u,
+    title: ['台詞の音声素材を確認してください', 'Check the recorded dialogue asset'],
+    explanation: [
+      'voiceAsset の参照先が未定義か、音声素材として宣言されていません。',
+      'The voiceAsset reference is missing or does not name a sound asset.',
+    ],
+    recovery: [
+      'assets の音声素材 ID を指定してください。収録音声を使わない台詞は null にしてください。',
+      'Use the ID of a sound in assets, or set voiceAsset to null for a line with no recording.',
+    ],
+  },
+  {
+    when: /^K4-LOCALIZATION-(?:SOURCE-SCOPE|TRACK-INCLUDE|LINES-001)$/u,
+    title: ['言語ファイルの指定を確認してください', 'Check the language track files'],
+    explanation: [
+      '台本が参照する言語ファイルを読み込めないか、ファイルの項目が必要な形式に合っていません。',
+      'A language track file cannot be loaded or its fields do not match the required format.',
+    ],
+    recovery: [
+      'localization.tracks の相対パスと、言語ファイルの lines や include を確認してください。',
+      'Check the relative paths in localization.tracks and the lines or include fields in each track file.',
+    ],
+  },
+  {
+    when: /^K4-LOCALIZATION-/u,
+    title: ['言語別の台詞の指定を確認してください', 'Check the localized dialogue'],
+    explanation: [
+      '言語や台詞 ID の指定に不足、重複、または形式の誤りがあります。',
+      'A locale or dialogue line ID is missing, repeated, or invalid.',
+    ],
+    recovery: [
+      'localization.default と tracks の言語タグを確認し、台本の各 lineId に対応する台詞を各言語ファイルに一つずつ定義してください。',
+      'Check the language tags in localization.default and tracks. Define each story lineId once in every track.',
+    ],
+  },
+  {
     when: /^K4-PRESENTATION-EFFECT-00[123]$/u,
     title: ['演出を実行できません', 'This presentation effect cannot run'],
     explanation: [

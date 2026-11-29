@@ -13,6 +13,7 @@ import {
   dsl4NonEmbeddedDevelopmentFeatureFlags,
 } from '../../dist/dsl4/feature-flags.js';
 import {createDsl4LiveReloadSession} from '../../dist/dsl4/live-reload-session.js';
+import {readDsl4BrowserPreferredLanguages} from '../../dist/dsl4/platform/browser-language-preferences.js';
 import {
   createDsl4BrowserDistributionFilename,
   createDsl4BrowserDistributionSb3,
@@ -238,6 +239,7 @@ export function installDsl4RuntimeAuthoringProfile(
       let liveReload: ReturnType<typeof createDsl4LiveReloadSession>;
       const createSession = createDsl4TurboWarpPreviewSessionFactory({
         featureFlags: developmentFeatureFlags,
+        preferredStoryLanguages: readDsl4BrowserPreferredLanguages(globalThis.navigator),
         runtimeVersion,
         runtimeComponent: component,
         debugExecution,

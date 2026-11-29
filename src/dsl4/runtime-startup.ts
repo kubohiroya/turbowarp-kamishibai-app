@@ -6,6 +6,7 @@ import {
 import {createDsl4RetryableCleanup} from './retryable-cleanup.js';
 import type {Dsl4RuntimePort} from './runtime-port.js';
 import {
+  createDsl4StoryLanguageSelection,
   dsl4LocalizedStoryFlagError,
   dsl4LocalizedStoryFlagMessage,
 } from './story-language-selection.js';
@@ -171,6 +172,7 @@ export async function createDsl4RuntimeStartup(
     assetBundleFormat?: 'embedded-base64' | 'binary-entry';
     historyNavigationAvailable?: boolean;
     historyLimits?: {maxActionEntries: number; maxSceneVisits: number};
+    preferredStoryLanguages?: readonly string[];
     port?: Dsl4RuntimePort;
     assetLifecycle?: RuntimeAssetLifecycle;
     createAssetLifecycle?: (
@@ -440,6 +442,9 @@ export async function createDsl4RuntimeStartup(
     const resolvedAssetLifecycle = runtimeEnvironment?.assetLifecycle ?? options.assetLifecycle;
     const resolvedEvaluateCondition =
       runtimeEnvironment?.evaluateCondition ?? options.evaluateCondition;
+    const storyLanguageSelection = featureFlags.dsl4LocalizedStory
+      ? createDsl4StoryLanguageSelection(component.storyDocument, options.preferredStoryLanguages)
+      : null;
     created = createDsl4NavigationSession({
       storyDocument: component.storyDocument,
       ...(isRecord(component.sourceDescriptor) &&
@@ -485,6 +490,7 @@ export async function createDsl4RuntimeStartup(
       presentationEffectsEnabled: featureFlags.dsl4PresentationEffects,
       narrativeControlEnabled: featureFlags.dsl4NarrativeControl,
       localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
+      ...(storyLanguageSelection === null ? {} : {storyLanguageSelection}),
       inputArbitration: runtimeEnvironment?.inputArbitration,
     });
   } catch (error) {

@@ -465,7 +465,7 @@ test('replaces the Standard authoring runtime with the generated playback profil
   });
 });
 
-test('requires a localized-story opt-in and retains a compatible base runtime for it', async () => {
+test('requires a localized-story opt-in and builds with a runtime that supports it', async () => {
   await withFixture(async (fixture) => {
     await writeFile(
       fixture.sourcePath,
@@ -497,7 +497,11 @@ scenes:`,
     );
     const result = await runCli(args, io);
     const built = readSb3(await readFile(outputPathOf(result, 'the localized build'))).project;
-    assert.equal(built.extensionURLs.kubohiroyakamishibai4, runtimeUrl);
+    const source = Buffer.from(
+      built.extensionURLs.kubohiroyakamishibai4.split(',', 2)[1],
+      'base64',
+    );
+    assert.ok(source.includes(dsl4LocalizedStoryRuntimeCapability));
     const loaded = await loadDsl4RuntimeComponent(built, frontend, {
       maxSourceBytes: limits.maxSourceBytes,
       maxAssetFiles: limits.maxAssetFiles,

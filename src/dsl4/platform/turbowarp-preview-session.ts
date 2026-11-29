@@ -357,7 +357,7 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
       throw error;
     }
     const storyLanguageSelection = featureFlags.dsl4LocalizedStory
-      ? createDsl4StoryLanguageSelection(context.storyDocument)
+      ? createDsl4StoryLanguageSelection(context.storyDocument, options.preferredStoryLanguages)
       : null;
     let concreteSession: Dsl4NavigationSessionSurface | null = null;
     let initializationPromise: Promise<Dsl4NavigationSessionSurface> | null = null;
