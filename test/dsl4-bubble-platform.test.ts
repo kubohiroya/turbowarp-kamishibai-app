@@ -88,3 +88,25 @@ test('maps DSL 4.0 bubble styles into one host-owned Bubble composition', async 
   ]);
   await platform.releaseAll();
 });
+
+test('adapts the owned Asset Cache composition as the Bubble SVG image capability', () => {
+  const cache = {
+    isRegistered: () => true,
+    getMimeType: () => 'image/svg+xml',
+    async resolveDOMImageResource() {
+      return {width: 20, height: 20, url: 'blob:face', mimeType: 'image/svg+xml', release() {}};
+    },
+  };
+  createDsl4BubblePlatform({
+    runtime: {},
+    storyDocument: {version: '4.0'},
+    assetManager: cache,
+    textCapability: {},
+    createComposition(_runtime: unknown, options: Record<string, unknown>) {
+      assert.equal(options.imageResolver, cache);
+      assert.equal(options.audio, cache);
+      assert.ok(options.svgOverlayImageCapability);
+      return {defineStyle() {}, show() {}, releaseAll() {}};
+    },
+  });
+});

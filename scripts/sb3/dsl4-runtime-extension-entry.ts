@@ -90,6 +90,7 @@ import {
 } from '../../dist/dsl4/block-source-shared.js';
 import {createDsl4BlockAuthoringInfo} from '../../dist/dsl4/structured-block-source-codec.js';
 import {installDsl4RuntimeDeclarationEditors} from '../../dist/builder/dsl4-runtime-declaration-editors.js';
+import {createDsl4TurboWarpStageActorTouchSource} from '../../dist/dsl4/platform/turbowarp-stage-actor-touch-source.js';
 import {createDsl4StandardAppShell} from '../../dist/dsl4/platform/standard-app-shell.js';
 import {
   hasDsl4EmbeddedBlockStory,
@@ -145,7 +146,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.40';
+const extensionVersion = '4.0.41';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -296,6 +297,7 @@ interface RuntimeEntryRuntimeHost extends RuntimeEntryRuntimeInvoker {
   stop?(reason?: string): unknown;
   prepareMenu(): unknown | Promise<unknown>;
   attach(target: unknown): unknown;
+  attachStagePointer?(target: unknown): unknown;
   /** Probed: save points need a story with a verified identity. */
   getSaveIdentity?(): Readonly<{storyId: string; sourceIntegrity: string}> | null;
   captureSave?(): Promise<unknown>;
@@ -2574,6 +2576,7 @@ class KamishibaiDsl4RuntimeExtension {
       DSL4_AUTHORING_PROFILE && !binaryRuntime ? this.createEditorDebugExecution() : null;
     this.editorDebugSession = editorDebug;
     try {
+      const actorTouchSource = createDsl4TurboWarpStageActorTouchSource(turboWarpHost.runtime);
       const shellCandidate = await createDsl4StandardAppShell({
         featureFlags: binaryRuntime
           ? {
@@ -2611,6 +2614,7 @@ class KamishibaiDsl4RuntimeExtension {
               }
             : {}),
           runtime: turboWarpHost.runtime,
+          ...(actorTouchSource === undefined ? {} : {actorTouchSource}),
           audioMixer: this.audioMixer,
           skipOverride: () => this.playbackPreferences.getSkipOverride(),
           createHostPort: async ({runtimeHost}: {runtimeHost: unknown}) =>
@@ -2660,6 +2664,10 @@ class KamishibaiDsl4RuntimeExtension {
       throw error;
     }
     shell.runtimeHost.attach(globalThis.document);
+    const stageCanvas = Scratch.vm.renderer?.canvas;
+    if (stageCanvas && productionFeatureFlags.dsl4SpeechAdvanceTypewriter) {
+      shell.runtimeHost.attachStagePointer?.(stageCanvas);
+    }
 
     this.shell = shell;
     this.applyKeyBindings();
