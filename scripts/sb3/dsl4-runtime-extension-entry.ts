@@ -31,6 +31,9 @@ import {createDsl4PlaybackPreferences} from '../../dist/dsl4/platform/playback-p
 import {createDsl4AudioMixer} from '../../dist/dsl4/platform/audio-mixer.js';
 import {createDsl4PlaybackSettings} from '../../dist/dsl4/platform/playback-settings.js';
 import type {Dsl4PlaybackSettingsContext} from '../../dist/dsl4/platform/playback-settings.js';
+import {createDsl4SaveList} from '../../dist/dsl4/platform/save-list.js';
+import type {Dsl4SaveListContext, Dsl4SaveListEntry} from '../../dist/dsl4/platform/save-list.js';
+import {createDsl4SaveSlotStore} from '../../dist/dsl4/save-slot-store.js';
 import type {Dsl4PlaybackFeatures} from '../../dist/dsl4/playback-features.js';
 import type {Dsl4CameraControlsController} from '../../dist/dsl4/platform/camera-preview-controls.js';
 import {
@@ -142,7 +145,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.39';
+const extensionVersion = '4.0.40';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -286,9 +289,24 @@ interface RuntimeEntryRuntimeHost extends RuntimeEntryRuntimeInvoker {
   quiesce?(request: {candidateId: number}): Promise<unknown>;
   resumeQuiesce?(candidateId: number): unknown;
   getPlaybackFeatures?(): Dsl4PlaybackFeatures;
-  start(): Promise<{status: string; diagnostic?: unknown; failureContext?: unknown}>;
+  /** With `save`, the story starts at that save point instead of its first scene. */
+  start(options?: {
+    save?: unknown;
+  }): Promise<{status: string; diagnostic?: unknown; failureContext?: unknown}>;
+  stop?(reason?: string): unknown;
   prepareMenu(): unknown | Promise<unknown>;
   attach(target: unknown): unknown;
+  /** Probed: save points need a story with a verified identity. */
+  getSaveIdentity?(): Readonly<{storyId: string; sourceIntegrity: string}> | null;
+  captureSave?(): Promise<unknown>;
+  restore?(save: unknown): Promise<unknown>;
+  resumeFromSave?(): Promise<unknown>;
+  /** Probed: the person's own keys for the story's commands. */
+  setKeyBindings?(bindings: Readonly<Record<string, string>> | null): void;
+  getKeymaps?(): Readonly<{
+    story: Readonly<Record<string, string>>;
+    effective: Readonly<Record<string, string>>;
+  }> | null;
 }
 
 /** The action surface `actionInvoker` guarantees to its callers after validating the runtime. */
@@ -334,6 +352,19 @@ interface RuntimeEntryFileInput {
 interface RuntimeEntryPendingStart {
   shell: RuntimeEntryAppShell | null;
   start(): unknown | Promise<unknown>;
+  /** Starts the story at a save point instead; only a story start offers it. */
+  startFromSave?(save: unknown): unknown | Promise<unknown>;
+}
+
+/** How far back a published story can go: the same bounds save points keep their history in. */
+const dsl4PlaybackHistoryLimits = Object.freeze({maxActionEntries: 4096, maxSceneVisits: 1024});
+
+/** A save store key: unique per save, so a new save never replaces an older one. */
+function newSaveSlotId() {
+  const random = Math.floor(Math.random() * 0x100000000)
+    .toString(36)
+    .padStart(7, '0');
+  return `save-${Date.now().toString(36)}-${random}`;
 }
 
 interface RuntimeEntryStageCostume {
@@ -683,6 +714,13 @@ class KamishibaiDsl4RuntimeExtension {
     paused: Promise<boolean>;
   } | null = null;
   settingsCandidateId = 0;
+  /** The saves of every story on this device; undefined until first used, null without IndexedDB. */
+  saveSlotStore: ReturnType<typeof createDsl4SaveSlotStore> | null | undefined = undefined;
+  saveList: ReturnType<typeof createDsl4SaveList> | null = null;
+  /** Counts title offers, so a slow save lookup cannot change a later title. */
+  saveOfferGeneration = 0;
+  /** The story the person quit from the saved games; its stop returns to the menu. */
+  exitRequestedShell: RuntimeEntryAppShell | null = null;
 
   titleControls: ReturnType<typeof createDsl4RuntimeTitleControls> | null;
   sourceChooser: RuntimeEntrySourceChooser | null;
@@ -737,6 +775,8 @@ class KamishibaiDsl4RuntimeExtension {
     this.applicationMenu = null;
     this.titleControls = null;
     this.sourceChooser = null;
+    // A key moved in the settings applies to the running story at once.
+    this.playbackPreferences.subscribe(() => this.applyKeyBindings());
 
     this.turboWarpHost = createTurboWarpRuntimeHost({Scratch, requireUnsandboxed: true});
     this.cameraPermission = createCameraPermissionOwner(() => this.turboWarpHost.runtime);
@@ -1584,6 +1624,15 @@ class KamishibaiDsl4RuntimeExtension {
         canOpenCamera: () => this.runtimeDockCameraButton() !== null,
         onOpenCamera: () => this.runtimeDockCameraButton()?.click(),
         onOpenRecognition: () => this.ensureComputeSettings()?.show(this.titleLocale),
+        onOpenSaveList: () => this.openSaveList('playback'),
+        getKeymaps: () => {
+          const host = this.shell?.runtimeHost;
+          return this.status === 'running' && typeof host?.getKeymaps === 'function'
+            ? host.getKeymaps()
+            : null;
+        },
+        canOpenSaveList: () =>
+          this.currentSaveIdentity() !== null && this.ensureSaveSlotStore() !== null,
         onError: (error) => kamishibaiLog.warn('playback settings failed.', loggedError(error)),
       });
     } catch (error) {
@@ -1610,33 +1659,301 @@ class KamishibaiDsl4RuntimeExtension {
   openPlaybackSettings(context: Dsl4PlaybackSettingsContext) {
     const settings = this.ensurePlaybackSettings();
     if (!settings || settings.isOpen()) return;
-    if (context === 'playback') {
-      const shell = this.shell;
-      const host = shell?.runtimeHost;
-      if (shell && typeof host?.quiesce === 'function' && !this.settingsPause) {
-        this.settingsCandidateId += 1;
-        const candidateId = this.settingsCandidateId;
-        const paused = host.quiesce({candidateId}).then(
-          () => true,
-          (error: unknown) => {
-            // A story that cannot stop here keeps playing behind the settings.
-            kamishibaiLog.warn('playback could not pause for settings.', loggedError(error));
-            return false;
-          },
-        );
-        this.settingsPause = {shell, candidateId, paused};
-      }
-    }
+    if (context === 'playback') this.pauseForSettings();
     settings.show({features: this.playbackFeatures(), locale: this.titleLocale, context});
+  }
+
+  /** Give the running story the person's own keys, as stored on this device. */
+  applyKeyBindings() {
+    const host = this.shell?.runtimeHost;
+    if (typeof host?.setKeyBindings !== 'function') return;
+    try {
+      host.setKeyBindings(this.playbackPreferences.getKeyBindings());
+    } catch (error) {
+      kamishibaiLog.warn('the key settings could not be applied.', loggedError(error));
+    }
+  }
+
+  /** Stop the story at an action boundary while the settings (or the saved games) are open. */
+  pauseForSettings() {
+    const shell = this.shell;
+    const host = shell?.runtimeHost;
+    if (!shell || typeof host?.quiesce !== 'function' || this.settingsPause) return;
+    this.settingsCandidateId += 1;
+    const candidateId = this.settingsCandidateId;
+    const paused = host.quiesce({candidateId}).then(
+      () => true,
+      (error: unknown) => {
+        // A story that cannot stop here keeps playing behind the settings.
+        kamishibaiLog.warn('playback could not pause for settings.', loggedError(error));
+        return false;
+      },
+    );
+    this.settingsPause = {shell, candidateId, paused};
   }
 
   async closePlaybackSettings(context: Dsl4PlaybackSettingsContext) {
     this.computeSettings?.hide();
+    this.saveList?.hide();
     if (context !== 'playback') return;
     const pause = this.settingsPause;
     this.settingsPause = null;
     if (!pause || !(await pause.paused) || this.shell !== pause.shell) return;
     await pause.shell.runtimeHost.resumeQuiesce?.(pause.candidateId);
+  }
+
+  /**
+   * Hand the settings pause over to a save operation. A capture or restore pauses the story at
+   * the same boundary itself and takes over the pending pause, so the settings must not resume
+   * it later with their own, now stale, candidate.
+   */
+  async releaseSettingsPause(shell: RuntimeEntryAppShell) {
+    const pause = this.settingsPause;
+    this.settingsPause = null;
+    if (pause && pause.shell === shell) await pause.paused;
+  }
+
+  ensureSaveSlotStore() {
+    if (this.saveSlotStore !== undefined) return this.saveSlotStore;
+    try {
+      this.saveSlotStore = createDsl4SaveSlotStore();
+    } catch (error) {
+      // Without IndexedDB (or with it blocked) there is nowhere to keep a save.
+      kamishibaiLog.warn('save slots are unavailable.', loggedError(error));
+      this.saveSlotStore = null;
+    }
+    return this.saveSlotStore;
+  }
+
+  /** The identity saves of the current story carry, or null when it cannot be saved. */
+  currentSaveIdentity() {
+    const host = this.shell?.runtimeHost;
+    if (!host || typeof host.getSaveIdentity !== 'function') return null;
+    try {
+      return host.getSaveIdentity() ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * The saves this story can play from, newest first. A save of another version of the story
+   * (another source integrity) cannot be restored, so it is not offered.
+   */
+  async listSaveEntries(): Promise<ReadonlyArray<Dsl4SaveListEntry>> {
+    const identity = this.currentSaveIdentity();
+    const store = this.ensureSaveSlotStore();
+    if (!identity || !store) return [];
+    const saves = await store.list(identity.storyId);
+    return saves
+      .filter(({save}) => save.sourceIntegrity === identity.sourceIntegrity)
+      .map(({slot, save, thumbnail}) => ({
+        slot,
+        savedAt: save.savedAt,
+        sceneId: save.runtime.sceneId,
+        actionIndex: save.runtime.actionIndex,
+        finished: save.runtime.status === 'finished',
+        thumbnail,
+      }));
+  }
+
+  /**
+   * A small JPEG of the stage canvas, for recognising a save in the list. It shows what the
+   * renderer draws; DOM overlays such as speech bubbles and videos are not in the canvas. A stage
+   * that cannot be pictured saves without one.
+   */
+  async captureStageThumbnail(): Promise<string | null> {
+    const renderer = (this.Scratch.vm as {renderer?: unknown} | undefined)?.renderer as
+      {requestSnapshot?(callback: (dataUrl: string) => void): void} | undefined;
+    const document = globalThis.document;
+    if (typeof renderer?.requestSnapshot !== 'function' || !document) return null;
+    try {
+      const snapshot = await new Promise<string>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Stage snapshot timed out')), 2000);
+        renderer.requestSnapshot?.((dataUrl) => {
+          clearTimeout(timer);
+          resolve(dataUrl);
+        });
+      });
+      const image = new Image();
+      image.src = snapshot;
+      await image.decode();
+      if (!image.naturalWidth || !image.naturalHeight) return null;
+      const width = 192;
+      const height = Math.max(1, Math.round((width * image.naturalHeight) / image.naturalWidth));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      if (!context) return null;
+      context.drawImage(image, 0, 0, width, height);
+      return canvas.toDataURL('image/jpeg', 0.8);
+    } catch (error) {
+      kamishibaiLog.warn('the stage could not be pictured for a save.', loggedError(error));
+      return null;
+    }
+  }
+
+  async readSave(slot: string) {
+    const identity = this.currentSaveIdentity();
+    const store = this.ensureSaveSlotStore();
+    if (!identity || !store) throw new Error('Saving is unavailable for this story.');
+    const save = await store.get(identity.storyId, slot);
+    if (!save) throw new Error('The save no longer exists.');
+    return save;
+  }
+
+  /** On the title, offer the saved games (and "from the beginning") when this story has any. */
+  async refreshTitleSaveOffer() {
+    const generation = ++this.saveOfferGeneration;
+    const shell = this.shell;
+    const offered =
+      shell !== null &&
+      this.pendingStart?.shell === shell &&
+      typeof this.pendingStart.startFromSave === 'function';
+    let visible = false;
+    if (offered) {
+      try {
+        visible = (await this.listSaveEntries()).length > 0;
+      } catch (error) {
+        kamishibaiLog.warn('saved games could not be read.', loggedError(error));
+      }
+    }
+    if (generation !== this.saveOfferGeneration || this.shell !== shell) return;
+    this.titleControls?.setSaveListVisible(visible && this.status === 'title');
+  }
+
+  ensureSaveList() {
+    if (this.saveList) return this.saveList;
+    const document = globalThis.document;
+    if (!document || Array.isArray(document.scripts)) return null;
+    try {
+      this.saveList = createDsl4SaveList({
+        document,
+        mount: resolveRuntimeMount(this.Scratch),
+        listSaves: () => this.listSaveEntries(),
+        onLoad: (slot) => this.loadSave(slot),
+        onDelete: (slot) => this.deleteSave(slot),
+        onSave: () => this.saveCurrentStory(),
+        onExit: () => this.exitStory(),
+        onClose: (context) => this.closeSaveList(context),
+        onError: (error) => kamishibaiLog.warn('saved games failed.', loggedError(error)),
+      });
+    } catch (error) {
+      kamishibaiLog.error('save-list failed.', loggedError(error));
+      return null;
+    }
+    return this.saveList;
+  }
+
+  openSaveList(context: Dsl4SaveListContext) {
+    const list = this.ensureSaveList();
+    if (!list || list.isOpen()) return undefined;
+    if (context === 'title' && this.status !== 'title') return undefined;
+    if (context === 'playback' && (this.status !== 'running' || !this.shell)) return undefined;
+    return list.show({context, locale: this.titleLocale});
+  }
+
+  closeSaveList(context: Dsl4SaveListContext) {
+    // From playback the settings stay open underneath; from the title the offer may have changed.
+    if (context === 'title') void this.refreshTitleSaveOffer();
+  }
+
+  async deleteSave(slot: string) {
+    const identity = this.currentSaveIdentity();
+    const store = this.ensureSaveSlotStore();
+    if (!identity || !store) throw new Error('Saving is unavailable for this story.');
+    await store.delete(identity.storyId, slot);
+  }
+
+  /**
+   * Save the point the story is paused at. The capture waits for a save point, records it, and
+   * lets the story run on; the settings are still open, so the story is paused again for them.
+   */
+  async saveCurrentStory() {
+    const shell = this.shell;
+    const host = shell?.runtimeHost;
+    const store = this.ensureSaveSlotStore();
+    if (!shell || !host || typeof host.captureSave !== 'function' || !store)
+      throw new Error('Saving is unavailable for this story.');
+    await this.settingsPause?.paused;
+    // Picture the stage while the story is still paused at the point being saved.
+    const thumbnail = await this.captureStageThumbnail();
+    await this.releaseSettingsPause(shell);
+    let save: unknown;
+    try {
+      save = await host.captureSave();
+    } finally {
+      if (this.shell === shell && this.playbackSettings?.isOpen()) this.pauseForSettings();
+    }
+    await store.put(newSaveSlotId(), save, {thumbnail});
+  }
+
+  /**
+   * Play from a save. On the title the story starts at the save point; while the story plays, the
+   * save replaces the current point and the story continues from it.
+   */
+  async loadSave(slot: string) {
+    const save = await this.readSave(slot);
+    if (this.status === 'title') {
+      const pending = this.pendingStart;
+      if (!pending || pending.shell !== this.shell || !pending.startFromSave)
+        throw new Error('The story is not ready to start.');
+      this.saveList?.hide();
+      // The story runs on that promise until it ends; its failures go to the error indicator.
+      this.startStoryOutsideOperations(() => pending.startFromSave?.(save));
+      return;
+    }
+    const shell = this.shell;
+    const host = shell?.runtimeHost;
+    if (
+      this.status !== 'running' ||
+      !shell ||
+      !host ||
+      typeof host.restore !== 'function' ||
+      typeof host.resumeFromSave !== 'function'
+    )
+      throw new Error('The story is not playing.');
+    await this.releaseSettingsPause(shell);
+    try {
+      await host.restore(save);
+    } catch (error) {
+      // A rejected restore resumes the story where it was; keep it paused behind the settings.
+      if (this.shell === shell && this.playbackSettings?.isOpen()) this.pauseForSettings();
+      throw error;
+    }
+    if (this.shell !== shell) return;
+    this.saveList?.hide();
+    this.computeSettings?.hide();
+    // Close without reporting: the restore already took over the pause the settings held.
+    this.playbackSettings?.hide();
+    const status = (host.getState?.() as {runtime?: {status?: unknown}} | undefined)?.runtime
+      ?.status;
+    if (status === 'paused') {
+      // The running start keeps waiting, and settles when the restored story ends.
+      void Promise.resolve(host.resumeFromSave()).catch((error: unknown) =>
+        this.reportFailure(error, 'story-runtime'),
+      );
+    } else {
+      // A save made at the end has nothing left to play: go to the menu as the end would.
+      this.exitRequestedShell = shell;
+      host.stop?.('save-restore-finished');
+    }
+  }
+
+  /** Stop the story and show the menu, as if it had reached its end. */
+  async exitStory() {
+    const shell = this.shell;
+    const host = shell?.runtimeHost;
+    if (this.status !== 'running' || !shell || !host || typeof host.stop !== 'function')
+      throw new Error('The story is not playing.');
+    this.saveList?.hide();
+    this.computeSettings?.hide();
+    this.playbackSettings?.hide();
+    // Stopping ends the paused generation, so nothing is left for the settings to resume.
+    this.settingsPause = null;
+    this.exitRequestedShell = shell;
+    host.stop('user-exit');
   }
 
   ensureTitleControls() {
@@ -1665,6 +1982,7 @@ class KamishibaiDsl4RuntimeExtension {
         onWebsite: () => this.openOfficialWebsite(),
         onClose: () => this.closeTitle(),
         onConfig: () => this.openPlaybackSettings('title'),
+        onSaveList: () => this.openSaveList('title'),
         onError: (error) => this.reportFailure(error, 'title-controls'),
       });
     } catch (error) {
@@ -1759,6 +2077,7 @@ class KamishibaiDsl4RuntimeExtension {
     this.hideScratchMenu();
     this.setTargetCostume(stage, locale === 'ja' ? 'TitleRuntime' : 'Title');
     this.ensureTitleControls()?.show(locale);
+    void this.refreshTitleSaveOffer();
     this.ensureCameraPermissionGate(locale);
     this.setStageCursor('pointer');
   }
@@ -1890,6 +2209,11 @@ class KamishibaiDsl4RuntimeExtension {
 
   hideScratchTitle() {
     this.cameraTitleGeneration += 1;
+    // A hidden title button keeps the focus it got from the click, and the story's keymap ignores
+    // keys aimed at a button: Space would not advance the story the title just started.
+    const focused = globalThis.document?.activeElement as HTMLElement | null | undefined;
+    const titleElement = this.titleControls?.element as HTMLElement | undefined;
+    if (focused && titleElement?.contains?.(focused)) focused.blur?.();
     this.titleControls?.hide();
     // The title is over, so the offer is too: asking from here on would ask over the story.
     this.disposeCameraPermissionGate();
@@ -2070,6 +2394,10 @@ class KamishibaiDsl4RuntimeExtension {
     // Stopping discards the paused generation, so closing the settings has nothing to resume.
     this.settingsPause = null;
     this.playbackSettings?.hide();
+    this.saveList?.hide();
+    this.exitRequestedShell = null;
+    this.saveOfferGeneration += 1;
+    this.titleControls?.setSaveListVisible(false);
     this.previewShell?.setReloadVisible(false);
     this.errorPresentation += 1;
     this.blockErrorLocation?.clearHighlight();
@@ -2168,6 +2496,8 @@ class KamishibaiDsl4RuntimeExtension {
       : await prepareDsl4EmbeddedBlockStoryProject(sourceProject, this.frontend, {
           ...limits,
           subtleCrypto: globalThis.crypto?.subtle,
+          // The runtime host below allows the back commands, so a block story may use them.
+          historyNavigationAvailable: true,
           onBlockSources: (sources) => {
             this.runtimeBlockDiagnosticLocator = createDsl4RuntimeBlockDiagnosticLocator(
               sources,
@@ -2197,7 +2527,7 @@ class KamishibaiDsl4RuntimeExtension {
     });
     let shell: RuntimeEntryAppShell;
     let started = false;
-    const startRuntime = async () => {
+    const startRuntime = async (save?: unknown) => {
       if (started || this.shell !== shell) return;
       started = true;
       this.pendingStart = null;
@@ -2205,7 +2535,7 @@ class KamishibaiDsl4RuntimeExtension {
       this.hideScratchTitle();
       this.status = 'running';
       try {
-        const result = await shell.runtimeHost.start();
+        const result = await shell.runtimeHost.start(save === undefined ? undefined : {save});
         if (this.shell !== shell) return;
         if (result.status === 'failed') {
           if (this.status !== 'error') {
@@ -2218,7 +2548,10 @@ class KamishibaiDsl4RuntimeExtension {
           }
           return;
         }
-        if (result.status === 'finished') {
+        // Quitting from the saved games stops the story; the menu follows as it does at the end.
+        const exited = result.status === 'stopped' && this.exitRequestedShell === shell;
+        if (this.exitRequestedShell === shell) this.exitRequestedShell = null;
+        if (result.status === 'finished' || exited) {
           await shell.runtimeHost.prepareMenu();
           turboWarpHost.startHats('event_whenbroadcastreceived', {
             BROADCAST_OPTION: 'showCover',
@@ -2255,6 +2588,12 @@ class KamishibaiDsl4RuntimeExtension {
         mount: resolveRuntimeMount(Scratch),
         runtimeHostOptions: {
           runtimeVersion: extensionVersion,
+          // Stories whose keymap goes back (history.previousAction and the other history
+          // commands) run here too; before 4.0.40 only the Editor preview allowed them, and such a
+          // story failed to start in a published work. The artifact still records whether its
+          // keymap uses history, and a story without those commands runs as before.
+          historyNavigationAvailable: true,
+          historyLimits: dsl4PlaybackHistoryLimits,
           ...(editorDebug ? {debugExecution: editorDebug.coordinator} : {}),
           project,
           sourceFrontend: this.frontend,
@@ -2323,10 +2662,11 @@ class KamishibaiDsl4RuntimeExtension {
     shell.runtimeHost.attach(globalThis.document);
 
     this.shell = shell;
+    this.applyKeyBindings();
     this.binaryRuntimeSurface = binaryRuntime?.surface ?? null;
     const startAfterTitle =
       applicationMode === 'story'
-        ? startRuntime
+        ? () => startRuntime()
         : async () => {
             if (this.shell !== shell) return;
             this.pendingStart = null;
@@ -2338,7 +2678,13 @@ class KamishibaiDsl4RuntimeExtension {
             this.status = 'menu';
           };
     if (showTitle) {
-      this.pendingStart = {shell, start: startAfterTitle};
+      this.pendingStart = {
+        shell,
+        start: startAfterTitle,
+        ...(applicationMode === 'story'
+          ? {startFromSave: (save: unknown) => startRuntime(save)}
+          : {}),
+      };
       this.status = 'title';
       this.showScratchTitle(this.titleLocale);
     } else {

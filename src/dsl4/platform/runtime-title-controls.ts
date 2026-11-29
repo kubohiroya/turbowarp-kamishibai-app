@@ -51,6 +51,9 @@ function requireDocument(value: unknown) {
 
 const titleStartLabels = Object.freeze({en: 'Start Kamishibai', ja: '紙芝居を始める'});
 const titleConfigLabels = Object.freeze({en: 'Config', ja: '設定'});
+/** With saves to offer, the start action says it begins again rather than continuing. */
+const titleRestartLabels = Object.freeze({en: 'Play from the beginning', ja: '最初から再生'});
+const titleSaveListLabels = Object.freeze({en: 'Saved games', ja: 'セーブデータ一覧'});
 
 /**
  * The start action is the title's primary call to action: large, saturated and centred in the band
@@ -68,6 +71,12 @@ const titleWebsiteLabelCss = 'font-size:2.0833cqw;line-height:1.15;text-align:ce
 const titleConfigButtonCss =
   'position:absolute;left:55.5%;top:46.6667%;width:32%;height:9.4444%;display:flex;align-items:center;justify-content:center;gap:1.25cqw;box-sizing:border-box;border:.2083cqw solid #8ccfbb;border-radius:1.6667cqw;background:#c6eadf;color:#005f50;box-shadow:none;cursor:pointer;pointer-events:auto;padding:0 1.25cqw;font:inherit;font-size:2.0833cqw;line-height:1.15;text-align:center;white-space:nowrap;';
 const titleConfigIconCss = 'flex:none;font-size:2.9167cqw;line-height:1;opacity:.8;';
+/**
+ * The saved games action sits under the start action, as wide as it, on the paler green of the
+ * secondary actions: continuing is offered, but starting stays the primary call to action.
+ */
+const titleSaveListButtonCss =
+  'position:absolute;left:12.5%;top:46.6667%;width:40%;height:9.4444%;display:flex;align-items:center;justify-content:center;gap:1.25cqw;box-sizing:border-box;border:.3125cqw solid #007d66;border-radius:1.6667cqw;background:#c6eadf;color:#005f50;box-shadow:none;cursor:pointer;pointer-events:auto;padding:0 1.25cqw;font:inherit;font-size:2.7083cqw;font-weight:bold;line-height:1.15;text-align:center;white-space:nowrap;';
 
 function childElements(element: Dsl4RuntimeUiElement) {
   return Array.from(element.children ?? []);
@@ -84,7 +93,17 @@ export function createDsl4RuntimeTitleControls(options: {
   document: unknown;
   mount: unknown;
   locales: Readonly<
-    Record<'en' | 'ja', Readonly<{website: string; close: string; start?: string; config?: string}>>
+    Record<
+      'en' | 'ja',
+      Readonly<{
+        website: string;
+        close: string;
+        start?: string;
+        config?: string;
+        restart?: string;
+        saveList?: string;
+      }>
+    >
   >;
   websiteIconUrl?: string;
   onWebsite: () => unknown | Promise<unknown>;
@@ -93,6 +112,11 @@ export function createDsl4RuntimeTitleControls(options: {
   onClose: () => unknown | Promise<unknown>;
   /** Opens the playback settings. Without it the title has no settings action. */
   onConfig?: () => unknown | Promise<unknown>;
+  /**
+   * Opens the saved games. Without it the title has no such action; with it the action shows
+   * only after `setSaveListVisible(true)`, when the story has saves to offer.
+   */
+  onSaveList?: () => unknown | Promise<unknown>;
   onError?: (error: unknown) => unknown;
 }) {
   if (!isRecord(options)) throw new TypeError('title control options are required');
@@ -104,6 +128,8 @@ export function createDsl4RuntimeTitleControls(options: {
     throw new TypeError('onStart must be a function');
   if (options.onConfig !== undefined && typeof options.onConfig !== 'function')
     throw new TypeError('onConfig must be a function');
+  if (options.onSaveList !== undefined && typeof options.onSaveList !== 'function')
+    throw new TypeError('onSaveList must be a function');
   for (const locale of ['en', 'ja'] as const) {
     if (
       !isRecord(options.locales?.[locale]) ||
@@ -197,11 +223,48 @@ export function createDsl4RuntimeTitleControls(options: {
     root.appendChild(config);
   }
 
+  const onSaveList = options.onSaveList;
+  let saveList: Dsl4RuntimeUiElement | null = null;
+  let saveListVisible = false;
+  const onSaveListClick = (event: {stopPropagation?: () => void}) => {
+    // Like the settings action, opening the list must not also start the story.
+    event?.stopPropagation?.();
+    try {
+      void Promise.resolve(onSaveList?.()).catch((error: unknown) => options.onError?.(error));
+    } catch (error) {
+      options.onError?.(error);
+    }
+  };
+  if (onSaveList) {
+    saveList = createElement.call(document, 'button');
+    saveList.type = 'button';
+    saveList.setAttribute('data-dsl4-title-action', 'save-list');
+    saveList.style.cssText = titleSaveListButtonCss;
+    saveList.hidden = true;
+    saveList.style.display = 'none';
+    saveList.addEventListener('click', onSaveListClick);
+    root.appendChild(saveList);
+  }
+
   let locale: 'en' | 'ja' = 'en';
   const renderStart = () => {
-    const label = options.locales[locale].start ?? titleStartLabels[locale];
+    const offered = saveList !== null && saveListVisible;
+    const label = offered
+      ? (options.locales[locale].restart ?? titleRestartLabels[locale])
+      : (options.locales[locale].start ?? titleStartLabels[locale]);
     start.textContent = label;
     start.setAttribute('aria-label', label);
+    start.setAttribute('data-dsl4-title-start-mode', offered ? 'restart' : 'start');
+    // With the saved games offered, the start action gives up the bottom of its band so the
+    // two sit in the rows of the website and settings actions, clear of the licence text.
+    start.style.height = offered ? '15.5556%' : '20%';
+    if (saveList) {
+      const text = options.locales[locale].saveList ?? titleSaveListLabels[locale];
+      saveList.textContent = text;
+      saveList.setAttribute('aria-label', text);
+      saveList.hidden = !offered;
+      saveList.style.display = offered ? 'flex' : 'none';
+    }
     if (config && configLabel) {
       const text = options.locales[locale].config ?? titleConfigLabels[locale];
       configLabel.textContent = text;
@@ -218,9 +281,17 @@ export function createDsl4RuntimeTitleControls(options: {
       return controls.show(nextLocale === undefined ? undefined : locale);
     },
     hide: () => controls.hide(),
+    /** Offer the saved games, and say "from the beginning" on the start action, while true. */
+    setSaveListVisible(visible: boolean) {
+      if (typeof visible !== 'boolean') throw new TypeError('save list visible must be boolean');
+      saveListVisible = visible;
+      renderStart();
+    },
     dispose: () => {
       start.removeEventListener('click', onStartClick);
       start.remove();
+      saveList?.removeEventListener('click', onSaveListClick);
+      saveList?.remove();
       config?.removeEventListener('click', onConfigClick);
       config?.remove();
       controls.dispose();

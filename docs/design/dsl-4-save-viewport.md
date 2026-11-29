@@ -52,11 +52,21 @@ await host.retrySaveCleanup();
 await store.dispose();
 ```
 
-低水準のnavigation sessionは`saveIdentity`を受け取る。指紋がないsessionは通常再生できるがsave/restoreは拒否する。保存専用IndexedDBの`saveSlots` storeを使い、asset cacheのpurge/LRUから分離する。既定のslot上限は作品ごと32。保存済みslotの更新は上限時も可能。transactionのcompleteを待って結果を返し、dispose後は通常操作を閉じる。失敗したconnection closeは再dispose可能。
+低水準のnavigation sessionは`saveIdentity`を受け取る。指紋がないsessionは通常再生できるがsave/restoreは拒否する。保存専用IndexedDBの`saveSlots` storeを使い、asset cacheのpurge/LRUから分離する。既定のslot上限は作品ごと32。保存済みslotの更新は上限時も可能。transactionのcompleteを待って結果を返し、dispose後は通常操作を閉じる。失敗したconnection closeは再dispose可能。`list(storyId)`は作品のsaveを新しい順に返し、復号できないslotは一覧から外す。
+
+## 作品の中のセーブ画面
+
+4.0.40 から、再生用ランタイム（配布用 SB3 など）にセーブの画面を置く。Editor の再生では、host が台本の指紋を持つときだけ出る（未確認）。画面は `src/dsl4/platform/save-list.ts`、配線は `scripts/sb3/dsl4-runtime-extension-entry.ts` が持つ。画面は save を持たず、一覧の読み取り・保存・復元・停止を呼び出し側に任せる。
+
+- タイトル：host の `getSaveIdentity()` が返す作品に、同じ `sourceIntegrity` の save が1件以上あれば、開始の操作を「最初から再生」と表示し、「セーブデータ一覧」を出す。一覧から選んだ save は `start({save})` で再生する。host は save を復元してから `resumeFromSave()` で保存した action から続ける。最初の scene は通らない。
+- 再生中：Esc の設定に「セーブデータ一覧」を出す。設定は物語を quiesce して開いており、保存・復元はその quiesce を引き継ぐ。保存は capture の後で物語が動き出すため、設定が開いている間は quiesce し直す。復元は採用した時点で設定の quiesce を捨て、設定と一覧を閉じて `resumeFromSave()` で続ける。実行中の `start()` は復元後の物語が終わるまで待ち、終わればメニューを出す。「終了」は host を stop し、終わりと同じくメニューを出す。
+- 指紋のない作品、IndexedDB を使えない環境では、どちらの入口も出さない。別の版の台本で作った save は復元を拒否されるため、一覧に出さない。保存できない場面（capture が拒否される履歴）では、理由を一覧に表示して save を作らない。
+- 一覧は保存日時（`savedAt`）、シーン（`runtime.sceneId`）と命令の位置、舞台の画面を出す。画面は保存の直前に renderer の `requestSnapshot` で撮り、幅192pxの JPEG にして slot の `thumbnail` に置く。SaveDataV1 には入れず、形式と上限を変えない。256KiB を超えるものや画像の data URL でないものは保存・表示しない。DOM の重ね表示（吹き出し・動画）は写らない。撮れなければ画面なしで保存する。
+- slot ID は保存ごとに新しく作り、既存の save を上書きしない。上限（32）に達したら保存を拒否し、削除を促す。
 
 ## 復元境界と失敗
 
-saveは現在actionのquiesce契約（終了待ち、または取消し・再実行可能）で安全な境界まで待つ。variablesと履歴と表示をcapture後、元の実行を続ける。復元は保存時のactionを待機位置として採用し、通常の次へ操作で実行を再開する。終了済みsaveは終了済みとして復元する。
+saveは現在actionのquiesce契約（終了待ち、または取消し・再実行可能）で安全な境界まで待つ。variablesと履歴と表示をcapture後、元の実行を続ける。復元は保存時のactionを待機位置として採用し、`resumeFromSave()`でそのactionから実行を再開する（4.0.39 までは再開の入口がなく、復元した作品は一時停止のままだった）。終了済みsaveは終了済みとして復元する。
 
 restoreはcodec、指紋、実scene/action、変数型、履歴を検証してから現在の実行をquiesceする。Structured Dataのstory/scene scopeも候補用の独立realmに準備し、採用前に旧scopeを解放しない。終了済みsaveには実行用scene iteratorを作らない。旧realmのdispose失敗も採用後のcleanupとして所有・再試行する。必要なscene素材と隠した動画を準備し、metadata、時間、native playが成功してから表示と論理状態を採用する。prepare/metadata/play失敗は候補を解放し、元の表示・variables・実行を再開する。cleanup失敗は参照を保持し、`retrySaveCleanup`またはdisposeで再試行する。採用後の旧owner cleanup失敗は`save.diagnostic`として通知し、採用成功と区別する。採用直後のdisposeや通知失敗でもfinallyから旧ownerを解放し、失敗したcleanupを明示再試行へ保持する。採用後の終了通知を採用前の取消しへ読み替えない。
 

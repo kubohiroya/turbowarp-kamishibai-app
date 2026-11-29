@@ -2,9 +2,16 @@
  * The person's playback preferences: BGM and sound effects, each with its own switch and volume,
  * and a skip override for pose waits.
  *
- * Audio preferences belong to the device, so they are stored and survive a reload. The skip
- * override belongs to one story: it starts from what the story says and is never stored.
+ * Audio preferences and the person's own keys belong to the device, so they are stored and
+ * survive a reload. The skip override belongs to one story: it starts from what the story says and
+ * is never stored.
  */
+import {
+  isDsl4KeyBindingCode,
+  isDsl4KeyBindingCommand,
+  type Dsl4KeyBindings,
+} from '../keymap-overrides.js';
+
 export type Dsl4AudioChannel = 'bgm' | 'effects';
 
 export interface Dsl4AudioChannelPreference {
@@ -27,10 +34,16 @@ export interface Dsl4PlaybackPreferences {
   setChannel(channel: Dsl4AudioChannel, preference: Partial<Dsl4AudioChannelPreference>): void;
   getSkipOverride(): boolean | null;
   setSkipOverride(value: boolean | null): void;
+  /** The person's own key for each story command they moved; empty follows every story. */
+  getKeyBindings(): Dsl4KeyBindings;
+  /** Move a command to a key, or with null return it to the story's keys. */
+  setKeyBinding(command: string, code: string | null): void;
+  resetKeyBindings(): void;
   subscribe(listener: () => void): () => void;
 }
 
 export const dsl4PlaybackPreferencesStorageKey = 'kamishibai.playback.audio.v1';
+export const dsl4KeyBindingsStorageKey = 'kamishibai.playback.keys.v1';
 const channels: readonly Dsl4AudioChannel[] = Object.freeze(['bgm', 'effects']);
 const defaultChannel: Dsl4AudioChannelPreference = Object.freeze({enabled: true, volume: 100});
 
@@ -85,6 +98,21 @@ export function createDsl4PlaybackPreferences(
   } catch {
     // Private browsing, file: URLs and embedded hosts can refuse or corrupt device storage.
   }
+  let keyBindings: Dsl4KeyBindings = Object.freeze({});
+  try {
+    const stored: unknown = JSON.parse(storage?.getItem(dsl4KeyBindingsStorageKey) ?? 'null');
+    if (isRecord(stored)) {
+      keyBindings = Object.freeze(
+        Object.fromEntries(
+          Object.entries(stored).filter(
+            ([command, code]) => isDsl4KeyBindingCommand(command) && isDsl4KeyBindingCode(code),
+          ),
+        ) as Record<string, string>,
+      );
+    }
+  } catch {
+    // Damaged key bindings fall back to every story's own keys.
+  }
   let skipOverride: boolean | null = null;
   const listeners = new Set<() => void>();
 
@@ -93,6 +121,14 @@ export function createDsl4PlaybackPreferences(
       storage?.setItem(dsl4PlaybackPreferencesStorageKey, JSON.stringify(state));
     } catch {
       // The preference still applies for this session when it cannot be stored.
+    }
+  }
+
+  function persistKeys() {
+    try {
+      storage?.setItem(dsl4KeyBindingsStorageKey, JSON.stringify(keyBindings));
+    } catch {
+      // The keys still apply for this session when they cannot be stored.
     }
   }
 
@@ -135,6 +171,26 @@ export function createDsl4PlaybackPreferences(
       }
       if (value === skipOverride) return;
       skipOverride = value;
+      notify();
+    },
+    getKeyBindings: () => keyBindings,
+    setKeyBinding(command: string, code: string | null) {
+      if (!isDsl4KeyBindingCommand(command)) throw new TypeError('command is not a story command');
+      if (code !== null && !isDsl4KeyBindingCode(code)) {
+        throw new TypeError('key code cannot be bound');
+      }
+      if ((keyBindings[command] ?? null) === code) return;
+      const next: Record<string, string> = {...keyBindings};
+      if (code === null) delete next[command];
+      else next[command] = code;
+      keyBindings = Object.freeze(next);
+      persistKeys();
+      notify();
+    },
+    resetKeyBindings() {
+      if (Object.keys(keyBindings).length === 0) return;
+      keyBindings = Object.freeze({});
+      persistKeys();
       notify();
     },
     subscribe(listener: () => void) {

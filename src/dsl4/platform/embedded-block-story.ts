@@ -91,6 +91,8 @@ export async function prepareDsl4EmbeddedBlockStoryProject(
     maxAssetFiles: number;
     maxTotalAssetBytes: number;
     subtleCrypto?: Dsl4SubtleCrypto | undefined;
+    /** Lets the story's keymap use the history (back) commands; the runtime must allow them. */
+    historyNavigationAvailable?: boolean;
     onBlockSources?: (sources: ReturnType<typeof extractDsl4BlockSourcesFromProject>) => void;
   },
 ): Promise<Record<string, unknown>> {
