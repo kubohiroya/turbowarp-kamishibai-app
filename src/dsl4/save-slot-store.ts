@@ -1,5 +1,21 @@
 import {decodeDsl4SaveData, Dsl4SaveDataError, type Dsl4SaveDataV1} from './save-data.js';
 
+/** One listed save, with the stage picture taken when it was saved (null when there is none). */
+export interface Dsl4SaveSlotEntry {
+  slot: string;
+  save: Readonly<Dsl4SaveDataV1>;
+  thumbnail: string | null;
+}
+
+/** The largest stage picture kept with a save, as a data URL. */
+export const dsl4SaveThumbnailMaxLength = 256 * 1024;
+
+/** A stage picture is a PNG, JPEG or WebP data URL within the limit; anything else is dropped. */
+function validThumbnail(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > dsl4SaveThumbnailMaxLength) return null;
+  return /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/u.test(value) ? value : null;
+}
+
 /** Saves have their own database, store and ownership, independent of verified asset cache eviction. */
 export function createDsl4SaveSlotStore({
   indexedDB = globalThis.indexedDB,
@@ -127,9 +143,14 @@ export function createDsl4SaveSlotStore({
     });
   }
   return Object.freeze({
-    put(slot: string, input: unknown) {
+    /**
+     * Keep a save in a slot. `thumbnail` is an optional picture of the stage at the save point,
+     * kept beside the save rather than in it, so the save format and its limits stay unchanged.
+     */
+    put(slot: string, input: unknown, metadata: {thumbnail?: string | null} = {}) {
       const save = decodeDsl4SaveData(input),
         key = identity(save.storyId, slot);
+      const thumbnail = validThumbnail(metadata?.thumbnail);
       return operation(() =>
         transaction<void>('readwrite', (store, result, fail) => {
           const existing = store.get(key);
@@ -141,7 +162,13 @@ export function createDsl4SaveSlotStore({
                 return;
               }
               try {
-                store.put({key, storyId: save.storyId, slot, json: JSON.stringify(save)});
+                store.put({
+                  key,
+                  storyId: save.storyId,
+                  slot,
+                  json: JSON.stringify(save),
+                  ...(thumbnail === null ? {} : {thumbnail}),
+                });
                 result(undefined);
               } catch (error) {
                 fail(error);
@@ -171,6 +198,48 @@ export function createDsl4SaveSlotStore({
             }
           };
         }),
+      );
+    },
+    /**
+     * Every save of one story, newest first. A slot that no longer decodes is left out rather
+     * than failing the whole list, so one broken entry cannot hide the others.
+     */
+    list(storyId: string) {
+      identity(storyId, 'list');
+      return operation(() =>
+        transaction<ReadonlyArray<Readonly<Dsl4SaveSlotEntry>>>(
+          'readonly',
+          (store, result, fail) => {
+            const request = store.index('storyId').getAll(storyId);
+            request.onsuccess = () => {
+              try {
+                const entries: Dsl4SaveSlotEntry[] = [];
+                for (const record of request.result as {
+                  slot?: unknown;
+                  json?: unknown;
+                  thumbnail?: unknown;
+                }[]) {
+                  if (typeof record?.slot !== 'string' || typeof record.json !== 'string') continue;
+                  try {
+                    const save = decodeDsl4SaveData(JSON.parse(record.json));
+                    if (save.storyId === storyId)
+                      entries.push({
+                        slot: record.slot,
+                        save,
+                        thumbnail: validThumbnail(record.thumbnail),
+                      });
+                  } catch {
+                    /* A slot that no longer decodes is not offered. */
+                  }
+                }
+                entries.sort((a, b) => b.save.savedAt.localeCompare(a.save.savedAt));
+                result(Object.freeze(entries.map((entry) => Object.freeze(entry))));
+              } catch (error) {
+                fail(error);
+              }
+            };
+          },
+        ),
       );
     },
     delete(storyId: string, slot: string) {

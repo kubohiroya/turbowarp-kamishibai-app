@@ -392,6 +392,8 @@ test('language controls are independent and reflect each channel offered by the 
   });
   const {settings, root} = mountSettings();
   settings.show({features: {...allFeatures, localization}, locale: 'ja', context: 'playback'});
+  assert.equal(section(root, 'audio').hidden, false);
+  assert.equal(requireByAttribute(root, 'data-dsl4-settings-paused', 'true').hidden, true);
   assert.equal(section(root, 'languages').hidden, false);
   assert.equal(requireByAttribute(root, 'data-dsl4-settings-paused', 'true').hidden, true);
   const subtitle = requireByAttribute(root, 'data-dsl4-settings-language', 'subtitle');
@@ -409,4 +411,25 @@ test('language controls are independent and reflect each channel offered by the 
   assert.deepEqual(localization.getSelection(), {subtitle: 'en', voiceAsset: null});
   settings.show({features: allFeatures, context: 'playback'});
   assert.equal(section(root, 'languages').hidden, true);
+});
+
+test('Esc during the story always offers the BGM and sound effect volumes', () => {
+  const {settings, root, preferences} = mountSettings();
+  settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'playback'});
+  assert.equal(section(root, 'audio').hidden, false);
+  for (const channel of ['bgm', 'effects']) {
+    assert.equal(
+      requireByAttribute(root, 'data-dsl4-settings-channel-row', channel).hidden,
+      false,
+      `${channel} is offered even before the story has used it`,
+    );
+  }
+  assert.equal(requireByAttribute(root, 'data-dsl4-settings-empty', 'true').hidden, true);
+  const effects = requireByAttribute(root, 'data-dsl4-settings-volume', 'effects');
+  effects.value = '40';
+  effects.dispatch('input');
+  assert.equal(preferences.getSnapshot().effects.volume, 40);
+
+  settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'title'});
+  assert.equal(section(root, 'audio').hidden, true, 'the title still shows what the story uses');
 });

@@ -1,0 +1,385 @@
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {webcrypto} from 'node:crypto';
+import {access, mkdir, mkdtemp, readFile, rm, stat, writeFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {createRequire} from 'node:module';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {test} from 'vitest';
+import {chromium} from 'playwright-core';
+
+import {buildDsl4RuntimeComponent} from '../../dist/builder/dsl4-build.js';
+import {excludeEmbeddedProjectExtensionsFromPackagerPreload} from '../../dist/builder/index.js';
+import {createKamishibaiSb3} from '../../scripts/sb3/build.ts';
+import {createDsl4ReleaseSourceFiles} from '../../scripts/sb3/dsl4-downloadable-release.ts';
+import {dsl4TestProductionSourceFrontend as sourceFrontend} from '../helpers/dsl4-test-frontend.ts';
+
+const require = createRequire(import.meta.url);
+const TurboWarpPackager = require('@turbowarp/packager');
+
+async function chromeExecutable() {
+  for (const candidate of [
+    process.env.CHROME_BIN,
+    process.env.GOOGLE_CHROME_BIN,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    'google-chrome',
+    'chromium',
+  ]) {
+    if (!candidate) continue;
+    const resolved = candidate.includes('/')
+      ? candidate
+      : spawnSync('which', [candidate], {encoding: 'utf8'}).stdout.trim();
+    if (resolved)
+      try {
+        await access(resolved);
+        return resolved;
+      } catch {
+        /* Try the next installed browser. */
+      }
+  }
+  throw new Error('Set CHROME_BIN to run the saved games regression');
+}
+
+async function buildReleaseBase() {
+  const sourceDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-save-release-source-'));
+  try {
+    const sourceFiles = await createDsl4ReleaseSourceFiles();
+    await Promise.all(
+      [...sourceFiles].map(async ([relativePath, bytes]) => {
+        const filename = path.join(sourceDirectory, relativePath);
+        await mkdir(path.dirname(filename), {recursive: true});
+        await writeFile(filename, bytes);
+      }),
+    );
+    return (await createKamishibaiSb3({sourceDirectory})).archive;
+  } finally {
+    await rm(sourceDirectory, {recursive: true, force: true});
+  }
+}
+
+async function startFixtureServer(root: string) {
+  const server = createServer(async (request, response) => {
+    try {
+      const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
+      const file = path.resolve(root, `.${pathname}`);
+      if (!file.startsWith(`${root}${path.sep}`) || !(await stat(file)).isFile()) {
+        response.writeHead(404).end('Not found');
+        return;
+      }
+      response.writeHead(200, {'content-type': 'text/html', 'cache-control': 'no-store'});
+      response.end(await readFile(file));
+    } catch {
+      response.writeHead(404).end('Not found');
+    }
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => resolve());
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Fixture server did not bind TCP');
+  return {server, origin: `http://127.0.0.1:${address.port}`};
+}
+
+/**
+ * The saved games are the viewer's only way to keep a place in a published work. A viewer saves
+ * from the settings Esc opens, quits to the menu, and back on the title finds the saves offered:
+ * the start action says it begins again, and the list plays the story from the saved action, not
+ * from the first.
+ */
+test(
+  'saves from the Esc settings, quits, and plays from the save on the title',
+  {timeout: 180_000},
+  async () => {
+    const executablePath = await chromeExecutable();
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-save-story-'));
+    const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-save-package-'));
+    await writeFile(
+      path.join(projectDirectory, 'story.k4.yml'),
+      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\nscenes:\n  opening:\n    - wait: 60\n    - wait: 60\n    - wait: 60\n",
+    );
+    const built = await buildDsl4RuntimeComponent({
+      baseSb3Bytes: await buildReleaseBase(),
+      projectRoot: projectDirectory,
+      sourceManifest: {formatVersion: 1, mode: 'external', sourceId: 'main', path: 'story.k4.yml'},
+      sourceFrontend,
+      controlProfile: 'production',
+      channel: 'bundled',
+      maxSourceBytes: 64 * 1024,
+      maxAssetFileBytes: 4096,
+      maxAssetFiles: 8,
+      maxTotalAssetBytes: 16 * 1024,
+      subtleCrypto: webcrypto.subtle,
+      replaceExisting: true,
+    });
+    const packager = new TurboWarpPackager.Packager();
+    packager.project = await TurboWarpPackager.loadProject(Uint8Array.from(built.bytes));
+    excludeEmbeddedProjectExtensionsFromPackagerPreload(packager);
+    packager.options.autoplay = true;
+    packager.options.app.title = 'DSL 4.0 saved games regression';
+    await writeFile(path.join(fixtureDirectory, 'index.html'), (await packager.package()).data);
+    const {server, origin} = await startFixtureServer(fixtureDirectory);
+    const browser = await chromium.launch({executablePath, headless: true, args: ['--no-sandbox']});
+    try {
+      const page = await browser.newPage({viewport: {width: 900, height: 700}});
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(String(error)));
+      await page.goto(`${origin}/index.html`);
+      const diagnostics = `JSON.parse(globalThis.Scratch.vm.runtime._primitives['kubohiroyakamishibai4_kubohiroyakamishibairuntime4__runtimeDiagnosticsReporter']({}, {}))`;
+      const runningAt = (actionIndex: number) =>
+        `(() => { const d = ${diagnostics}; return d.status === 'running' && d.runtime?.status === 'running' && d.runtime?.actionIndex === ${actionIndex}; })()`;
+      const titleShown = `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`;
+      const menuShown = `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`;
+      const offered = `document.querySelector('[data-dsl4-title-action=save-list]')?.style.display === 'flex'`;
+      const listOpen = `document.querySelector('[data-dsl4-save-list=true]')?.style.display === 'flex'`;
+      const entryCount = `document.querySelectorAll('[data-dsl4-save-list-entry]').length`;
+
+      await page.waitForFunction('Boolean(globalThis.Scratch?.vm)', null, {timeout: 30_000});
+      await page.waitForFunction(titleShown, null, {timeout: 30_000});
+      assert.equal(await page.evaluate(offered), false, 'a story without saves offers none');
+      assert.equal(
+        await page
+          .locator('[data-dsl4-title-action=start]')
+          .getAttribute('data-dsl4-title-start-mode'),
+        'start',
+      );
+
+      // Play to the second action, then save it from the settings Esc opens.
+      await page.click('[data-dsl4-title-action=start]');
+      await page.waitForFunction(runningAt(0), null, {timeout: 30_000});
+
+      // The Esc settings move "next action" to Enter: Space stops advancing, Enter advances.
+      const nextActionKeys = `document.querySelector('[data-dsl4-settings-key-codes="navigation.nextAction"]')?.textContent`;
+      await page.keyboard.press('Escape');
+      const storyKeyLabel = String((await page.evaluate(nextActionKeys)) ?? '');
+      assert.match(storyKeyLabel, /^(Space|スペース)$/u);
+      await page.click('[data-dsl4-settings-key-change="navigation.nextAction"]');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(`${nextActionKeys} === 'Enter'`, null, {timeout: 5_000});
+      await page.click('[data-dsl4-settings-done=true]');
+      await page.waitForFunction(runningAt(0), null, {timeout: 10_000});
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(500);
+      assert.equal(await page.evaluate(runningAt(0)), true, 'the story key no longer advances');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(runningAt(1), null, {timeout: 10_000});
+      // Back to the story's own keys for the rest of the run.
+      await page.keyboard.press('Escape');
+      await page.click('[data-dsl4-settings-keys-reset=true]');
+      await page.waitForFunction(`${nextActionKeys} === ${JSON.stringify(storyKeyLabel)}`, null, {
+        timeout: 5_000,
+      });
+      await page.click('[data-dsl4-settings-done=true]');
+      await page.waitForFunction(runningAt(1), null, {timeout: 10_000});
+      await page.keyboard.press('Escape');
+      await page.click('[data-dsl4-settings-open=save-list]');
+      await page.waitForFunction(listOpen, null, {timeout: 10_000});
+      assert.equal(await page.evaluate(entryCount), 0);
+      await page.click('[data-dsl4-save-list-action=save]');
+      await page.waitForFunction(`${entryCount} === 1`, null, {timeout: 10_000});
+      assert.equal(
+        await page
+          .locator('[data-dsl4-save-list-status]')
+          .getAttribute('data-dsl4-save-list-error'),
+        null,
+        (await page.locator('[data-dsl4-save-list-status]').textContent()) ?? '',
+      );
+      assert.equal(
+        await page.locator('[data-dsl4-playback-settings=true]').isVisible(),
+        true,
+        'saving keeps the settings open behind the list',
+      );
+      assert.match(
+        (await page.locator('[data-dsl4-save-list-entry-image]').getAttribute('src')) ?? '',
+        /^data:image\/jpeg;base64,/u,
+        'the save keeps a picture of the stage',
+      );
+      assert.match(
+        (await page.locator('[data-dsl4-save-list-entry-position]').textContent()) ?? '',
+        /opening/u,
+        'the save names its scene',
+      );
+
+      // Quit to the menu, then return to the title with the green flag.
+      await page.click('[data-dsl4-save-list-action=exit]');
+      await page.waitForFunction(menuShown, null, {timeout: 10_000});
+      assert.equal(await page.locator('[data-dsl4-playback-settings=true]').isVisible(), false);
+      await page.evaluate('globalThis.Scratch.vm.greenFlag()');
+      await page.waitForFunction(titleShown, null, {timeout: 30_000});
+      await page.waitForFunction(offered, null, {timeout: 10_000});
+      assert.equal(
+        await page
+          .locator('[data-dsl4-title-action=start]')
+          .getAttribute('data-dsl4-title-start-mode'),
+        'restart',
+      );
+
+      // Play from the save: the story resumes at the second action.
+      await page.click('[data-dsl4-title-action=save-list]');
+      await page.waitForFunction(`${listOpen} && ${entryCount} === 1`, null, {timeout: 10_000});
+      await page.click('[data-dsl4-save-list-action=load]');
+      await page.waitForFunction(runningAt(1), null, {timeout: 30_000});
+      assert.equal(await page.evaluate(listOpen), false);
+      await page.keyboard.press('Space');
+      await page.waitForFunction(runningAt(2), null, {timeout: 10_000});
+
+      // While it plays, a save can be played again from the settings: back to the second action.
+      await page.keyboard.press('Escape');
+      await page.click('[data-dsl4-settings-open=save-list]');
+      await page.waitForFunction(`${listOpen} && ${entryCount} === 1`, null, {timeout: 10_000});
+      await page.click('[data-dsl4-save-list-action=load]');
+      await page.waitForFunction(runningAt(1), null, {timeout: 30_000});
+      assert.equal(await page.locator('[data-dsl4-playback-settings=true]').isVisible(), false);
+
+      // Delete it; the title then offers nothing again.
+      await page.keyboard.press('Escape');
+      await page.click('[data-dsl4-settings-open=save-list]');
+      await page.waitForFunction(`${listOpen} && ${entryCount} === 1`, null, {timeout: 10_000});
+      await page.click('[data-dsl4-save-list-action=delete]');
+      await page.click('[data-dsl4-save-list-action=confirm-delete]');
+      await page.waitForFunction(`${entryCount} === 0`, null, {timeout: 10_000});
+      await page.click('[data-dsl4-save-list-action=exit]');
+      await page.waitForFunction(menuShown, null, {timeout: 10_000});
+      await page.evaluate('globalThis.Scratch.vm.greenFlag()');
+      await page.waitForFunction(titleShown, null, {timeout: 30_000});
+      await page.waitForTimeout(500);
+      assert.equal(await page.evaluate(offered), false);
+
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+      await new Promise((resolve) => server.close(resolve));
+      await Promise.all([
+        rm(projectDirectory, {recursive: true, force: true}),
+        rm(fixtureDirectory, {recursive: true, force: true}),
+      ]);
+    }
+  },
+);
+
+/**
+ * A published story whose keymap goes back used to stop at startup: only the Editor preview
+ * allowed history navigation. It now runs, goes back an action and a scene, and its back commands
+ * are listed among the keys the Esc settings can move.
+ */
+test(
+  'plays a published story that goes back, and moves its back key from the Esc settings',
+  {timeout: 180_000},
+  async () => {
+    const executablePath = await chromeExecutable();
+    const projectDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-history-story-'));
+    const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-history-package-'));
+    await writeFile(
+      path.join(projectDirectory, 'story.k4.yml'),
+      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\n      ArrowLeft: history.previousAction\n      ArrowDown: navigation.nextScene\n      ArrowUp: history.previousScene\nscenes:\n  opening:\n    - wait: 0.3\n    - wait: 0.3\n    - wait: 60\n  second:\n    - wait: 60\n",
+    );
+    const built = await buildDsl4RuntimeComponent({
+      baseSb3Bytes: await buildReleaseBase(),
+      projectRoot: projectDirectory,
+      sourceManifest: {formatVersion: 1, mode: 'external', sourceId: 'main', path: 'story.k4.yml'},
+      sourceFrontend,
+      controlProfile: 'production',
+      channel: 'bundled',
+      maxSourceBytes: 64 * 1024,
+      maxAssetFileBytes: 4096,
+      maxAssetFiles: 8,
+      maxTotalAssetBytes: 16 * 1024,
+      subtleCrypto: webcrypto.subtle,
+      replaceExisting: true,
+      historyNavigationAvailable: true,
+    });
+    const packager = new TurboWarpPackager.Packager();
+    packager.project = await TurboWarpPackager.loadProject(Uint8Array.from(built.bytes));
+    excludeEmbeddedProjectExtensionsFromPackagerPreload(packager);
+    packager.options.autoplay = true;
+    packager.options.app.title = 'DSL 4.0 history regression';
+    await writeFile(path.join(fixtureDirectory, 'index.html'), (await packager.package()).data);
+    const {server, origin} = await startFixtureServer(fixtureDirectory);
+    const browser = await chromium.launch({executablePath, headless: true, args: ['--no-sandbox']});
+    try {
+      const page = await browser.newPage({viewport: {width: 900, height: 700}});
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(String(error)));
+      await page.goto(`${origin}/index.html`);
+      const diagnostics = `JSON.parse(globalThis.Scratch.vm.runtime._primitives['kubohiroyakamishibai4_kubohiroyakamishibairuntime4__runtimeDiagnosticsReporter']({}, {}))`;
+      const at = (sceneId: string, actionIndex: number) =>
+        `(() => { const d = ${diagnostics}; return d.status === 'running' && d.runtime?.sceneId === ${JSON.stringify(sceneId)} && d.runtime?.actionIndex === ${actionIndex}; })()`;
+      const playingAt = (sceneId: string, actionIndex: number) =>
+        `(${at(sceneId, actionIndex)} && ${diagnostics}.runtime?.status === 'running')`;
+      const titleShown = `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`;
+      const press = async (key: string, sceneId: string, actionIndex: number) => {
+        await page.keyboard.press(key);
+        await page
+          .waitForFunction(at(sceneId, actionIndex), null, {timeout: 10_000})
+          .catch(async (error: unknown) => {
+            throw new Error(
+              `${key} did not reach ${sceneId}#${actionIndex}: ${JSON.stringify(await page.evaluate(`${diagnostics}.runtime`))}`,
+              {cause: error},
+            );
+          });
+      };
+
+      await page.waitForFunction('Boolean(globalThis.Scratch?.vm)', null, {timeout: 30_000});
+      await page.waitForFunction(titleShown, null, {timeout: 30_000});
+      // The first two actions end by themselves, so going back has actions to return to.
+      await page.click('[data-dsl4-title-action=start]');
+      await page.waitForFunction(playingAt('opening', 2), null, {timeout: 30_000});
+      // Back: the first press returns to the start of the running action, the next to the one before.
+      await press('ArrowLeft', 'opening', 2);
+      await press('ArrowLeft', 'opening', 1);
+      await page.keyboard.press('Space');
+      await page.waitForFunction(playingAt('opening', 2), null, {timeout: 10_000});
+      await press('ArrowDown', 'second', 0);
+      await press('ArrowUp', 'second', 0);
+      await press('ArrowUp', 'opening', 0);
+
+      // The Esc settings list all four commands, and the back key can move.
+      await page.keyboard.press('Escape');
+      const keys = (command: string) =>
+        page.evaluate(
+          `document.querySelector('[data-dsl4-settings-key-codes=${JSON.stringify(command)}]')?.textContent ?? null`,
+        );
+      assert.deepEqual(
+        await page.evaluate(
+          `[...document.querySelectorAll('[data-dsl4-settings-key-row]')].map((row) => row.getAttribute('data-dsl4-settings-key-row'))`,
+        ),
+        [
+          'navigation.nextAction',
+          'history.previousAction',
+          'navigation.nextScene',
+          'history.previousScene',
+        ],
+      );
+      assert.equal(await keys('history.previousAction'), '←');
+      await page.click('[data-dsl4-settings-key-change="history.previousAction"]');
+      await page.keyboard.press('KeyB');
+      await page.waitForFunction(
+        `document.querySelector('[data-dsl4-settings-key-codes="history.previousAction"]')?.textContent === 'B'`,
+        null,
+        {timeout: 5_000},
+      );
+      await page.click('[data-dsl4-settings-done=true]');
+      await page.keyboard.press('Space');
+      await page.waitForFunction(playingAt('opening', 2), null, {timeout: 10_000});
+      await page.keyboard.press('ArrowLeft');
+      await page.waitForTimeout(500);
+      assert.equal(
+        await page.evaluate(playingAt('opening', 2)),
+        true,
+        'the old back key no longer goes back',
+      );
+      await press('KeyB', 'opening', 2);
+      await press('KeyB', 'opening', 1);
+
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+      await new Promise((resolve) => server.close(resolve));
+      await Promise.all([
+        rm(projectDirectory, {recursive: true, force: true}),
+        rm(fixtureDirectory, {recursive: true, force: true}),
+      ]);
+    }
+  },
+);

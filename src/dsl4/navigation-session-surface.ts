@@ -20,6 +20,16 @@ export interface Dsl4NavigationSessionSurface {
   exportSave?(): Promise<Blob>;
   restore?(save: unknown): Promise<unknown>;
   retrySaveCleanup?(): Promise<void>;
+  /** The story a save must belong to; null when the session cannot save. */
+  getSaveIdentity?(): Readonly<{storyId: string; sourceIntegrity: string}> | null;
+  /** Apply the person's own keys for commands the story uses; null restores the story's. */
+  setKeyBindings?(bindings: Readonly<Record<string, string>> | null): void;
+  getKeymaps?(): Readonly<{
+    story: Readonly<Record<string, string>>;
+    effective: Readonly<Record<string, string>>;
+  }>;
+  /** Run a story that a restore left paused at its saved action. */
+  resumeFromSave?(): Promise<Readonly<Record<string, unknown>>>;
   start(options?: {
     sceneId?: string;
     actionIndex?: number;

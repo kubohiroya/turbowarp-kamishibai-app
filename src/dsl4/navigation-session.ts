@@ -12,6 +12,7 @@ import {createDsl4KamishibaiStructuredDataSession} from './kamishibai-structured
 import {createDsl4KeymapInputAdapter} from './keymap-input-adapter.js';
 import {createDsl4LocalizedPlayback} from './localized-playback.js';
 import type {Dsl4LocalizedStory} from './localized-story.js';
+import {applyDsl4KeyBindings, type Dsl4KeyBindings} from './keymap-overrides.js';
 import {createDsl4RuntimeController} from './runtime-controller.js';
 import type {ActionContext, RuntimeEvent} from './runtime-controller.js';
 import {deepFreeze, sourceOriginForStoryPath} from './story-document.js';
@@ -680,6 +681,28 @@ export function createDsl4NavigationSession({
     captureSave: persistence.captureSave,
     exportSave: persistence.exportSave,
     restore: persistence.restore,
+    /**
+     * Apply the person's own keys. Only commands the story's keymap already has can move; the
+     * story keeps every other key. Null returns to the story's keys.
+     */
+    setKeyBindings(bindings: Dsl4KeyBindings | null) {
+      inputAdapter.setKeymap(applyDsl4KeyBindings(profile.keymap, bindings));
+    },
+    /** The story's own keymap and the one in use after the person's bindings. */
+    getKeymaps: () => deepFreeze({story: profile.keymap, effective: inputAdapter.getKeymap()}),
+    /** The story a save must belong to; null when this session cannot save. */
+    getSaveIdentity: () => (saveIdentity === undefined ? null : deepFreeze({...saveIdentity})),
+    /**
+     * Continue playback from a restored save point. A restore leaves the story paused at the
+     * saved action; this runs it from there, as the history `resume` does for a rewound story.
+     */
+    resumeFromSave() {
+      if (disposed) return Promise.resolve(snapshot());
+      if (persistence.isBusy()) return Promise.reject(new TypeError('A checkpoint is pending'));
+      if (controller.getState().status !== 'paused')
+        return Promise.reject(new TypeError('No restored save point to resume'));
+      return controller.resume('save.resume');
+    },
     async retrySaveCleanup() {
       await persistence.retrySaveCleanup();
       controller.retryRestoreCleanup();
