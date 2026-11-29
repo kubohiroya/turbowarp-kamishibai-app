@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
 import {access, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -18,6 +19,7 @@ import {
   updateDsl4Release,
   verifyDsl4PublishedReleaseSnapshot,
 } from '../scripts/sb3/dsl4-release-workflow.ts';
+import {resolveDsl4FrozenReleaseCommit} from '../scripts/sb3/dsl4-frozen-release-reference.ts';
 import {requireDefined} from './helpers/require-value.ts';
 import {thrown} from './helpers/thrown-error.ts';
 
@@ -230,6 +232,40 @@ test('fails publication reconstruction when frozen source or output bytes drift'
       }),
     );
     assert.deepEqual(await snapshot(root), before);
+  } finally {
+    await rm(root, {recursive: true, force: true});
+  }
+});
+
+test('keeps the frozen metadata and resolves its own commit after the base source advances', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'dsl4-frozen-reference-'));
+  const git = (...args: string[]) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=Release Fixture', '-c', 'user.email=fixture@example.org', ...args],
+      {
+        cwd: root,
+        encoding: 'utf8',
+      },
+    ).trim();
+  const metadata = path.join(root, dsl4ReleaseMetadataPath);
+  try {
+    git('init', '--initial-branch=main');
+    await cutDsl4Release(options(root));
+    git('add', dsl4ReleaseMetadataPath);
+    git('commit', '-m', 'Freeze release');
+    const frozen = git('rev-parse', 'HEAD');
+    await writeFile(path.join(root, 'module.js'), 'export {};');
+    git('add', 'module.js');
+    git('commit', '-m', 'Continue development');
+    const base = git('rev-parse', 'HEAD');
+    assert.notEqual(base, frozen);
+    assert.equal(await resolveDsl4FrozenReleaseCommit(root, base, dsl4ReleaseMetadataPath), frozen);
+    await writeFile(metadata, Buffer.concat([await readFile(metadata), Buffer.from('\n')]));
+    await assert.rejects(
+      resolveDsl4FrozenReleaseCommit(root, base, dsl4ReleaseMetadataPath),
+      /frozen release metadata differs/u,
+    );
   } finally {
     await rm(root, {recursive: true, force: true});
   }
