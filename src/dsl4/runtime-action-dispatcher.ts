@@ -80,6 +80,120 @@ export function createDsl4RuntimeActionDispatcher(options: {
   const poseSelectionRecognition = cloneValue(options.poseSelectionRecognition);
 
   /**
+   * Race the key, touch and pose waits a choice names and return the scene of the option whose input
+   * arrived first. The losing waits are aborted before this returns, so a late pose result cannot
+   * commit a second selection. Every option has a key or touch, so a pose wait that fails (no camera,
+   * model error) is dropped while the others keep waiting.
+   */
+  async function dispatchChoice(
+    options: Record<string, Record<string, unknown>>,
+    context: Dsl4ActionDispatchContext,
+  ): Promise<string> {
+    const owners = {
+      key: new Map<string, string>(),
+      touch: new Map<string, string>(),
+      pose: new Map<string, string>(),
+    };
+    for (const [optionId, option] of Object.entries(options)) {
+      for (const input of ['key', 'touch', 'pose'] as const) {
+        if (typeof option[input] === 'string') owners[input].set(option[input], optionId);
+      }
+    }
+    const race = new AbortController();
+    const signal = AbortSignal.any([context.signal, race.signal]);
+    const branchContext = {
+      ...context,
+      signal,
+      actionSignal: context.actionSignal ?? context.signal,
+    };
+    const selectedOption = (input: 'key' | 'touch' | 'pose', selected: unknown) => {
+      const optionId = typeof selected === 'string' ? owners[input].get(selected) : undefined;
+      if (optionId === undefined) {
+        throw invalidResult(`Invalid choice ${input} result: ${String(selected)}`);
+      }
+      return optionId;
+    };
+    const branches: {optional: boolean; run: () => Promise<string>}[] = [];
+    if (owners.key.size) {
+      branches.push({
+        optional: false,
+        run: async () =>
+          selectedOption(
+            'key',
+            await invokePort(
+              'keyInputToChangeScene',
+              {codes: [...owners.key.keys()]},
+              branchContext,
+            ),
+          ),
+      });
+    }
+    if (owners.touch.size) {
+      branches.push({
+        optional: false,
+        run: async () =>
+          selectedOption(
+            'touch',
+            await invokePort(
+              'touchInputToChangeScene',
+              {actors: [...owners.touch.keys()]},
+              branchContext,
+            ),
+          ),
+      });
+    }
+    if (owners.pose.size) {
+      branches.push({
+        optional: true,
+        run: async () => {
+          const modelReady = prepareRecognitionModel(branchContext);
+          if (modelReady) await modelReady;
+          return selectedOption(
+            'pose',
+            await invokePort(
+              'poseInputToChangeScene',
+              {
+                labels: [...owners.pose.keys()],
+                recognitionModel: getRecognitionModel(),
+                recognitionMode: 'pose',
+                recognition: cloneValue(poseSelectionRecognition),
+              },
+              branchContext,
+            ),
+          );
+        },
+      });
+    }
+    try {
+      const optionId = await new Promise<string>((resolve, reject) => {
+        let pending = branches.length;
+        let settled = false;
+        for (const branch of branches) {
+          Promise.resolve()
+            .then(branch.run)
+            .then(
+              (optionId) => {
+                if (settled) return;
+                settled = true;
+                resolve(optionId);
+              },
+              (error: unknown) => {
+                pending -= 1;
+                if (settled) return;
+                if (branch.optional && !context.signal.aborted && pending > 0) return;
+                settled = true;
+                reject(error);
+              },
+            );
+        }
+      });
+      return String(options[optionId]?.scene ?? '');
+    } finally {
+      race.abort();
+    }
+  }
+
+  /**
    */
   async function dispatch(
     action: Readonly<Record<string, unknown>>,
@@ -174,6 +288,15 @@ export function createDsl4RuntimeActionDispatcher(options: {
         throw invalidResult(`Invalid image input result: ${String(selected)}`);
       }
       return {sceneId: routes[selected] ?? '', reason: 'imageInput'};
+    }
+    if (command === 'choice') {
+      return {
+        sceneId: await dispatchChoice(
+          args.options as Record<string, Record<string, unknown>>,
+          context,
+        ),
+        reason: 'choice',
+      };
     }
     if (command === 'setVariable' || command === 'changeVariable' || command === 'toggleVariable') {
       const request =

@@ -493,7 +493,7 @@ test('exports edits to optional properties, scene ordering and story metadata', 
   assert.equal(yaml.scenes.opening.actions[2]['Hero.moveTo'].easing, 'easeIn');
 });
 
-test('round-trips all 35 core actions using their own opcodes, including scalar/long arguments', () => {
+test('round-trips all 36 core actions using their own opcodes, including scalar/long arguments', () => {
   const actions = [
     {stage: {backdrop: 'Beach', stableId: 'stageId'}},
     {bgm: {sound: 'Music', restart: false, volume: 35}},
@@ -513,6 +513,7 @@ test('round-trips all 35 core actions using their own opcodes, including scalar/
     {touchInputToChangeScene: {Hero: 'ending'}},
     {poseInputToChangeScene: {routes: {Pose: 'ending'}, stableId: 'poseRoute'}},
     {imageInputToChangeScene: {Label: 'ending'}},
+    {choice: {options: {left: {scene: 'ending', key: 'KeyA', touch: 'Hero', pose: 'Pose'}}}},
     {
       'Hero.show': {
         skin: 'Skin',
@@ -558,7 +559,7 @@ test('round-trips all 35 core actions using their own opcodes, including scalar/
     const project = {targets: [{isStage: true, name: 'Stage', blocks}]};
     const decoded = parse(extractDsl4BlockSourcesFromProject(project).sources['Stage.k4.yml']!);
     const output = decoded.scenes.opening;
-    assert.equal(output.length, 35);
+    assert.equal(output.length, 36);
     for (const {command} of dsl4TurboWarpCoreActionBlockSpecs) {
       assert.ok(
         Object.values(blocks).some(({opcode}) =>

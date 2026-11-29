@@ -518,6 +518,28 @@ function validateStoryCapabilities(
         );
       }
       if (controllerCommands.has(action.command)) continue;
+      if (action.command === 'choice') {
+        // A choice races the single-input waits, so it needs the port of every input it names.
+        const options =
+          isRecord(action.args) && isRecord(action.args.options) ? action.args.options : {};
+        const inputPorts = {
+          key: 'keyInputToChangeScene',
+          touch: 'touchInputToChangeScene',
+          pose: 'poseInputToChangeScene',
+        } as const;
+        for (const option of Object.values(options)) {
+          if (!isRecord(option)) continue;
+          for (const [input, method] of Object.entries(inputPorts)) {
+            if (typeof option[input] === 'string' && typeof port[method] !== 'function') {
+              throw hostError(
+                'K4-HOST-PORT-MISSING',
+                `Runtime port method is required by the DSL 4.0 story: ${method} (choice ${input})`,
+              );
+            }
+          }
+        }
+        continue;
+      }
       if (typeof port[action.command] !== 'function') {
         throw hostError(
           'K4-HOST-PORT-MISSING',

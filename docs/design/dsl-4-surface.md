@@ -921,7 +921,7 @@ iconへ反映します。
 | `sound`                   | sound ID、または`{sound, stableId?}`                                 |
 | `wait`                    | 秒数、または`{seconds, stableId?}`                                   |
 | `debugger`                | 引数なし（`debugger:`）                                              |
-| `broadcastMessageAndWait` | message名、または`{message, saveSafe?, stableId?}`                    |
+| `broadcastMessageAndWait` | message名、または`{message, saveSafe?, stableId?}`                   |
 | `transition`              | `{effect, seconds, stableId?}`                                       |
 | `goto`                    | scene ID、または`{scene, stableId?}`                                 |
 | `branch`                  | branch ID、または`{branch, stableId?}`                               |
@@ -931,6 +931,7 @@ iconへ反映します。
 | `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                          |
 | `touchInputToChangeScene` | actor IDからscene IDへのmapping                                      |
 | `poseInputToChangeScene`  | pose IDからscene IDへのmapping                                       |
+| `choice`                  | `{options, stableId?}`。optionごとに`{scene, key?, touch?, pose?}`   |
 
 `transition`は見た目の効果だけを実行し、scene遷移を暗黙に行いません。scene移動には別の`goto`、
 `branch`または入力actionを使います。
@@ -1243,6 +1244,28 @@ sceneへ移動します。どちらもsceneの`recognitionModel`を使い、画�
 
 入力actionへ`stableId`を付ける場合は、遷移mappingを`routes`の下へ移します。
 
+`choice`はキー・タッチ・ポーズを一つのactionで同時に待ち、最初に届いた入力のoptionの`scene`へ
+移動します。各optionは`scene`と、`key`または`touch`の少なくとも一方を持ちます。`pose`は任意です。
+カメラが使えない環境やposeの認識に失敗した場合でもキーかタッチで選べるよう、poseだけのoptionは
+schemaで拒否します。
+
+```yaml
+- StairsLabel.setText: {labelId: takeStairs, style: ChoiceLabel}
+- choice:
+    options:
+      stairs: {scene: upstairs, key: KeyA, touch: StairsButton, pose: raiseRight}
+      door: {scene: outside, key: KeyB, touch: DoorButton}
+```
+
+- 選択が成立した時点で残りの待機をabortするため、遅れて届いたpose結果や二つ目の入力は遷移しません。
+- poseの待機が失敗しても、キーとタッチの待機は続きます。キーまたはタッチの待機が失敗した場合は
+  `choice`全体が失敗します。
+- 二つのoptionが同じキー・actor・pose labelを使うと`K4-CHOICE-001`で拒否します。`key`は
+  navigation keymapとの衝突検査（`K4-KEY-001`）の対象です。`pose`を使うsceneには
+  `recognitionModel`が要ります。
+- 選択肢の文言は`setText`（多言語では`labelId`）で表示します。`choice`自体は文字を描きません。
+- option単位の変数更新とtimeoutはまだありません。選択後の場面の先頭で`setVariable`を使います。
+
 ```yaml
 - keyInputToChangeScene:
     stableId: routeSelection
@@ -1330,6 +1353,7 @@ JSON Schemaは型、必須項目、未知key、actionの引数形を検証しま
 | `K4-BRANCH-001`          | branchの末尾が`else`ではない                   |
 | `K4-STABLE-ID-001`       | `stableId`が文書内で重複                       |
 | `K4-KEY-001`             | navigation keymapと作品内key inputが衝突       |
+| `K4-CHOICE-001`          | `choice`の複数optionが同じ入力を使う           |
 | `K4-COMMAND-UNSUPPORTED` | Action Registryにないcustom action             |
 
 入力byte数、YAML node数、nesting深度、scalar長、scene数、sceneごとのaction数、asset数、診断数には

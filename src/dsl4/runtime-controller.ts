@@ -1472,7 +1472,7 @@ export function createDsl4RuntimeController({
     if (
       !localizedPlayback ||
       !context ||
-      currentAction()?.command !== 'touchInputToChangeScene' ||
+      !['touchInputToChangeScene', 'choice'].includes(String(currentAction()?.command)) ||
       !isCurrent(context.generation) ||
       context.signal.aborted
     )
@@ -1598,7 +1598,10 @@ export function createDsl4RuntimeController({
         args: Object.fromEntries(Object.entries(action.args).filter(([key]) => key !== 'saveSafe')),
       });
     }
-    if (action.handler !== 'custom' && action.command === 'touchInputToChangeScene') {
+    if (
+      action.handler !== 'custom' &&
+      (action.command === 'touchInputToChangeScene' || action.command === 'choice')
+    ) {
       const labelActors = [...visibleLabels]
         .filter(([, label]) => label.sceneId === context.sceneId)
         .map(([actorId]) => actorId);
@@ -1669,6 +1672,7 @@ export function createDsl4RuntimeController({
       'keyInputToChangeScene',
       'touchInputToChangeScene',
       'poseInputToChangeScene',
+      'choice',
     ].includes(command);
     if (navigationCommand) {
       if (nestedNavigationCommand !== null) {

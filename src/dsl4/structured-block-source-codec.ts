@@ -136,6 +136,7 @@ const argumentFields: Readonly<Record<string, string>> = {
   VALUE: 'value',
   BY: 'by',
   ROUTES: 'routes',
+  OPTIONS: 'options',
   SKIN: 'skin',
   X: 'x',
   Y: 'y',
@@ -155,7 +156,7 @@ const optionalInputs: Readonly<Record<string, Readonly<Record<string, string>>>>
   moveTo: {EASING: 'easing'},
   setText: {STYLE: 'style'},
 };
-const jsonInputs = new Set(['ROUTES', 'STEPS', 'PARAMS']);
+const jsonInputs = new Set(['ROUTES', 'OPTIONS', 'STEPS', 'PARAMS']);
 
 type Block = {
   opcode: string;

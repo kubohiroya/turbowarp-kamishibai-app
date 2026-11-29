@@ -97,6 +97,7 @@ export const dsl4CoreActionManifest = Object.freeze([
     'cancel-replay-safe',
     'selection',
   ),
+  defineCoreAction('choice', 'global', 'choiceAction', 'cancel-replay-safe', 'selection'),
   defineCoreAction('show', 'actor', 'showAction', 'finish-only', 'port'),
   defineCoreAction('hide', 'actor', 'hideAction', 'finish-only', 'port'),
   defineCoreAction('setTransparency', 'actor', 'setTransparencyAction', 'finish-only', 'port'),

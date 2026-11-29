@@ -516,6 +516,35 @@ export function validateDsl4Semantics(
         if (key === 'poseInputToChangeScene' || key === 'imageInputToChangeScene') {
           usesPoseRecognition = true;
         }
+      } else if (key === 'choice') {
+        const options = ((value as Record<string, unknown>).options ?? {}) as Record<
+          string,
+          Record<string, unknown>
+        >;
+        const claimed = {
+          key: new Map<string, string>(),
+          touch: new Map<string, string>(),
+          pose: new Map<string, string>(),
+        };
+        for (const [optionId, option] of Object.entries(options)) {
+          const optionPath = `${actionPath}.options.${optionId}`;
+          addReferenceIssue(issues, scenes, option.scene, undefined, `${optionPath}.scene`);
+          addReferenceIssue(issues, actors, option.touch, undefined, `${optionPath}.touch`);
+          for (const input of ['key', 'touch', 'pose'] as const) {
+            const inputValue = option[input];
+            if (typeof inputValue !== 'string') continue;
+            const owner = claimed[input].get(inputValue);
+            if (owner !== undefined) {
+              issues.push({
+                code: 'K4-CHOICE-001',
+                path: `${optionPath}.${input}`,
+                message: `Choice options ${owner} and ${optionId} share the ${input} ${diagnosticValue(inputValue)}`,
+              });
+            } else claimed[input].set(inputValue, optionId);
+          }
+          if (typeof option.key === 'string') storyInputCodes.set(option.key, `${optionPath}.key`);
+          if (typeof option.pose === 'string') usesPoseRecognition = true;
+        }
       } else if (key.includes('.')) {
         const separator = key.lastIndexOf('.');
         const actor = key.slice(0, separator);
