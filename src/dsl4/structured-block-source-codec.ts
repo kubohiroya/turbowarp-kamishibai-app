@@ -7,7 +7,9 @@ import {
 import {isDsl4ActorCoreSourceAction, isDsl4ReservedCustomActionName} from './action-registry.js';
 import {dsl4BlockAuthoringIconSvg} from './authoring-icon.js';
 import {dsl4AuthoringPaletteGroups, withDsl4PaletteGroups} from './block-palette-i18n.js';
-import {stringify} from 'yaml';
+import {parse, stringify} from 'yaml';
+import {collectDsl4LocalizedSayLines} from './localized-story-validation.js';
+import {dsl4EmbeddedYamlDocumentRelationReference} from './embedded-yaml-identity.js';
 import {dsl4SceneRelationTarget} from './scene-relation-declarations.js';
 import {
   appendDsl4SectionAuthoringState,
@@ -243,12 +245,42 @@ export function isDsl4StructuredSourceOpcode(opcode: unknown): boolean {
   return typeof opcode === 'string' && canonicalDsl4AuthoringOpcode(opcode).startsWith(prefix);
 }
 
+export function createDsl4LocalizedBlockMenus(source: unknown) {
+  let value: unknown;
+  if (typeof source === 'string') {
+    try {
+      value = parse(source, {maxAliasCount: 0});
+    } catch {
+      // No choices until an editable story has a valid canonical source.
+    }
+  }
+  const scenes = isRecord(value) && isRecord(value.scenes) ? value.scenes : {};
+  const assets = isRecord(value) && isRecord(value.assets) ? value.assets : {};
+  const {lines} = collectDsl4LocalizedSayLines(value);
+  return {
+    localizedScenes: Object.keys(scenes).sort(),
+    localizedLines: [...new Set(lines.map(({lineId}) => lineId))].sort(),
+    localizedVoiceAssets: Object.entries(assets)
+      .filter(([, asset]) => asset === 'sound' || (isRecord(asset) && asset.kind === 'sound'))
+      .map(([id]) => id)
+      .sort(),
+  };
+}
+
+export const dsl4LocalizedNoVoice = ' ';
+
 /** Pure declarations shared by authored extensions and isolated read-only previews. */
 export function createDsl4BlockAuthoringInfo({
   sourceSections = dsl4BlockAuthoringDefaultFeatureFlags.sourceSections,
   narrativeControlEnabled = false,
   referenceViews = true,
-}: {sourceSections?: boolean; narrativeControlEnabled?: boolean; referenceViews?: boolean} = {}) {
+  localizedStoryEnabled = false,
+}: {
+  sourceSections?: boolean;
+  narrativeControlEnabled?: boolean;
+  referenceViews?: boolean;
+  localizedStoryEnabled?: boolean;
+} = {}) {
   if (typeof sourceSections !== 'boolean') throw new TypeError('sourceSections must be boolean');
   if (typeof narrativeControlEnabled !== 'boolean')
     throw new TypeError('narrativeControlEnabled must be boolean');
@@ -339,6 +371,56 @@ export function createDsl4BlockAuthoringInfo({
         SOUND: stringArgument(''),
       },
     },
+    ...(localizedStoryEnabled
+      ? [
+          {
+            opcode: 'localizationSettings',
+            blockType: 'command',
+            branchCount: 1,
+            text: 'languages, default [DEFAULT]',
+            arguments: {DEFAULT: stringArgument('ja')},
+          },
+          {
+            opcode: 'localizationTrack',
+            blockType: 'command',
+            text: 'language [LOCALE] script [DOCUMENT]',
+            arguments: {
+              LOCALE: stringArgument('en'),
+              DOCUMENT: {type: 'string', menu: 'embeddedYamlIncludeDocuments'},
+            },
+            scriptRelations: dsl4EmbeddedYamlDocumentRelationReference,
+          },
+          {
+            opcode: 'localizedSceneLines',
+            blockType: 'command',
+            branchCount: 1,
+            text: 'dialogue for scene [SCENE]',
+            arguments: {SCENE: {type: 'string', menu: 'localizedScenes'}},
+          },
+          {
+            opcode: 'localizedLine',
+            blockType: 'command',
+            text: 'line [LINE] subtitle [SUBTITLE] mode [MODE] voice asset [VOICE]',
+            arguments: {
+              LINE: {type: 'string', menu: 'localizedLines'},
+              SUBTITLE: stringArgument(''),
+              MODE: {type: 'string', menu: 'localizedSubtitleModes'},
+              VOICE: {type: 'string', menu: 'localizedVoiceAssets'},
+            },
+          },
+          {
+            opcode: 'sayLine',
+            blockType: 'command',
+            text: 'actor [TARGET] say line ID [LINE] wait for [WAIT] options JSON [OPTIONS]',
+            arguments: {
+              TARGET: stringArgument('Narrator'),
+              LINE: stringArgument('arrival'),
+              WAIT: stringArgument('advance'),
+              OPTIONS: stringArgument('{}'),
+            },
+          },
+        ]
+      : []),
     ...createDsl4NarrativeBlockDefinitions(narrativeControlEnabled).map((block) =>
       ['narrativeForEach', 'narrativeLogicList'].includes(block.opcode)
         ? {...block, blockIconURI: dsl4BlockAuthoringEditorIcon}
@@ -362,6 +444,17 @@ export function createDsl4BlockAuthoringInfo({
       name: 'Kamishibai Block Script (legacy)',
       blockIconURI: dsl4BlockAuthoringEditorIcon,
       menus: {
+        ...(localizedStoryEnabled
+          ? {
+              localizedSubtitleModes: {
+                acceptReporters: false,
+                items: [
+                  {text: 'Text', value: 'text'},
+                  {text: 'Off', value: 'off'},
+                ],
+              },
+            }
+          : {}),
         sectionEnabled: {
           acceptReporters: false,
           items: [
@@ -513,6 +606,20 @@ export function createDsl4StructuredBlockSourceDeclaration({
         }
       }
       return id;
+    }
+    if (
+      target !== null &&
+      command === 'say' &&
+      isRecord(value) &&
+      typeof value.lineId === 'string'
+    ) {
+      const {lineId, waitFor, ...options} = value;
+      return add(`${prefix}sayLine`, {
+        TARGET: target,
+        LINE: lineId,
+        WAIT: waitFor ?? '',
+        OPTIONS: json(options),
+      });
     }
     const blockCommand =
       (command === 'say' || command === 'think') &&
@@ -723,6 +830,48 @@ export function createDsl4StructuredBlockSourceDeclaration({
   for (const [key, value] of Object.entries(source)) {
     if (key === 'scenes' || key === 'kamishibai') continue;
     if (key === 'include') fail('Includes must be represented by includeBlocks');
+    if (key === 'localization' && isRecord(value) && isRecord(value.tracks)) {
+      const settings = add(`${prefix}localizationSettings`, {DEFAULT: value.default});
+      appendDeclaration(settings, key);
+      let previousTrack = settings;
+      for (const [locale, document] of Object.entries(value.tracks)) {
+        const track = add(`${prefix}localizationTrack`, {LOCALE: locale, DOCUMENT: document});
+        connect(previousTrack, track, previousTrack === settings);
+        previousTrack = track;
+      }
+      continue;
+    }
+    if (key === 'lines' && isRecord(value) && Object.keys(value).length) {
+      for (const [name, lines] of Object.entries(value)) {
+        if (!isRecord(lines)) fail('Localized scene lines must be a mapping');
+        const scene = add(`${prefix}localizedSceneLines`);
+        blocks[scene]!.fields = {SCENE: [name, null]};
+        appendDeclaration(scene, key);
+        let previousLine = scene;
+        for (const [lineId, line] of Object.entries(lines)) {
+          if (!isRecord(line)) fail('Localized line must be a mapping');
+          const subtitle = line.subtitle;
+          const lineBlock = add(`${prefix}localizedLine`, {
+            SUBTITLE:
+              typeof subtitle === 'string'
+                ? subtitle.replace(/[\\\r\n]/gu, (character) => {
+                    if (character === '\r') return '\\r';
+                    if (character === '\n') return '\\n';
+                    return '\\\\';
+                  })
+                : '',
+          });
+          blocks[lineBlock]!.fields = {
+            LINE: [lineId, null],
+            MODE: [subtitle === null ? 'off' : 'text', null],
+            VOICE: [line.voiceAsset ?? dsl4LocalizedNoVoice, null],
+          };
+          connect(previousLine, lineBlock, previousLine === scene);
+          previousLine = lineBlock;
+        }
+      }
+      continue;
+    }
     const definition = definitionSpecs.find((spec) => spec.path[0] === key);
     if (definition) {
       if (definition.defaultName === undefined) {
@@ -1087,6 +1236,11 @@ export function readDsl4StructuredBlockSource(
       [`${prefix}useSection`]: ['SUBSTACK'],
       [`${prefix}poseSteps`]: ['TARGET', 'SUBSTACK'],
       [`${prefix}poseStep`]: ['POSE', 'SKIN', 'SOUND'],
+      [`${prefix}localizationSettings`]: ['DEFAULT', 'SUBSTACK'],
+      [`${prefix}localizationTrack`]: ['LOCALE', 'DOCUMENT'],
+      [`${prefix}localizedSceneLines`]: ['SCENE', 'SUBSTACK'],
+      [`${prefix}localizedLine`]: ['LINE', 'SUBTITLE', 'MODE', 'VOICE'],
+      [`${prefix}sayLine`]: ['TARGET', 'LINE', 'WAIT', 'OPTIONS'],
       [`${prefix}customAction`]: ['TARGET', 'COMMAND', 'ARGUMENTS', 'STABLEID'],
       [dsl4IncludeBlocksOpcode]: ['LABEL'],
       ...Object.fromEntries(
@@ -1147,6 +1301,19 @@ export function readDsl4StructuredBlockSource(
     }
     if (block.opcode === `${prefix}poseStep`)
       fail('Pose step blocks must be placed inside recognize actor pose steps', blockId);
+    if (block.opcode === `${prefix}sayLine`) {
+      const options = recordJson(block, 'OPTIONS');
+      if (['lineId', 'waitFor', 'text'].some((field) => Object.hasOwn(options, field)))
+        fail('Use the dedicated inputs for line ID and wait mode', blockId);
+      const wait = String(input(block, 'WAIT'));
+      return {
+        [`${String(input(block, 'TARGET'))}.say`]: {
+          lineId: String(input(block, 'LINE')),
+          ...(wait ? {waitFor: wait} : {}),
+          ...options,
+        },
+      };
+    }
     if (block.opcode === `${prefix}customAction`) {
       const command = String(input(block, 'COMMAND'));
       if (
@@ -1347,6 +1514,33 @@ export function readDsl4StructuredBlockSource(
     }
     return actions;
   }
+  function localizedField(block: Block, name: string) {
+    const field = block.fields[name];
+    if (Array.isArray(field) && typeof field[0] === 'string') return field[0];
+    return String(input(block, name));
+  }
+  function readLocalizedBranch(
+    block: Block,
+    parent: string,
+    opcode: string,
+    keyInput: string,
+    value: (child: Block, id: string) => unknown,
+  ) {
+    const entries: [string, unknown, string][] = [];
+    const keys = new Set<string>();
+    for (let id = substack(block); id !== null;) {
+      const child = readBlock(id, parent);
+      if (child.opcode !== `${prefix}${opcode}`) fail(`Expected ${opcode} block`, id);
+      const key = localizedField(child, keyInput);
+      if (!key || forbiddenKeys.has(key) || keys.has(key))
+        fail('Duplicate or invalid localized key', id);
+      keys.add(key);
+      entries.push([key, value(child, id), id]);
+      parent = id;
+      id = child.next;
+    }
+    return entries;
+  }
   function declarations(
     start: string | null,
     initialParent: string,
@@ -1385,6 +1579,52 @@ export function readDsl4StructuredBlockSource(
         }
         (source.include as string[]).push(resolveInclude(id));
         onSourceLocation?.(['include', (source.include as string[]).length - 1], id);
+      } else if (block.opcode === `${prefix}localizationSettings`) {
+        const entries = readLocalizedBranch(block, id, 'localizationTrack', 'LOCALE', (track) =>
+          String(input(track, 'DOCUMENT')),
+        );
+        if (enabled) {
+          assignProperty(
+            ['localization'],
+            {default: String(input(block, 'DEFAULT')), tracks: Object.fromEntries(entries)},
+            id,
+          );
+          for (const [locale, , trackId] of entries)
+            onSourceLocation?.(['localization', 'tracks', locale], trackId);
+        }
+      } else if (block.opcode === `${prefix}localizedSceneLines`) {
+        const scene = localizedField(block, 'SCENE');
+        if (forbiddenKeys.has(scene)) fail('Invalid localized scene ID', id);
+        const entries = readLocalizedBranch(
+          block,
+          id,
+          'localizedLine',
+          'LINE',
+          (line, lineBlockId) => {
+            const mode = localizedField(line, 'MODE');
+            const text = String(input(line, 'SUBTITLE'));
+            if (mode !== 'off' && mode !== 'text')
+              fail('Subtitle mode must be text or off', lineBlockId);
+            const subtitle =
+              mode === 'off'
+                ? null
+                : text.replace(/\\([\\nr])/gu, (_, escape: string) => {
+                    if (escape === 'r') return '\r';
+                    if (escape === 'n') return '\n';
+                    return '\\';
+                  });
+            const voice = localizedField(line, 'VOICE');
+            return {
+              subtitle,
+              voiceAsset: voice === dsl4LocalizedNoVoice || voice === '' ? null : voice,
+            };
+          },
+        );
+        if (enabled) {
+          assignProperty(['lines', scene], Object.fromEntries(entries), id);
+          for (const [line, , lineId] of entries)
+            onSourceLocation?.(['lines', scene, line], lineId);
+        }
       } else if (block.opcode === `${prefix}property`) {
         const path = parseJson(input(block, 'PATH'), id);
         if (

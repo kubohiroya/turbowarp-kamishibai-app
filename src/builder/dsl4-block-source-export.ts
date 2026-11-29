@@ -177,6 +177,7 @@ export async function exportDsl4BlockSourcesToYaml(options: {
   maxSourceFiles?: number;
   maxIncludeDepth?: number;
   maxInputBytes?: number;
+  localizedStoryEnabled?: boolean;
 }) {
   if (!isRecord(options)) throw new TypeError('DSL 4.0 block export options are required');
   const input = requiredPath(options.input, 'input');
@@ -214,6 +215,7 @@ export async function exportDsl4BlockSourcesToYaml(options: {
     );
   }
 
+  const localizedStoryEnabled = options.localizedStoryEnabled ?? false;
   let blockSourceSet;
   try {
     const storage = project.extensionStorage ?? {},
@@ -223,7 +225,9 @@ export async function exportDsl4BlockSourcesToYaml(options: {
     blockSourceSet =
       component?.sourceDocuments === undefined
         ? extractDsl4BlockSourcesFromProject(project)
-        : await extractEmbeddedYamlDocumentSources(project, options.sourceFrontend);
+        : await extractEmbeddedYamlDocumentSources(project, options.sourceFrontend, {
+            localizedStoryEnabled,
+          });
   } catch (error) {
     failDomain(error, 'dsl4-block-export-frontend');
   }
@@ -236,14 +240,16 @@ export async function exportDsl4BlockSourcesToYaml(options: {
   };
   let sourceGraph;
   try {
-    sourceGraph = await createDsl4BlockSourceGraph(blockSourceSet, graphLimits);
+    sourceGraph = await createDsl4BlockSourceGraph(blockSourceSet, graphLimits, {
+      localizedStoryEnabled,
+    });
   } catch (error) {
     failDomain(error, 'dsl4-block-export-graph');
   }
 
   const parsed = createDsl4SourceGraphFrontend(options.sourceFrontend).parse(sourceGraph, {
     project,
-    featureFlags: {dsl4Runtime: true},
+    featureFlags: {dsl4Runtime: true, dsl4LocalizedStory: localizedStoryEnabled},
     sourceId: sourceGraph.entryPath,
     maxComposedSourceBytes: maxTotalSourceBytes,
   }) as Readonly<{ok: boolean; diagnostics: readonly Dsl4BlockSourceExportDiagnostic[]}>;
@@ -262,8 +268,12 @@ export async function exportDsl4BlockSourcesToYaml(options: {
       blockSourceSet,
       // `source-graph.ts` still types its nodes as possibly undefined because it reads them back
       // out of a Map keyed by the order it just built. Narrow to the contract the plan validates.
-      sourceGraph: sourceGraph as unknown as Dsl4BlockSourceExportGraph,
+      sourceGraph: {
+        entryPath: sourceGraph.entryPath,
+        nodes: [...sourceGraph.nodes, ...(sourceGraph.localization?.nodes ?? [])],
+      } as Dsl4BlockSourceExportGraph,
       name,
+      preserveSourcePaths: sourceGraph.localization !== undefined,
     });
   } catch (error) {
     failDomain(error, 'dsl4-block-export-plan');

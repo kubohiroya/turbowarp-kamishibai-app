@@ -166,7 +166,7 @@ export function usage() {
     [--asset-config FILE --asset-lock FILE --asset-profile PROFILE \\
      --max-asset-config-bytes N --max-asset-lock-bytes N] \\
     [--max-project-bytes N] [--max-project-json-bytes N] \\
-    [--distribution-profile source|compiled] [--embedded-source-documents] \\
+    [--distribution-profile source|compiled] [--embedded-source-documents] [--localized-story] \\
     [--seal-asset-sources] [options]
 
   turbowarp-kamishibai migrate-embedded-yaml --input OLD.sb3 --output NEW.sb3 \\
@@ -367,6 +367,7 @@ author-block-dsl options:
   --max-include-depth N         Maximum include graph depth (default: 32)
 
 export-block-dsl options:
+  --localized-story             Export localized source documents with their relative paths (default OFF).
   --name NAME                   Work name for the root YAML and the ZIP package
                                 (defaults to the input SB3 filename stem)
   --format FORMAT               Report output: pretty (default) or json
@@ -436,9 +437,10 @@ function parseExportBlockDsl4Arguments(arguments_: string[]): {
   maxSourceFiles?: number;
   maxTotalSourceBytes?: number;
   maxIncludeDepth?: number;
+  localizedStoryEnabled?: boolean;
 } {
-  const {values} = parseCliFlagAndValueOptions(arguments_, {
-    flagOptions: new Set(),
+  const {flags, values} = parseCliFlagAndValueOptions(arguments_, {
+    flagOptions: new Set(['--localized-story']),
     valueOptions: new Set([
       '--input',
       '--output-dir',
@@ -465,6 +467,7 @@ function parseExportBlockDsl4Arguments(arguments_: string[]): {
     ...(values.has('--name') ? {name: values.get('--name') as string} : {}),
     format,
     maxSourceBytes,
+    ...(flags.has('--localized-story') ? {localizedStoryEnabled: true} : {}),
     ...(values.has('--max-source-files')
       ? {maxSourceFiles: readCliInteger(values, '--max-source-files', 1)}
       : {}),
@@ -1203,6 +1206,7 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
     '--enable-source-includes',
     '--enable-root-binary-entries',
     '--embedded-source-documents',
+    '--localized-story',
     '--seal-asset-sources',
     '--history-navigation-available',
     '--replace-existing',
@@ -1299,11 +1303,19 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
           maxAssetLockBytes: positiveInteger('--max-asset-lock-bytes'),
         }
       : {}),
-    ...(rootBinaryEntriesEnabled
-      ? {featureFlags: {dsl4Runtime: true, dsl4RootBinaryEntryPackaging: true}}
+    ...(rootBinaryEntriesEnabled || flags.has('--localized-story')
+      ? {
+          featureFlags: {
+            dsl4Runtime: true,
+            ...(rootBinaryEntriesEnabled ? {dsl4RootBinaryEntryPackaging: true} : {}),
+            ...(flags.has('--localized-story') ? {dsl4LocalizedStory: true} : {}),
+          },
+        }
       : {}),
     ...sourceGraphLimits,
-    ...(flags.has('--embedded-source-documents') ? {embeddedSourceDocuments: true} : {}),
+    ...(flags.has('--embedded-source-documents') || flags.has('--localized-story')
+      ? {embeddedSourceDocuments: true}
+      : {}),
     ...(flags.has('--seal-asset-sources') ? {sealAssetSources: true} : {}),
     historyNavigationAvailable: flags.has('--history-navigation-available'),
     replaceExisting: flags.has('--replace-existing'),
@@ -2033,6 +2045,7 @@ export async function runCli(
           narrativeControlEnabled:
             parsed.narrativeControlEnabled ??
             dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
+          localizedStoryEnabled: parsed.options.localizedStoryEnabled ?? false,
           limits: {
             maxCanonicalSourceBytes:
               parsed.options.maxTotalSourceBytes ?? parsed.options.maxSourceBytes,
@@ -2133,6 +2146,11 @@ export async function runCli(
     ...parsed.options,
     sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
       narrativeControlEnabled: narrativeControlEnabled,
+      localizedStoryEnabled:
+        typeof parsed.options.featureFlags === 'object' &&
+        parsed.options.featureFlags !== null &&
+        'dsl4LocalizedStory' in parsed.options.featureFlags &&
+        parsed.options.featureFlags.dsl4LocalizedStory === true,
       limits: {
         maxCanonicalSourceBytes:
           parsed.options.maxTotalSourceBytes ?? parsed.options.maxSourceBytes,

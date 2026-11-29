@@ -235,6 +235,11 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       actionOptions: '命令の追加設定 JSON [PROPERTIES]',
       poseSteps: '登場人物 [TARGET] のポーズを順に認識する',
       poseStep: 'ポーズ [POSE] コスチューム [SKIN] 音 [SOUND]',
+      localizationSettings: '言語設定 既定の言語 [DEFAULT]',
+      localizationTrack: '言語 [LOCALE] の台本 [DOCUMENT]',
+      localizedSceneLines: 'シーン [SCENE] の台詞',
+      localizedLine: '台詞 [LINE] 字幕 [SUBTITLE] 表示モード [MODE] 音声素材 [VOICE]',
+      sayLine: '登場人物 [TARGET] が台詞ID [LINE] を言う 送り [WAIT] 追加設定 JSON [OPTIONS]',
       narrativeIf: ['もし [CONDITION] ならば', 'でなければ'],
       narrativeRepeat: '[TIMES] 回くりかえす 回次の名前 [AS]',
       narrativeForEach: '一覧 [ITEMS] を順番に それぞれ [AS] について',
@@ -245,7 +250,10 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       customAction:
         '登場人物 [TARGET] の独自の命令 [COMMAND] 引数 JSON [ARGUMENTS] 固定ID [STABLEID]',
     },
-    menus: {sectionEnabled: {on: '✅ オン', off: '🚫 オフ'}},
+    menus: {
+      sectionEnabled: {on: '✅ オン', off: '🚫 オフ'},
+      localizedSubtitleModes: {text: '表示', off: 'なし'},
+    },
   },
 });
 
@@ -291,6 +299,11 @@ export const dsl4RuntimePaletteGroups: readonly Dsl4PaletteGroup[] = Object.free
       'embeddedYaml',
       'embeddedYamlConfig',
       'embeddedYamlInclude',
+      'localizationSettings',
+      'localizationTrack',
+      'localizedSceneLines',
+      'localizedLine',
+      'sayLine',
       'actionOptions',
       'customAction',
       ...yamlPartOpcodes,

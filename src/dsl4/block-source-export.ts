@@ -107,6 +107,7 @@ export function resolveDsl4BlockSourceExportName(name: unknown) {
 export async function createDsl4BlockSourceGraph(
   blockSourceSet: Dsl4BlockSourceSet,
   limits?: Partial<typeof import('./source-graph.js').dsl4SourceGraphDefaultLimits>,
+  {localizedStoryEnabled = false}: {localizedStoryEnabled?: boolean} = {},
 ) {
   if (
     !isRecord(blockSourceSet) ||
@@ -119,6 +120,7 @@ export async function createDsl4BlockSourceGraph(
   try {
     return await createDsl4SourceGraph(blockSourceSet.entryPath, {
       ...(limits === undefined ? {} : {limits}),
+      localizedStoryEnabled,
       readSource(sourcePath) {
         const source = sources[sourcePath];
         if (typeof source !== 'string') {
@@ -196,10 +198,12 @@ export function planDsl4BlockSourceExport({
   blockSourceSet,
   sourceGraph,
   name,
+  preserveSourcePaths = false,
 }: {
   blockSourceSet: Dsl4BlockSourceSet;
   sourceGraph: Dsl4BlockSourceExportGraph;
   name: unknown;
+  preserveSourcePaths?: boolean;
 }) {
   if (
     !isRecord(blockSourceSet) ||
@@ -216,7 +220,9 @@ export function planDsl4BlockSourceExport({
     throw new TypeError('sourceGraph must be a validated DSL 4.0 Source Graph');
   }
   const rootName = resolveDsl4BlockSourceExportName(name);
-  const entryFilename = `${rootName}${dsl4RecommendedSourceFilenameSuffix}`;
+  const entryFilename = preserveSourcePaths
+    ? sourceGraph.entryPath
+    : `${rootName}${dsl4RecommendedSourceFilenameSuffix}`;
   const packageName = `${rootName}${dsl4BlockSourceExportPackageSuffix}`;
   const entryPath = sourceGraph.entryPath;
 
@@ -238,9 +244,12 @@ export function planDsl4BlockSourceExport({
     const sourcePath = String(node.sourcePath);
     const isEntry = sourcePath === entryPath;
     const filename = isEntry ? entryFilename : sourcePath;
-    assertPortableFilename(filename, `Export filename ${JSON.stringify(sourcePath)}`, {sourcePath});
+    for (const part of preserveSourcePaths ? filename.split('/') : [filename])
+      assertPortableFilename(part, `Export filename ${JSON.stringify(sourcePath)}`, {sourcePath});
     if (!isEntry) moduleFilenames.push(filename);
-    const text = serializeDsl4SourceYaml(node.canonicalSource, {sourcePath});
+    const text = preserveSourcePaths
+      ? blockSourceSet.sources[sourcePath]!
+      : serializeDsl4SourceYaml(node.canonicalSource, {sourcePath});
     files.push({sourcePath, filename, text, byteLength: textEncoder.encode(text).byteLength});
   }
 

@@ -85,7 +85,11 @@ import {
   dsl4AuthoringBlockNames,
   dsl4UnifiedDeclarationsRuntimeCapability,
 } from '../../dist/dsl4/block-source-shared.js';
-import {createDsl4BlockAuthoringInfo} from '../../dist/dsl4/structured-block-source-codec.js';
+import {
+  createDsl4BlockAuthoringInfo,
+  createDsl4LocalizedBlockMenus,
+  dsl4LocalizedNoVoice,
+} from '../../dist/dsl4/structured-block-source-codec.js';
 import {installDsl4RuntimeDeclarationEditors} from '../../dist/builder/dsl4-runtime-declaration-editors.js';
 import {createDsl4StandardAppShell} from '../../dist/dsl4/platform/standard-app-shell.js';
 import {
@@ -821,6 +825,7 @@ class KamishibaiDsl4RuntimeExtension {
       sourceFrontend: this.frontend,
       // Editing happens in the authoring runtime; playback keeps editable documents without hints.
       editorSchema: DSL4_AUTHORING_PROFILE ? editorSchema : null,
+      localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
       // Explicit Editor requests use the host's fetch; playback keeps the extension's own.
       ...(typeof globalThis.fetch === 'function' ? {fetch: globalThis.fetch.bind(globalThis)} : {}),
     });
@@ -845,6 +850,7 @@ class KamishibaiDsl4RuntimeExtension {
       sourceSections: this.sectionBlocksVisible,
       narrativeControlEnabled: productionFeatureFlags.dsl4NarrativeControl,
       referenceViews: true,
+      localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
     });
     const info = {
       id: extensionId,
@@ -966,6 +972,13 @@ class KamishibaiDsl4RuntimeExtension {
         ...coreActionSurface.menus,
         ...runtimeVariableSurface.menus,
         ...createYamlBlockMenus(),
+        ...(productionFeatureFlags.dsl4LocalizedStory
+          ? {
+              localizedScenes: {acceptReporters: false, items: 'localizedScenesMenu'},
+              localizedLines: {acceptReporters: false, items: 'localizedLinesMenu'},
+              localizedVoiceAssets: {acceptReporters: false, items: 'localizedVoiceAssetsMenu'},
+            }
+          : {}),
         embeddedYamlVersions: createEmbeddedYamlRootVersionMenu(['4.0']),
         embeddedYamlDocuments: {acceptReporters: false, items: 'embeddedYamlDocumentsMenu'},
         embeddedYamlIncludeDocuments: {
@@ -1002,6 +1015,38 @@ class KamishibaiDsl4RuntimeExtension {
     (
       this.Scratch.vm as {extensionManager?: {refreshBlocks?: () => unknown}} | undefined
     )?.extensionManager?.refreshBlocks?.();
+  }
+
+  private localizedMenuSource: unknown;
+  private localizedMenus: ReturnType<typeof createDsl4LocalizedBlockMenus> | undefined;
+
+  private localizedBlockMenus() {
+    const source = packagedRuntimeComponent({
+      extensionStorage: (this.turboWarpHost.runtime as {extensionStorage?: unknown})
+        .extensionStorage,
+    } as RuntimeEntryPackagedProject)?.source?.text;
+    if (!this.localizedMenus || source !== this.localizedMenuSource) {
+      this.localizedMenuSource = source;
+      this.localizedMenus = createDsl4LocalizedBlockMenus(source);
+    }
+    return this.localizedMenus;
+  }
+
+  localizedScenesMenu() {
+    const items = this.localizedBlockMenus().localizedScenes;
+    return items.length ? items : [' '];
+  }
+
+  localizedLinesMenu() {
+    const items = this.localizedBlockMenus().localizedLines;
+    return items.length ? items : [' '];
+  }
+
+  localizedVoiceAssetsMenu() {
+    return [
+      {text: this.titleLocale === 'ja' ? 'なし' : 'None', value: dsl4LocalizedNoVoice},
+      ...this.localizedBlockMenus().localizedVoiceAssets.map((value) => ({text: value, value})),
+    ];
   }
 
   embeddedYamlDocumentsMenu() {

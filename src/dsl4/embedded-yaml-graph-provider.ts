@@ -1,4 +1,5 @@
 import {parse as parseYaml} from 'yaml';
+import {resolveDsl4IncludePath} from './source-graph.js';
 import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
 import {
   createProjectRepresentationAdapter,
@@ -122,6 +123,8 @@ export async function replaceGraphDocumentSource(
   documentId: string,
   source: string,
   frontend: Dsl4SourceFrontend,
+  localizedStoryEnabled = false,
+  relatedSources: Readonly<Record<string, string>> = {},
 ) {
   const root = validateKamishibaiEmbeddedYamlRoot(project, {
     allowEntryMismatch: true,
@@ -135,11 +138,12 @@ export async function replaceGraphDocumentSource(
     fail('DOCUMENT_VIEW_ACTIVE', 'Reflect every active block view before changing the root file.');
   await validateGraphComponentProjection(current.component, frontend, {
     project,
+    localizedStoryEnabled,
   });
   const files = Object.fromEntries(
     Object.entries(current.graph.files).map(([path, file]) => [
       path,
-      path === current.path ? source : file.source,
+      path === current.path ? source : (relatedSources[path] ?? file.source),
     ]),
   );
   if (entryChanged) {
@@ -152,10 +156,14 @@ export async function replaceGraphDocumentSource(
         'The selected root file must explicitly declare kamishibai: 4.0 as a string and form a valid entry story.',
       );
   }
-  const graph = await createEmbeddedYamlSourceGraphRecord({entryPath, files});
+  const graph = await createEmbeddedYamlSourceGraphRecord(
+    {entryPath, files},
+    {localizedStoryEnabled},
+  );
   const component = {
     ...(await composeGraphComponent(current.component, graph, frontend, {
       project,
+      localizedStoryEnabled,
     })),
   };
   current.parent[COMPONENT] = component;
@@ -185,9 +193,51 @@ function documentSchema(editorSchema: Readonly<Record<string, unknown>>, entry: 
   };
   return Object.freeze({id: String(result.$id), schema: result});
 }
+function localizedDocumentSchema(editorSchema: Readonly<ObjectRecord>) {
+  const definitions = editorSchema.$defs;
+  if (!object(definitions) || !object(definitions.localizedTrackDocument)) return null;
+  const id =
+    'https://kubohiroya.github.io/turbowarp-kamishibai-app/schema/dsl-4-editor-localized-track.schema.json';
+  return Object.freeze({
+    id,
+    schema: clone({
+      $id: id,
+      $schema: editorSchema.$schema,
+      $defs: definitions,
+      ...definitions.localizedTrackDocument,
+    }),
+  });
+}
+
+function localizedDocumentKinds(graph: ReturnType<typeof readEmbeddedYamlSourceGraphRecord>) {
+  const kinds = new Map<string, 'track' | 'lines'>();
+  const entry = parseYaml(graph.files[graph.entryPath]!.source, {maxAliasCount: 0}) as unknown;
+  if (!object(entry) || !object(entry.localization) || !object(entry.localization.tracks))
+    return kinds;
+  const visit = (path: string) => {
+    if (kinds.has(path) || !Object.hasOwn(graph.files, path)) return;
+    kinds.set(path, 'lines');
+    const source = parseYaml(graph.files[path]!.source, {maxAliasCount: 0}) as unknown;
+    const include = object(source) ? source.include : undefined;
+    for (const edge of Array.isArray(include) ? include : [include])
+      if (typeof edge === 'string') visit(resolveDsl4IncludePath(path, edge));
+  };
+  for (const reference of Object.values(entry.localization.tracks)) {
+    if (typeof reference !== 'string') continue;
+    const path = resolveDsl4IncludePath(graph.entryPath, reference);
+    visit(path);
+    kinds.set(path, 'track');
+  }
+  return kinds;
+}
 const originalTargets = (runtime: Runtime) =>
   (runtime.targets ?? []).filter((target) => target.isOriginal !== false);
-function createDocument(vm: Vm, frontend: Dsl4SourceFrontend, documentId: string) {
+function createDocument(
+  vm: Vm,
+  frontend: Dsl4SourceFrontend,
+  documentId: string,
+  localizedStoryEnabled: boolean,
+) {
   const runtime = vm.runtime;
   let disposed = false,
     generation = 0;
@@ -305,7 +355,13 @@ function createDocument(vm: Vm, frontend: Dsl4SourceFrontend, documentId: string
     async prepare(snapshot: SourceDocumentSnapshot, source: string) {
       const {saved} = baseline(snapshot),
         project = JSON.parse(saved.fingerprint) as ObjectRecord;
-      const built = await replaceGraphDocumentSource(project, documentId, source, frontend);
+      const built = await replaceGraphDocumentSource(
+        project,
+        documentId,
+        source,
+        frontend,
+        localizedStoryEnabled,
+      );
       baseline(snapshot);
       const prepared = Object.freeze({source, summary: built.summary});
       candidates.set(prepared, {
@@ -359,21 +415,33 @@ export function createKamishibaiGraphDocumentProvider(
     sourceFrontend: frontend,
     documentViewsEnabled: viewsEnabled,
     editorSchema = null,
+    localizedStoryEnabled = false,
   }: {
     sourceFrontend: Dsl4SourceFrontend;
     documentViewsEnabled: boolean;
+    localizedStoryEnabled?: boolean;
     /** Without it the documents carry no schema; see `KamishibaiEmbeddedYamlProviderOptions`. */
     editorSchema?: Readonly<Record<string, unknown>> | null;
   },
 ): SourceDocumentProvider {
   // Each derived schema clones the 150 KB editor schema, so build them on the first listing.
   type DocumentSchema = ReturnType<typeof documentSchema>;
-  let documentSchemas: {entry: DocumentSchema; module: DocumentSchema} | null = null;
-  const schemaFor = (schema: Readonly<Record<string, unknown>>, entry: boolean) => {
+  let documentSchemas: {
+    entry: DocumentSchema;
+    module: DocumentSchema;
+    localized: DocumentSchema | null;
+  } | null = null;
+  const schemaFor = (
+    schema: Readonly<Record<string, unknown>>,
+    entry: boolean,
+    localized: boolean,
+  ) => {
     documentSchemas ??= {
       entry: documentSchema(schema, true),
       module: documentSchema(schema, false),
+      localized: localizedStoryEnabled ? localizedDocumentSchema(schema) : null,
     };
+    if (localized && documentSchemas.localized) return documentSchemas.localized;
     return entry ? documentSchemas.entry : documentSchemas.module;
   };
   const vm = vmInput as Vm;
@@ -432,6 +500,8 @@ export function createKamishibaiGraphDocumentProvider(
   for (const event of ['PROJECT_CHANGED', 'PROJECT_LOADED', 'RUNTIME_DISPOSED'])
     runtime.on?.(event, changed);
   const canReplace = () => canPatchProjectRepresentations(vm);
+  let lastGraphIntegrity: string | undefined;
+  let kinds: ReturnType<typeof localizedDocumentKinds> | undefined;
   const provider: SourceDocumentProvider = {
     id: kamishibaiEmbeddedYamlProviderId,
     hatOpcodes: Object.freeze([
@@ -448,6 +518,10 @@ export function createKamishibaiGraphDocumentProvider(
       if (disposed) return [];
       try {
         const value = current();
+        if (localizedStoryEnabled && lastGraphIntegrity !== value.graph.integrity) {
+          kinds = localizedDocumentKinds(value.graph);
+          lastGraphIntegrity = value.graph.integrity;
+        }
         return [
           value.graph.entryPath,
           ...Object.keys(value.graph.files)
@@ -455,6 +529,7 @@ export function createKamishibaiGraphDocumentProvider(
             .sort(),
         ].map((path) => {
           const documentId = sourceGraphDocumentId(value.graph, path);
+          const localized = kinds?.get(path);
           return {
             documentId,
             filename: path,
@@ -464,7 +539,13 @@ export function createKamishibaiGraphDocumentProvider(
             docsURL:
               'https://kubohiroya.github.io/turbowarp-kamishibai-docs/4.0/dsl-author-guides/dsl-4.0-author-guide/',
             ...(editorSchema
-              ? {schema: schemaFor(editorSchema, path === value.graph.entryPath)}
+              ? {
+                  schema: schemaFor(
+                    editorSchema,
+                    path === value.graph.entryPath,
+                    localized !== undefined,
+                  ),
+                }
               : {}),
             ...(viewsEnabled
               ? {
@@ -479,7 +560,12 @@ export function createKamishibaiGraphDocumentProvider(
                     },
                     {
                       kind: 'schema-blocks',
-                      label: '台本ブロック',
+                      label:
+                        localized === 'track'
+                          ? '言語稿ブロック'
+                          : localized === 'lines'
+                            ? '台詞モジュールブロック'
+                            : '台本ブロック',
                       fromSource: true,
                       fromRepresentations: ['yaml-blocks', 'schema-blocks'],
                       toSource: true,
@@ -506,11 +592,23 @@ export function createKamishibaiGraphDocumentProvider(
       if (disposed) fail('DOCUMENT_DISPOSED', 'This source document provider has ended.');
       const value = current();
       sourceGraphDocumentPath(value.graph, documentId);
-      const base = createDocument(vm, frontend, documentId);
+      const base = createDocument(vm, frontend, documentId, localizedStoryEnabled);
       const options = {
         frontend,
-        replaceSource: (project: ObjectRecord, id: string, source: string) =>
-          replaceGraphDocumentSource(project, id, source, frontend),
+        replaceSource: (
+          project: ObjectRecord,
+          id: string,
+          source: string,
+          relatedSources?: Readonly<Record<string, string>>,
+        ) =>
+          replaceGraphDocumentSource(
+            project,
+            id,
+            source,
+            frontend,
+            localizedStoryEnabled,
+            relatedSources,
+          ),
       };
       const adapter =
         viewsEnabled && canReplace()

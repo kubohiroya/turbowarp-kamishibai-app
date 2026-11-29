@@ -672,6 +672,7 @@ export async function migrateDsl4LegacyBlockProject(
 export async function extractEmbeddedYamlDocumentSources(
   projectInput: RecordValue,
   sourceFrontend: Dsl4SourceFrontend,
+  {localizedStoryEnabled = false}: {localizedStoryEnabled?: boolean} = {},
 ) {
   let project = copy(projectInput);
   validateKamishibaiEmbeddedYamlRoot(project, {allowLegacySingle: false});
@@ -697,15 +698,25 @@ export async function extractEmbeddedYamlDocumentSources(
       },
       {
         frontend: sourceFrontend,
-        replaceSource: (candidate, id, source) =>
-          replaceGraphDocumentSource(candidate, id, source, sourceFrontend),
+        replaceSource: (candidate, id, source, relatedSources) =>
+          replaceGraphDocumentSource(
+            candidate,
+            id,
+            source,
+            sourceFrontend,
+            localizedStoryEnabled,
+            relatedSources,
+          ),
       },
     );
     project = result.project;
   }
   selected = owner(project);
   graph = readEmbeddedYamlSourceGraphRecord(selected.component.sourceDocuments);
-  await validateGraphComponentProjection(selected.component, sourceFrontend, {project});
+  await validateGraphComponentProjection(selected.component, sourceFrontend, {
+    project,
+    localizedStoryEnabled,
+  });
   return {
     formatVersion: 1,
     entryPath: graph.entryPath,
