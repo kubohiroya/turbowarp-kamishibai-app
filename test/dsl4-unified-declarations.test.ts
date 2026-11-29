@@ -28,11 +28,21 @@ const spellings = {
   bundle: 'kubohiroyakamishibai4_kubohiroyakamishibairuntime4__',
 };
 
-test('the declaration list is exactly what the Block Script defines', () => {
-  const defined = createDsl4BlockAuthoringInfo({narrativeControlEnabled: true}).blocks.map(
-    (block) => (block as {opcode: string}).opcode,
-  );
-  assert.deepEqual([...defined].sort(), [...dsl4AuthoringBlockNames].sort());
+test('the declaration list matches the Block Script and localization declarations are opt-in', () => {
+  const opcodes = (localizedStoryEnabled: boolean) =>
+    createDsl4BlockAuthoringInfo({narrativeControlEnabled: true, localizedStoryEnabled}).blocks.map(
+      (block) => block.opcode,
+    );
+  const standard = new Set(opcodes(false));
+  const enabled = opcodes(true);
+  assert.deepEqual([...enabled].sort(), [...dsl4AuthoringBlockNames].sort());
+  assert.deepEqual(enabled.filter((name) => !standard.has(name)).sort(), [
+    'localizationSettings',
+    'localizationTrack',
+    'localizedLine',
+    'localizedSceneLines',
+    'sayLine',
+  ]);
 });
 
 test('declaration names never collide with a runtime action', () => {

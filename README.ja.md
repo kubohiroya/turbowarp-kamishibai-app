@@ -92,9 +92,7 @@ pnpm exec turbowarp-kamishibai export-block-dsl --input block-story.sb3 --output
 `--remove-unused --output-dir NEW_DIR`で、未使用と確定した定義を除いた台本を別出力します。
 SB3内素材の暗黙参照、cover・startSceneIndexの既定値、削除対象と復元手順は[定義・参照の監査ガイド](docs/dsl4-definition-audit.md)を参照してください。
 
-完全なコマンドリファレンス、終了status、release workflowは[メンテナンスガイド](https://kubohiroya.github.io/turbowarp-kamishibai-docs/developer-guides/developer-guide/)を参照してください。
-
-開発版の[多言語作品の作り方](docs/dsl4-localized-story-authoring.md)では、言語稿の分割、Editorでの編集、オフライン向けSB3とWeb版の生成を案内します。
+完全なコマンドリファレンス、終了status、release workflowは[メンテナンスガイド](https://kubohiroya.github.io/turbowarp-kamishibai-docs/developer-guides/developer-guide/)を参照してください。開発版の[多言語作品の作り方](docs/dsl4-localized-story-authoring.md)では、言語稿の分割、Editorでの編集、オフライン向けSB3とWeb版の生成を案内します。
 
 ## 仕組み
 
