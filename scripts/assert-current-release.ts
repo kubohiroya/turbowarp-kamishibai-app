@@ -16,7 +16,7 @@ const publicationFreePrefixes = ['docs/'];
 /** How far main may have advanced during a release run and still be comparable here. */
 const mainFetchDepth = 100;
 
-function remoteSha(git: Run, ref: string) {
+export function remoteSha(git: Run, ref: string) {
   const rows = git(['ls-remote', 'origin', ref]).trim().split('\n');
   assert.equal(rows.length, 1, 'The release ref is missing or ambiguous.');
   return rows[0]?.split(/\s+/u)[0];
@@ -40,6 +40,23 @@ function fetchMain(git: Run) {
 }
 
 /**
+ * The release commit must still be on main. Returns the main tip it compared against, which is the
+ * release commit itself when main has not moved, so a caller that only needs the ancestry can skip
+ * reading main's history.
+ */
+export function assertReleaseCommitOnMain({sha, git}: {sha: string; git: Run}) {
+  if (remoteSha(git, 'refs/heads/main') === sha) return sha;
+  const head = fetchMain(git);
+  assert(/^[a-f0-9]{40}$/u.test(head), 'The current main could not be read.');
+  try {
+    git(['merge-base', '--is-ancestor', sha, head]);
+  } catch {
+    throw new Error('The release commit is no longer on main.');
+  }
+  return head;
+}
+
+/**
  * A stale release job must not change mutable registry tags or request a Pages build. The tag must
  * still name the release commit, and the release commit must still be on main: main may have moved
  * ahead by commits that only touch publication free paths, which no publication step reads.
@@ -52,14 +69,8 @@ export function assertCurrentRelease({
   assert(sha && /^[a-f0-9]{40}$/u.test(sha), 'A release commit is required.');
   assert(tag && /^v[0-9A-Za-z.-]+$/u.test(tag), 'A release tag is required.');
   assert.equal(remoteSha(git, `refs/tags/${tag}^{}`), sha, 'The release tag advanced.');
-  if (remoteSha(git, 'refs/heads/main') === sha) return sha;
-  const head = fetchMain(git);
-  assert(/^[a-f0-9]{40}$/u.test(head), 'The current main could not be read.');
-  try {
-    git(['merge-base', '--is-ancestor', sha, head]);
-  } catch {
-    throw new Error('The release commit is no longer on main.');
-  }
+  const head = assertReleaseCommitOnMain({sha, git});
+  if (head === sha) return sha;
   const changed = git(['diff', '--name-only', '-z', sha, head]).split('\0').filter(Boolean);
   const relevant = changed.filter(
     (file) => !publicationFreePrefixes.some((prefix) => file.startsWith(prefix)),

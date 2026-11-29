@@ -1,0 +1,59 @@
+name: Publish Pages for a published release
+
+# The Pages stage of a release, on its own. `release.yml` skips it whenever the next version cut
+# reaches main while the release is still running, which leaves npm published and the versioned
+# playback runtime a 404. Run this with that release's tag to finish the stage; it refuses anything
+# but the newest published release, so it cannot bury a newer site. See docs/releases/README.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The published release tag whose Pages to publish, e.g. v4.0.22'
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  # A release run publishes the same branch; never both at once.
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  site:
+    permissions:
+      contents: write
+      pages: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag }}
+          # The guard compares the tag's commit with main's history.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build:lib
+      - name: Publish the published release's site with history retained
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          node scripts/assert-publishable-pages.ts
+          pnpm run build:site
+          git diff --exit-code
+          node scripts/assert-publishable-pages.ts
+          node --input-type=module <<'NODE'
+          import {deploySite} from './scripts/deploy-site.ts';
+          const repo = `https://x-access-token:${process.env.GH_TOKEN}@github.com/${process.env.GITHUB_REPOSITORY}.git`;
+          await deploySite('site-dist', {repo, message: `Publish ${process.env.PAGES_RELEASE_TAG} Pages from verified main`, user: {name: 'github-actions[bot]', email: '41898282+github-actions[bot]@users.noreply.github.com'}});
+          NODE
+          pages_commit="$(git ls-remote origin refs/heads/gh-pages | cut -f1)"
+          node scripts/request-pages-build.ts "$pages_commit"
