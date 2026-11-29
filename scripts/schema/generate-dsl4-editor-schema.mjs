@@ -26,6 +26,7 @@ const schemaArrays = new Set(['allOf', 'anyOf', 'oneOf', 'prefixItems']);
 const actionPrefix = 'editorAction_';
 const rootPrefix = 'editorNarrative_';
 const scopedPrefix = 'editorScopedNarrative_';
+const literalLineIdDefinition = 'localizedLineId';
 
 /**
  * Preserve runtime schemas; compose an authoring view from their existing structural vocabulary.
@@ -74,6 +75,8 @@ export function composeDsl4EditorSchema(base, narrative) {
   /** @param {Schema} schema @param {string} prefix @param {boolean} [allowReferences] @returns {Schema} */
   const transform = (schema, prefix, allowReferences = false) => {
     if (typeof schema === 'boolean') return schema;
+    // Line IDs identify authored cues before narrative references are expanded.
+    if (schema.$ref === `#/$defs/${literalLineIdDefinition}`) allowReferences = false;
     /** @type {SchemaObject} */
     const result = {};
     for (const [key, value] of Object.entries(schema)) {
@@ -107,7 +110,7 @@ export function composeDsl4EditorSchema(base, narrative) {
   for (const [name, definition] of Object.entries(base.$defs))
     output.$defs[actionPrefix + name] = name.startsWith('textInterpolation')
       ? copy(definition)
-      : transform(definition, actionPrefix, true);
+      : transform(definition, actionPrefix, name !== literalLineIdDefinition);
   for (const prefix of [rootPrefix, scopedPrefix]) {
     for (const [name, definition] of Object.entries(narrative.$defs))
       output.$defs[prefix + name] = transform(definition, prefix);

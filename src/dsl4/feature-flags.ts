@@ -2,6 +2,7 @@ import {deepFreeze} from './story-document.js';
 
 const featureFlagKeys = new Set([
   'dsl4NarrativeControl',
+  'dsl4LocalizedStory',
   'dsl4Runtime',
   'dsl4Video',
   'dsl4CrossfadeTransitions',
@@ -29,6 +30,7 @@ const featureFlagKeys = new Set([
 
 export const dsl4DefaultFeatureFlags = deepFreeze({
   dsl4NarrativeControl: false,
+  dsl4LocalizedStory: false,
   dsl4Runtime: false,
   dsl4Video: false,
   dsl4CrossfadeTransitions: false,

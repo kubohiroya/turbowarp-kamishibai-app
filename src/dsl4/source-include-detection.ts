@@ -9,11 +9,19 @@ import {isMap, parseAllDocuments} from 'yaml';
  * the diagnostic for it.
  */
 export function dsl4SourceDeclaresIncludes(source: string): boolean {
+  return dsl4SourceDeclares(source, 'include');
+}
+
+export function dsl4SourceDeclaresLocalization(source: string): boolean {
+  return dsl4SourceDeclares(source, 'localization');
+}
+
+function dsl4SourceDeclares(source: string, key: string): boolean {
   try {
     const documents = parseAllDocuments(source, {prettyErrors: false, version: '1.2'});
     const document = documents[0];
     if (documents.length !== 1 || !document || document.errors.length > 0) return false;
-    return isMap(document.contents) && document.contents.has('include');
+    return isMap(document.contents) && document.contents.has(key);
   } catch {
     return false;
   }

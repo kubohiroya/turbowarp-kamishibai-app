@@ -1,0 +1,4 @@
+lines:
+  opening:
+    arrival: {subtitle: むかしむかし、あるところに。, voiceAsset: arrivalJa}
+    refrain: {subtitle: よく聞いてください。, voiceAsset: null}

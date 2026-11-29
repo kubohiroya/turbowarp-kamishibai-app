@@ -62,6 +62,200 @@ test('resolves include and asset paths from the declaring source directory', () 
   );
 });
 
+const localizedStorySources = {
+  'story.k4.yml': `kamishibai: '4.0'
+include: shared.k4.yml
+localization:
+  default: JA
+  tracks: {ja: tracks/ja.k4.yml, en: tracks/en.k4.yml}
+`,
+  'shared.k4.yml': 'scenes: {"森 / 開幕": []}\n',
+  'tracks/ja.k4.yml': `include: [ja/opening.k4.yml, ./common.k4.yml]
+lines:
+  '森 / 開幕':
+    farewell: {subtitle: さようなら, voiceAsset: null}
+`,
+  'tracks/en.k4.yml': `include: [en/opening.k4.yml, ./common.k4.yml]
+lines:
+  '森 / 開幕':
+    farewell: {subtitle: Goodbye, voiceAsset: null}
+`,
+  'tracks/common.k4.yml': 'lines: {ending: {music: {subtitle: null, voiceAsset: null}}}\n',
+  'tracks/ja/opening.k4.yml':
+    'lines: {"森 / 開幕": {arrival: {subtitle: こんにちは, voiceAsset: "日本語 音声"}}}\n',
+  'tracks/en/opening.k4.yml':
+    'lines: {"森 / 開幕": {arrival: {subtitle: Hello, voiceAsset: null}}}\n',
+};
+
+test('merges locale-scoped includes with original line locations and common-only declarations', async () => {
+  const calls: string[] = [];
+  const graph = await createDsl4SourceGraph('story.k4.yml', {
+    readSource: sourceLoader(localizedStorySources, calls),
+    localizedStoryEnabled: true,
+  });
+  assert.deepEqual(graph.discoveryOrder, ['story.k4.yml', 'shared.k4.yml']);
+  assert.deepEqual(
+    graph.declarations.map(({namespace, name}) => [namespace, name]),
+    [['scenes', '森 / 開幕']],
+  );
+  assert.equal(calls.filter((path) => path === 'tracks/common.k4.yml').length, 1);
+  assert.equal(graph.localization?.nodes.length, 5);
+  assert.equal(graph.localization?.default, 'ja');
+
+  const ja = graph.localization?.tracks.ja;
+  const en = graph.localization?.tracks.en;
+  assert.deepEqual(ja?.sourcePaths, [
+    'tracks/ja.k4.yml',
+    'tracks/ja/opening.k4.yml',
+    'tracks/common.k4.yml',
+  ]);
+  assert.deepEqual(ja?.lines['森 / 開幕'], {
+    farewell: {subtitle: 'さようなら', voiceAsset: null},
+    arrival: {subtitle: 'こんにちは', voiceAsset: '日本語 音声'},
+  });
+  assert.deepEqual(en?.lines['森 / 開幕']?.arrival, {subtitle: 'Hello', voiceAsset: null});
+  assert.deepEqual(en?.lines.ending?.music, {subtitle: null, voiceAsset: null});
+  const origin = ja?.origins['森 / 開幕']?.arrival;
+  assert.equal(origin?.sourceId, 'tracks/ja/opening.k4.yml');
+  assert.ok(origin && origin.voiceAssetRange.start.offset > origin.subtitleRange.start.offset);
+});
+
+test('checks localized paths against the source graph feature flag and shared limits', async () => {
+  const calls: string[] = [];
+  await rejectsCode(
+    createDsl4SourceGraph('story.k4.yml', {
+      readSource: sourceLoader(localizedStorySources, calls),
+    }),
+    'K4-LOCALIZATION-DISABLED',
+  );
+  assert.deepEqual(calls, ['story.k4.yml']);
+
+  const readSource = sourceLoader(localizedStorySources);
+  await rejectsCode(
+    createDsl4SourceGraph('story.k4.yml', {
+      readSource,
+      localizedStoryEnabled: true,
+      limits: {maxSourceFiles: 6},
+    }),
+    'K4-INCLUDE-LIMIT-001',
+  );
+  const allSourceBytes = Object.values(localizedStorySources).reduce(
+    (total, source) => total + Buffer.byteLength(source),
+    0,
+  );
+  await rejectsCode(
+    createDsl4SourceGraph('story.k4.yml', {
+      readSource,
+      localizedStoryEnabled: true,
+      limits: {maxTotalSourceBytes: allSourceBytes - 1},
+    }),
+    'K4-INCLUDE-LIMIT-001',
+  );
+  await rejectsCode(
+    createDsl4SourceGraph('story.k4.yml', {
+      readSource,
+      localizedStoryEnabled: true,
+      limits: {maxIncludeDepth: 1},
+    }),
+    'K4-INCLUDE-LIMIT-001',
+  );
+  await rejectsCode(
+    createDsl4SourceGraph('story.k4.yml', {
+      readSource: sourceLoader({
+        ...localizedStorySources,
+        'tracks/en.k4.yml': 'include: ../../outside.k4.yml\n',
+      }),
+      localizedStoryEnabled: true,
+    }),
+    'K4-SOURCE-PATH-001',
+  );
+  await rejectsCode(
+    createDsl4SourceGraph('story.k4.yml', {
+      readSource: sourceLoader({
+        ...localizedStorySources,
+        'tracks/en.k4.yml': 'include: ../story.k4.yml\n',
+      }),
+      localizedStoryEnabled: true,
+    }),
+    'K4-INCLUDE-CYCLE',
+  );
+});
+
+test('reports both declaration locations for a repeated localized line', async () => {
+  await assert.rejects(
+    createDsl4SourceGraph('story.k4.yml', {
+      readSource: sourceLoader({
+        ...localizedStorySources,
+        'tracks/ja/opening.k4.yml':
+          'lines: {"森 / 開幕": {farewell: {subtitle: さようなら, voiceAsset: null}}}\n',
+      }),
+      localizedStoryEnabled: true,
+    }),
+    (error) => {
+      assert.ok(error instanceof Dsl4SourceGraphError);
+      assert.equal(error.code, 'K4-LOCALIZATION-LINE-DUPLICATE');
+      assert.match(error.message, /ja.*森 ~1 開幕\/farewell/u);
+      assert.equal(error.sourceId, 'tracks/ja/opening.k4.yml');
+      assert.equal(error.range?.start.line, 1);
+      const previous = requireRecord(error.related[0], 'the previous declaration');
+      assert.equal(previous.sourceId, 'tracks/ja.k4.yml');
+      assert.equal(
+        requireRecord(requireRecord(previous.range, 'earlier range').start, 'earlier position')
+          .line,
+        4,
+      );
+      return true;
+    },
+  );
+});
+
+test('reports both line keys when a localized YAML document repeats a line', async () => {
+  await assert.rejects(
+    createDsl4SourceGraph('story.k4.yml', {
+      readSource: sourceLoader({
+        ...localizedStorySources,
+        'tracks/ja/opening.k4.yml': `lines:
+  opening:
+    arrival: {subtitle: こんにちは, voiceAsset: null}
+    arrival: {subtitle: null, voiceAsset: narration}
+`,
+      }),
+      localizedStoryEnabled: true,
+    }),
+    (error) => {
+      assert.ok(error instanceof Dsl4SourceGraphError);
+      assert.equal(error.code, 'K4-LOCALIZATION-LINE-DUPLICATE');
+      assert.equal(error.range?.start.line, 4);
+      const related = requireRecord(error.related[0], 'the duplicate location');
+      assert.equal(related.sourcePath, 'tracks/ja/opening.k4.yml');
+      assert.equal(
+        requireRecord(requireRecord(related.range, 'earlier range').start, 'earlier position').line,
+        3,
+      );
+      return true;
+    },
+  );
+});
+
+test('applies the restricted YAML policy to localized source documents', async () => {
+  for (const [source, code] of [
+    ['include: &material unexpected.k4.yml\n', 'K4-YAML-003'],
+    ['lines: {opening: {<<: {}}}\n', 'K4-YAML-004'],
+    ['lines: {opening: {arrival: {subtitle: !!str 42, voiceAsset: null}}}\n', 'K4-YAML-005'],
+    ['lines: {constructor: {arrival: {subtitle: Hello, voiceAsset: null}}}\n', 'K4-YAML-006'],
+  ] as const) {
+    const calls: string[] = [];
+    await rejectsCode(
+      createDsl4SourceGraph('story.k4.yml', {
+        readSource: sourceLoader({...localizedStorySources, 'tracks/ja.k4.yml': source}, calls),
+        localizedStoryEnabled: true,
+      }),
+      code,
+    );
+    assert.deepEqual(calls, ['story.k4.yml', 'shared.k4.yml', 'tracks/ja.k4.yml']);
+  }
+});
+
 test('builds a deterministic DAG, deduplicates source nodes, and indexes declarations', async () => {
   const calls: string[] = [];
   const graph = await createDsl4SourceGraph('story.kamishibai.yaml', {

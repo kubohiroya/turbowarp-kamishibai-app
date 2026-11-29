@@ -197,6 +197,7 @@ const enabledOptions = (project: unknown, extra: Record<string, unknown> = {}) =
 test('defaults OFF and does not inspect runtime inputs or adapters', async () => {
   assert.deepEqual(dsl4DefaultFeatureFlags, {
     dsl4NarrativeControl: false,
+    dsl4LocalizedStory: false,
     dsl4Runtime: false,
     dsl4Video: false,
     dsl4CrossfadeTransitions: false,
@@ -412,6 +413,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
   );
   const disabledFlags = {
     dsl4NarrativeControl: false,
+    dsl4LocalizedStory: false,
     dsl4Runtime: false,
     dsl4Video: false,
     dsl4CrossfadeTransitions: false,
@@ -461,6 +463,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
     dsl4NarrativeControl: false,
+    dsl4LocalizedStory: false,
     dsl4ExpressionRuntimeState: false,
     structuredDataIntegrationEnabled: false,
   });
@@ -487,6 +490,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
     dsl4NarrativeControl: false,
+    dsl4LocalizedStory: false,
     dsl4ExpressionRuntimeState: false,
     structuredDataIntegrationEnabled: false,
   });
@@ -513,6 +517,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
     dsl4NarrativeControl: false,
+    dsl4LocalizedStory: false,
     dsl4ExpressionRuntimeState: false,
     structuredDataIntegrationEnabled: false,
   });
@@ -539,6 +544,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
     dsl4NarrativeControl: false,
+    dsl4LocalizedStory: false,
     dsl4ExpressionRuntimeState: false,
     structuredDataIntegrationEnabled: true,
   });
@@ -571,6 +577,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
       dsl4TurboWarpActionSurface: false,
       dsl4TurboWarpStateSurface: false,
       dsl4NarrativeControl: false,
+      dsl4LocalizedStory: false,
       dsl4ExpressionRuntimeState: false,
       structuredDataIntegrationEnabled: false,
     },
@@ -707,6 +714,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
       dsl4TurboWarpActionSurface: false,
       dsl4TurboWarpStateSurface: false,
       dsl4NarrativeControl: false,
+      dsl4LocalizedStory: false,
       dsl4ExpressionRuntimeState: false,
       structuredDataIntegrationEnabled: false,
     },
@@ -776,6 +784,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
   assert.equal(result.enabled, true);
   assert.deepEqual(result.featureFlags, {
     dsl4NarrativeControl: false,
+    dsl4LocalizedStory: false,
     dsl4Runtime: true,
     dsl4Video: false,
     dsl4CrossfadeTransitions: false,
@@ -954,6 +963,7 @@ test('enables internal Structured Data independently without exposing a generic 
   assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
   assert.deepEqual(result.featureFlags, {
     dsl4NarrativeControl: false,
+    dsl4LocalizedStory: false,
     dsl4Runtime: true,
     dsl4Video: false,
     dsl4CrossfadeTransitions: false,
@@ -1041,6 +1051,7 @@ test('creates a component-aware asset lifecycle after validation and releases it
     channel: 'unbundled',
     featureFlags: {
       dsl4NarrativeControl: false,
+      dsl4LocalizedStory: false,
       dsl4Runtime: true,
       dsl4Video: false,
       dsl4CrossfadeTransitions: false,
@@ -1189,6 +1200,7 @@ test('creates an atomic runtime environment only after component validation', as
     channel: 'unbundled',
     featureFlags: {
       dsl4NarrativeControl: false,
+      dsl4LocalizedStory: false,
       dsl4Runtime: true,
       dsl4Video: false,
       dsl4CrossfadeTransitions: false,

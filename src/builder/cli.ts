@@ -353,6 +353,7 @@ audit-dsl4-definitions options:
 validate-dsl4 options:
   --narrative-control        Enable Standard narrative controls (default ON).
   --no-narrative-control     Disable narrative controls for compatibility checks.
+  --localized-story          Enable validation of localized story source graphs (default OFF).
   --format FORMAT         Diagnostic output: pretty (default) or json.
                           canonical-json prints the canonical story document instead,
                           with mapping keys sorted so two frontends that agree on the
@@ -544,13 +545,21 @@ function parseValidateDsl4Arguments(arguments_: string[]): {
   input: string;
   format: 'pretty' | 'json' | 'canonical-json';
   maxSourceBytes: number;
+  localizedStoryEnabled?: boolean;
 } {
   const values = new Map();
   const allowed = new Set(['--input', '--format', '--max-source-bytes']);
-  for (let index = 0; index < arguments_.length; index += 2) {
+  let localizedStoryEnabled = false;
+  for (let index = 0; index < arguments_.length; index += 1) {
     // The loop is bounded by the argument count, so the empty string is unreachable; it would
     // be rejected as an unknown option like any other unexpected argument.
     const option = arguments_[index] ?? '';
+    if (option === '--localized-story') {
+      if (localizedStoryEnabled)
+        throw new Sb3BuilderError(`Duplicate option: ${option}`, {stage: 'cli'});
+      localizedStoryEnabled = true;
+      continue;
+    }
     const value = arguments_[index + 1];
     if (!allowed.has(option)) {
       throw new Sb3BuilderError(`Unknown option: ${option}`, {stage: 'cli'});
@@ -562,6 +571,7 @@ function parseValidateDsl4Arguments(arguments_: string[]): {
       throw new Sb3BuilderError(`Duplicate option: ${option}`, {stage: 'cli'});
     }
     values.set(option, value);
+    index += 1;
   }
   for (const required of ['--input']) {
     if (!values.has(required)) {
@@ -577,6 +587,7 @@ function parseValidateDsl4Arguments(arguments_: string[]): {
     input: path.resolve(values.get('--input') as string),
     format,
     maxSourceBytes,
+    ...(localizedStoryEnabled ? {localizedStoryEnabled} : {}),
   };
 }
 
@@ -1939,9 +1950,13 @@ export async function runCli(
       ...parsed.options,
       sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
         narrativeControlEnabled: narrativeControlEnabled,
+        localizedStoryEnabled: parsed.options.localizedStoryEnabled ?? false,
         limits: {maxCanonicalSourceBytes: parsed.options.maxSourceBytes},
       }),
     });
+    const displaySource = path.basename(parsed.options.input);
+    const diagnosticSource = (diagnostic: {sourceId: string}) =>
+      diagnostic.sourceId === result.sourceId ? displaySource : diagnostic.sourceId;
     if (parsed.options.format === 'json') {
       stdout.write(serializeDsl4ValidationResult(result));
     } else if (parsed.options.format === 'canonical-json') {
@@ -1950,16 +1965,14 @@ export async function runCli(
         stdout.write(serializeDsl4CanonicalDocument(result));
       } else {
         for (const diagnostic of result.diagnostics) {
-          stderr.write(
-            `${formatDsl4Diagnostic(diagnostic, path.basename(parsed.options.input))}\n`,
-          );
+          stderr.write(`${formatDsl4Diagnostic(diagnostic, diagnosticSource(diagnostic))}\n`);
         }
       }
     } else if (result.ok) {
-      stdout.write(`${path.basename(parsed.options.input)}: valid\n`);
+      stdout.write(`${displaySource}: valid\n`);
     } else {
       for (const diagnostic of result.diagnostics) {
-        stderr.write(`${formatDsl4Diagnostic(diagnostic, path.basename(parsed.options.input))}\n`);
+        stderr.write(`${formatDsl4Diagnostic(diagnostic, diagnosticSource(diagnostic))}\n`);
       }
     }
     return {...result, exitCode: result.ok ? 0 : 1};

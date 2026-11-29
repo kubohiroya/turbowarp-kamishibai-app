@@ -1,9 +1,12 @@
-import {isMap, isScalar, isSeq, LineCounter, parseAllDocuments} from 'yaml';
+import {isAlias, isMap, isPair, isScalar, isSeq, LineCounter, parseAllDocuments, visit} from 'yaml';
 
+import {canonicalizeDsl4LocalizedLocale, isDsl4LocalizedLineId} from './localized-story.js';
+import type {Dsl4LocalizedLine} from './localized-story.js';
 import {canonicalizeDsl4Source} from './source-canonicalizer.js';
 import {dsl4SourceFilenameSuffixes, hasDsl4SourceFilenameSuffix} from './source-filename.js';
 import {deepFreeze, sourceRangeForNode} from './story-document.js';
 import type {SourceRange} from './story-document.js';
+import {encodeDsl4StoryPathSegment} from './story-path.js';
 
 const namedDeclarationNamespaces = Object.freeze([
   'assets',
@@ -23,6 +26,7 @@ const singletonDeclarationNames = Object.freeze([
 ]);
 const textDecoder = new TextDecoder('utf-8', {fatal: true});
 const textEncoder = new TextEncoder();
+const forbiddenMappingKeys = new Set(['__proto__', 'constructor', 'prototype']);
 
 export const dsl4SourceGraphDefaultLimits = deepFreeze({
   maxSourceFiles: 64,
@@ -209,7 +213,33 @@ function decodeSource(value: unknown, sourcePath: string, maxSourceBytes: number
   return {canonicalSource, byteLength};
 }
 
-function parseSourceDocument(canonicalSource: string, sourcePath: string) {
+function failDuplicateLocalizedLine(
+  locale: string,
+  sceneId: string,
+  lineId: string,
+  current: Pick<Dsl4LocalizedLineOrigin, 'sourceId' | 'range'>,
+  previous: Pick<Dsl4LocalizedLineOrigin, 'sourceId' | 'range'>,
+): never {
+  fail(
+    'K4-LOCALIZATION-LINE-DUPLICATE',
+    `Language ${locale}: line ${encodeDsl4StoryPathSegment(sceneId)}/${lineId} is declared more than once`,
+    {
+      sourceId: current.sourceId,
+      sourcePath: current.sourceId,
+      range: current.range,
+      related: [
+        {
+          message: 'First declaration of the localized line',
+          sourceId: previous.sourceId,
+          sourcePath: previous.sourceId,
+          range: previous.range,
+        },
+      ],
+    },
+  );
+}
+
+function parseSourceDocument(canonicalSource: string, sourcePath: string, locale?: string) {
   const lineCounter = new LineCounter();
   const documents = parseAllDocuments(canonicalSource, {
     lineCounter,
@@ -220,6 +250,32 @@ function parseSourceDocument(canonicalSource: string, sourcePath: string) {
   });
   const document = documents[0];
   const yamlIssue = documents.flatMap((item) => [...item.errors, ...item.warnings])[0];
+  if (locale && document && yamlIssue?.code === 'DUPLICATE_KEY') {
+    // YAML already rejects the mapping. If its repeated key is a line ID, retain both locations.
+    const lines = document.get('lines', true);
+    if (isMap(lines)) {
+      for (const {key, value} of lines.items) {
+        if (!isScalar(key) || typeof key.value !== 'string' || !key.value || !isMap(value))
+          continue;
+        const firstLines = new Map<string, SourceRange>();
+        for (const {key: lineKey} of value.items) {
+          if (!isScalar(lineKey) || typeof lineKey.value !== 'string') continue;
+          const range = sourceRangeForNode(lineKey, lineCounter);
+          const first = firstLines.get(lineKey.value);
+          if (first && range.start.offset === yamlIssue.pos[0]) {
+            failDuplicateLocalizedLine(
+              locale,
+              key.value,
+              lineKey.value,
+              {sourceId: sourcePath, range},
+              {sourceId: sourcePath, range: first},
+            );
+          }
+          if (!first) firstLines.set(lineKey.value, range);
+        }
+      }
+    }
+  }
   if (yamlIssue || documents.length !== 1 || !document) {
     const range = yamlIssue?.pos
       ? sourceRangeForNode({range: yamlIssue.pos}, lineCounter)
@@ -244,14 +300,11 @@ function parseSourceDocument(canonicalSource: string, sourcePath: string) {
  * Discover only include edges. Declaration indexing and asset path resolution intentionally run
  * after cycle validation.
  */
-function inspectIncludes(canonicalSource: string, sourcePath: string) {
-  const {document, lineCounter} = parseSourceDocument(canonicalSource, sourcePath);
-  const includes: {
-    specifier: string;
-    path: string;
-    sourceId: string;
-    range: import('./story-document.js').SourceRange;
-  }[] = [];
+function inspectIncludes(
+  {document, lineCounter}: ReturnType<typeof parseSourceDocument>,
+  sourcePath: string,
+) {
+  const includes: Dsl4SourceGraphEdge[] = [];
   const includeNode = document.get('include', true);
   const includeItems =
     includeNode === undefined ? [] : isSeq(includeNode) ? includeNode.items : [includeNode];
@@ -263,31 +316,196 @@ function inspectIncludes(canonicalSource: string, sourcePath: string) {
         range: sourceRangeForNode(node ?? includeNode, lineCounter),
       });
     }
-    let targetPath;
-    try {
-      targetPath = resolveDsl4IncludePath(sourcePath, node.value);
-    } catch (error) {
-      if (!(error instanceof Dsl4SourceGraphError)) throw error;
-      fail(error.code, error.message, {
-        sourceId: sourcePath,
-        sourcePath,
-        range: sourceRangeForNode(node, lineCounter),
-        cause: error,
-      });
-    }
-    includes.push({
-      specifier: node.value,
-      path: targetPath,
-      sourceId: targetPath,
-      range: sourceRangeForNode(node, lineCounter),
-    });
+    includes.push(resolveSourceEdge(sourcePath, node.value, sourceRangeForNode(node, lineCounter)));
   }
   return deepFreeze(includes);
 }
 
+function resolveSourceEdge(sourcePath: string, specifier: string, range: SourceRange) {
+  let targetPath;
+  try {
+    targetPath = resolveDsl4IncludePath(sourcePath, specifier);
+  } catch (error) {
+    if (!(error instanceof Dsl4SourceGraphError)) throw error;
+    fail(error.code, error.message, {sourceId: sourcePath, sourcePath, range, cause: error});
+  }
+  return {specifier, path: targetPath, sourceId: targetPath, range};
+}
+
+/** Track files do not pass through the common story's restricted YAML frontend. */
+function validateLocalizedYaml(
+  node: Parameters<typeof visit>[0],
+  sourcePath: string,
+  lineCounter: LineCounter,
+) {
+  const invalid = (code: string, message: string, at: unknown): never =>
+    fail(code, message, {
+      sourceId: sourcePath,
+      sourcePath,
+      range: sourceRangeForNode(at, lineCounter),
+    });
+  visit(node, (_key, value) => {
+    const yamlNode = value as {anchor?: unknown; tag?: unknown; key?: {value?: unknown}};
+    if (isAlias(value) || yamlNode?.anchor) {
+      invalid('K4-YAML-003', 'YAML aliases and anchors are not supported', value);
+    }
+    if (yamlNode?.tag) invalid('K4-YAML-005', 'Custom YAML tags are not supported', value);
+    if (!isPair(value)) return;
+    const key = String(yamlNode.key?.value);
+    if (key === '<<') invalid('K4-YAML-004', 'YAML merge keys are not supported', value.key);
+    if (forbiddenMappingKeys.has(key)) {
+      invalid('K4-YAML-006', `Mapping key ${key} is not supported`, value.key);
+    }
+  });
+}
+
+function inspectLocalization(
+  {document, lineCounter}: ReturnType<typeof parseSourceDocument>,
+  sourcePath: string,
+  entry: string,
+  enabled: boolean,
+) {
+  const node = document.get('localization', true);
+  if (node === undefined) return undefined;
+  const invalid = (message: string, at: unknown = node, code = 'K4-LOCALIZATION-001'): never =>
+    fail(code, message, {
+      sourceId: sourcePath,
+      sourcePath,
+      range: sourceRangeForNode(at, lineCounter),
+    });
+  if (!enabled)
+    invalid('Localized stories require dsl4LocalizedStory', node, 'K4-LOCALIZATION-DISABLED');
+  if (sourcePath !== entry) invalid('localization must be declared in the common entry source');
+  if (!isMap(node)) return invalid('localization must be a mapping');
+  validateLocalizedYaml(node, sourcePath, lineCounter);
+  for (const {key} of node.items) {
+    if (!isScalar(key) || !['default', 'tracks'].includes(String(key.value))) {
+      invalid('localization accepts only default and tracks', key);
+    }
+  }
+  const defaultNode = node.get('default', true);
+  const defaultLocale =
+    isScalar(defaultNode) && typeof defaultNode.value === 'string'
+      ? canonicalizeDsl4LocalizedLocale(defaultNode.value)
+      : undefined;
+  if (defaultLocale === undefined) {
+    return invalid('localization.default must be a valid language tag', defaultNode ?? node);
+  }
+  const tracksNode = node.get('tracks', true);
+  if (!isMap(tracksNode) || tracksNode.items.length === 0) {
+    return invalid(
+      'localization.tracks must be a non-empty mapping of language tags to source paths',
+      tracksNode ?? node,
+    );
+  }
+  const tracks = new Map<string, Dsl4SourceGraphEdge>();
+  for (const {key, value} of tracksNode.items) {
+    const locale =
+      isScalar(key) && typeof key.value === 'string'
+        ? canonicalizeDsl4LocalizedLocale(key.value)
+        : undefined;
+    if (locale === undefined) {
+      return invalid('localization.tracks keys must be valid language tags', key ?? tracksNode);
+    }
+    if (tracks.has(locale)) invalid(`Language ${locale} is declared more than once`, key);
+    if (!isScalar(value) || typeof value.value !== 'string' || value.value.length === 0) {
+      return invalid(`Language ${locale} must refer to a source path`, value ?? key);
+    }
+    tracks.set(
+      locale,
+      resolveSourceEdge(sourcePath, value.value, sourceRangeForNode(value, lineCounter)),
+    );
+  }
+  if (!tracks.has(defaultLocale))
+    invalid(
+      `Default language ${defaultLocale} is not declared in localization.tracks`,
+      defaultNode,
+    );
+  return {default: defaultLocale, tracks};
+}
+
+function inspectLocalizedLines(
+  {document, lineCounter}: ReturnType<typeof parseSourceDocument>,
+  sourcePath: string,
+  locale: string,
+) {
+  const invalid = (message: string, node: unknown): never =>
+    fail('K4-LOCALIZATION-TRACK-001', `Language ${locale}: ${message}`, {
+      sourceId: sourcePath,
+      sourcePath,
+      range: sourceRangeForNode(node, lineCounter),
+    });
+  if (!isMap(document.contents)) return invalid('Track must be a mapping', document.contents);
+  for (const {key} of document.contents.items) {
+    if (!isScalar(key) || !['include', 'lines'].includes(String(key.value))) {
+      invalid('Track documents accept only include and lines', key);
+    }
+  }
+  const lines = document.get('lines', true);
+  if (lines === undefined && document.has('include')) return [];
+  if (!isMap(lines))
+    return invalid('Track lines must be a mapping of scene IDs', lines ?? document.contents);
+  const inspected: {
+    sceneId: string;
+    lineId: string;
+    line: Dsl4LocalizedLine;
+    origin: Dsl4LocalizedLineOrigin;
+  }[] = [];
+  for (const {key: scene, value: sceneLines} of lines.items) {
+    if (!isScalar(scene) || typeof scene.value !== 'string' || scene.value.length === 0) {
+      return invalid('Expected a literal scene ID', scene ?? lines);
+    }
+    const sceneId = scene.value;
+    if (!isMap(sceneLines))
+      return invalid(`Scene ${sceneId} must contain a mapping of line IDs`, sceneLines ?? scene);
+    for (const {key, value} of sceneLines.items) {
+      if (!isScalar(key) || typeof key.value !== 'string' || !isDsl4LocalizedLineId(key.value)) {
+        return invalid(`Scene ${sceneId} requires literal line IDs`, key ?? sceneLines);
+      }
+      const lineId = key.value;
+      const fullId = `${encodeDsl4StoryPathSegment(sceneId)}/${lineId}`;
+      if (!isMap(value)) return invalid(`Line ${fullId} must be a mapping`, value ?? key);
+      for (const {key: field} of value.items) {
+        if (!isScalar(field) || !['subtitle', 'voiceAsset'].includes(String(field.value))) {
+          invalid(`Line ${fullId} accepts only subtitle and voiceAsset`, field ?? value);
+        }
+      }
+      const subtitle = value.get('subtitle', true);
+      const voiceAsset = value.get('voiceAsset', true);
+      if (!isScalar(subtitle) || (subtitle.value !== null && typeof subtitle.value !== 'string')) {
+        return invalid(`Line ${fullId} requires subtitle to be text or null`, subtitle ?? value);
+      }
+      if (
+        !isScalar(voiceAsset) ||
+        (voiceAsset.value !== null &&
+          (typeof voiceAsset.value !== 'string' || voiceAsset.value.length === 0))
+      ) {
+        return invalid(
+          `Line ${fullId} requires voiceAsset to be an asset ID or null`,
+          voiceAsset ?? value,
+        );
+      }
+      inspected.push({
+        sceneId,
+        lineId,
+        line: {subtitle: subtitle.value, voiceAsset: voiceAsset.value},
+        origin: {
+          sourceId: sourcePath,
+          range: sourceRangeForNode(key, lineCounter),
+          subtitleRange: sourceRangeForNode(subtitle, lineCounter),
+          voiceAssetRange: sourceRangeForNode(voiceAsset, lineCounter),
+        },
+      });
+    }
+  }
+  return inspected;
+}
+
 /** Index declarations and resolve asset paths only after the complete include graph is acyclic. */
-function inspectDeclarations(canonicalSource: string, sourcePath: string) {
-  const {document, lineCounter} = parseSourceDocument(canonicalSource, sourcePath);
+function inspectDeclarations(
+  {document, lineCounter}: ReturnType<typeof parseSourceDocument>,
+  sourcePath: string,
+) {
   const declarations: {
     namespace: string;
     name: string;
@@ -370,6 +588,35 @@ export interface Dsl4SourceGraphDeclaration {
   readonly range?: SourceRange;
 }
 
+export interface Dsl4SourceGraphEdge {
+  readonly specifier: string;
+  readonly path: string;
+  readonly sourceId: string;
+  readonly range: SourceRange;
+}
+
+export interface Dsl4LocalizedLineOrigin {
+  readonly sourceId: string;
+  readonly range: SourceRange;
+  readonly subtitleRange: SourceRange;
+  readonly voiceAssetRange: SourceRange;
+}
+
+export interface Dsl4LocalizedTrackGraph {
+  readonly entryPath: string;
+  readonly entryRange: SourceRange;
+  readonly declarationRange: SourceRange;
+  readonly sourcePaths: readonly string[];
+  readonly lines: Readonly<Record<string, Readonly<Record<string, Dsl4LocalizedLine>>>>;
+  readonly origins: Readonly<Record<string, Readonly<Record<string, Dsl4LocalizedLineOrigin>>>>;
+}
+
+export interface Dsl4LocalizationGraph {
+  readonly default: string;
+  readonly tracks: Readonly<Record<string, Dsl4LocalizedTrackGraph>>;
+  readonly nodes: readonly Dsl4SourceGraphNode[];
+}
+
 /**
  * One discovered source. Declarations and asset files are attached in a second pass, so they are
  * optional until that pass has run.
@@ -380,9 +627,82 @@ export interface Dsl4SourceGraphNode extends Readonly<Record<string, unknown>> {
   readonly baseDirectory: string;
   readonly canonicalSource: string;
   readonly byteLength: number;
-  readonly includes: readonly {readonly path: string}[];
+  readonly includes: readonly Dsl4SourceGraphEdge[];
   readonly declarations?: readonly Dsl4SourceGraphDeclaration[];
   readonly assetFiles?: readonly unknown[];
+}
+
+function orderSources(
+  entry: string,
+  getNode: (path: string) => Dsl4SourceGraphNode | undefined,
+  parent?: string,
+) {
+  const visitState = new Map<string, 'visiting' | 'visited'>();
+  const stack: string[] = [];
+  const order: string[] = [];
+  const depths = new Map<string, number>();
+  if (parent !== undefined) {
+    stack.push(parent);
+    visitState.set(parent, 'visiting');
+  }
+  function visit(sourcePath: string): number {
+    if (visitState.get(sourcePath) === 'visited') return depths.get(sourcePath) ?? 0;
+    if (visitState.get(sourcePath) === 'visiting') {
+      const cycle = [...stack.slice(stack.indexOf(sourcePath)), sourcePath];
+      fail('K4-INCLUDE-CYCLE', `DSL include cycle: ${cycle.join(' -> ')}`, {
+        sourceId: sourcePath,
+        sourcePath,
+        cycle,
+      });
+    }
+    visitState.set(sourcePath, 'visiting');
+    stack.push(sourcePath);
+    let depth = 0;
+    for (const edge of getNode(sourcePath)?.includes ?? [])
+      depth = Math.max(depth, 1 + visit(edge.path));
+    stack.pop();
+    visitState.set(sourcePath, 'visited');
+    depths.set(sourcePath, depth);
+    order.push(sourcePath);
+    return depth;
+  }
+  return {includeDepth: visit(entry) + (parent === undefined ? 0 : 1), order};
+}
+
+function mergeLocalizedLines(
+  locale: string,
+  sourcePaths: readonly string[],
+  getLines: (path: string) => ReturnType<typeof inspectLocalizedLines>,
+) {
+  const scenes = new Map<string, Map<string, ReturnType<typeof inspectLocalizedLines>[number]>>();
+  for (const sourcePath of sourcePaths) {
+    for (const item of getLines(sourcePath)) {
+      let scene = scenes.get(item.sceneId);
+      if (!scene) {
+        scene = new Map();
+        scenes.set(item.sceneId, scene);
+      }
+      const previous = scene.get(item.lineId);
+      if (previous) {
+        failDuplicateLocalizedLine(locale, item.sceneId, item.lineId, item.origin, previous.origin);
+      }
+      scene.set(item.lineId, item);
+    }
+  }
+  return {
+    lines: Object.fromEntries(
+      Array.from(scenes, ([sceneId, scene]) => [
+        sceneId,
+        Object.fromEntries(Array.from(scene, ([lineId, item]) => [lineId, item.line])),
+      ]),
+    ),
+    origins: Object.fromEntries(
+      Array.from(scenes, ([sceneId, scene]) => [
+        sceneId,
+        Object.fromEntries(Array.from(scene, ([lineId, item]) => [lineId, item.origin])),
+      ]),
+    ),
+  };
 }
 
 /**
@@ -394,25 +714,34 @@ export async function createDsl4SourceGraph(
   {
     readSource,
     limits: inputLimits,
+    localizedStoryEnabled = false,
   }: {
     readSource?: (
       sourcePath: string,
       maxSourceBytes: number,
     ) => Promise<string | Uint8Array> | string | Uint8Array;
     limits?: Partial<typeof dsl4SourceGraphDefaultLimits> | undefined;
+    localizedStoryEnabled?: boolean;
   } = {},
 ) {
   if (typeof readSource !== 'function') throw new TypeError('readSource must be a function');
+  const read = readSource;
+  if (typeof localizedStoryEnabled !== 'boolean')
+    throw new TypeError('localizedStoryEnabled must be boolean');
   const limits = resolveLimits(inputLimits);
   const entry = requireSourceSuffix(resolveSegments([], entryPath, 'entryPath').join('/'));
-  const discovered: Map<string, Dsl4SourceGraphNode> = new Map();
-  const scheduled = new Set([entry]);
-  const queue = [entry];
+  const loadedSources = new Map<
+    string,
+    {node: Dsl4SourceGraphNode; parsed: ReturnType<typeof parseSourceDocument>}
+  >();
+  const validatedTrackSources = new Set<string>();
   let totalSourceBytes = 0;
+  type TrackReference = {sourcePath: string; range: SourceRange; locale: string};
 
-  while (queue.length > 0) {
-    const sourcePath = queue.shift() as string;
-    if (discovered.size >= limits.maxSourceFiles) {
+  async function loadSource(sourcePath: string, referencedFrom?: TrackReference) {
+    const existing = loadedSources.get(sourcePath);
+    if (existing) return existing;
+    if (loadedSources.size >= limits.maxSourceFiles) {
       fail('K4-INCLUDE-LIMIT-001', `Source Graph exceeds the ${limits.maxSourceFiles} file limit`, {
         sourceId: sourcePath,
         sourcePath,
@@ -420,12 +749,32 @@ export async function createDsl4SourceGraph(
     }
     let loaded;
     try {
-      loaded = await readSource(sourcePath, limits.maxSourceBytes);
+      loaded = await read(sourcePath, limits.maxSourceBytes);
     } catch (error) {
-      if (error instanceof Dsl4SourceGraphError) throw error;
+      const related = referencedFrom
+        ? [
+            {
+              message: `Language ${referencedFrom.locale} reference to this localized source`,
+              sourceId: referencedFrom.sourcePath,
+              ...referencedFrom,
+            },
+          ]
+        : undefined;
+      if (error instanceof Dsl4SourceGraphError) {
+        if (related === undefined) throw error;
+        fail(error.code, error.message, {
+          sourceId: error.sourceId ?? sourcePath,
+          sourcePath: error.sourcePath ?? sourcePath,
+          range: error.range ?? undefined,
+          related: [...error.related, ...related],
+          cycle: error.cycle,
+          cause: error,
+        });
+      }
       fail('K4-INCLUDE-READ-001', 'Included source could not be read', {
         sourceId: sourcePath,
         sourcePath,
+        ...(related && {related}),
         cause: error,
       });
     }
@@ -438,11 +787,16 @@ export async function createDsl4SourceGraph(
         {sourceId: sourcePath, sourcePath},
       );
     }
-    const includes = inspectIncludes(decoded.canonicalSource, sourcePath);
+    const parsed = parseSourceDocument(decoded.canonicalSource, sourcePath, referencedFrom?.locale);
+    if (referencedFrom) {
+      validateLocalizedYaml(parsed.document, sourcePath, parsed.lineCounter);
+      validatedTrackSources.add(sourcePath);
+    }
+    const includes = inspectIncludes(parsed, sourcePath);
     const baseSegments = sourceDirectorySegments(sourcePath);
-    discovered.set(
-      sourcePath,
-      deepFreeze({
+    const source = {
+      parsed,
+      node: deepFreeze({
         sourceId: sourcePath,
         sourcePath,
         baseDirectory: baseSegments.join('/'),
@@ -450,69 +804,103 @@ export async function createDsl4SourceGraph(
         byteLength: decoded.byteLength,
         includes,
       }),
-    );
-    for (const edge of includes) {
-      if (scheduled.has(edge.path)) continue;
-      scheduled.add(edge.path);
-      queue.push(edge.path);
+    };
+    loadedSources.set(sourcePath, source);
+    return source;
+  }
+
+  async function discoverSources(startPath: string, trackReference?: TrackReference) {
+    const scheduled = new Set([startPath]);
+    const queue = [{path: startPath, referencedFrom: trackReference}];
+    for (const {path, referencedFrom} of queue) {
+      const source = await loadSource(path, referencedFrom);
+      if (trackReference && !validatedTrackSources.has(path)) {
+        validateLocalizedYaml(source.parsed.document, path, source.parsed.lineCounter);
+        validatedTrackSources.add(path);
+      }
+      for (const edge of source.node.includes) {
+        if (scheduled.has(edge.path)) continue;
+        scheduled.add(edge.path);
+        queue.push({
+          path: edge.path,
+          referencedFrom: trackReference
+            ? {sourcePath: path, range: edge.range, locale: trackReference.locale}
+            : undefined,
+        });
+      }
+    }
+    return [...scheduled];
+  }
+
+  function validateDepth(includeDepth: number) {
+    if (includeDepth > limits.maxIncludeDepth) {
+      fail(
+        'K4-INCLUDE-LIMIT-001',
+        `Source Graph include depth ${includeDepth} exceeds the ${limits.maxIncludeDepth} limit`,
+        {sourceId: entry, sourcePath: entry},
+      );
     }
   }
 
-  const visitState: Map<string, 'visiting' | 'visited'> = new Map();
-  const stack: string[] = [];
-  const order: string[] = [];
-  function visit(sourcePath: string) {
-    if (visitState.get(sourcePath) === 'visited') return;
-    if (visitState.get(sourcePath) === 'visiting') {
-      const cycleStart = stack.indexOf(sourcePath);
-      const cycle = [...stack.slice(cycleStart), sourcePath];
-      fail('K4-INCLUDE-CYCLE', `DSL include cycle: ${cycle.join(' -> ')}`, {
-        sourceId: sourcePath,
+  const root = await loadSource(entry);
+  const localizationDeclaration = inspectLocalization(
+    root.parsed,
+    entry,
+    entry,
+    localizedStoryEnabled,
+  );
+  const discoveryOrder = await discoverSources(entry);
+  const getNode = (path: string) => loadedSources.get(path)?.node;
+  const {includeDepth, order} = orderSources(entry, getNode);
+  validateDepth(includeDepth);
+
+  const discovered = new Map(
+    discoveryOrder.map((sourcePath) => {
+      const source = loadedSources.get(sourcePath)!;
+      if (sourcePath !== entry)
+        inspectLocalization(source.parsed, sourcePath, entry, localizedStoryEnabled);
+      return [
         sourcePath,
-        cycle,
+        deepFreeze({...source.node, ...inspectDeclarations(source.parsed, sourcePath)}),
+      ];
+    }),
+  );
+
+  let localization: Dsl4LocalizationGraph | undefined;
+  if (localizationDeclaration) {
+    const tracks = new Map<string, Dsl4LocalizedTrackGraph>();
+    const trackNodes = new Map<string, Dsl4SourceGraphNode>();
+    const linesByPath = new Map<string, ReturnType<typeof inspectLocalizedLines>>();
+    for (const [locale, edge] of localizationDeclaration.tracks) {
+      const sourcePaths = await discoverSources(edge.path, {
+        sourcePath: entry,
+        range: edge.range,
+        locale,
+      });
+      validateDepth(orderSources(edge.path, getNode, entry).includeDepth);
+      const trackEntry = loadedSources.get(edge.path)!.parsed;
+      const merged = mergeLocalizedLines(locale, sourcePaths, (path) => {
+        const source = loadedSources.get(path)!;
+        trackNodes.set(path, source.node);
+        const cached = linesByPath.get(path);
+        if (cached) return cached;
+        const lines = inspectLocalizedLines(source.parsed, path, locale);
+        linesByPath.set(path, lines);
+        return lines;
+      });
+      tracks.set(locale, {
+        entryPath: edge.path,
+        entryRange: sourceRangeForNode(trackEntry.document.contents, trackEntry.lineCounter),
+        declarationRange: edge.range,
+        sourcePaths,
+        ...merged,
       });
     }
-    visitState.set(sourcePath, 'visiting');
-    stack.push(sourcePath);
-    const node = discovered.get(sourcePath);
-    for (const edge of node?.includes ?? []) visit(edge.path);
-    stack.pop();
-    visitState.set(sourcePath, 'visited');
-    order.push(sourcePath);
-  }
-  visit(entry);
-
-  const longestDepth: Map<string, number> = new Map();
-  function depthFrom(sourcePath: string) {
-    const known = longestDepth.get(sourcePath);
-    if (known !== undefined) return known;
-    const node = discovered.get(sourcePath);
-    const depth = Math.max(
-      0,
-      ...(node?.includes ?? []).map((edge: {path: string}) => 1 + depthFrom(edge.path)),
-    );
-    longestDepth.set(sourcePath, depth);
-    return depth;
-  }
-  const includeDepth = depthFrom(entry);
-  if (includeDepth > limits.maxIncludeDepth) {
-    fail(
-      'K4-INCLUDE-LIMIT-001',
-      `Source Graph include depth ${includeDepth} exceeds the ${limits.maxIncludeDepth} limit`,
-      {sourceId: entry, sourcePath: entry},
-    );
-  }
-
-  for (const [sourcePath, node] of discovered) {
-    const inspected = inspectDeclarations(node.canonicalSource, sourcePath);
-    discovered.set(
-      sourcePath,
-      deepFreeze({
-        ...node,
-        declarations: inspected.declarations,
-        assetFiles: inspected.assetFiles,
-      }),
-    );
+    localization = {
+      default: localizationDeclaration.default,
+      tracks: Object.fromEntries(tracks),
+      nodes: [...trackNodes.values()],
+    };
   }
 
   const declarationIndex: Map<string, Dsl4SourceGraphDeclaration> = new Map();
@@ -540,14 +928,15 @@ export async function createDsl4SourceGraph(
   return deepFreeze({
     formatVersion: 1,
     entryPath: entry,
-    discoveryOrder: [...discovered.keys()],
+    discoveryOrder,
     order,
     sourceCount: nodes.length,
-    totalSourceBytes,
+    totalSourceBytes: nodes.reduce((sum, node) => sum + (node?.byteLength ?? 0), 0),
     includeDepth,
     nodes,
     declarations: [...declarationIndex.values()],
     assetFiles: nodes.flatMap((node) => node?.assetFiles ?? []),
     limits,
+    ...(localization === undefined ? {} : {localization}),
   });
 }

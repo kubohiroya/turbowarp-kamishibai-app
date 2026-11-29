@@ -1,4 +1,4 @@
-import type {Dsl4SourceFrontend} from './source-frontend.js';
+import type {Dsl4SourceFrontend, Dsl4SourceParseOptions} from './source-frontend.js';
 
 /**
  * A source frontend that is built the first time something parses with it.
@@ -17,7 +17,7 @@ export function createLazyDsl4SourceFrontend(
   }
   let frontend: Dsl4SourceFrontend | null = null;
   return Object.freeze({
-    parse(source: string, options?: {sourceId?: string; project?: unknown}) {
+    parse(source: string, options?: Dsl4SourceParseOptions) {
       if (!frontend) {
         const created = createFrontend();
         if (!created || typeof created.parse !== 'function') {

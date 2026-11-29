@@ -24,6 +24,12 @@ import {
   findDsl4NarrativeControlPath,
 } from './narrative-control.js';
 import type {NarrativeCompilation, NarrativePath} from './narrative-control.js';
+import {normalizeDsl4LocalizedStory} from './localized-story.js';
+import {
+  collectDsl4LocalizedSayLines,
+  validateDsl4LocalizedTracks,
+} from './localized-story-validation.js';
+import type {Dsl4LocalizationGraph} from './source-graph.js';
 
 export {canonicalizeDsl4Source} from './source-canonicalizer.js';
 
@@ -103,7 +109,14 @@ interface ParsedYamlDocument extends YamlDocumentView {
  * source graph and with composition limits, so it is not a drop-in for this one.
  */
 export interface Dsl4SourceFrontend {
-  parse(source: string, options?: {sourceId?: string; project?: unknown}): ParseResult;
+  parse(source: string, options?: Dsl4SourceParseOptions): ParseResult;
+}
+
+export interface Dsl4SourceParseOptions {
+  sourceId?: string;
+  project?: unknown;
+  /** Validated language documents belonging to this source graph. */
+  localization?: Dsl4LocalizationGraph;
 }
 
 /** Keep project context fixed across a preview session and its reloads. */
@@ -143,7 +156,7 @@ export function bindDsl4ProjectSourceFrontend(
         })
       : undefined;
   return Object.freeze({
-    parse: (source: string, options?: {sourceId?: string; project?: unknown}) =>
+    parse: (source: string, options?: Dsl4SourceParseOptions) =>
       frontend.parse(source, {...options, project: context}),
   });
 }
@@ -684,17 +697,21 @@ export function createDsl4SourceFrontend(
     createRuntimeExpressionComposition = null,
     narrativeControlEnabled = false,
     narrativeControlSchema,
+    localizedStoryEnabled = false,
   }: {
     actionRegistry?: unknown;
     limits?: Partial<typeof dsl4SourceFrontendDefaultLimits>;
     createRuntimeExpressionComposition?: (() => unknown) | null;
     narrativeControlEnabled?: boolean;
     narrativeControlSchema?: import('ajv').AnySchema;
+    localizedStoryEnabled?: boolean;
   } = {},
 ): Dsl4SourceFrontend {
   const registry = validateDsl4ActionRegistrySnapshot(actionRegistry);
   if (typeof narrativeControlEnabled !== 'boolean')
     throw new TypeError('narrativeControlEnabled must be boolean');
+  if (typeof localizedStoryEnabled !== 'boolean')
+    throw new TypeError('localizedStoryEnabled must be boolean');
   const limits = resolveFrontendLimits(limitOverrides);
   if (
     createRuntimeExpressionComposition !== null &&
@@ -714,7 +731,7 @@ export function createDsl4SourceFrontend(
   return Object.freeze({
     parse(
       source: string,
-      {sourceId = 'main', project}: {sourceId?: string; project?: unknown} = {},
+      {sourceId = 'main', project, localization}: Dsl4SourceParseOptions = {},
     ): ParseResult {
       const canonicalSource = canonicalizeDsl4Source(source);
       if (textEncoder.encode(canonicalSource).byteLength > limits.maxCanonicalSourceBytes) {
@@ -746,6 +763,52 @@ export function createDsl4SourceFrontend(
       const originalDocument = parsed.document;
       let yamlDocument = originalDocument;
       const originalStory = applyDsl4StoryVariableDefaults(yamlDocument.toJS({maxAliasCount: 0}));
+      const declaresLocalization =
+        isRecord(originalStory) && Object.hasOwn(originalStory, 'localization');
+      const authoredLines = collectDsl4LocalizedSayLines(originalStory);
+      const sourceLocation = (path: readonly (string | number)[]) => ({
+        sourceId,
+        path: escapedJsonPath(path),
+        range: sourceRangeForNode(nodeAtPath(originalDocument, [...path]), parsed.lineCounter),
+      });
+      const localizedPath = declaresLocalization
+        ? ['localization']
+        : (authoredLines.lines[0]?.path ?? authoredLines.issues[0]?.path);
+      if (localizedPath && !localizedStoryEnabled) {
+        return deepFreeze({
+          ok: false,
+          canonicalSource,
+          diagnostics: [
+            {
+              ...sourceLocation(localizedPath),
+              version: 1,
+              code: 'K4-LOCALIZATION-DISABLED',
+              severity: 'error',
+              message: 'Localized stories require dsl4LocalizedStory',
+              related: [],
+            },
+          ],
+        });
+      }
+      if (authoredLines.issues.length > 0) {
+        return deepFreeze({
+          ok: false,
+          canonicalSource,
+          diagnostics: finalizeDiagnostics(
+            authoredLines.issues.map((issue) => ({
+              ...sourceLocation(issue.path),
+              version: 1,
+              code: issue.code,
+              severity: 'error',
+              message: issue.message,
+              related: issue.previousPath
+                ? [{...sourceLocation(issue.previousPath), message: 'First declaration'}]
+                : [],
+            })),
+            limits,
+          ),
+        });
+      }
       let rawStory = originalStory;
       let implicitProjectAssets: string[] = [];
       let implicitProjectActors: string[] = [];
@@ -927,6 +990,52 @@ export function createDsl4SourceFrontend(
       }
 
       const story = rawStory as Record<string, unknown>;
+      if (declaresLocalization && !localization) {
+        return deepFreeze({
+          ok: false,
+          canonicalSource,
+          diagnostics: [
+            {
+              ...sourceLocation(['localization', 'tracks']),
+              version: 1,
+              code: 'K4-LOCALIZATION-SOURCE-GRAPH',
+              severity: 'error',
+              message: 'Language documents must be loaded through the DSL 4.0 Source Graph',
+              related: [],
+            },
+          ],
+        });
+      }
+      const localizedStory =
+        declaresLocalization && localization
+          ? normalizeDsl4LocalizedStory(localization)
+          : undefined;
+      const localizedDiagnostics: Dsl4Diagnostic[] =
+        localization && localizedStory
+          ? validateDsl4LocalizedTracks(
+              localizedStory,
+              authoredLines.lines,
+              story.assets,
+              limits.maxDiagnostics + 1,
+            ).map((issue) => {
+              const track = localization.tracks[issue.locale]!;
+              const origin = track.origins[issue.path[1]!]?.[issue.path[2]!];
+              const range =
+                issue.path[3] === 'voiceAsset' ? origin?.voiceAssetRange : origin?.range;
+              return {
+                version: 1,
+                code: issue.code,
+                severity: 'error',
+                message: issue.message,
+                sourceId: origin?.sourceId ?? track.entryPath,
+                range: range ?? track.entryRange,
+                path: escapedJsonPath(issue.path),
+                related: issue.authoredPath
+                  ? [{...sourceLocation(issue.authoredPath), message: 'Common script reference'}]
+                  : [],
+              };
+            })
+          : [];
       const semanticDiagnostics = validateDsl4Semantics(story, {actionRegistry: registry}).map(
         (issue) => {
           const segments = jsonPathSegments(issue.path);
@@ -956,7 +1065,12 @@ export function createDsl4SourceFrontend(
         createRuntimeExpressionComposition,
       );
       const finalDiagnostics = finalizeDiagnostics(
-        [...semanticDiagnostics, ...resourceDiagnostics, ...expressionDiagnostics].map((issue) =>
+        [
+          ...semanticDiagnostics,
+          ...resourceDiagnostics,
+          ...expressionDiagnostics,
+          ...localizedDiagnostics,
+        ].map((issue) =>
           narrative && issue.path.startsWith('$.branches[')
             ? {...issue, path: escapedJsonPath(narrativePath(jsonPathSegments(issue.path)))}
             : issue,
@@ -1023,6 +1137,9 @@ export function createDsl4SourceFrontend(
             ...(implicitProjectAssets.length ? {implicitProjectAssets} : {}),
           },
         });
+      if (localizedStory) {
+        storyDocument = deepFreeze({...storyDocument, localization: localizedStory});
+      }
       return deepFreeze({
         ok: true,
         canonicalSource,

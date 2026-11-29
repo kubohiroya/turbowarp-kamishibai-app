@@ -21,6 +21,7 @@
     "branches": {"$ref": "#/$defs/branches"},
     "presentation": {"$ref": "#/$defs/presentation"},
     "audio": {"$ref": "#/$defs/audio"},
+    "localization": {"$ref": "#/$defs/localization"},
     "scenes": {"$ref": "#/$defs/scenes"}
   },
   "$defs": {
@@ -43,6 +44,66 @@
       "type": "string",
       "minLength": 1,
       "pattern": "^(?!/)(?![A-Za-z]:[\\\\/])(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\\\u0000]+$"
+    },
+    "localizedLocale": {
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$"
+    },
+    "localizedSourcePath": {
+      "allOf": [
+        {"$ref": "#/$defs/filePath"},
+        {"type": "string", "pattern": "[.](?:k4|kamishibai)[.]ya?ml$"}
+      ]
+    },
+    "localization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["default", "tracks"],
+      "properties": {
+        "default": {"$ref": "#/$defs/localizedLocale"},
+        "tracks": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "#/$defs/localizedLocale"},
+          "additionalProperties": {"$ref": "#/$defs/localizedSourcePath"}
+        }
+      }
+    },
+    "localizedTrackDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "include": {
+          "oneOf": [
+            {"$ref": "#/$defs/localizedSourcePath"},
+            {"type": "array", "items": {"$ref": "#/$defs/localizedSourcePath"}}
+          ]
+        },
+        "lines": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/sceneId"},
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {"$ref": "#/$defs/localizedLineId"},
+            "additionalProperties": {"$ref": "#/$defs/localizedLine"}
+          }
+        }
+      }
+    },
+    "localizedLineId": {
+      "type": "string",
+      "$ref": "#/$defs/id",
+      "not": {"enum": ["__proto__", "constructor", "prototype"]}
+    },
+    "localizedLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subtitle", "voiceAsset"],
+      "properties": {
+        "subtitle": {"type": ["string", "null"]},
+        "voiceAsset": {"anyOf": [{"$ref": "#/$defs/assetId"}, {"type": "null"}]}
+      }
     },
     "loadingPolicy": {
       "type": "string",
@@ -2739,6 +2800,45 @@
         "restCharacterIntervalSeconds": {"type": "number", "exclusiveMinimum": 0}
       }
     },
+    "sayArgs": {
+      "type": "object",
+      "if": {"required": ["lineId"], "properties": {"lineId": true}},
+      "then": {"$ref": "#/$defs/localizedSayArgs"},
+      "else": {"$ref": "#/$defs/speechArgs"}
+    },
+    "localizedSayArgs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lineId"],
+      "anyOf": [
+        {"required": ["closePolicy"], "properties": {"closePolicy": true}},
+        {"required": ["seconds"], "properties": {"seconds": true}},
+        {"required": ["waitFor"], "properties": {"waitFor": true}}
+      ],
+      "allOf": [
+        {"not": {"required": ["closePolicy", "seconds"]}},
+        {"not": {"required": ["closePolicy", "waitFor"]}}
+      ],
+      "properties": {
+        "stableId": {"$ref": "#/$defs/stableId"},
+        "lineId": {"$ref": "#/$defs/localizedLineId"},
+        "closePolicy": {"$ref": "#/$defs/bubbleClosePolicyName"},
+        "seconds": {"type": "number", "minimum": 0},
+        "waitFor": {"const": "advance"},
+        "styles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"$ref": "#/$defs/bubbleStyleName"}
+        },
+        "characterIntervalSeconds": {"type": "number", "exclusiveMinimum": 0},
+        "startSound": {"$ref": "#/$defs/assetId"},
+        "characterSound": {"$ref": "#/$defs/assetId"},
+        "noSoundCharacters": {"type": "string", "minLength": 1},
+        "restCharacters": {"type": "string", "minLength": 1},
+        "restCharacterIntervalSeconds": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
     "setSkinArgs": {
       "oneOf": [
         {"$ref": "#/$defs/assetId"},
@@ -3143,7 +3243,7 @@
       "additionalProperties": false,
       "patternProperties": {
         "^[\\p{L}_][\\p{L}\\p{N}_-]*\\.say$": {
-          "$ref": "#/$defs/speechArgs"
+          "$ref": "#/$defs/sayArgs"
         }
       }
     },

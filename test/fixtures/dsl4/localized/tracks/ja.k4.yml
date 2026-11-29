@@ -1,0 +1,4 @@
+include: ja/opening.k4.yml
+lines:
+  beach:
+    arrival: {subtitle: 海辺に着きました。, voiceAsset: null}

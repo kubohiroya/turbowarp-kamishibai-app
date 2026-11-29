@@ -1,10 +1,17 @@
 export {serializeDsl4CanonicalDocument} from '../dsl4/canonical-document.js';
 import {readFile, stat} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 import {canonicalizeDsl4Source} from '../dsl4/source-canonicalizer.js';
 import {formatDsl4DiagnosticClipboard} from '../dsl4/diagnostic-projection.js';
+import {createDsl4SourceGraphFrontend} from '../dsl4/source-graph-frontend.js';
+import {Dsl4SourceGraphError} from '../dsl4/source-graph.js';
+import {dsl4SourceDeclaresLocalization} from '../dsl4/source-include-detection.js';
 import {deepFreeze} from '../dsl4/story-document.js';
 import type {Dsl4SourceFrontend} from '../dsl4/source-frontend.js';
+import {loadDsl4BuildSourceGraph} from './dsl4-source-graph.js';
+import {Sb3BuilderError} from './errors.js';
 
 const textDecoder = new TextDecoder('utf-8', {fatal: true});
 const textEncoder = new TextEncoder();
@@ -47,17 +54,53 @@ function sourceFailure(sourceId: string, diagnostic: ReturnType<typeof sourceDia
   });
 }
 
-/** Validate one disk source through the production DSL 4.0 frontend. */
+function graphDiagnostic(error: Dsl4SourceGraphError, fallbackSourceId: string) {
+  const diagnostic = sourceDiagnostic(
+    error.code,
+    error.message,
+    error.sourceId ?? fallbackSourceId,
+  );
+  return {
+    ...diagnostic,
+    ...(error.range ? {range: error.range} : {}),
+    related: error.related.flatMap((location) => {
+      if (
+        !location ||
+        typeof location !== 'object' ||
+        !('sourceId' in location) ||
+        typeof location.sourceId !== 'string' ||
+        !('range' in location) ||
+        !location.range
+      )
+        return [];
+      return [
+        {
+          sourceId: location.sourceId,
+          range: location.range,
+          path: 'path' in location && typeof location.path === 'string' ? location.path : '$',
+          message:
+            'message' in location && typeof location.message === 'string'
+              ? location.message
+              : 'Related declaration',
+        },
+      ];
+    }),
+  };
+}
+
+/** Validate disk source through the production DSL 4.0 frontend. */
 export async function validateDsl4SourceFile({
   input,
   sourceFrontend,
   maxSourceBytes,
   sourceId = 'main',
+  localizedStoryEnabled = false,
 }: {
   input: string | URL;
   sourceFrontend: Dsl4SourceFrontend;
   maxSourceBytes: number;
   sourceId?: string;
+  localizedStoryEnabled?: boolean;
 }) {
   if (!(typeof input === 'string' || input instanceof URL)) {
     throw new TypeError('input must be a filesystem path or file URL');
@@ -70,6 +113,9 @@ export async function validateDsl4SourceFile({
   }
   if (typeof sourceId !== 'string' || sourceId.length === 0) {
     throw new TypeError('sourceId must be a non-empty string');
+  }
+  if (typeof localizedStoryEnabled !== 'boolean') {
+    throw new TypeError('localizedStoryEnabled must be boolean');
   }
 
   const maxRawBytes =
@@ -151,7 +197,20 @@ export async function validateDsl4SourceFile({
 
   let parsed;
   try {
-    parsed = sourceFrontend.parse(canonicalSource, {sourceId});
+    if (localizedStoryEnabled && dsl4SourceDeclaresLocalization(canonicalSource)) {
+      const inputPath = typeof input === 'string' ? input : fileURLToPath(input);
+      const graph = await loadDsl4BuildSourceGraph(
+        path.dirname(inputPath),
+        {manifest: {path: path.basename(inputPath)}, descriptor: {text: canonicalSource}},
+        {limits: {maxSourceBytes}, localizedStoryEnabled},
+      );
+      parsed = createDsl4SourceGraphFrontend(sourceFrontend).parse(graph, {
+        sourceId,
+        maxComposedSourceBytes: maxSourceBytes,
+      });
+    } else {
+      parsed = sourceFrontend.parse(canonicalSource, {sourceId});
+    }
     if (
       !parsed ||
       typeof parsed !== 'object' ||
@@ -162,6 +221,16 @@ export async function validateDsl4SourceFile({
       throw new TypeError('source frontend returned an invalid result');
     }
   } catch (error) {
+    if (error instanceof Sb3BuilderError && error.cause instanceof Dsl4SourceGraphError) {
+      return deepFreeze({
+        version: 1,
+        ok: false,
+        sourceId,
+        byteLength,
+        canonicalSource,
+        diagnostics: [graphDiagnostic(error.cause, sourceId)],
+      });
+    }
     throw new Dsl4ValidationInternalError('DSL 4.0 source validation failed internally', {
       cause: error,
     });
@@ -178,7 +247,33 @@ export async function validateDsl4SourceFile({
 }
 
 export function formatDsl4Diagnostic(diagnostic: Record<string, unknown>, displaySource: string) {
-  return formatDsl4DiagnosticClipboard({...diagnostic, displayName: displaySource});
+  const primary = formatDsl4DiagnosticClipboard({...diagnostic, displayName: displaySource});
+  const related: unknown[] = Array.isArray(diagnostic.related) ? diagnostic.related : [];
+  return [
+    primary,
+    ...related.flatMap((location) => {
+      if (
+        !location ||
+        typeof location !== 'object' ||
+        !('sourceId' in location) ||
+        typeof location.sourceId !== 'string' ||
+        !('range' in location) ||
+        !location.range ||
+        typeof location.range !== 'object' ||
+        !('start' in location.range)
+      )
+        return [];
+      const {start} = location.range;
+      if (!start || typeof start !== 'object' || !('line' in start) || !('column' in start))
+        return [];
+      const source = location.sourceId === diagnostic.sourceId ? displaySource : location.sourceId;
+      const message =
+        'message' in location && typeof location.message === 'string'
+          ? location.message
+          : 'Related declaration';
+      return [`  ${source}:${Number(start.line)}:${Number(start.column)}: ${message}`];
+    }),
+  ].join('\n');
 }
 
 export function serializeDsl4ValidationResult(
