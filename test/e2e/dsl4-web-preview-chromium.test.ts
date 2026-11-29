@@ -4092,7 +4092,9 @@ scenes:
     const schema = JSON.parse(
       await readFile(path.join(repositoryRoot, 'schema', 'dsl-4.schema.json'), 'utf8'),
     );
-    const sourceFrontend = createDsl4ProductionSourceFrontend(schema);
+    const sourceFrontend = createDsl4ProductionSourceFrontend(schema, {
+      localizedStoryEnabled: true,
+    });
     const limits = {
       maxSourceBytes: 64 * 1024,
       maxAssetFiles: 64,

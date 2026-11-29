@@ -33,7 +33,7 @@ import {createDsl4PlaybackSettings} from '../../dist/dsl4/platform/playback-sett
 import type {Dsl4PlaybackSettingsContext} from '../../dist/dsl4/platform/playback-settings.js';
 import {createDsl4SaveList} from '../../dist/dsl4/platform/save-list.js';
 import type {Dsl4SaveListContext, Dsl4SaveListEntry} from '../../dist/dsl4/platform/save-list.js';
-import {createDsl4SaveSlotStore} from '../../dist/dsl4/save-slot-store.js';
+import {createDsl4SaveSlotStore, dsl4DefaultSaveSlot} from '../../dist/dsl4/save-slot-store.js';
 import type {Dsl4PlaybackFeatures} from '../../dist/dsl4/playback-features.js';
 import type {Dsl4CameraControlsController} from '../../dist/dsl4/platform/camera-preview-controls.js';
 import {
@@ -362,7 +362,7 @@ interface RuntimeEntryPendingStart {
   shell: RuntimeEntryAppShell | null;
   start(): unknown | Promise<unknown>;
   /** Starts the story at a save point instead; only a story start offers it. */
-  startFromSave?(save: unknown): unknown | Promise<unknown>;
+  startFromSave?(save: unknown, slot: string): unknown | Promise<unknown>;
 }
 
 /** How far back a published story can go: the same bounds save points keep their history in. */
@@ -397,6 +397,13 @@ type RuntimeEntryAppShell = Extract<
   runtimeHost: RuntimeEntryRuntimeHost;
   dispose(reason?: unknown): unknown;
 };
+
+interface RuntimeEntrySceneProgress {
+  shell: RuntimeEntryAppShell;
+  storyId: string | null;
+  slot: string;
+  completedSceneIds: Set<string>;
+}
 
 function resolveRuntimeMount(Scratch: RuntimeEntryScratch) {
   const canvas = Scratch?.vm?.renderer?.canvas;
@@ -606,6 +613,7 @@ const productionFeatureFlags = resolveDsl4FeatureFlags({
   ...dsl4StandardProductionFeatureFlags,
   dsl4NarrativeControl: DSL4_NARRATIVE_CONTROL,
   dsl4LocalizedStory: DSL4_LOCALIZED_STORY,
+  dsl4CompletedSceneNavigation: true,
 });
 
 declare const DSL4_APPLICATION_MENU_ICONS: Readonly<Record<string, string>>;
@@ -733,6 +741,7 @@ class KamishibaiDsl4RuntimeExtension {
   settingsCandidateId = 0;
   /** The saves of every story on this device; undefined until first used, null without IndexedDB. */
   saveSlotStore: ReturnType<typeof createDsl4SaveSlotStore> | null | undefined = undefined;
+  activeSceneProgress: RuntimeEntrySceneProgress | null = null;
   saveList: ReturnType<typeof createDsl4SaveList> | null = null;
   /** Counts title offers, so a slow save lookup cannot change a later title. */
   saveOfferGeneration = 0;
@@ -1242,6 +1251,7 @@ class KamishibaiDsl4RuntimeExtension {
     const state = this.runtimeVariableInvoker()?.getState?.() as
       | Readonly<{
           historyEnabled?: boolean;
+          sceneAdvanceBlocked?: boolean;
           history?: Readonly<{
             mode?: string;
             actionCursor?: number;
@@ -1257,7 +1267,7 @@ class KamishibaiDsl4RuntimeExtension {
         state.history.actionCursor < state.history.actionEntries.length
       );
     }
-    return state?.runtime?.status === 'running';
+    return state?.runtime?.status === 'running' && state.sceneAdvanceBlocked !== true;
   }
 
   statusReporter() {
@@ -1827,6 +1837,69 @@ class KamishibaiDsl4RuntimeExtension {
     }
   }
 
+  async readSceneProgress(shell: RuntimeEntryAppShell, slot: string) {
+    if (!productionFeatureFlags.dsl4CompletedSceneNavigation) return null;
+    const active = this.activeSceneProgress;
+    if (active?.shell === shell && active.slot === slot) return active;
+    const storyId = this.currentSaveIdentity()?.storyId ?? null;
+    const completedSceneIds = new Set<string>();
+    if (storyId) {
+      try {
+        const ids = await this.ensureSaveSlotStore()?.getCompletedSceneIds(storyId, slot);
+        for (const id of ids ?? []) completedSceneIds.add(id);
+      } catch (error) {
+        kamishibaiLog.warn('completed scenes could not be read.', loggedError(error));
+      }
+    }
+    return {shell, storyId, slot, completedSceneIds};
+  }
+
+  recordCompletedScene(shell: RuntimeEntryAppShell, sceneId: string) {
+    const progress = this.activeSceneProgress;
+    if (progress?.shell !== shell) return;
+    progress.completedSceneIds.add(sceneId);
+    if (progress.storyId) {
+      const {storyId, slot} = progress;
+      // Keep in-memory progress even if this browser cannot write the save.
+      void Promise.resolve()
+        .then(() => this.ensureSaveSlotStore()?.markSceneCompleted(storyId, sceneId, slot))
+        .catch((error: unknown) =>
+          kamishibaiLog.warn('the completed scene could not be saved.', loggedError(error)),
+        );
+    }
+  }
+
+  playSceneAdvanceWarning() {
+    const engine = (
+      this.turboWarpHost.runtime as
+        | {
+            audioEngine?: {audioContext?: AudioContext; inputNode?: AudioNode};
+          }
+        | undefined
+    )?.audioEngine;
+    const audio = engine?.audioContext;
+    const output = engine?.inputNode;
+    const volume = this.playbackPreferences.getChannelFactor('effects');
+    if (!audio || !output || !volume || audio.state === 'closed') return;
+    if (audio.state === 'suspended') void audio.resume().catch(() => {});
+    const now = audio.currentTime;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.frequency.setValueAtTime(440, now);
+    oscillator.frequency.exponentialRampToValueAtTime(300, now + 0.11);
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(volume * 0.12, now + 0.01);
+    gain.gain.linearRampToValueAtTime(0, now + 0.11);
+    oscillator.connect(gain);
+    gain.connect(output);
+    oscillator.onended = () => {
+      oscillator.disconnect();
+      gain.disconnect();
+    };
+    oscillator.start(now);
+    oscillator.stop(now + 0.11);
+  }
+
   /**
    * The saves this story can play from, newest first. A save of another version of the story
    * (another source integrity) cannot be restored, so it is not offered.
@@ -1955,7 +2028,12 @@ class KamishibaiDsl4RuntimeExtension {
     const identity = this.currentSaveIdentity();
     const store = this.ensureSaveSlotStore();
     if (!identity || !store) throw new Error('Saving is unavailable for this story.');
+    const active = this.activeSceneProgress;
     await store.delete(identity.storyId, slot);
+    if (active?.storyId === identity.storyId && active.slot === slot) {
+      const fallback = await this.readSceneProgress(active.shell, dsl4DefaultSaveSlot);
+      if (this.activeSceneProgress === active) this.activeSceneProgress = fallback;
+    }
   }
 
   /**
@@ -1972,13 +2050,17 @@ class KamishibaiDsl4RuntimeExtension {
     // Picture the stage while the story is still paused at the point being saved.
     const thumbnail = await this.captureStageThumbnail();
     await this.releaseSettingsPause(shell);
+    const progress = this.activeSceneProgress?.shell === shell ? this.activeSceneProgress : null;
     let save: unknown;
     try {
       save = await host.captureSave();
     } finally {
       if (this.shell === shell && this.playbackSettings?.isOpen()) this.pauseForSettings();
     }
-    await store.put(newSaveSlotId(), save, {thumbnail});
+    await store.put(newSaveSlotId(), save, {
+      thumbnail,
+      ...(progress ? {completedSceneIds: [...progress.completedSceneIds]} : {}),
+    });
   }
 
   /**
@@ -1986,17 +2068,18 @@ class KamishibaiDsl4RuntimeExtension {
    * save replaces the current point and the story continues from it.
    */
   async loadSave(slot: string) {
+    const shell = this.shell;
     const save = await this.readSave(slot);
+    if (this.shell !== shell) return;
     if (this.status === 'title') {
       const pending = this.pendingStart;
       if (!pending || pending.shell !== this.shell || !pending.startFromSave)
         throw new Error('The story is not ready to start.');
       this.saveList?.hide();
       // The story runs on that promise until it ends; its failures go to the error indicator.
-      this.startStoryOutsideOperations(() => pending.startFromSave?.(save));
+      this.startStoryOutsideOperations(() => pending.startFromSave?.(save, slot));
       return;
     }
-    const shell = this.shell;
     const host = shell?.runtimeHost;
     if (
       this.status !== 'running' ||
@@ -2006,6 +2089,8 @@ class KamishibaiDsl4RuntimeExtension {
       typeof host.resumeFromSave !== 'function'
     )
       throw new Error('The story is not playing.');
+    const progress = await this.readSceneProgress(shell, slot);
+    if (this.shell !== shell) return;
     await this.releaseSettingsPause(shell);
     try {
       await host.restore(save);
@@ -2015,6 +2100,7 @@ class KamishibaiDsl4RuntimeExtension {
       throw error;
     }
     if (this.shell !== shell) return;
+    this.activeSceneProgress = progress;
     this.saveList?.hide();
     this.computeSettings?.hide();
     // Close without reporting: the restore already took over the pause the settings held.
@@ -2514,6 +2600,7 @@ class KamishibaiDsl4RuntimeExtension {
     warningIndicator?.dispose();
     const shell = this.shell;
     this.shell = null;
+    this.activeSceneProgress = null;
     this.binaryRuntimeSurface = null;
     // The page asked for this camera, so the page turns it off. Camera Source leaves the tracks of
     // an adopted stream alone, which is what keeps other readers alive while the story runs.
@@ -2629,14 +2716,18 @@ class KamishibaiDsl4RuntimeExtension {
     });
     let shell: RuntimeEntryAppShell;
     let started = false;
-    const startRuntime = async (save?: unknown) => {
+    const startRuntime = async (save?: unknown, slot = dsl4DefaultSaveSlot) => {
       if (started || this.shell !== shell) return;
       started = true;
       this.pendingStart = null;
       shell.hideTitle();
       this.hideScratchTitle();
-      this.status = 'running';
+      this.status = 'starting';
       try {
+        const progress = await this.readSceneProgress(shell, slot);
+        if (this.shell !== shell) return;
+        this.activeSceneProgress = progress;
+        this.status = 'running';
         const result = await shell.runtimeHost.start(save === undefined ? undefined : {save});
         if (this.shell !== shell) return;
         if (result.status === 'failed') {
@@ -2715,6 +2806,22 @@ class KamishibaiDsl4RuntimeExtension {
             : {}),
           runtime: turboWarpHost.runtime,
           audioMixer: this.audioMixer,
+          ...(productionFeatureFlags.dsl4CompletedSceneNavigation
+            ? {
+                sceneProgress: {
+                  hasCompleted: (sceneId: string) => {
+                    const progress = this.activeSceneProgress;
+                    return (
+                      progress !== null &&
+                      progress.shell === shell &&
+                      progress.completedSceneIds.has(sceneId)
+                    );
+                  },
+                  complete: (sceneId: string) => this.recordCompletedScene(shell, sceneId),
+                  onBlocked: () => this.playSceneAdvanceWarning(),
+                },
+              }
+            : {}),
           skipOverride: () => this.playbackPreferences.getSkipOverride(),
           createHostPort: async ({runtimeHost}: {runtimeHost: unknown}) =>
             createDsl4TurboWarpTransitionPort({runtimeHost}),
@@ -2789,7 +2896,7 @@ class KamishibaiDsl4RuntimeExtension {
         shell,
         start: startAfterTitle,
         ...(applicationMode === 'story'
-          ? {startFromSave: (save: unknown) => startRuntime(save)}
+          ? {startFromSave: (save: unknown, slot: string) => startRuntime(save, slot)}
           : {}),
       };
       this.status = 'title';

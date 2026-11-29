@@ -199,6 +199,7 @@ test('defaults OFF and does not inspect runtime inputs or adapters', async () =>
     dsl4NarrativeControl: false,
     dsl4LocalizedStory: false,
     dsl4Runtime: false,
+    dsl4CompletedSceneNavigation: false,
     dsl4Video: false,
     dsl4CrossfadeTransitions: false,
     dsl4PresentationEffects: false,
@@ -417,6 +418,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4NarrativeControl: false,
     dsl4LocalizedStory: false,
     dsl4Runtime: false,
+    dsl4CompletedSceneNavigation: false,
     dsl4Video: false,
     dsl4CrossfadeTransitions: false,
     dsl4PresentationEffects: false,
@@ -444,6 +446,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
   assert.deepEqual(resolveDsl4FeatureFlags({}), disabledFlags);
   assert.deepEqual(resolveDsl4FeatureFlags({dsl4Runtime: true}), {
     dsl4Runtime: true,
+    dsl4CompletedSceneNavigation: false,
     dsl4Video: false,
     dsl4CrossfadeTransitions: false,
     dsl4PresentationEffects: false,
@@ -471,6 +474,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
   });
   assert.deepEqual(resolveDsl4FeatureFlags({dsl4PoseFeedbackModes: true}), {
     dsl4Runtime: false,
+    dsl4CompletedSceneNavigation: false,
     dsl4Video: false,
     dsl4CrossfadeTransitions: false,
     dsl4PresentationEffects: false,
@@ -498,6 +502,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
   });
   assert.deepEqual(resolveDsl4FeatureFlags({dsl4PosePreviewMirroring: true}), {
     dsl4Runtime: false,
+    dsl4CompletedSceneNavigation: false,
     dsl4Video: false,
     dsl4CrossfadeTransitions: false,
     dsl4PresentationEffects: false,
@@ -525,6 +530,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
   });
   assert.deepEqual(resolveDsl4FeatureFlags({structuredDataIntegrationEnabled: true}), {
     dsl4Runtime: false,
+    dsl4CompletedSceneNavigation: false,
     dsl4Video: false,
     dsl4CrossfadeTransitions: false,
     dsl4PresentationEffects: false,
@@ -558,6 +564,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     resolveDsl4FeatureFlags({dsl4Runtime: true, dsl4SpeechAdvanceTypewriter: true}),
     {
       dsl4Runtime: true,
+      dsl4CompletedSceneNavigation: false,
       dsl4Video: false,
       dsl4CrossfadeTransitions: false,
       dsl4PresentationEffects: false,
@@ -695,6 +702,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     }),
     {
       dsl4Runtime: true,
+      dsl4CompletedSceneNavigation: false,
       dsl4Video: false,
       dsl4CrossfadeTransitions: false,
       dsl4PresentationEffects: false,
@@ -788,6 +796,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4NarrativeControl: false,
     dsl4LocalizedStory: false,
     dsl4Runtime: true,
+    dsl4CompletedSceneNavigation: false,
     dsl4Video: false,
     dsl4CrossfadeTransitions: false,
     dsl4PresentationEffects: false,
@@ -967,6 +976,7 @@ test('enables internal Structured Data independently without exposing a generic 
     dsl4NarrativeControl: false,
     dsl4LocalizedStory: false,
     dsl4Runtime: true,
+    dsl4CompletedSceneNavigation: false,
     dsl4Video: false,
     dsl4CrossfadeTransitions: false,
     dsl4PresentationEffects: false,
@@ -1055,6 +1065,7 @@ test('creates a component-aware asset lifecycle after validation and releases it
       dsl4NarrativeControl: false,
       dsl4LocalizedStory: false,
       dsl4Runtime: true,
+      dsl4CompletedSceneNavigation: false,
       dsl4Video: false,
       dsl4CrossfadeTransitions: false,
       dsl4PresentationEffects: false,
@@ -1204,6 +1215,7 @@ test('creates an atomic runtime environment only after component validation', as
       dsl4NarrativeControl: false,
       dsl4LocalizedStory: false,
       dsl4Runtime: true,
+      dsl4CompletedSceneNavigation: false,
       dsl4Video: false,
       dsl4CrossfadeTransitions: false,
       dsl4PresentationEffects: false,

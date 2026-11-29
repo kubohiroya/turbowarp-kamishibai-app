@@ -4,6 +4,7 @@ const featureFlagKeys = new Set([
   'dsl4NarrativeControl',
   'dsl4LocalizedStory',
   'dsl4Runtime',
+  'dsl4CompletedSceneNavigation',
   'dsl4Video',
   'dsl4CrossfadeTransitions',
   'dsl4PresentationEffects',
@@ -32,6 +33,7 @@ export const dsl4DefaultFeatureFlags = deepFreeze({
   dsl4NarrativeControl: false,
   dsl4LocalizedStory: false,
   dsl4Runtime: false,
+  dsl4CompletedSceneNavigation: false,
   dsl4Video: false,
   dsl4CrossfadeTransitions: false,
   dsl4PresentationEffects: false,
@@ -130,6 +132,9 @@ export function resolveDsl4FeatureFlags(input: unknown = {}) {
   }
   if (resolved.dsl4AppShell && !resolved.dsl4Runtime) {
     throw new TypeError('dsl4AppShell requires dsl4Runtime');
+  }
+  if (resolved.dsl4CompletedSceneNavigation && !resolved.dsl4Runtime) {
+    throw new TypeError('dsl4CompletedSceneNavigation requires dsl4Runtime');
   }
   if (resolved.dsl4Video && !resolved.dsl4Runtime) {
     throw new TypeError('dsl4Video requires dsl4Runtime');

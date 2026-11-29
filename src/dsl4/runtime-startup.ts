@@ -7,7 +7,7 @@ import {createDsl4RetryableCleanup} from './retryable-cleanup.js';
 import type {Dsl4RuntimePort} from './runtime-port.js';
 import type {Dsl4NavigationSessionSurface} from './navigation-session-surface.js';
 import type {Dsl4AssetPreloadLifecycle} from './asset-preload-coordinator.js';
-import {createDsl4NavigationSession} from './navigation-session.js';
+import {createDsl4NavigationSession, type Dsl4SceneProgress} from './navigation-session.js';
 import {
   loadDsl4BinaryEntryRuntimeComponent,
   loadDsl4RuntimeComponent,
@@ -190,6 +190,7 @@ export async function createDsl4RuntimeStartup(
     debugExecution?: RuntimeDebugExecution;
     /** The playback settings' skip choice; `null` follows the story. */
     skipOverride?: () => boolean | null;
+    sceneProgress?: Dsl4SceneProgress;
     subtleCrypto?: Dsl4SubtleCrypto | undefined;
   } = {},
 ) {
@@ -437,6 +438,9 @@ export async function createDsl4RuntimeStartup(
       ...(resolvedAssetLifecycle === undefined ? {} : {assetLifecycle: resolvedAssetLifecycle}),
       ...(debuggerEnabled && options.debugExecution !== undefined
         ? {debugExecution: options.debugExecution}
+        : {}),
+      ...(featureFlags.dsl4CompletedSceneNavigation && options.sceneProgress
+        ? {sceneProgress: options.sceneProgress}
         : {}),
       ...(options.skipOverride === undefined ? {} : {skipOverride: options.skipOverride}),
       ...(createAssetLifecycle

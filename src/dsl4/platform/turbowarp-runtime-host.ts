@@ -1,5 +1,6 @@
 import type {TMCompositionOptions} from '@kubohiroya/turbowarp-teachable-machine/composition';
 import {withDsl4LocalizedNarration} from './localized-narration.js';
+import type {Dsl4SceneProgress} from '../navigation-session.js';
 import {
   createDsl4CreationCleanup,
   cleanupDsl4FailedCreation,
@@ -146,6 +147,7 @@ interface TurboWarpRuntimeHostOptions extends SessionBackingHostOptions {
   readonly audioMixer?: Dsl4AudioMixer;
   /** The playback settings' skip choice; `null` follows the story. */
   readonly skipOverride?: () => boolean | null;
+  readonly sceneProgress?: Dsl4SceneProgress;
   readonly createBubbleComposition?: Dsl4ForwardedFactory;
   readonly createFile?: Dsl4ForwardedFactory;
   readonly createHostPort?: (context: HostPortContext) => HostPort | Promise<HostPort>;
@@ -1830,6 +1832,7 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
     ...(options.skipOverride === undefined
       ? {}
       : {skipOverride: options.skipOverride as () => boolean | null}),
+    ...(options.sceneProgress === undefined ? {} : {sceneProgress: options.sceneProgress}),
     subtleCrypto: options.subtleCrypto,
     async createRuntimeEnvironment(
       runtimeComponent: Readonly<Record<string, unknown>>,
