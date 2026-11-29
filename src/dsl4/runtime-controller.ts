@@ -191,6 +191,7 @@ export function createDsl4RuntimeController({
   assetLifecycle,
   evaluateCondition,
   onEvent,
+  onSceneCompleted,
   structuredDataIntegration,
   createRestoreStructuredDataIntegration,
   debugExecution,
@@ -217,6 +218,7 @@ export function createDsl4RuntimeController({
     context: ActionContext,
   ) => boolean | Promise<boolean>;
   onEvent?: (event: RuntimeEvent) => void;
+  onSceneCompleted?: (sceneId: string) => void;
   structuredDataIntegration?: StructuredDataIntegration;
   createRestoreStructuredDataIntegration?: () => StructuredDataIntegration;
   debugExecution?: DebugExecution;
@@ -491,6 +493,7 @@ export function createDsl4RuntimeController({
     }>
   > = [];
   let runPromise: Promise<Readonly<Record<string, unknown>>> | null = null;
+  let scenePlayedFromStart = false;
   let poseAdvanceLock: {
     generation: number;
     stepIndex: number;
@@ -1125,6 +1128,16 @@ export function createDsl4RuntimeController({
     operation(mode);
   }
 
+  function completeScene(sceneId: string) {
+    if (!scenePlayedFromStart) return;
+    scenePlayedFromStart = false;
+    try {
+      onSceneCompleted?.(sceneId);
+    } catch {
+      // A progress observer cannot interrupt playback.
+    }
+  }
+
   function transitionTo(sceneId: string, reason: string, actionIndex: number = 0) {
     const nextIndex = sceneIndex.get(sceneId);
     if (nextIndex === undefined) {
@@ -1149,6 +1162,7 @@ export function createDsl4RuntimeController({
     bindStructuredScene(sceneId, actionIndex);
     currentSceneIndex = nextIndex;
     currentActionIndex = actionIndex - 1;
+    scenePlayedFromStart = actionIndex === 0;
     narrativeDecisions.clear();
     const restored = (nextScene.actions as Record<string, unknown>[])[actionIndex]?.narrative as
       import('./narrative-control.js').NarrativeOrigin | undefined;
@@ -1801,12 +1815,14 @@ export function createDsl4RuntimeController({
               fail(error, false);
               break;
             }
+            completeScene(String(scene.id));
             status = 'finished';
             currentActionIndex = actions.length;
             emit('runtime.finish');
             completeQuiesce(currentSceneIndex, currentActionIndex, 'finished', false);
             break;
           }
+          completeScene(String(scene.id));
           const sceneSkip =
             rehearsalSceneSkip?.sceneIndex === currentSceneIndex ? rehearsalSceneSkip : null;
           if (sceneSkip) {
@@ -1991,8 +2007,9 @@ export function createDsl4RuntimeController({
           }
           if (runId !== activeRunId || status !== 'running') break;
         }
-        if (transition && !(await enterScene(transition.sceneId, transition.reason, activeRunId))) {
-          break;
+        if (transition) {
+          completeScene(String(scene.id));
+          if (!(await enterScene(transition.sceneId, transition.reason, activeRunId))) break;
         }
       }
     } finally {
@@ -2228,6 +2245,7 @@ export function createDsl4RuntimeController({
     if (poseAdvanceLock && poseAdvanceLock.generation !== generation) poseAdvanceLock = null;
     if (poseAdvanceLock) return poseAdvanceLock.operation;
     if (!canAdvance(reason)) return Promise.resolve(snapshot());
+    scenePlayedFromStart = false;
     if (isPoseNavigationAdvance(reason)) {
       const poseWait = activePoseWait;
       if (!poseWait) return Promise.resolve(snapshot());
@@ -2277,6 +2295,7 @@ export function createDsl4RuntimeController({
    */
   function skipAction() {
     if (!canRehearsalSkip('rehearsal.skipAction')) return Promise.resolve(snapshot());
+    scenePlayedFromStart = false;
     const fromStoryPath = storyPathAt(currentSceneIndex, currentActionIndex);
     const staleRun = runPromise;
     const completion = deferred();
@@ -2319,6 +2338,7 @@ export function createDsl4RuntimeController({
    */
   function skipScene() {
     if (!canRehearsalSkip('rehearsal.skipScene')) return Promise.resolve(snapshot());
+    scenePlayedFromStart = false;
     const staleRun = runPromise;
     const completion = deferred();
     const lock = {
@@ -2434,6 +2454,11 @@ export function createDsl4RuntimeController({
     runId += 1;
     runPromise = null;
     assetCoordinator?.beginScene(sceneId, generation);
+    scenePlayedFromStart =
+      actionIndex === 0 ||
+      (scenePlayedFromStart &&
+        target.sceneIndex === currentSceneIndex &&
+        actionIndex <= currentActionIndex);
     currentSceneIndex = target.sceneIndex;
     currentActionIndex = actionIndex;
     status = 'paused';
@@ -2740,6 +2765,7 @@ export function createDsl4RuntimeController({
       }>,
       signal: AbortSignal,
       sequenceStart = 0,
+      scenePrefixPlayed = false,
     ) {
       const target = validateCheckpoint(checkpoint);
       const restoredVariables = resolveStartVariables(checkpoint.variables);
@@ -2842,6 +2868,7 @@ export function createDsl4RuntimeController({
           failureContext = null;
           currentSceneIndex = target.sceneIndex;
           currentActionIndex = checkpoint.actionIndex;
+          scenePlayedFromStart = checkpoint.actionIndex === 0 || scenePrefixPlayed;
           generation = nextGeneration;
           runId += 1;
           runPromise = null;

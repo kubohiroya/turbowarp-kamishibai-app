@@ -89,7 +89,7 @@ async function startFixtureServer(root: string) {
  * from the first.
  */
 test(
-  'saves from the Esc settings, quits, and plays from the save on the title',
+  'persists completed scenes across reloads and plays from the selected save slot',
   {timeout: 180_000},
   async () => {
     const executablePath = await chromeExecutable();
@@ -97,7 +97,7 @@ test(
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-save-package-'));
     await writeFile(
       path.join(projectDirectory, 'story.k4.yml'),
-      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\nscenes:\n  opening:\n    - wait: 60\n    - wait: 60\n    - wait: 60\n",
+      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      ArrowRight: navigation.nextAction\n      ArrowDown: navigation.nextScene\nscenes:\n  opening:\n    - wait: 2.5\n    - wait: 2.5\n    - wait: 2.5\n  middle:\n    - wait: 2.5\n  ending:\n    - wait: 60\n",
     );
     const built = await buildDsl4RuntimeComponent({
       baseSb3Bytes: await buildReleaseBase(),
@@ -125,15 +125,44 @@ test(
       const page = await browser.newPage({viewport: {width: 900, height: 700}});
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(String(error)));
+      await page.addInitScript(`
+        globalThis.warningTones = 0;
+        const createOscillator = AudioContext.prototype.createOscillator;
+        AudioContext.prototype.createOscillator = function () {
+          globalThis.warningTones += 1;
+          return createOscillator.call(this);
+        };
+      `);
       await page.goto(`${origin}/index.html`);
       const diagnostics = `JSON.parse(globalThis.Scratch.vm.runtime._primitives['kubohiroyakamishibai4_kubohiroyakamishibairuntime4__runtimeDiagnosticsReporter']({}, {}))`;
-      const runningAt = (actionIndex: number) =>
-        `(() => { const d = ${diagnostics}; return d.status === 'running' && d.runtime?.status === 'running' && d.runtime?.actionIndex === ${actionIndex}; })()`;
+      const runningAt = (actionIndex: number, sceneId = 'opening') =>
+        `(() => { const d = ${diagnostics}; return d.status === 'running' && d.runtime?.status === 'running' && d.runtime?.sceneId === ${JSON.stringify(sceneId)} && d.runtime?.actionIndex === ${actionIndex}; })()`;
       const titleShown = `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`;
       const menuShown = `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`;
       const offered = `document.querySelector('[data-dsl4-title-action=save-list]')?.style.display === 'flex'`;
       const listOpen = `document.querySelector('[data-dsl4-save-list=true]')?.style.display === 'flex'`;
       const entryCount = `document.querySelectorAll('[data-dsl4-save-list-entry]').length`;
+      const completedScenes = (slot: string) =>
+        page.evaluate(
+          `new Promise((resolve, reject) => {
+            const opened = indexedDB.open('kamishibai-save-data-v1');
+            opened.onerror = () => reject(opened.error);
+            opened.onsuccess = () => {
+              const database = opened.result;
+              const transaction = database.transaction('saveSlots', 'readonly');
+              const rows = transaction.objectStore('saveSlots').getAll();
+              transaction.onerror = () => { database.close(); reject(transaction.error); };
+              transaction.oncomplete = () => {
+                database.close();
+                const progress = rows.result.find((row) => {
+                  const [, slot, field] = JSON.parse(row.key);
+                  return slot === ${JSON.stringify(slot)} && field === 'completedSceneIds';
+                });
+                resolve(progress?.completedSceneIds ?? []);
+              };
+            };
+          })`,
+        );
 
       await page.waitForFunction('Boolean(globalThis.Scratch?.vm)', null, {timeout: 30_000});
       await page.waitForFunction(titleShown, null, {timeout: 30_000});
@@ -145,25 +174,40 @@ test(
         'start',
       );
 
-      // Play to the second action, then save it from the settings Esc opens.
+      // First viewing: the mapped forward keys are both ignored, with a warning tone each.
+      await page.click('[data-dsl4-title-action=start]');
+      await page.waitForFunction(runningAt(0), null, {timeout: 30_000});
+      const warningCount = Number(await page.evaluate('globalThis.warningTones'));
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.evaluate(runningAt(0)), true);
+      assert.equal(await page.evaluate('globalThis.warningTones'), warningCount + 2);
+      await page.waitForFunction(runningAt(0, 'middle'), null, {timeout: 15_000});
+      assert.deepEqual(await completedScenes('default'), ['opening']);
+
+      // A reload reads the default slot's viewing history without offering a saved checkpoint.
+      await page.reload();
+      await page.waitForFunction(titleShown, null, {timeout: 30_000});
+      assert.equal(await page.evaluate(offered), false);
       await page.click('[data-dsl4-title-action=start]');
       await page.waitForFunction(runningAt(0), null, {timeout: 30_000});
 
-      // The Esc settings move "next action" to Enter: Space stops advancing, Enter advances.
+      // On the replay, the Esc settings move "next action" from the right arrow to Enter.
       const nextActionKeys = `document.querySelector('[data-dsl4-settings-key-codes="navigation.nextAction"]')?.textContent`;
       await page.keyboard.press('Escape');
       const storyKeyLabel = String((await page.evaluate(nextActionKeys)) ?? '');
-      assert.match(storyKeyLabel, /^(Space|スペース)$/u);
+      assert.equal(storyKeyLabel, '→');
       await page.click('[data-dsl4-settings-key-change="navigation.nextAction"]');
       await page.keyboard.press('Enter');
       await page.waitForFunction(`${nextActionKeys} === 'Enter'`, null, {timeout: 5_000});
       await page.click('[data-dsl4-settings-done=true]');
       await page.waitForFunction(runningAt(0), null, {timeout: 10_000});
-      await page.keyboard.press('Space');
+      await page.keyboard.press('ArrowRight');
       await page.waitForTimeout(500);
       assert.equal(await page.evaluate(runningAt(0)), true, 'the story key no longer advances');
       await page.keyboard.press('Enter');
-      await page.waitForFunction(runningAt(1), null, {timeout: 10_000});
+      await page.waitForFunction(runningAt(1), null, {timeout: 1_250});
+      assert.equal(await page.evaluate('globalThis.warningTones'), 0);
       // Back to the story's own keys for the rest of the run.
       await page.keyboard.press('Escape');
       await page.click('[data-dsl4-settings-keys-reset=true]');
@@ -178,6 +222,11 @@ test(
       assert.equal(await page.evaluate(entryCount), 0);
       await page.click('[data-dsl4-save-list-action=save]');
       await page.waitForFunction(`${entryCount} === 1`, null, {timeout: 10_000});
+      const slot = await page
+        .locator('[data-dsl4-save-list-entry]')
+        .getAttribute('data-dsl4-save-list-entry');
+      assert.ok(slot);
+      assert.deepEqual(await completedScenes(slot), ['opening']);
       assert.equal(
         await page
           .locator('[data-dsl4-save-list-status]')
@@ -221,8 +270,9 @@ test(
       await page.click('[data-dsl4-save-list-action=load]');
       await page.waitForFunction(runningAt(1), null, {timeout: 30_000});
       assert.equal(await page.evaluate(listOpen), false);
-      await page.keyboard.press('Space');
-      await page.waitForFunction(runningAt(2), null, {timeout: 10_000});
+      // The selected save inherits the viewed opening, so fast-forward still works here.
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction(runningAt(2), null, {timeout: 1_250});
 
       // While it plays, a save can be played again from the settings: back to the second action.
       await page.keyboard.press('Escape');
@@ -232,6 +282,14 @@ test(
       await page.waitForFunction(runningAt(1), null, {timeout: 30_000});
       assert.equal(await page.locator('[data-dsl4-playback-settings=true]').isVisible(), false);
 
+      await page.keyboard.press('ArrowDown');
+      await page.waitForFunction(runningAt(0, 'middle'), null, {timeout: 1_250});
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.evaluate(runningAt(0, 'middle')), true);
+      await page.waitForFunction(runningAt(0, 'ending'), null, {timeout: 10_000});
+      assert.deepEqual(await completedScenes(slot), ['opening', 'middle']);
+      assert.deepEqual(await completedScenes('default'), ['opening']);
+
       // Delete it; the title then offers nothing again.
       await page.keyboard.press('Escape');
       await page.click('[data-dsl4-settings-open=save-list]');
@@ -239,6 +297,7 @@ test(
       await page.click('[data-dsl4-save-list-action=delete]');
       await page.click('[data-dsl4-save-list-action=confirm-delete]');
       await page.waitForFunction(`${entryCount} === 0`, null, {timeout: 10_000});
+      assert.deepEqual(await completedScenes(slot), []);
       await page.click('[data-dsl4-save-list-action=exit]');
       await page.waitForFunction(menuShown, null, {timeout: 10_000});
       await page.evaluate('globalThis.Scratch.vm.greenFlag()');
@@ -272,7 +331,7 @@ test(
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-history-package-'));
     await writeFile(
       path.join(projectDirectory, 'story.k4.yml'),
-      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\n      ArrowLeft: history.previousAction\n      ArrowDown: navigation.nextScene\n      ArrowUp: history.previousScene\nscenes:\n  opening:\n    - wait: 0.3\n    - wait: 0.3\n    - wait: 60\n  second:\n    - wait: 60\n",
+      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\n      ArrowLeft: history.previousAction\n      ArrowDown: navigation.nextScene\n      ArrowUp: history.previousScene\nscenes:\n  opening:\n    - wait: 0.3\n    - wait: 0.3\n    - wait: 2.5\n  second:\n    - wait: 60\n",
     );
     const built = await buildDsl4RuntimeComponent({
       baseSb3Bytes: await buildReleaseBase(),
@@ -325,6 +384,11 @@ test(
       // The first two actions end by themselves, so going back has actions to return to.
       await page.click('[data-dsl4-title-action=start]');
       await page.waitForFunction(playingAt('opening', 2), null, {timeout: 30_000});
+      await page.waitForFunction(playingAt('second', 0), null, {timeout: 10_000});
+      await press('ArrowUp', 'second', 0);
+      await press('ArrowUp', 'opening', 0);
+      await page.keyboard.press('Space');
+      await page.waitForFunction(playingAt('opening', 2), null, {timeout: 10_000});
       // Back: the first press returns to the start of the running action, the next to the one before.
       await press('ArrowLeft', 'opening', 2);
       await press('ArrowLeft', 'opening', 1);
@@ -371,6 +435,9 @@ test(
       );
       await press('KeyB', 'opening', 2);
       await press('KeyB', 'opening', 1);
+      await page.keyboard.press('Space');
+      await page.waitForFunction(playingAt('opening', 2), null, {timeout: 10_000});
+      await press('ArrowDown', 'second', 0);
 
       assert.deepEqual(errors, []);
     } finally {

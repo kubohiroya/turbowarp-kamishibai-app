@@ -2400,7 +2400,7 @@ test('starts the embedded block story from the initial title without pressing th
   }
 });
 
-test('dispatches the packaged production scene-skip key into the next scene', async () => {
+test('consumes the packaged scene-skip key before the Editor can skip an unread scene', async () => {
   const archive = await buildEmbeddedStoryRelease({navigationFixture: true});
   const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
   let editorKeydownCalls = 0;
@@ -2462,15 +2462,12 @@ test('dispatches the packaged production scene-skip key into the next scene', as
       0,
       'The runtime must capture a bound key before the TurboWarp Editor bubble handler.',
     );
-    const endingDeadline = Date.now() + 5_000;
-    while (Date.now() < endingDeadline && (!actor.visible || actor.x !== 123)) {
-      vm.runtime._step();
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    vm.runtime._step();
     assert.deepEqual(
       {visible: actor.visible, x: actor.x},
-      {visible: true, x: 123},
-      'ArrowDown must enter the ending scene and apply its first actor action.',
+      {visible: true, x: 0},
+      'ArrowDown must leave the actor in the unread opening scene.',
     );
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'running');
     vm.stopAll();
