@@ -10,6 +10,11 @@ type Api = (method: 'GET' | 'POST', endpoint: string) => Promise<unknown>;
 const repository = 'kubohiroya/turbowarp-kamishibai-app';
 const prefix = `repos/${repository}`;
 
+export function releasePagesCommitMessage(sourceSha: string) {
+  assert.match(sourceSha, /^[a-f0-9]{40}$/u);
+  return `Publish verified release ${sourceSha}`;
+}
+
 /** A token push does not start legacy Pages; explicitly build and verify its exact commit. */
 export async function requestPagesBuild(
   commit: string,
@@ -35,7 +40,7 @@ export async function requestPagesBuild(
     message: string;
   };
   assert.equal(identity.sha, commit);
-  assert.equal(identity.message.trim(), `Publish verified release ${sourceSha}`);
+  assert.equal(identity.message.trim(), releasePagesCommitMessage(sourceSha));
   assertCurrent();
   await api('POST', `${prefix}/pages/builds`);
   for (let attempt = 0; attempt < attempts; attempt += 1) {

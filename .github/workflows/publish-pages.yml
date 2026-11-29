@@ -27,33 +27,54 @@ jobs:
       pages: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: release
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out the workflow tooling
+        uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ github.workflow_sha }}
+          path: tooling
+          persist-credentials: false
+      - name: Check out the release source
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          path: release
+          persist-credentials: false
           # The guard compares the tag's commit with main's history.
           fetch-depth: 0
       - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: release/package.json
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version-file: release/.nvmrc
           cache: pnpm
+          cache-dependency-path: release/pnpm-lock.yaml
+      - name: Verify that this tag can be published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_RELEASE_TAG: ${{ inputs.tag }}
+        run: node ../tooling/scripts/assert-publishable-pages.ts
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build:lib
+      - run: pnpm run build:site
       - name: Publish the published release's site with history retained
         env:
           GH_TOKEN: ${{ github.token }}
           PAGES_RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          node scripts/assert-publishable-pages.ts
-          pnpm run build:site
           git diff --exit-code
-          node scripts/assert-publishable-pages.ts
+          export RELEASE_SHA="$(git rev-parse HEAD)"
+          node ../tooling/scripts/assert-publishable-pages.ts
           node --input-type=module <<'NODE'
           import {deploySite} from './scripts/deploy-site.ts';
+          import {releasePagesCommitMessage} from '../tooling/scripts/request-pages-build.ts';
           const repo = `https://x-access-token:${process.env.GH_TOKEN}@github.com/${process.env.GITHUB_REPOSITORY}.git`;
-          await deploySite('site-dist', {repo, message: `Publish ${process.env.PAGES_RELEASE_TAG} Pages from verified main`, user: {name: 'github-actions[bot]', email: '41898282+github-actions[bot]@users.noreply.github.com'}});
+          await deploySite('site-dist', {repo, message: releasePagesCommitMessage(process.env.RELEASE_SHA), user: {name: 'github-actions[bot]', email: '41898282+github-actions[bot]@users.noreply.github.com'}});
           NODE
-          pages_commit="$(git ls-remote origin refs/heads/gh-pages | cut -f1)"
-          node scripts/request-pages-build.ts "$pages_commit"
+          pages_commit="$(git ls-remote --exit-code origin refs/heads/gh-pages | cut -f1)"
+          node ../tooling/scripts/request-recovered-pages-build.ts "$pages_commit" "$RELEASE_SHA"
