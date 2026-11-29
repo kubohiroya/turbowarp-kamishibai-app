@@ -586,7 +586,11 @@ scenes:
     recognitionMode: image
     actions:
       - imageInputToChangeScene:
-          ready: ending
+          ready: optionChoice
+  optionChoice:
+    - choice:
+        options:
+          finish: {scene: ending, key: Digit1}
   ending: []
 `;
 
@@ -800,6 +804,7 @@ test('dispatches every core action and keeps transition separate from scene move
       'touchInputToChangeScene',
       'poseInputToChangeScene',
       'imageInputToChangeScene',
+      'keyInputToChangeScene',
     ],
   );
   assert.deepEqual(calls.find(({method}) => method === 'video')?.payload, {
@@ -936,8 +941,8 @@ test('dispatches every core action and keeps transition separate from scene move
         requireString(storyPath, 'a trace story path').startsWith('/scenes/'),
       ),
   );
-  assert.equal(trace.filter(({type}) => type === 'action.start').length, 35);
-  assert.equal(trace.filter(({type}) => type === 'action.commit').length, 35);
+  assert.equal(trace.filter(({type}) => type === 'action.start').length, 36);
+  assert.equal(trace.filter(({type}) => type === 'action.commit').length, 36);
   assert.equal(requireDefined(trace.at(-1), 'the last trace event').type, 'runtime.finish');
   const transitions = trace
     .filter(({type}) => type === 'scene.transition')
@@ -951,7 +956,8 @@ test('dispatches every core action and keeps transition separate from scene move
       ['touchChoice', 'keyInput'],
       ['poseChoice', 'touchInput'],
       ['imageChoice', 'poseInput'],
-      ['ending', 'imageInput'],
+      ['optionChoice', 'imageInput'],
+      ['ending', 'choice'],
     ],
   );
   assert.equal(

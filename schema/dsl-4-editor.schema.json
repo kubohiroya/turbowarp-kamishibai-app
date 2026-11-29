@@ -3200,6 +3200,71 @@
         }
       ]
     },
+    "choiceOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scene"
+      ],
+      "anyOf": [
+        {
+          "properties": {
+            "key": true
+          },
+          "required": [
+            "key"
+          ]
+        },
+        {
+          "properties": {
+            "touch": true
+          },
+          "required": [
+            "touch"
+          ]
+        }
+      ],
+      "properties": {
+        "scene": {
+          "$ref": "#/$defs/sceneId"
+        },
+        "key": {
+          "$ref": "#/$defs/keyCode",
+          "description": "Key that selects this option."
+        },
+        "touch": {
+          "$ref": "#/$defs/actorId",
+          "description": "Actor whose touch selects this option."
+        },
+        "pose": {
+          "$ref": "#/$defs/id",
+          "description": "Recognition label that selects this option. Every option also needs a key or touch, so the choice completes without a camera."
+        }
+      }
+    },
+    "choiceArgs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "options"
+      ],
+      "properties": {
+        "stableId": {
+          "$ref": "#/$defs/stableId"
+        },
+        "options": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 16,
+          "propertyNames": {
+            "$ref": "#/$defs/id"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/choiceOption"
+          }
+        }
+      }
+    },
     "rotationStyle": {
       "description": "How the actor shows its direction: freely, mirrored only, or never.",
       "enum": [
@@ -4406,6 +4471,18 @@
         }
       }
     },
+    "choiceAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "choice"
+      ],
+      "properties": {
+        "choice": {
+          "$ref": "#/$defs/choiceArgs"
+        }
+      }
+    },
     "showAction": {
       "type": "object",
       "minProperties": 1,
@@ -4619,6 +4696,9 @@
         },
         {
           "$ref": "#/$defs/imageInputAction"
+        },
+        {
+          "$ref": "#/$defs/choiceAction"
         },
         {
           "$ref": "#/$defs/showAction"
@@ -10632,6 +10712,113 @@
         }
       ]
     },
+    "editorAction_choiceOption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scene"
+      ],
+      "anyOf": [
+        {
+          "properties": {
+            "key": true
+          },
+          "required": [
+            "key"
+          ]
+        },
+        {
+          "properties": {
+            "touch": true
+          },
+          "required": [
+            "touch"
+          ]
+        }
+      ],
+      "properties": {
+        "scene": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_sceneId"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "key": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_keyCode",
+              "description": "Key that selects this option."
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "touch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_actorId",
+              "description": "Actor whose touch selects this option."
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "pose": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_id",
+              "description": "Recognition label that selects this option. Every option also needs a key or touch, so the choice completes without a camera."
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        }
+      }
+    },
+    "editorAction_choiceArgs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "options"
+      ],
+      "properties": {
+        "stableId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_stableId"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "options": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 16,
+          "propertyNames": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/editorAction_id"
+              },
+              {
+                "$ref": "#/$defs/editorScopedNarrative_reference"
+              }
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/editorAction_choiceOption"
+          }
+        }
+      }
+    },
     "editorAction_rotationStyle": {
       "anyOf": [
         {
@@ -12762,6 +12949,18 @@
         }
       }
     },
+    "editorAction_choiceAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "choice"
+      ],
+      "properties": {
+        "choice": {
+          "$ref": "#/$defs/editorAction_choiceArgs"
+        }
+      }
+    },
     "editorAction_showAction": {
       "type": "object",
       "minProperties": 1,
@@ -12996,6 +13195,9 @@
         },
         {
           "$ref": "#/$defs/editorAction_imageInputAction"
+        },
+        {
+          "$ref": "#/$defs/editorAction_choiceAction"
         },
         {
           "$ref": "#/$defs/editorAction_showAction"

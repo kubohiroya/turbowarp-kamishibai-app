@@ -1,0 +1,230 @@
+import assert from 'node:assert/strict';
+import {test} from 'vitest';
+
+import {createDsl4RuntimeActionDispatcher} from '../src/dsl4/index.js';
+import type {ActionContext} from '../src/dsl4/runtime-controller.js';
+import {dsl4TestSourceFrontend} from './helpers/dsl4-test-frontend.ts';
+import {thrown} from './helpers/thrown-error.ts';
+
+type Wait = {
+  method: string;
+  payload: Record<string, unknown>;
+  signal: AbortSignal;
+  resolve: (value: unknown) => void;
+  reject: (error: unknown) => void;
+};
+
+function choiceHarness() {
+  const waits: Wait[] = [];
+  const dispatcher = createDsl4RuntimeActionDispatcher({
+    invokePort(method, payload, context) {
+      return new Promise((resolve, reject) => {
+        waits.push({method, payload, signal: context.signal, resolve, reject});
+        context.signal.addEventListener('abort', () => {
+          const error = new Error('aborted');
+          error.name = 'AbortError';
+          reject(error);
+        });
+      });
+    },
+    writeVariable: () => ({accepted: true, code: ''}),
+    resolveBranch: async () => 'unused',
+    resolveSpeechStyle: (_command, args) => args,
+    getRecognitionModel: () => 'Model',
+    poseSelectionRecognition: {scoreThreshold: 0.5},
+    async dispatchPose() {},
+  });
+  return {dispatcher, waits};
+}
+
+const options = {
+  stairs: {scene: 'upstairs', key: 'KeyA', touch: 'StairsButton', pose: 'raiseRight'},
+  door: {scene: 'outside', key: 'KeyB'},
+};
+
+function run(dispatcher: ReturnType<typeof choiceHarness>['dispatcher'], signal: AbortSignal) {
+  return dispatcher.dispatch({command: 'choice', target: null, args: {options}, handler: 'core'}, {
+    signal,
+  } as ActionContext);
+}
+
+async function settle() {
+  for (let index = 0; index < 5; index += 1) await Promise.resolve();
+}
+
+function waitFor(waits: Wait[], method: string) {
+  const wait = waits.find((entry) => entry.method === method);
+  assert.ok(wait, `${method} wait was not started`);
+  return wait;
+}
+
+test('a choice waits on every named input at once and the first one decides', async () => {
+  const {dispatcher, waits} = choiceHarness();
+  const result = run(dispatcher, new AbortController().signal);
+  await settle();
+  assert.deepEqual(
+    waits.map(({method, payload}) => [method, payload.codes ?? payload.actors ?? payload.labels]),
+    [
+      ['keyInputToChangeScene', ['KeyA', 'KeyB']],
+      ['touchInputToChangeScene', ['StairsButton']],
+      ['poseInputToChangeScene', ['raiseRight']],
+    ],
+  );
+  assert.equal(waitFor(waits, 'poseInputToChangeScene').payload.recognitionModel, 'Model');
+
+  waitFor(waits, 'keyInputToChangeScene').resolve('KeyB');
+  assert.deepEqual(await result, {sceneId: 'outside', reason: 'choice'});
+  // The losing waits are aborted, so their input sources stop listening.
+  assert.deepEqual(
+    waits.map(({signal}) => signal.aborted),
+    [true, true, true],
+  );
+});
+
+test('touch and pose each select their option', async () => {
+  for (const [method, selected] of [
+    ['touchInputToChangeScene', 'StairsButton'],
+    ['poseInputToChangeScene', 'raiseRight'],
+  ] as const) {
+    const {dispatcher, waits} = choiceHarness();
+    const result = run(dispatcher, new AbortController().signal);
+    await settle();
+    waitFor(waits, method).resolve(selected);
+    assert.deepEqual(await result, {sceneId: 'upstairs', reason: 'choice'});
+  }
+});
+
+test('only the first selection commits; a later result is ignored', async () => {
+  const {dispatcher, waits} = choiceHarness();
+  const result = run(dispatcher, new AbortController().signal);
+  await settle();
+  waitFor(waits, 'poseInputToChangeScene').resolve('raiseRight');
+  waitFor(waits, 'keyInputToChangeScene').resolve('KeyB');
+  assert.deepEqual(await result, {sceneId: 'upstairs', reason: 'choice'});
+});
+
+test('a failed pose wait leaves key and touch waiting', async () => {
+  const {dispatcher, waits} = choiceHarness();
+  const result = run(dispatcher, new AbortController().signal);
+  await settle();
+  waitFor(waits, 'poseInputToChangeScene').reject(new Error('camera unavailable'));
+  await settle();
+  assert.equal(waitFor(waits, 'keyInputToChangeScene').signal.aborted, false);
+  waitFor(waits, 'touchInputToChangeScene').resolve('StairsButton');
+  assert.deepEqual(await result, {sceneId: 'upstairs', reason: 'choice'});
+});
+
+test('a failed key or touch wait fails the choice and stops the other waits', async () => {
+  const {dispatcher, waits} = choiceHarness();
+  const result = run(dispatcher, new AbortController().signal);
+  await settle();
+  waitFor(waits, 'touchInputToChangeScene').reject(new Error('touch source broke'));
+  await assert.rejects(result, /touch source broke/u);
+  assert.equal(waitFor(waits, 'keyInputToChangeScene').signal.aborted, true);
+});
+
+test('cancelling the action aborts every wait and rejects', async () => {
+  const {dispatcher, waits} = choiceHarness();
+  const action = new AbortController();
+  const result = run(dispatcher, action.signal);
+  await settle();
+  action.abort();
+  await assert.rejects(result, (error) => thrown(error).name === 'AbortError');
+  assert.deepEqual(
+    waits.map(({signal}) => signal.aborted),
+    [true, true, true],
+  );
+});
+
+test('an input value no option owns is rejected', async () => {
+  const {dispatcher, waits} = choiceHarness();
+  const result = run(dispatcher, new AbortController().signal);
+  await settle();
+  waitFor(waits, 'keyInputToChangeScene').resolve('KeyZ');
+  await assert.rejects(result, (error) => thrown(error).code === 'K4-RUNTIME-RESULT-001');
+});
+
+function parse(choice: string, extra = '') {
+  return dsl4TestSourceFrontend.parse(
+    `kamishibai: '4.0'
+actors:
+  StairsButton: StairsButton
+assets:
+  StairsButton: costume:StairsButton
+${extra}scenes:
+  opening:
+    - choice:
+${choice}
+  upstairs: []
+  outside: []
+`,
+    {sourceId: 'choice.kamishibai.yaml'},
+  );
+}
+
+function codes(result: ReturnType<typeof parse>) {
+  return result.diagnostics.map((error) => thrown(error).code);
+}
+
+test('a choice parses into one action with its options', () => {
+  const result = parse(
+    `        options:
+          stairs: {scene: upstairs, key: KeyA, touch: StairsButton}
+          door: {scene: outside, touch: StairsButton2}`.replace(
+      ', touch: StairsButton2',
+      ', key: KeyB',
+    ),
+  );
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  const story = result.storyDocument as {scenes: {actions: {command: string; args: unknown}[]}[]};
+  assert.deepEqual(story.scenes[0]?.actions[0], {
+    ...story.scenes[0]?.actions[0],
+    command: 'choice',
+    args: {
+      options: {
+        stairs: {scene: 'upstairs', key: 'KeyA', touch: 'StairsButton'},
+        door: {scene: 'outside', key: 'KeyB'},
+      },
+    },
+  });
+});
+
+test('every option needs a key or touch, so a pose-only option is rejected', () => {
+  const result = parse(`        options:
+          stairs: {scene: upstairs, pose: raiseRight}`);
+  assert.equal(result.ok, false);
+  assert.ok(
+    codes(result).some((code) => String(code).startsWith('K4-SCHEMA')),
+    String(codes(result)),
+  );
+});
+
+test('two options may not share an input, and scenes and actors must exist', () => {
+  const shared = parse(`        options:
+          stairs: {scene: upstairs, key: KeyA}
+          door: {scene: outside, key: KeyA}`);
+  assert.ok(codes(shared).includes('K4-CHOICE-001'), String(codes(shared)));
+
+  const unknown = parse(`        options:
+          stairs: {scene: nowhere, touch: Ghost}`);
+  assert.equal(codes(unknown).filter((code) => code === 'K4-REF-001').length, 2);
+});
+
+test('a choice key may not collide with a navigation key', () => {
+  const result = parse(
+    `        options:
+          stairs: {scene: upstairs, key: Space}`,
+    `controls:
+  keymaps:
+    development:
+      Space: navigation.nextAction
+`,
+  );
+  assert.ok(codes(result).includes('K4-KEY-001'), String(codes(result)));
+});
+
+test('a choice with a pose needs the scene recognition model', () => {
+  const result = parse(`        options:
+          stairs: {scene: upstairs, key: KeyA, pose: raiseRight}`);
+  assert.ok(codes(result).includes('K4-POSE-MODEL-001'), String(codes(result)));
+});

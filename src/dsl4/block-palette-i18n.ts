@@ -410,6 +410,7 @@ export const dsl4RuntimePaletteGroups: readonly Dsl4PaletteGroup[] = Object.free
       'touchInputToChangeScene',
       'poseInputToChangeScene',
       'imageInputToChangeScene',
+      'choice',
     ],
   },
   {
@@ -515,6 +516,7 @@ export const dsl4RuntimeTranslations: Dsl4BlockTranslations = Object.freeze({
       touchInputToChangeScene: '登場人物へのタッチで移る 行き先 [ROUTES]',
       poseInputToChangeScene: 'ポーズで移る 行き先 [ROUTES]',
       imageInputToChangeScene: '画像のラベルで移る 行き先 [ROUTES]',
+      choice: '選択肢で移る キー・タッチ・ポーズ [OPTIONS]',
       show: '登場人物 [TARGET] をコスチューム [SKIN] x [X] y [Y] 大きさ [SCALE] % 回転 [ROTATION] 向き [DIRECTION] で表示する',
       hide: '登場人物 [TARGET] を隠す',
       setTransparency: '登場人物 [TARGET] の透明度を [SPEC] にする',

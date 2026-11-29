@@ -27,6 +27,7 @@
       "touchInputToChangeScene",
       "poseInputToChangeScene",
       "imageInputToChangeScene",
+      "choice",
       "show",
       "hide",
       "setTransparency",

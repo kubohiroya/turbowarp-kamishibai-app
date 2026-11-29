@@ -177,6 +177,7 @@ const inputCommands = new Set([
   'touchInputToChangeScene',
   'poseInputToChangeScene',
   'imageInputToChangeScene',
+  'choice',
 ]);
 
 /** Accelerate only presentation reconstruction; selected move/speech use the real runtime port. */

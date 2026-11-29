@@ -116,6 +116,9 @@ export const dsl4TurboWarpCoreActionBlockSpecs = Object.freeze([
   block('imageInputToChangeScene', 'wait for image label routes [ROUTES]', [
     argument('ROUTES', 'string', '{"label":"next"}'),
   ]),
+  block('choice', 'wait for choice by key, touch or pose [OPTIONS]', [
+    argument('OPTIONS', 'string', '{"next":{"scene":"next","key":"Space"}}'),
+  ]),
   block(
     'show',
     'show actor [TARGET] skin [SKIN] x [X] y [Y] scale [SCALE] % rotation [ROTATION] direction [DIRECTION]',
@@ -442,6 +445,10 @@ export function sourceValueForBlock(
     case 'poseInputToChangeScene':
     case 'imageInputToChangeScene':
       return {routes: parseJson(args.ROUTES, limits)};
+    case 'choice': {
+      const options = parseJson(args.OPTIONS, limits);
+      return isRecord(options) && Object.hasOwn(options, 'options') ? options : {options};
+    }
     case 'show': {
       const rotation = String(args.ROTATION ?? '').trim();
       const direction = String(args.DIRECTION ?? '').trim();

@@ -4411,6 +4411,27 @@ scenes:
   assert.equal(missingLog.filter(([name]) => name === 'svg.release-all').length, 1);
   assert.equal(missingLog.filter(([name]) => name === 'media.release-all').length, 1);
 
+  const choiceProject = await packagedProject(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      Space: navigation.nextAction
+scenes:
+  opening:
+    - choice:
+        options:
+          finish: {scene: ending, key: Digit1}
+  ending:
+    - wait: 0
+`);
+  await assert.rejects(
+    createDsl4TurboWarpRuntimeHost(enabledOptions(choiceProject, platformFixture([]))),
+    (error) =>
+      thrown(error).code === 'K4-HOST-PORT-MISSING' &&
+      /keyInputToChangeScene \(choice key\)/u.test(String(thrown(error).message)),
+  );
+
   const waitProject = await packagedProject();
   const collisionLog: LogEntry[] = [];
   await assert.rejects(

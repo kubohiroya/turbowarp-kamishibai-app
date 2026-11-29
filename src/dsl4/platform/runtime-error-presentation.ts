@@ -26,6 +26,7 @@ const actionNames: Readonly<Record<string, readonly [string, string]>> = {
   toggleVariable: ['変数を切り替える', 'Toggle variable'],
   keyInputToChangeScene: ['キー入力で場面を選ぶ', 'Choose scene by key'],
   touchInputToChangeScene: ['タッチで場面を選ぶ', 'Choose scene by touch'],
+  choice: ['選択肢で場面を選ぶ', 'Choose scene by option'],
   setTransparency: ['透明度を変える', 'Change transparency'],
   moveTo: ['移動する', 'Move'],
   setSkin: ['見た目を変える', 'Change costume'],

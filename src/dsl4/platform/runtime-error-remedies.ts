@@ -661,6 +661,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-CHOICE-001$/u,
+    title: ['選択肢の入力が重なっています', 'Two choice options share an input'],
+    explanation: [
+      '一つの選択肢（choice）の中で、二つの項目に同じキー・登場人物・ポーズが割り当てられています。',
+      'Two options of one choice use the same key, actor or pose.',
+    ],
+    recovery: [
+      '技術的な詳細に出ている項目のどちらかに、別のキー・登場人物・ポーズを割り当ててください。',
+      'Give one of the options named in the technical details a different key, actor or pose.',
+    ],
+  },
+  {
     when: /^K4-KEYMAP-/u,
     title: ['操作の割り当てを確認してください', 'Check the control profile'],
     explanation: [
