@@ -29,7 +29,7 @@ interface Dsl4RuntimeUiElement {
   ): unknown;
 }
 
-import {createAppShellTitleControls} from '@kubohiroya/turbowarp-app-shell';
+import {createAppShellTitleControls, resolveAppShellLocale} from '@kubohiroya/turbowarp-app-shell';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -106,6 +106,7 @@ export function createDsl4RuntimeTitleControls(options: {
     >
   >;
   websiteIconUrl?: string;
+  initialLocale?: 'en' | 'ja';
   onWebsite: () => unknown | Promise<unknown>;
   /** Defaults to `onClose`: leaving the title is what starts the Kamishibai. */
   onStart?: () => unknown | Promise<unknown>;
@@ -140,12 +141,12 @@ export function createDsl4RuntimeTitleControls(options: {
     }
   }
 
+  let locale = options.initialLocale ?? resolveAppShellLocale();
   const controls = createAppShellTitleControls({
     document: document as unknown as Document,
     mount: mount as unknown as HTMLElement,
     locales: options.locales,
-    // Kamishibai starts every surface in English and switches from the application menu.
-    initialLocale: 'en',
+    initialLocale: locale,
     fallbackLocale: 'en',
     ariaLabel: 'Kamishibai title controls',
     websiteIcon: options.websiteIconUrl
@@ -246,7 +247,6 @@ export function createDsl4RuntimeTitleControls(options: {
     root.appendChild(saveList);
   }
 
-  let locale: 'en' | 'ja' = 'en';
   const renderStart = () => {
     const offered = saveList !== null && saveListVisible;
     const label = offered

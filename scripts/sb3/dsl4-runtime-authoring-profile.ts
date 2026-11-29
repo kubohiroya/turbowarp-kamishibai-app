@@ -9,6 +9,7 @@ import {
 } from '../../dist/dsl4/browser-preview-source-adapter.js';
 import {createDsl4DebugExecutionCoordinator} from '../../dist/dsl4/debug-execution.js';
 import {dsl4NonEmbeddedDevelopmentFeatureFlags} from '../../dist/dsl4/feature-flags.js';
+import {readDsl4BrowserPreferredLanguages} from '../../dist/dsl4/platform/browser-language-preferences.js';
 import {createDsl4LiveReloadSession} from '../../dist/dsl4/live-reload-session.js';
 import {
   createDsl4BrowserDistributionFilename,
@@ -112,6 +113,7 @@ export function installDsl4RuntimeAuthoringProfile(
     createTransitionPort,
     playbackRuntime = null,
     narrativeControlEnabled = dsl4NonEmbeddedDevelopmentFeatureFlags.dsl4NarrativeControl,
+    localizedStoryEnabled = dsl4NonEmbeddedDevelopmentFeatureFlags.dsl4LocalizedStory,
   }: {
     runtimeVersion: string;
     /**
@@ -120,6 +122,7 @@ export function installDsl4RuntimeAuthoringProfile(
      */
     playbackRuntime?: Dsl4PlaybackRuntimeSite | null;
     narrativeControlEnabled?: boolean;
+    localizedStoryEnabled?: boolean;
     // The runtime entry owns the limits; naming its record keeps every field here.
     limits: Readonly<{
       maxSourceBytes: number;
@@ -143,6 +146,7 @@ export function installDsl4RuntimeAuthoringProfile(
   const developmentFeatureFlags = {
     ...dsl4NonEmbeddedDevelopmentFeatureFlags,
     dsl4NarrativeControl: narrativeControlEnabled,
+    dsl4LocalizedStory: localizedStoryEnabled,
   };
   // The profile's methods run as the runtime extension, because they are assigned onto its
   // prototype below. `ThisType` is what tells the checker that, so `this.shell`, `this.enqueue`
@@ -209,6 +213,7 @@ export function installDsl4RuntimeAuthoringProfile(
       if (!document || Array.isArray(document.scripts)) return null;
       const component = await loadDsl4RuntimeComponent(project, this.frontend, {
         ...limits,
+        localizedStoryEnabled,
         subtleCrypto: globalThis.crypto?.subtle,
       } as unknown as Parameters<typeof loadDsl4RuntimeComponent>[2]);
       if (!component.ok) {
@@ -235,6 +240,7 @@ export function installDsl4RuntimeAuthoringProfile(
       let liveReload: ReturnType<typeof createDsl4LiveReloadSession>;
       const createSession = createDsl4TurboWarpPreviewSessionFactory({
         featureFlags: developmentFeatureFlags,
+        preferredStoryLanguages: readDsl4BrowserPreferredLanguages(globalThis.navigator),
         runtimeVersion,
         runtimeComponent: component,
         debugExecution,

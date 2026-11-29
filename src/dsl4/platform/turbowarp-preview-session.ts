@@ -286,6 +286,8 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         crossfadeTransitionsEnabled: featureFlags.dsl4CrossfadeTransitions,
         presentationEffectsEnabled: featureFlags.dsl4PresentationEffects,
         narrativeControlEnabled: featureFlags.dsl4NarrativeControl,
+        localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
+        preferredStoryLanguages: options.preferredStoryLanguages,
       });
       if (!created.ok) {
         const failure = new TypeError(
@@ -434,6 +436,7 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
     });
 
     return Object.freeze({
+      getPlaybackFeatures: () => concreteSession?.getPlaybackFeatures?.(),
       async captureSave() {
         if (disposed) throw disposedError();
         const session = await initialize();

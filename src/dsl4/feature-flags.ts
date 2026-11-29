@@ -76,6 +76,7 @@ export const dsl4DefaultFeatureFlags = deepFreeze({
 // instead of being re-read and re-hashed from the archive on every re-materialization. Its `prefer`
 // default falls back to direct reads when IndexedDB is unavailable, so enabling it never hard-fails.
 export const dsl4StandardProductionFeatureFlags = deepFreeze({
+  dsl4LocalizedStory: true,
   dsl4NarrativeControl: true,
   dsl4Runtime: true,
   dsl4Video: true,
@@ -216,6 +217,7 @@ export function resolveDsl4LocalPreviewFeatureFlags(input: unknown = {}) {
   if (!isRecord(input)) return resolveDsl4FeatureFlags(input);
   return resolveDsl4FeatureFlags({
     dsl4Runtime: true,
+    dsl4LocalizedStory: input.dsl4Runtime !== false,
     dsl4PresentationEffects: input.dsl4Runtime !== false,
     ...input,
   });

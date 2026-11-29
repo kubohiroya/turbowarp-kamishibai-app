@@ -166,6 +166,7 @@ export async function createDsl4RuntimeStartup(
     assetBundleFormat?: 'embedded-base64' | 'binary-entry';
     historyNavigationAvailable?: boolean;
     historyLimits?: {maxActionEntries: number; maxSceneVisits: number};
+    preferredStoryLanguages?: readonly string[];
     port?: Dsl4RuntimePort;
     assetLifecycle?: RuntimeAssetLifecycle;
     createAssetLifecycle?: (
@@ -449,6 +450,7 @@ export async function createDsl4RuntimeStartup(
       poseNavigationPolicyEnabled: featureFlags.dsl4PoseFeedbackModes,
       structuredDataIntegrationEnabled: featureFlags.structuredDataIntegrationEnabled,
       localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
+      preferredStoryLanguages: options.preferredStoryLanguages,
       posePreviewMirroringEnabled:
         featureFlags.dsl4PosePreviewMirroring || cameraMirroringControlEnabled,
       cameraPreviewControlsEnabled: featureFlags.dsl4CameraPreviewControls,

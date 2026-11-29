@@ -197,6 +197,7 @@ interface TurboWarpRuntimeHostOptions extends SessionBackingHostOptions {
   readonly poseNow?: Dsl4ForwardedFactory;
   readonly poseSchedule?: Dsl4ForwardedFactory;
   readonly project?: unknown;
+  readonly preferredStoryLanguages?: readonly string[];
   readonly runtime?: unknown;
   readonly runtimeVersion?: string;
   readonly scheduleCacheLeaseHeartbeat?: (callback: () => void, milliseconds: number) => () => void;
@@ -1787,6 +1788,9 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
   const startup = await createDsl4RuntimeStartup({
     featureFlags,
     project: options.project,
+    ...(options.preferredStoryLanguages === undefined
+      ? {}
+      : {preferredStoryLanguages: options.preferredStoryLanguages}),
     ...(options.sourceFrontend === undefined ? {} : {sourceFrontend: options.sourceFrontend}),
     ...(options.maxSourceBytes === undefined ? {} : {maxSourceBytes: options.maxSourceBytes}),
     ...(options.maxAssetFiles === undefined ? {} : {maxAssetFiles: options.maxAssetFiles}),

@@ -62,7 +62,7 @@ const applicationMenuIconPaths = Object.freeze({
   open: path.join(projectRoot, 'scripts/sb3/assets/application-menu-open.svg'),
   reload: path.join(projectRoot, 'scripts/sb3/assets/application-menu-reload.svg'),
   about: path.join(projectRoot, 'scripts/sb3/assets/application-menu-about.svg'),
-  language: path.join(projectRoot, 'scripts/sb3/assets/application-menu-language.svg'),
+  settings: path.join(projectRoot, 'scripts/sb3/assets/application-menu-settings.svg'),
 });
 const extensionId = 'kubohiroyakamishibai4';
 const runtimeExtensionId = dsl4RuntimeExtensionMetadata.id;
@@ -551,7 +551,7 @@ const pendingRuntimeExtensionSources = new Map();
 export async function createDsl4RuntimeExtensionSource({
   profile = 'authoring',
   narrativeControlEnabled = dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
-  localizedStoryEnabled = false,
+  localizedStoryEnabled = dsl4StandardProductionFeatureFlags.dsl4LocalizedStory,
 } = {}) {
   if (!runtimeProfiles.has(profile)) {
     throw new TypeError('DSL 4.0 runtime profile must be authoring or playback');
@@ -688,7 +688,7 @@ function extensionSourceDescriptors(
 export async function createDsl4RuntimeBundleSource({
   profile = 'authoring',
   narrativeControlEnabled = dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
-  localizedStoryEnabled = false,
+  localizedStoryEnabled = dsl4StandardProductionFeatureFlags.dsl4LocalizedStory,
 } = {}) {
   const [runtimeExtensionSource, externalExtensionSources] = await Promise.all([
     createDsl4RuntimeExtensionSource({profile, narrativeControlEnabled, localizedStoryEnabled}),

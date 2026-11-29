@@ -1305,26 +1305,10 @@ console.warn = (...values) => {
         await closeComputeAndSettings();
       };
       await assertSettingsLocale('ja');
-      await client.evaluate(`globalThis.Scratch.vm.runtime._primitives[
-        'kubohiroyakamishibai4_kubohiroyakamishibairuntime4__toggleTitleLanguage'
-      ]({}, {})`);
-      await assertSettingsLocale('en');
-      await client.evaluate(`(async () => {
-        await globalThis.Scratch.vm.setLocale('en-US', {});
-        await globalThis.Scratch.vm.runtime._primitives[
-          'kubohiroyakamishibai4_kubohiroyakamishibairuntime4__showTitle'
-        ]({}, {});
+      await client.evaluate(`(() => {
+        Object.defineProperty(navigator, 'language', {configurable: true, value: 'en-US'});
+        window.dispatchEvent(new Event('languagechange'));
       })()`);
-      await waitForEvaluation(
-        client,
-        `(() => {
-        const report = globalThis.Scratch.vm.runtime._primitives[
-          'kubohiroyakamishibai4_kubohiroyakamishibairuntime4__runtimeDiagnosticsReporter'
-        ];
-        return JSON.parse(report({}, {})).status === 'title';
-      })()`,
-        'English host locale taking priority over the Japanese browser on restart',
-      );
       await assertSettingsLocale('en');
       for (const language of ['en-US', 'fr-FR']) {
         await client.send('Page.navigate', {url: `${url}?locale=${language}`});
@@ -2069,12 +2053,12 @@ test(
       });
       const menu = await evaluateRecord(
         client,
-        `Object.fromEntries(['open', 'reload', 'about', 'language'].map((action) => [
+        `Object.fromEntries(['open', 'reload', 'about', 'settings'].map((action) => [
           action,
           document.querySelector('[data-dsl4-menu-action=' + action + ']')?.hidden === false,
         ]))`,
       );
-      assert.deepEqual(menu, {open: true, reload: true, about: true, language: true});
+      assert.deepEqual(menu, {open: true, reload: true, about: true, settings: true});
       assert.deepEqual(client.exceptions, []);
     } finally {
       client?.close();
@@ -3769,7 +3753,7 @@ scenes:
           client,
           `(() => {
             const menu = document.querySelector('[data-dsl4-application-menu="true"]');
-            const buttons = [...(menu?.querySelectorAll('[data-dsl4-menu-action]') ?? [])];
+            const buttons = [...(menu?.querySelectorAll('[data-dsl4-menu-action]:not([hidden])') ?? [])];
             return document.querySelectorAll('[data-dsl4-application-menu="true"]').length === 1 &&
               menu?.style.display === 'block' &&
               buttons.length === 4 &&
@@ -3779,41 +3763,11 @@ scenes:
           })()`,
           'interactive browser-owned application menu',
         );
-        const initialMenuLocale = await client.evaluate(`(() => {
-          const open = document.querySelector('[data-dsl4-menu-action="open"]')?.textContent;
-          return open === '台本を開く' ? 'ja' : 'en';
-        })()`);
         const openClick = await client.evaluate(`(() => {
           document.querySelector('[data-dsl4-menu-action="open"]').click();
           return globalThis.dsl4LocalPreviewCapabilityFixture.applicationOpenRequests;
         })()`);
         assert.equal(openClick, 1);
-        const languageClick = await client.evaluate(`(() => {
-          const button = document.querySelector('[data-dsl4-menu-action="language"]');
-          let observed = false;
-          button.addEventListener('click', () => { observed = true; }, {once: true});
-          button.click();
-          return {
-            disabled: button.disabled,
-            observed,
-            text: button.textContent
-          };
-        })()`);
-        const toggledLocale = initialMenuLocale === 'ja' ? 'en' : 'ja';
-        assert.deepEqual(languageClick, {
-          disabled: false,
-          observed: true,
-          text: toggledLocale === 'ja' ? '言語' : 'Language',
-        });
-        await waitForEvaluation(
-          client,
-          `(() => {
-            return document.querySelector('[data-dsl4-menu-action="open"]')?.textContent === ${JSON.stringify(
-              initialMenuLocale === 'ja' ? 'Open' : '台本を開く',
-            )};
-          })()`,
-          'browser-owned toggled application-menu locale',
-        );
         await client.evaluate(`document.querySelector('[data-dsl4-menu-action="about"]').click()`);
         await waitForEvaluation(
           client,
@@ -3830,18 +3784,6 @@ scenes:
             document.querySelector('[data-dsl4-title-controls="true"]')?.style.display === 'none'`,
           'browser-owned return from application information',
         );
-        await client.evaluate(
-          `document.querySelector('[data-dsl4-menu-action="language"]').click()`,
-        );
-        await waitForEvaluation(
-          client,
-          `(() => {
-            return document.querySelector('[data-dsl4-menu-action="open"]')?.textContent === ${JSON.stringify(
-              initialMenuLocale === 'ja' ? '台本を開く' : 'Open',
-            )};
-          })()`,
-          'browser-owned restored application-menu locale',
-        );
       } catch (error) {
         const page = await evaluateRecord(
           client,
@@ -3849,7 +3791,7 @@ scenes:
           body: document.body.textContent,
           fixture: globalThis.dsl4LocalPreviewCapabilityFixture,
           applicationMenu: (() => {
-            const button = document.querySelector('[data-dsl4-menu-action="language"]');
+            const button = document.querySelector('[data-dsl4-menu-action="settings"]');
             const rect = button?.getBoundingClientRect();
             const hit = rect && document.elementFromPoint(
               rect.left + rect.width / 2,
@@ -4092,12 +4034,14 @@ test(
     const sourcePath = path.join(projectDirectory, sourceFilename);
     const manifest = {formatVersion: 1, mode: 'external', sourceId: 'main', path: sourceFilename};
     const sayText = 'こんにちは';
+    const englishSayText = 'Hello';
     const thinkText = 'ひみつです';
     // Both speeches wait for input, so the bubble each one renders is observable without racing a
     // deadline, and the advance that ends them exercises the renderer's terminal cleanup.
     const source = `kamishibai: '4.0'
 assets:
   HeroSkin: costume:Hero
+  GreetingVoice: {kind: sound, name: GreetingVoice}
 actors:
   Hero: HeroSkin
 controls:
@@ -4125,9 +4069,25 @@ scenes:
         waitFor: advance
         characterIntervalSeconds: 0.25
 `;
+    const localizedSource = source
+      .replace(
+        'controls:',
+        'localization: {default: ja, tracks: {ja: ja.k4.yml, en: en.k4.yml}}\ncontrols:',
+      )
+      .replace(`text: ${sayText}`, 'lineId: greeting');
+    const tracks = [
+      {locale: 'ja', subtitle: sayText, voiceAsset: 'GreetingVoice'},
+      {locale: 'en', subtitle: englishSayText, voiceAsset: null},
+    ];
     await Promise.all([
+      ...tracks.map(({locale, subtitle, voiceAsset}) =>
+        writeFile(
+          path.join(projectDirectory, `${locale}.k4.yml`),
+          `lines:\n  opening:\n    greeting: ${JSON.stringify({subtitle, voiceAsset})}\n`,
+        ),
+      ),
       writeFile(sourceManifestPath, `${JSON.stringify(manifest)}\n`),
-      writeFile(sourcePath, source),
+      writeFile(sourcePath, localizedSource),
     ]);
     const schema = JSON.parse(
       await readFile(path.join(repositoryRoot, 'schema', 'dsl-4.schema.json'), 'utf8'),
@@ -4155,16 +4115,18 @@ scenes:
     assert.equal(artifact.ok, true, JSON.stringify(artifact.diagnostics));
     const snapshotAssets = Object.values(
       requireRecord(parsed.storyDocument.assets, 'the story assets'),
-    ).map((value) => {
-      const asset = requireRecord(value, 'a story asset');
-      return {
-        id: asset.id,
-        kind: asset.kind,
-        loading: asset.loading,
-        ...(typeof asset.target === 'string' ? {target: asset.target} : {}),
-        source: {type: 'project', name: asset.name},
-      };
-    });
+    )
+      .map((value) => {
+        const asset = requireRecord(value, 'a story asset');
+        return {
+          id: requireString(asset.id, 'its id'),
+          kind: asset.kind,
+          loading: asset.loading,
+          ...(typeof asset.target === 'string' ? {target: asset.target} : {}),
+          source: {type: 'project', name: asset.name},
+        };
+      })
+      .sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
     const assets = await createDsl4EmbeddedAssetBundle(
       parsed.storyDocument,
       {
@@ -4179,8 +4141,13 @@ scenes:
     );
     const backdropAssetId = '00000000000000000000000000000000';
     const heroAssetId = '11111111111111111111111111111111';
+    const voiceAssetId = '22222222222222222222222222222222';
     const backdropFilename = `${backdropAssetId}.svg`;
     const heroFilename = `${heroAssetId}.svg`;
+    const voiceFilename = `${voiceAssetId}.wav`;
+    const voiceBytes = await readFile(
+      path.join(repositoryRoot, 'test', 'fixtures', 'assets', 'actor-pop.wav'),
+    );
     const project = await installDsl4PackagedRuntimeComponent(
       {
         extensionStorage: {},
@@ -4204,7 +4171,17 @@ scenes:
                 rotationCenterY: 180,
               },
             ],
-            sounds: [],
+            sounds: [
+              {
+                name: 'GreetingVoice',
+                assetId: voiceAssetId,
+                dataFormat: 'wav',
+                format: '',
+                rate: 44_100,
+                sampleCount: 1,
+                md5ext: voiceFilename,
+              },
+            ],
             volume: 100,
             layerOrder: 0,
             tempo: 60,
@@ -4262,6 +4239,7 @@ scenes:
         [heroFilename]: strToU8(
           '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#7c3aed"/></svg>',
         ),
+        [voiceFilename]: voiceBytes,
       }),
     );
     const browserBundleBytes = await buildDsl4TurboWarpBrowserBundle({
@@ -4298,25 +4276,32 @@ scenes:
         '--no-sandbox',
         '--remote-debugging-port=0',
         `--user-data-dir=${profileDirectory}`,
-        url,
+        'about:blank',
       ],
       {stdio: ['ignore', 'pipe', 'pipe']},
     );
     let client: CdpClient | null = null;
     try {
       const browserWebSocketUrl = await waitForDevTools(chrome);
-      const pageWebSocketUrl = await waitForPageTarget(browserWebSocketUrl, url);
+      const pageWebSocketUrl = await waitForPageTarget(browserWebSocketUrl, 'about:blank');
       client = await CdpClient.connect(pageWebSocketUrl);
       await client.send('Runtime.enable');
+      await client.send('Emulation.setUserAgentOverride', {
+        userAgent: await client.evaluate('navigator.userAgent'),
+        acceptLanguage: 'en-GB,ja-JP',
+      });
+      await client.send('Page.navigate', {url});
       try {
         await waitForEvaluation(
           client,
-          `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(sayText)})`,
-          'browser-owned say bubble',
+          `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(englishSayText)})`,
+          'browser-owned say bubble in the browser language',
           {timeoutMs: 30_000},
         );
         const say = await evaluateRecord(client, speechBubbleSnapshotExpression);
-        assertRenderedSpeechBubble(say, {text: sayText, label: 'The say bubble'});
+        assertRenderedSpeechBubble(say, {text: englishSayText, label: 'The say bubble'});
+        assert.equal(await client.evaluate('navigator.language'), 'en-GB');
+        assert.equal(await client.evaluate('location.search'), '');
 
         assert.equal(
           await client.evaluate(
@@ -4403,6 +4388,45 @@ scenes:
           '/scenes/opening/actions/3',
         ]);
         assert.deepEqual(observed.errors, []);
+
+        await waitForEvaluation(
+          client,
+          `document.querySelector('[data-dsl4-application-menu]')?.style.display === 'block'`,
+          'application menu after the localized story',
+        );
+        await click(client, '[data-dsl4-menu-action="settings"]');
+        const settingsVisible = `document.querySelector('[data-dsl4-playback-settings]')?.hidden === false`;
+        await waitForEvaluation(client, settingsVisible, 'playback settings opened from the menu');
+        assert.deepEqual(
+          await client.evaluate(`(() => {
+            const settings = document.querySelector('[data-dsl4-playback-settings]');
+            const subtitle = settings.querySelector('[data-dsl4-settings-language="subtitle"]');
+            const audio = settings.querySelector('[data-dsl4-settings-language="voiceAsset"]');
+            return {
+              subtitle: subtitle.value,
+              audio: audio.value,
+              audioChoices: Array.from(audio.options, (option) => option.value)
+            };
+          })()`),
+          {subtitle: 'en', audio: 'ja', audioChoices: ['', 'ja']},
+        );
+        assert.equal(
+          await client.evaluate(`(() => {
+            const subtitle = document.querySelector('[data-dsl4-settings-language="subtitle"]');
+            const audio = document.querySelector('[data-dsl4-settings-language="voiceAsset"]');
+            subtitle.value = 'ja';
+            subtitle.dispatchEvent(new Event('change', {bubbles: true}));
+            return audio.value;
+          })()`),
+          'ja',
+        );
+        await click(client, '[data-dsl4-settings-done]');
+        await click(client, '[data-dsl4-menu-action="reload"]');
+        await waitForEvaluation(
+          client,
+          `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(sayText)})`,
+          'browser-owned say bubble in the selected subtitle language',
+        );
       } catch (error) {
         const page = await evaluateRecord(
           client,

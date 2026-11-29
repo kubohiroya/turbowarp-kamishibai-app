@@ -18,7 +18,10 @@ import {loadDsl4LocalAssetSnapshot} from './dsl4-local-assets.js';
 import {loadDsl4BuildSourceGraph} from './dsl4-source-graph.js';
 import {dsl4CliDefaultLimits} from './dsl4-cli-default-limits.js';
 import {dsl4SourceGraphDefaultLimits} from '../dsl4/source-graph.js';
-import {dsl4SourceDeclaresIncludes} from '../dsl4/source-include-detection.js';
+import {
+  dsl4SourceDeclaresIncludes,
+  dsl4SourceDeclaresLocalization,
+} from '../dsl4/source-include-detection.js';
 import {resolveDsl4BuildSourceLimits} from './dsl4-source-limits.js';
 import type {Dsl4FileWatcher} from './file-system.js';
 import type {Dsl4SourceFrontend} from '../dsl4/source-frontend.js';
@@ -200,7 +203,7 @@ export function createDsl4PreviewSourceWatcher({
     throw new TypeError('sourceFrontend must provide parse');
   }
   // Validated for the caller's sake; include processing no longer depends on a flag.
-  resolveDsl4FeatureFlags(inputFeatureFlags);
+  const featureFlags = resolveDsl4FeatureFlags(inputFeatureFlags);
   const sourceLimits = resolveDsl4BuildSourceLimits({
     sourceIncludesEnabled: true,
     maxSourceBytes,
@@ -341,9 +344,11 @@ export function createDsl4PreviewSourceWatcher({
     });
     const sourceGraph = await loadSourceGraph(projectRoot, entrySource, {
       limits: graphLimits,
+      localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
     });
     const generation = (await createDsl4PreviewSourceGraphGeneration(sourceGraph, {
       sourceFrontend,
+      localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
       sourceId: manifest.sourceId,
       displayName: sourceBasename,
       maxComposedSourceBytes: sourceLimits.maxComposedSourceBytes,
@@ -419,7 +424,9 @@ export function createDsl4PreviewSourceWatcher({
         }
         // A source that declares `include` is composed with what it names; any other source is
         // read on its own, so its preview text stays the authored text.
-        composed = dsl4SourceDeclaresIncludes(descriptor.text);
+        composed =
+          dsl4SourceDeclaresIncludes(descriptor.text) ||
+          dsl4SourceDeclaresLocalization(descriptor.text);
         if (composed) {
           const generation = await loadStableIncludedGeneration(requestedRevision);
           if (!generation || disposed || requestedRevision !== revision) return snapshot();

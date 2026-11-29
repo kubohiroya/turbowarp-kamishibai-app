@@ -240,6 +240,7 @@ export async function loadDsl4BrowserRuntimeComponent(optionsInput: object) {
     maxAssetFiles: Number(options.maxAssetFiles),
     maxTotalAssetBytes: Number(options.maxTotalAssetBytes),
     historyNavigationAvailable: Boolean(options.historyNavigationAvailable ?? false),
+    localizedStoryEnabled: options.localizedStoryEnabled === true,
     ...(options.subtleCrypto === undefined
       ? {}
       : {

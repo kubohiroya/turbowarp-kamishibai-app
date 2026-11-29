@@ -145,6 +145,7 @@ export function createDsl4NavigationSession({
   presentationEffectsEnabled = false,
   narrativeControlEnabled = false,
   localizedStoryEnabled = false,
+  preferredStoryLanguages,
   inputArbitration,
   resolveActionQuiesceMode,
   actionRegistrySnapshot,
@@ -181,6 +182,7 @@ export function createDsl4NavigationSession({
   presentationEffectsEnabled?: boolean;
   narrativeControlEnabled?: boolean;
   localizedStoryEnabled?: boolean;
+  preferredStoryLanguages?: readonly string[] | undefined;
   inputArbitration?: unknown;
   resolveActionQuiesceMode?: (
     action: Readonly<Record<string, unknown>> | null,
@@ -255,7 +257,10 @@ export function createDsl4NavigationSession({
 
   const localizedPlayback =
     localizedStoryEnabled && storyDocument.localization
-      ? createDsl4LocalizedPlayback(storyDocument.localization as Dsl4LocalizedStory)
+      ? createDsl4LocalizedPlayback(
+          storyDocument.localization as Dsl4LocalizedStory,
+          preferredStoryLanguages,
+        )
       : undefined;
 
   let historyReducer: HistoryReducer | null = null;

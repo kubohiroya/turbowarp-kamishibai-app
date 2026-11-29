@@ -228,24 +228,18 @@ test('Standard app shell restores localized title controls and lifecycle visibil
     });
     const titleRoot = requireByAttribute(document.body, 'data-dsl4-title-shell', 'true');
     const panel = requireDefined(titleRoot.children[0], 'the title panel');
-    const language = requireDefined(panel.children[0], 'the language control');
-    const close = requireDefined(panel.children[1], 'the close control');
-    const heading = requireDefined(panel.children[2], 'the heading');
-    const official = requireDefined(panel.children[4], 'the official website link');
+    const close = requireDefined(panel.children[0], 'the close control');
+    const heading = requireDefined(panel.children[1], 'the heading');
+    const official = requireDefined(panel.children[3], 'the official website link');
     assert.equal(titleRoot.style.display, 'none');
     assert.equal(titleRoot.style.position, 'absolute');
     assert.equal(titleRoot.style.cursor, 'pointer');
     assert.equal(panel.style.cursor, 'pointer');
     assert.equal(close.style.position, 'absolute');
-    assert.equal(language.style.position, 'absolute');
-    assert.equal(language.style.cursor, 'pointer');
     assert.equal(close.style.cursor, 'pointer');
     assert.equal(official.style.cursor, 'pointer');
     assert.equal(heading.textContent, 'TurboWarp Kamishibai');
     assert.equal(official.textContent, 'Official Website');
-    language.click();
-    assert.equal(heading.textContent, 'TurboWarp紙芝居');
-    assert.equal(official.textContent, '公式Webサイト');
     official.click();
     assert.deepEqual(opened, [
       ['https://kubohiroya.github.io/turbowarp-kamishibai-app/', '_blank', 'noopener,noreferrer'],
@@ -317,9 +311,9 @@ test('selects Japanese as the default title locale from browser preferences', as
     });
     const titleRoot = requireByAttribute(document.body, 'data-dsl4-title-shell', 'true');
     const panel = requireDefined(titleRoot.children[0], 'the title panel');
-    assert.equal(requireDefined(panel.children[2], 'the heading').textContent, 'TurboWarp紙芝居');
+    assert.equal(requireDefined(panel.children[1], 'the heading').textContent, 'TurboWarp紙芝居');
     assert.equal(
-      requireDefined(panel.children[4], 'the official website link').textContent,
+      requireDefined(panel.children[3], 'the official website link').textContent,
       '公式Webサイト',
     );
     await shell.dispose('browser-locale-test');

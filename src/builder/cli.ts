@@ -1,6 +1,9 @@
 import {migrateDsl4EmbeddedYamlFile} from './dsl4-embedded-yaml-migrate.js';
 import {migrateDsl4BlockPaletteFile} from './dsl4-block-palette-migrate.js';
-import {dsl4StandardProductionFeatureFlags} from '../dsl4/feature-flags.js';
+import {
+  dsl4StandardProductionFeatureFlags,
+  resolveDsl4LocalPreviewFeatureFlags,
+} from '../dsl4/feature-flags.js';
 import {readDsl4NarrativeRuntimeExtensionSource} from './dsl4-playback-runtime-source.js';
 import {lstat, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -2132,6 +2135,8 @@ export async function runCli(
       {
         ...parsed.options,
         sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+          localizedStoryEnabled: resolveDsl4LocalPreviewFeatureFlags(parsed.options.featureFlags)
+            .dsl4LocalizedStory,
           narrativeControlEnabled:
             parsed.narrativeControlEnabled ??
             dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
