@@ -1,4 +1,3 @@
-import {copyDsl4LocalizedPlaybackSelection} from './localized-playback.js';
 import type {Dsl4PlaybackFeatures} from './playback-features.js';
 import {createDsl4RetryableCleanup} from './retryable-cleanup.js';
 import {
@@ -732,10 +731,6 @@ export function createDsl4LiveReloadSession({
       let previousStopped = false;
       try {
         if (disposed) throw new TypeError('live reload session is disposed');
-        copyDsl4LocalizedPlaybackSelection(
-          previous.session.getPlaybackFeatures?.()?.localization,
-          next.getPlaybackFeatures?.()?.localization,
-        );
         previousStopped = true;
         ownSession(previous.session).stopRequested = true;
         await releaseSession(previous.session, 'live-reload-replaced');
