@@ -94,6 +94,8 @@ import {
   dsl4LocalizedNoVoice,
 } from '../../dist/dsl4/structured-block-source-codec.js';
 import {installDsl4RuntimeDeclarationEditors} from '../../dist/builder/dsl4-runtime-declaration-editors.js';
+import {copyDsl4LocalizedPlaybackSelection} from '../../dist/dsl4/localized-playback.js';
+import {readDsl4BrowserPreferredLanguages} from '../../dist/dsl4/platform/browser-language-preferences.js';
 import {createDsl4StandardAppShell} from '../../dist/dsl4/platform/standard-app-shell.js';
 import {
   hasDsl4EmbeddedBlockStory,
@@ -211,6 +213,8 @@ interface RuntimeEntryCanvas extends RuntimeEntryMount {
 interface RuntimeEntryScratchVm {
   renderer?: {canvas?: RuntimeEntryCanvas | null};
   runtime?: unknown;
+  getLocale?(): string;
+  on?(event: 'LOCALE_CHANGED', listener: () => void): unknown;
   toJSON(targetId?: string, options?: {allowOptimization?: boolean}): string;
   saveProjectSb3DontZip(): unknown | Promise<unknown>;
 }
@@ -276,6 +280,7 @@ interface RuntimeEntryStateSnapshot {
  */
 interface RuntimeEntryRuntimeInvoker {
   getRuntimeVariableSnapshot?(): unknown;
+  getPlaybackFeatures?(): Dsl4PlaybackFeatures | undefined;
   getState?(): unknown;
   invokeAction?(action: unknown): unknown;
   rejectActionInvocation?(error: unknown): unknown;
@@ -547,8 +552,11 @@ function resolveBundledTMRuntime() {
   return teachableMachineRuntime().poseRuntime as unknown as RuntimeEntryBundledTMRuntime;
 }
 
-function browserLocale(language = globalThis.navigator?.language): RuntimeEntryLocale {
-  return /^ja(?:-|$)/iu.test(language || globalThis.navigator?.language || '') ? 'ja' : 'en';
+function applicationLocale(Scratch: RuntimeEntryScratch): RuntimeEntryLocale {
+  const editorLocale = Scratch.gui ? Scratch.vm.getLocale?.() || Scratch.translate?.language : '';
+  const locale =
+    editorLocale || globalThis.navigator?.language || globalThis.navigator?.languages?.[0];
+  return /^ja(?:-|$)/iu.test(locale ?? '') ? 'ja' : 'en';
 }
 
 function packagedRuntimeComponent(project: RuntimeEntryPackagedProject) {
@@ -785,7 +793,7 @@ class KamishibaiDsl4RuntimeExtension {
     this.operation = Promise.resolve();
     this.status = 'ready';
     this.lastError = '';
-    this.titleLocale = browserLocale(Scratch.translate?.language);
+    this.titleLocale = applicationLocale(Scratch);
     this.selectedProject = null;
     this.previewShell = null;
     this.previewLiveReload = null;
@@ -801,6 +809,9 @@ class KamishibaiDsl4RuntimeExtension {
     this.playbackPreferences.subscribe(() => this.applyKeyBindings());
 
     this.turboWarpHost = createTurboWarpRuntimeHost({Scratch, requireUnsandboxed: true});
+    const refreshLocale = () => this.refreshApplicationLocale();
+    Scratch.vm.on?.('LOCALE_CHANGED', refreshLocale);
+    globalThis.document?.defaultView?.addEventListener?.('languagechange', refreshLocale);
     this.cameraPermission = createCameraPermissionOwner(() => this.turboWarpHost.runtime);
     this.cameraPermissionGate = null;
     this.cameraPermissionContainer = null;
@@ -1328,8 +1339,23 @@ class KamishibaiDsl4RuntimeExtension {
   }
 
   toggleTitleLanguage() {
-    this.titleLocale = this.titleLocale === 'ja' ? 'en' : 'ja';
-    this.showScratchTitle(this.titleLocale);
+    this.refreshApplicationLocale();
+  }
+
+  refreshApplicationLocale() {
+    const locale = applicationLocale(this.Scratch);
+    if (locale === this.titleLocale) return;
+    this.titleLocale = locale;
+    this.applicationMenu?.setLocale(locale);
+    this.playbackSettings?.setLocale(locale);
+    const stage = this.turboWarpHost.getStageTarget() as RuntimeEntryStageTarget | null;
+    const onTitle = this.status === 'title' || this.status === 'ready';
+    if (onTitle) this.titleControls?.show(locale);
+    const costume = this.status === 'menu' ? 'Menu' : onTitle ? 'Title' : null;
+    if (!costume) return;
+    const name = locale === 'ja' ? `${costume}Runtime` : costume;
+    if (stage?.sprite?.costumes?.some((candidate) => candidate?.name === name))
+      this.setTargetCostume(stage, name);
   }
 
   actionInvoker(): RuntimeEntryActionInvoker {
@@ -1542,10 +1568,12 @@ class KamishibaiDsl4RuntimeExtension {
             }
           : {}),
         onAbout: () => this.showAbout(),
-        onLocaleChange: (locale) => {
-          this.titleLocale = locale;
-          this.showScratchMenu(locale);
+        onSettings: () => {
+          if (!this.ensurePlaybackSettings()) return;
+          this.hideScratchMenu();
+          this.openPlaybackSettings('title');
         },
+        initialLocale: this.titleLocale,
         onError: (error) => this.reportFailure(error, 'application-menu'),
         reloadEnabled: this.selectedProject !== null || this.shell !== null,
         buildVisible: false,
@@ -1599,6 +1627,7 @@ class KamishibaiDsl4RuntimeExtension {
           return;
         }
         if (this.shell || this.selectedProject) {
+          const previousLocalization = this.playbackFeatures().localization;
           const project =
             this.selectedProject ??
             normalizeDsl4VmProjectSnapshot(
@@ -1615,6 +1644,7 @@ class KamishibaiDsl4RuntimeExtension {
                 projectOverride: project,
                 showTitle: false,
                 forceStory: true,
+                previousLocalization,
               }),
             'compute-mode-change',
           );
@@ -1714,7 +1744,7 @@ class KamishibaiDsl4RuntimeExtension {
 
   /** What the settings can offer: the story's own answer once it is loaded. */
   playbackFeatures(): Dsl4PlaybackFeatures {
-    const features = this.shell?.runtimeHost.getPlaybackFeatures?.();
+    const features = (this.shell?.runtimeHost ?? this.previewLiveReload)?.getPlaybackFeatures?.();
     if (features) return features;
     // Before a story is loaded only device settings are known to apply.
     return Object.freeze({
@@ -1767,7 +1797,15 @@ class KamishibaiDsl4RuntimeExtension {
   async closePlaybackSettings(context: Dsl4PlaybackSettingsContext) {
     this.computeSettings?.hide();
     this.saveList?.hide();
-    if (context !== 'playback') return;
+    if (context === 'title') {
+      if (this.status === 'menu') {
+        this.showScratchMenu(this.titleLocale);
+        this.applicationMenu?.element
+          .querySelector?.<HTMLButtonElement>('[data-dsl4-menu-action="settings"]')
+          ?.focus?.();
+      }
+      return;
+    }
     await this.playbackFeatures().refreshLocalizedLabels?.();
     const pause = this.settingsPause;
     this.settingsPause = null;
@@ -2129,6 +2167,7 @@ class KamishibaiDsl4RuntimeExtension {
           },
         },
         websiteIconUrl: officialWebsiteIcon,
+        initialLocale: this.titleLocale,
         onWebsite: () => this.openOfficialWebsite(),
         onClose: () => this.closeTitle(),
         onConfig: () => this.openPlaybackSettings('title'),
@@ -2172,7 +2211,13 @@ class KamishibaiDsl4RuntimeExtension {
       (packagedApplicationMode(packagedProject) === 'story' ? packagedProject : null);
     if (!project) return undefined;
     return this.enqueue(
-      () => this.restart({projectOverride: project, showTitle: false, forceStory: true}),
+      () =>
+        this.restart({
+          projectOverride: project,
+          showTitle: false,
+          forceStory: true,
+          previousLocalization: this.playbackFeatures().localization,
+        }),
       'story-reload',
     );
   }
@@ -2269,7 +2314,7 @@ class KamishibaiDsl4RuntimeExtension {
       container: resolveRuntimeMount(this.Scratch),
       getPreviewRect: () => resolveCameraPreviewRect(this.Scratch),
       schedule: scheduleCameraPreviewControlFrame,
-      labels: appShellCameraPreviewControlLabels[browserLocale()],
+      labels: appShellCameraPreviewControlLabels[this.titleLocale],
       ...(source
         ? {
             createControls: (options: {
@@ -2282,7 +2327,7 @@ class KamishibaiDsl4RuntimeExtension {
                 mirroring: options.mirroring,
                 owner: 'kamishibai-preview',
                 cameraId: 'pose',
-                locale: this.Scratch.translate?.language || browserLocale(),
+                locale: this.Scratch.translate?.language || this.titleLocale,
               });
               if (!control) throw new Error('Camera Source could not register preview controls');
               return control;
@@ -2442,7 +2487,7 @@ class KamishibaiDsl4RuntimeExtension {
   }
 
   showSessionBackingWarning(warning: unknown) {
-    const diagnostic = createDsl4SessionBackingWarningDiagnostic(warning, browserLocale());
+    const diagnostic = createDsl4SessionBackingWarningDiagnostic(warning, this.titleLocale);
     try {
       this.warningIndicator ??= createDsl4RuntimeWarningIndicator({
         document: globalThis.document,
@@ -2456,7 +2501,7 @@ class KamishibaiDsl4RuntimeExtension {
   }
 
   showSessionBackingFatal(failure: unknown) {
-    const diagnostic = createDsl4SessionBackingFatalDiagnostic(failure, browserLocale());
+    const diagnostic = createDsl4SessionBackingFatalDiagnostic(failure, this.titleLocale);
     this.warningIndicator?.hide();
     this.reportFailure(diagnostic, 'session-binary-backing');
   }
@@ -2466,7 +2511,7 @@ class KamishibaiDsl4RuntimeExtension {
     const failureRecord = failure as RuntimeEntryFailureRecord | null | undefined;
     const message = String(failureRecord?.message ?? failure ?? 'DSL 4.0 story execution failed.');
     const code = typeof failureRecord?.code === 'string' ? failureRecord.code : '';
-    const locale = browserLocale(this.Scratch.translate?.language);
+    const locale = this.titleLocale;
     const presentation = ++this.errorPresentation;
     const host = this.Scratch as unknown as Dsl4BlockErrorHost;
     this.blockErrorLocation?.clearHighlight();
@@ -2610,10 +2655,12 @@ class KamishibaiDsl4RuntimeExtension {
     projectOverride = null,
     showTitle = true,
     forceStory = false,
+    previousLocalization,
   }: {
     projectOverride?: Readonly<Record<string, unknown>> | null;
     showTitle?: boolean;
     forceStory?: boolean;
+    previousLocalization?: Dsl4PlaybackFeatures['localization'];
   } = {}) {
     await this.stop('project-restart');
     this.hideAllDisplayTargets();
@@ -2658,7 +2705,7 @@ class KamishibaiDsl4RuntimeExtension {
         });
     const applicationMode =
       forceStory || this.selectedProject ? 'story' : packagedApplicationMode(project);
-    this.titleLocale = browserLocale(Scratch.translate?.language);
+    this.titleLocale = applicationLocale(Scratch);
     if (applicationMode === 'menu') {
       if (!DSL4_AUTHORING_PROFILE) {
         throw new Error('The playback runtime cannot open a non-embedded authoring project.');
@@ -2744,6 +2791,7 @@ class KamishibaiDsl4RuntimeExtension {
         mount: resolveRuntimeMount(Scratch),
         runtimeHostOptions: {
           runtimeVersion: extensionVersion,
+          preferredStoryLanguages: readDsl4BrowserPreferredLanguages(globalThis.navigator),
           // Stories whose keymap goes back (history.previousAction and the other history
           // commands) run here too; before 4.0.40 only the Editor preview allowed them, and such a
           // story failed to start in a published work. The artifact still records whether its
@@ -2816,6 +2864,10 @@ class KamishibaiDsl4RuntimeExtension {
         );
       }
       shell = shellCandidate as RuntimeEntryAppShell;
+      copyDsl4LocalizedPlaybackSelection(
+        previousLocalization,
+        shell.runtimeHost.getPlaybackFeatures?.()?.localization,
+      );
     } catch (error) {
       if (binaryRuntime) {
         try {
@@ -2870,6 +2922,7 @@ export type {KamishibaiDsl4RuntimeExtension};
 if (DSL4_AUTHORING_PROFILE) {
   installDsl4RuntimeAuthoringProfile(KamishibaiDsl4RuntimeExtension, {
     narrativeControlEnabled: productionFeatureFlags.dsl4NarrativeControl,
+    localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
     runtimeVersion: extensionVersion,
     playbackRuntime: DSL4_PLAYBACK_RUNTIME,
     limits,

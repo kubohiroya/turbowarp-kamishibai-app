@@ -350,6 +350,7 @@ test('DSL 4.0 presentation effects fail closed before host creation unless opted
 
 test('strictly resolves one immutable startup flag snapshot', async () => {
   assert.deepEqual(dsl4StandardProductionFeatureFlags, {
+    dsl4LocalizedStory: true,
     dsl4NarrativeControl: true,
     dsl4Runtime: true,
     dsl4Video: true,
@@ -374,6 +375,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     true,
   );
   assert.deepEqual(dsl4NonEmbeddedDevelopmentFeatureFlags, {
+    dsl4LocalizedStory: true,
     dsl4NarrativeControl: true,
     dsl4Runtime: true,
     dsl4Video: true,

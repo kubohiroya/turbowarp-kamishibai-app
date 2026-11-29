@@ -351,7 +351,8 @@ export async function buildDsl4RuntimeComponent(options: {
         maxSourceBytes: maxSourceFileBytes,
         subtleCrypto,
         fileSystem,
-        preserveOriginalSource: embeddedSourceDocuments || compileLocalizedGraph,
+        preserveOriginalSource:
+          embeddedSourceDocuments || compileLocalizedGraph || localPreviewRuntime,
         ...(readSource === undefined ? {} : {readSource}),
       });
   if (usesBlockSource) {
@@ -369,7 +370,8 @@ export async function buildDsl4RuntimeComponent(options: {
   // documents are always read as a graph.
   const declaresLocalization = dsl4SourceDeclaresLocalization(source.descriptor.text);
   const retainSourceGraph =
-    embeddedSourceDocuments || (compileLocalizedGraph && declaresLocalization);
+    embeddedSourceDocuments ||
+    ((compileLocalizedGraph || localPreviewRuntime) && declaresLocalization);
   const sourceGraphEnabled =
     usesBlockSource ||
     retainSourceGraph ||
@@ -484,8 +486,7 @@ export async function buildDsl4RuntimeComponent(options: {
     if (
       !sourceDocuments ||
       !featureFlags.dsl4LocalizedStory ||
-      !capable ||
-      (usesLabels && !supportsLabels)
+      (!localPreviewRuntime && (!capable || (usesLabels && !supportsLabels)))
     ) {
       throw new Dsl4BuildError(
         'Localized playback requires embedded language documents and a matching opt-in runtime.',

@@ -594,6 +594,7 @@ scenes:
         await createDsl4RuntimeStartup({
           ...common,
           featureFlags: {dsl4Runtime: true, dsl4LocalizedStory: true},
+          preferredStoryLanguages: ['en-GB', 'ja'],
         }),
       ) as ReturnType<typeof requireSession> & {
         getPlaybackFeatures: () => import('../src/dsl4/playback-features.js').Dsl4PlaybackFeatures;
@@ -602,9 +603,10 @@ scenes:
         session.getPlaybackFeatures().localization,
         'language settings',
       );
+      assert.deepEqual(languages.getSelection(), {subtitle: 'en', voiceAsset: 'en'});
       const run = session.start();
       const expected = [
-        ['ja one', 'jaVoice'],
+        ['en one', 'enVoice'],
         ['en two', 'jaVoice'],
         ['en three', 'enVoice'],
         ['ja sourceRange', 'enVoice'],
@@ -612,7 +614,7 @@ scenes:
         ['Common prompt', undefined],
       ];
       const changes = [
-        () => languages.setSelection('subtitle', 'en'),
+        () => languages.setSelection('voiceAsset', 'ja'),
         () => languages.setSelection('voiceAsset', 'en'),
         () => languages.setSelection('subtitle', 'ja'),
         () => {

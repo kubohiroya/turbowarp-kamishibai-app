@@ -744,6 +744,10 @@ export function createDsl4PlaybackSettings(options: {
 
   return Object.freeze({
     element,
+    setLocale(nextLocale: Dsl4PlaybackSettingsLocale) {
+      locale = nextLocale;
+      if (open) render();
+    },
     show(state: {
       features: Dsl4PlaybackFeatures;
       locale?: Dsl4PlaybackSettingsLocale;

@@ -44,11 +44,17 @@ const narrativeControlEnabled =
   globalThis.document?.documentElement?.dataset?.dsl4NarrativeControl === 'true';
 const presentationEffectsEnabled =
   globalThis.document?.documentElement?.dataset?.dsl4PresentationEffects === 'true';
+const localizedStoryEnabled =
+  globalThis.document?.documentElement?.dataset?.dsl4LocalizedStory !== 'false';
 const client = createDsl4LocalPreviewBrowserBootstrap({
   globalObject: globalThis,
-  sourceFrontend: createDsl4ProductionSourceFrontend(schema, {narrativeControlEnabled}),
+  sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+    narrativeControlEnabled,
+    localizedStoryEnabled,
+  }),
   featureFlags: {
     dsl4NarrativeControl: narrativeControlEnabled,
+    dsl4LocalizedStory: localizedStoryEnabled,
     dsl4PresentationEffects: presentationEffectsEnabled,
   },
   getTMRuntime: resolveTMRuntime,

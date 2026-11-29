@@ -1,3 +1,4 @@
+import type {Dsl4PlaybackFeatures} from './playback-features.js';
 import {createDsl4RetryableCleanup} from './retryable-cleanup.js';
 import {
   createDsl4CreationCleanup,
@@ -94,6 +95,7 @@ export interface LiveReloadRuntimeSession {
   dispose(reason?: string): unknown;
   hasPendingCleanup?(): boolean;
   getState(): Readonly<LiveReloadRuntimeState>;
+  getPlaybackFeatures?(): Dsl4PlaybackFeatures | undefined;
   quiesce(request: {candidateId: number}): unknown;
   resumeQuiesce(candidateId: number): unknown;
   invokeAction?(action: unknown): unknown;
@@ -878,6 +880,7 @@ export function createDsl4LiveReloadSession({
     invokeAction,
     queueVariableWrite,
     getRuntimeVariableSnapshot,
+    getPlaybackFeatures: () => current?.session.getPlaybackFeatures?.(),
     rejectActionInvocation,
     dispose,
     hasPendingCleanup: () =>

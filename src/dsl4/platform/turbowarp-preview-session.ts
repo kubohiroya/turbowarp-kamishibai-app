@@ -8,6 +8,8 @@ import {
 } from '../creation-cleanup.js';
 import type {Dsl4NavigationSessionSurface} from '../navigation-session-surface.js';
 import {createDsl4NavigationSession} from '../navigation-session.js';
+import {copyDsl4LocalizedPlaybackSelection} from '../localized-playback.js';
+import type {Dsl4PlaybackFeatures} from '../playback-features.js';
 import {resolveDsl4FeatureFlags} from '../runtime-startup.js';
 import {deepFreeze} from '../story-document.js';
 import {createDsl4RuntimeVariableSnapshot} from '../runtime-variable-surface.js';
@@ -107,6 +109,7 @@ function validateSessionContext(value: unknown) {
   }
   return {
     storyDocument,
+    previousSession: value.previousSession,
     preserveManagedPresentation: value.preserveManagedPresentation,
   };
 }
@@ -286,6 +289,8 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         crossfadeTransitionsEnabled: featureFlags.dsl4CrossfadeTransitions,
         presentationEffectsEnabled: featureFlags.dsl4PresentationEffects,
         narrativeControlEnabled: featureFlags.dsl4NarrativeControl,
+        localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
+        preferredStoryLanguages: options.preferredStoryLanguages,
       });
       if (!created.ok) {
         const failure = new TypeError(
@@ -339,6 +344,10 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
 
   return async function createPreviewSession(contextInput: unknown) {
     const context = validateSessionContext(contextInput);
+    const previousSession = context.previousSession as {
+      getPlaybackFeatures?: () => Dsl4PlaybackFeatures | undefined;
+    } | null;
+    const previousLocalization = previousSession?.getPlaybackFeatures?.()?.localization;
     let concreteSession: Dsl4NavigationSessionSurface | null = null;
     let initializationPromise: Promise<Dsl4NavigationSessionSurface> | null = null;
     let runPromise: Promise<unknown> | null = null;
@@ -387,6 +396,10 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
             // The already-published dispose attempt owns the late session.
             throw failure;
           }
+          copyDsl4LocalizedPlaybackSelection(
+            previousLocalization,
+            created.getPlaybackFeatures?.()?.localization,
+          );
           status = stopReason === null ? 'ready' : 'stopped';
           return created;
         })
@@ -434,6 +447,7 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
     });
 
     return Object.freeze({
+      getPlaybackFeatures: () => concreteSession?.getPlaybackFeatures?.(),
       async captureSave() {
         if (disposed) throw disposedError();
         const session = await initialize();
