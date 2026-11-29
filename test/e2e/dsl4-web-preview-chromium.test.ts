@@ -1305,26 +1305,10 @@ console.warn = (...values) => {
         await closeComputeAndSettings();
       };
       await assertSettingsLocale('ja');
-      await client.evaluate(`globalThis.Scratch.vm.runtime._primitives[
-        'kubohiroyakamishibai4_kubohiroyakamishibairuntime4__toggleTitleLanguage'
-      ]({}, {})`);
-      await assertSettingsLocale('en');
-      await client.evaluate(`(async () => {
-        await globalThis.Scratch.vm.setLocale('en-US', {});
-        await globalThis.Scratch.vm.runtime._primitives[
-          'kubohiroyakamishibai4_kubohiroyakamishibairuntime4__showTitle'
-        ]({}, {});
+      await client.evaluate(`(() => {
+        Object.defineProperty(navigator, 'language', {configurable: true, value: 'en-US'});
+        window.dispatchEvent(new Event('languagechange'));
       })()`);
-      await waitForEvaluation(
-        client,
-        `(() => {
-        const report = globalThis.Scratch.vm.runtime._primitives[
-          'kubohiroyakamishibai4_kubohiroyakamishibairuntime4__runtimeDiagnosticsReporter'
-        ];
-        return JSON.parse(report({}, {})).status === 'title';
-      })()`,
-        'English host locale taking priority over the Japanese browser on restart',
-      );
       await assertSettingsLocale('en');
       for (const language of ['en-US', 'fr-FR']) {
         await client.send('Page.navigate', {url: `${url}?locale=${language}`});
@@ -2069,12 +2053,12 @@ test(
       });
       const menu = await evaluateRecord(
         client,
-        `Object.fromEntries(['open', 'reload', 'about', 'language'].map((action) => [
+        `Object.fromEntries(['open', 'reload', 'about', 'settings'].map((action) => [
           action,
           document.querySelector('[data-dsl4-menu-action=' + action + ']')?.hidden === false,
         ]))`,
       );
-      assert.deepEqual(menu, {open: true, reload: true, about: true, language: true});
+      assert.deepEqual(menu, {open: true, reload: true, about: true, settings: true});
       assert.deepEqual(client.exceptions, []);
     } finally {
       client?.close();
