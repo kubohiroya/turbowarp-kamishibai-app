@@ -25,7 +25,7 @@ import type {Dsl4SourceFrontend} from './source-frontend.js';
 import {applyDsl4SourceOrigins, Dsl4SourceOriginError} from './source-origin-descriptor.js';
 import {deepFreeze, sourceOriginForStoryPath} from './story-document.js';
 import type {Dsl4SubtleCrypto} from './subtle-crypto.js';
-import {verifyProjection} from './embedded-yaml-source-graph.js';
+import {verifyGraphProjection} from './embedded-yaml-source-graph.js';
 import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
 
 export const dsl4RuntimeArtifactStoragePaths = deepFreeze({
@@ -200,6 +200,7 @@ export async function loadDsl4RuntimeArtifact(
   sourceFrontend: Dsl4SourceFrontend,
   {
     maxSourceBytes,
+    localizedStoryEnabled = false,
     historyNavigationAvailable = false,
     requireAssetBundle = false,
     assetBundleFormat = 'embedded-base64',
@@ -209,6 +210,7 @@ export async function loadDsl4RuntimeArtifact(
     subtleCrypto = globalThis.crypto?.subtle,
   }: {
     maxSourceBytes: number;
+    localizedStoryEnabled?: boolean;
     historyNavigationAvailable?: boolean;
     requireAssetBundle?: boolean;
     assetBundleFormat?: 'embedded-base64' | 'binary-entry';
@@ -221,14 +223,22 @@ export async function loadDsl4RuntimeArtifact(
   if (!sourceFrontend || typeof sourceFrontend.parse !== 'function') {
     throw new TypeError('sourceFrontend must provide parse');
   }
+  let localizedProjection: Awaited<ReturnType<typeof verifyGraphProjection>> | undefined;
   for (const component of storedSourceDocumentGraphs(project)) {
     try {
       validateKamishibaiEmbeddedYamlRoot(isRecord(project) ? project : {});
-      await verifyProjection(component, component.sourceDocuments, sourceFrontend, {
-        project,
-        subtleCrypto,
-        historyNavigationAvailable,
-      });
+      const projection = await verifyGraphProjection(
+        component,
+        component.sourceDocuments,
+        sourceFrontend,
+        {
+          project,
+          subtleCrypto,
+          historyNavigationAvailable,
+          localizedStoryEnabled,
+        },
+      );
+      if (projection.parsed.storyDocument.localization) localizedProjection = projection;
     } catch (error) {
       return failure(
         null,
@@ -289,6 +299,14 @@ export async function loadDsl4RuntimeArtifact(
     }
     try {
       const artifact = await validateDsl4CompiledStoryArtifact(compiled.artifact, {subtleCrypto});
+      if (artifact.story.localization !== undefined && !localizedStoryEnabled)
+        return failure(
+          null,
+          dsl4CompiledStorySourceId,
+          'K4-LOCALIZATION-DISABLED',
+          'Localized stories require dsl4LocalizedStory',
+          '$.localization',
+        );
       storyDocument = deepFreeze(artifact.story);
       source = deepFreeze({
         channel: compiled.channel,
@@ -315,10 +333,13 @@ export async function loadDsl4RuntimeArtifact(
       throw error;
     }
     source = embedded;
-    const parsed = sourceFrontend.parse(embedded.descriptor.text, {
-      project,
-      sourceId: embedded.descriptor.sourceId,
-    });
+    const parsed =
+      localizedProjection?.source.integrity === embedded.descriptor.integrity
+        ? localizedProjection.parsed
+        : sourceFrontend.parse(embedded.descriptor.text, {
+            project,
+            sourceId: embedded.descriptor.sourceId,
+          });
     if (!parsed.ok) return deepFreeze({ok: false, diagnostics: parsed.diagnostics});
     storyDocument = parsed.storyDocument as Readonly<Record<string, unknown>>;
     implicitProjectAssets = parsed.implicitProjectAssets ?? [];
@@ -551,6 +572,7 @@ export function loadDsl4RuntimeComponent(
     maxSourceBytes: number;
     maxAssetFiles: number;
     maxTotalAssetBytes: number;
+    localizedStoryEnabled?: boolean;
     historyNavigationAvailable?: boolean;
     subtleCrypto?: Dsl4SubtleCrypto | undefined;
   },

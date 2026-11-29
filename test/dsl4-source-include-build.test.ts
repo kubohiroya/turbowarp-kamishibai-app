@@ -4,6 +4,7 @@ import {mkdir, mkdtemp, readFile, rm, symlink, writeFile} from 'node:fs/promises
 import os from 'node:os';
 import path from 'node:path';
 import {test} from 'vitest';
+import {deferred} from './helpers/async-test-helpers.ts';
 import {fileURLToPath} from 'node:url';
 
 import {strToU8, zipSync} from 'fflate';
@@ -50,7 +51,7 @@ scenes:
     - stage: ChapterBackground
 `;
 
-function baseSb3() {
+function baseSb3(extension?: string) {
   const project = {
     targets: [
       {
@@ -63,6 +64,15 @@ function baseSb3() {
       },
     ],
     monitors: [],
+    ...(extension
+      ? {
+          extensions: ['kubohiroyakamishibai4'],
+          extensionURLs: {
+            kubohiroyakamishibai4:
+              'data:text/javascript;base64,' + Buffer.from(extension).toString('base64'),
+          },
+        }
+      : {}),
   };
   return Buffer.from(zipSync({'project.json': strToU8(`${JSON.stringify(project)}\n`)}));
 }
@@ -470,5 +480,161 @@ test('embedded raw documents are off by default and cannot be invented from lega
     );
   } finally {
     await rm(root, {recursive: true, force: true});
+  }
+});
+
+test('runs source and compiled localization from one graph with independent language choices', async () => {
+  const directory = await createIncludedProject();
+  try {
+    const localizedFrontend = createDsl4SourceFrontend(schema, {localizedStoryEnabled: true});
+    await Promise.all([
+      writeFile(
+        path.join(directory, 'story.k4.yml'),
+        `
+kamishibai: '4.0'
+controls: {keymaps: {production: {Space: navigation.nextAction}}}
+assets:
+  HeroIdle: costume:Hero
+  jaVoice: {kind: sound, file: ja.wav}
+  enVoice: {kind: sound, file: en.wav}
+actors: {Hero: HeroIdle}
+localization: {default: ja, tracks: {ja: ja.k4.yml, en: en.k4.yml}}
+scenes:
+  opening:
+    - Hero.say: {lineId: one, seconds: 1}
+    - Hero.say: {lineId: two, seconds: 1}
+    - Hero.say: {lineId: three, seconds: 1}
+    - Hero.say: {lineId: sourceRange, seconds: 1}
+    - Hero.say: {lineId: five, seconds: 1}
+    - Hero.say: {text: Common prompt, seconds: 1}
+`,
+      ),
+      ...(['ja', 'en'] as const).flatMap((lang) => [
+        writeFile(path.join(directory, `${lang}.k4.yml`), `include: ${lang}-lines.k4.yml\n`),
+        writeFile(
+          path.join(directory, `${lang}-lines.k4.yml`),
+          'lines:\n  opening:\n' +
+            ['one', 'two', 'three', 'sourceRange', 'five']
+              .map((id) => `    ${id}: {subtitle: "${lang} ${id}", voiceAsset: ${lang}Voice}\n`)
+              .join(''),
+        ),
+        writeFile(path.join(directory, `${lang}.wav`), Buffer.from('test audio bytes')),
+      ]),
+    ]);
+    const options = buildOptions(directory, {
+      featureFlags: {dsl4Runtime: true, dsl4LocalizedStory: true},
+      sourceFrontend: localizedFrontend,
+      baseSb3Bytes: baseSb3('// Kamishibai capabilities: localized-story-v1\n'),
+      channel: 'bundled',
+    });
+    await assert.rejects(
+      buildDsl4RuntimeComponent({
+        ...options,
+        distributionProfile: 'compiled',
+        baseSb3Bytes: baseSb3('// runtime without localization'),
+      }),
+      {code: 'K4-LOCALIZATION-RUNTIME'},
+    );
+    for (const distributionProfile of ['source', 'compiled'] as const) {
+      const built = await buildDsl4RuntimeComponent({
+        ...options,
+        distributionProfile,
+        embeddedSourceDocuments: distributionProfile === 'source',
+      });
+      const project = readSb3(built.bytes).project;
+      const stored =
+        project.extensionStorage.kubohiroyakamishibai4.components.kubohiroyakamishibairuntime4;
+      if (distributionProfile === 'compiled') {
+        assert.equal(stored.source, undefined);
+        assert.equal(stored.sourceDocuments, undefined);
+        assert.equal(stored.editorViews, undefined);
+        assert.deepEqual(stored.compiled.story.localization.tracks.ja.lines.opening.sourceRange, {
+          subtitle: 'ja sourceRange',
+          voiceAsset: 'jaVoice',
+        });
+        assert.deepEqual(
+          project.targets.flatMap(({blocks}: {blocks: Record<string, {opcode: string}>}) =>
+            Object.values(blocks).filter(({opcode}) => opcode.includes('embeddedYaml')),
+          ),
+          [],
+        );
+      } else assert.equal(Object.keys(stored.sourceDocuments.files).length, 5);
+      const seen: Record<string, unknown>[] = [];
+      const speech = Array.from({length: 6}, () => ({
+        entered: deferred<void>(),
+        finished: deferred<void>(),
+      }));
+      const common = {
+        project,
+        sourceFrontend: localizedFrontend,
+        maxSourceBytes: 16 * 1024,
+        maxAssetFiles: 10,
+        maxTotalAssetBytes: 16 * 1024,
+        port: {
+          say(args: Record<string, unknown>) {
+            const cue = requireDefined(speech[seen.length], 'expected speech action');
+            seen.push(args);
+            cue.entered.resolve();
+            return cue.finished.promise;
+          },
+        },
+      };
+      assert.equal(
+        firstDiagnostic(
+          await createDsl4RuntimeStartup({
+            ...common,
+            featureFlags: {dsl4Runtime: true},
+          }),
+          'disabled localized runtime',
+        ).code,
+        'K4-LOCALIZATION-DISABLED',
+      );
+
+      const session = requireSession(
+        await createDsl4RuntimeStartup({
+          ...common,
+          featureFlags: {dsl4Runtime: true, dsl4LocalizedStory: true},
+        }),
+      ) as ReturnType<typeof requireSession> & {
+        getPlaybackFeatures: () => import('../src/dsl4/playback-features.js').Dsl4PlaybackFeatures;
+      };
+      const languages = requireDefined(
+        session.getPlaybackFeatures().localization,
+        'language settings',
+      );
+      const run = session.start();
+      const expected = [
+        ['ja one', 'jaVoice'],
+        ['en two', 'jaVoice'],
+        ['en three', 'enVoice'],
+        ['ja sourceRange', 'enVoice'],
+        ['', undefined],
+        ['Common prompt', undefined],
+      ];
+      const changes = [
+        () => languages.setSelection('subtitle', 'en'),
+        () => languages.setSelection('voiceAsset', 'en'),
+        () => languages.setSelection('subtitle', 'ja'),
+        () => {
+          languages.setSelection('subtitle', null);
+          languages.setSelection('voiceAsset', null);
+        },
+      ];
+      for (const [index, cue] of speech.entries()) {
+        await Promise.race([
+          cue.entered.promise,
+          run.then((outcome) => assert.fail(JSON.stringify(outcome))),
+        ]);
+        changes[index]?.();
+        const current = requireDefined(seen[index], 'active speech');
+        assert.deepEqual([current.text, current.voiceAsset], expected[index]);
+        assert.equal(current.subtitleHidden, index === 4 ? true : undefined);
+        cue.finished.resolve();
+      }
+      assert.equal((await run).status, 'finished');
+      await session.dispose();
+    }
+  } finally {
+    await rm(directory, {recursive: true, force: true});
   }
 });

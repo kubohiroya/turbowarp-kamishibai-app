@@ -1,0 +1,60 @@
+export interface Dsl4LocalizedLine {
+  readonly subtitle: string | null;
+  readonly voiceAsset: string | null;
+}
+
+export type Dsl4LocalizedLines = Readonly<
+  Record<string, Readonly<Record<string, Dsl4LocalizedLine>>>
+>;
+
+export interface Dsl4LocalizedTrack {
+  readonly lines: Dsl4LocalizedLines;
+}
+
+export interface Dsl4LocalizedStory {
+  readonly default: string;
+  readonly tracks: Readonly<Record<string, Dsl4LocalizedTrack>>;
+}
+
+/** Locale identifiers must be usable by the same Intl implementation as story playback. */
+export function canonicalizeDsl4LocalizedLocale(value: string): string | undefined {
+  try {
+    return Intl.getCanonicalLocales(value)[0];
+  } catch (error) {
+    if (error instanceof RangeError) return undefined;
+    throw error;
+  }
+}
+
+const reservedLineIds = new Set(['__proto__', 'constructor', 'prototype']);
+
+export function isDsl4LocalizedLineId(value: string): boolean {
+  return !reservedLineIds.has(value) && /^[\p{L}_][\p{L}\p{N}_-]*$/u.test(value);
+}
+
+/** Copy the validated track data, excluding source-graph metadata, into the immutable document. */
+export function normalizeDsl4LocalizedStory(value: Dsl4LocalizedStory): Dsl4LocalizedStory {
+  const tracks = Object.fromEntries(
+    Object.entries(value.tracks).map(([locale, track]) => [
+      locale,
+      Object.freeze({
+        lines: Object.freeze(
+          Object.fromEntries(
+            Object.entries(track.lines).map(([sceneId, lines]) => [
+              sceneId,
+              Object.freeze(
+                Object.fromEntries(
+                  Object.entries(lines).map(([lineId, {subtitle, voiceAsset}]) => [
+                    lineId,
+                    Object.freeze({subtitle, voiceAsset}),
+                  ]),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      }),
+    ]),
+  );
+  return Object.freeze({default: value.default, tracks: Object.freeze(tracks)});
+}

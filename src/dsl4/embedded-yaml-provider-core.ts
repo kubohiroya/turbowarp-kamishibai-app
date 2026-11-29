@@ -429,6 +429,7 @@ export interface KamishibaiEmbeddedYamlProviderOptions {
    */
   readonly editorSchema?: Readonly<Record<string, unknown>> | null;
   readonly documentViewsEnabled?: boolean;
+  readonly localizedStoryEnabled?: boolean;
   readonly documentSourceEnabled?: boolean;
   /** The host's own network capability, used only for explicit Editor source requests. */
   readonly fetch?: typeof globalThis.fetch | undefined;
@@ -650,6 +651,7 @@ export function createKamishibaiEmbeddedYamlProvider(
     sourceFrontend: frontend,
     documentViewsEnabled: options.documentViewsEnabled ?? documentViewsEnabledAtStartup,
     editorSchema: options.editorSchema ?? null,
+    localizedStoryEnabled: options.localizedStoryEnabled ?? false,
   });
   const vm = vmInput as Vm;
   let disposed = false;

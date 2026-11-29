@@ -98,6 +98,7 @@ function validateSpeechSpec(value: unknown, operation: string, extended: boolean
     'bubbleStyle',
     'bubbleReveal',
     'bubbleMotions',
+    'subtitleHidden',
     'waitFor',
   ]);
   const unknown = Object.keys(value).filter((key) => !allowed.has(key));
@@ -421,7 +422,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
       ? requireNonEmptyString(value.bubbleStyle, `${kind}.bubbleStyle`)
       : '__dsl4_default__';
     let bubbleReveal = null;
-    if (Object.hasOwn(value, 'bubbleReveal')) {
+    if (value.subtitleHidden !== true && Object.hasOwn(value, 'bubbleReveal')) {
       try {
         bubbleReveal = normalizeBubbleReveal(value.bubbleReveal);
       } catch (error) {
@@ -593,6 +594,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
       visibleText: string | readonly Dsl4ContentRun[],
       fullyRevealed: boolean,
     ) => {
+      if (value.subtitleHidden === true) return;
       presentationTail = presentationTail.then(async () => {
         if (!bubbleHandle) {
           const createdHandle = await (

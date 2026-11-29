@@ -16,6 +16,7 @@ import {
 } from '@kubohiroya/sb3-toolchain';
 
 import {createKamishibaiSb3} from './build.ts';
+import {verifyDsl4FrozenReleaseReference} from './dsl4-frozen-release-reference.ts';
 import {createDsl4ReleaseSourceFiles} from './dsl4-downloadable-release.ts';
 import {
   assertDsl4ReleaseCanUpdate,
@@ -284,7 +285,22 @@ async function main() {
     );
     return;
   }
-  if (command === 'check') {
+  if (command === 'check' || command === 'check-pr') {
+    const referenceSha =
+      command === 'check-pr' ? process.env.DSL4_RELEASE_REFERENCE_SHA : undefined;
+    if (referenceSha) {
+      const metadata = await readMetadata(repositoryRoot);
+      if (metadata?.state === 'frozen') {
+        await assertDsl4ReleasePackageVersion(repositoryRoot);
+        await assertDsl4ReleaseDownloadCatalog(metadata);
+        await verifyDsl4FrozenReleaseReference(
+          repositoryRoot,
+          referenceSha,
+          dsl4ReleaseMetadataPath,
+        );
+        return;
+      }
+    }
     const metadata = await checkDsl4Release();
     process.stdout.write(
       `Verified ${metadata.version} ${metadata.state}: ${metadata.artifact.sha256}\n`,
@@ -322,7 +338,7 @@ async function main() {
     return;
   }
   throw new Error(
-    'Usage: dsl4-release-workflow.ts <cut|update|check|verify-published-snapshot|freeze|record-publication>',
+    'Usage: dsl4-release-workflow.ts <cut|update|check|check-pr|verify-published-snapshot|freeze|record-publication>',
   );
 }
 

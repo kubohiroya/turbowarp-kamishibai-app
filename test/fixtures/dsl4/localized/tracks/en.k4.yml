@@ -1,0 +1,6 @@
+include:
+  - en/opening.k4.yml
+  - en/refrain.k4.yml
+lines:
+  beach:
+    arrival: {subtitle: By the sea., voiceAsset: null}

@@ -28,6 +28,7 @@ export interface EmbeddedYamlSourceGraphRecord {
 }
 export interface GraphComponentOptions {
   readonly project?: unknown;
+  readonly localizedStoryEnabled?: boolean;
   readonly historyNavigationAvailable?: boolean;
   readonly subtleCrypto?: Dsl4SubtleCrypto;
 }
@@ -170,7 +171,7 @@ export function readEmbeddedYamlSourceGraphRecord(input: unknown): EmbeddedYamlS
   shapeRecords.add(result);
   return result;
 }
-async function topology(record: EmbeddedYamlSourceGraphRecord) {
+async function topology(record: EmbeddedYamlSourceGraphRecord, localizedStoryEnabled = false) {
   const covered = new Set<string>();
   let entryGraph: Awaited<ReturnType<typeof createDsl4SourceGraph>> | undefined;
   for (const name of [
@@ -180,6 +181,7 @@ async function topology(record: EmbeddedYamlSourceGraphRecord) {
     if (covered.has(name)) continue;
     const graph = await createDsl4SourceGraph(name, {
       limits: dsl4SourceGraphDefaultLimits,
+      localizedStoryEnabled,
       readSource(path) {
         if (!Object.hasOwn(record.files, path))
           fail('K4-SOURCE-DOCUMENTS-MISSING', `Included raw source is missing: ${path}`);
@@ -196,6 +198,7 @@ async function topology(record: EmbeddedYamlSourceGraphRecord) {
       throw error;
     });
     for (const node of graph.nodes) if (node) covered.add(node.sourcePath);
+    for (const node of graph.localization?.nodes ?? []) covered.add(node.sourcePath);
     if (name === record.entryPath) entryGraph = graph;
   }
   return entryGraph!;
@@ -222,7 +225,7 @@ export async function createEmbeddedYamlSourceGraphRecord(
     files?: Readonly<Record<string, string>>;
     sources?: Readonly<Record<string, string>>;
   },
-  {subtleCrypto}: {subtleCrypto?: Dsl4SubtleCrypto} = {},
+  {subtleCrypto, localizedStoryEnabled}: GraphComponentOptions = {},
 ) {
   if (inputFiles !== undefined && sources !== undefined)
     fail('K4-SOURCE-DOCUMENTS-SHAPE', 'Supply one raw source dictionary.');
@@ -265,13 +268,13 @@ export async function createEmbeddedYamlSourceGraphRecord(
       subtleCrypto,
     ),
   });
-  await topology(record);
+  await topology(record, localizedStoryEnabled);
   validatedRecords.add(record);
   return record;
 }
 export async function validateEmbeddedYamlSourceGraphRecord(
   input: unknown,
-  {subtleCrypto}: {subtleCrypto?: Dsl4SubtleCrypto} = {},
+  {subtleCrypto, localizedStoryEnabled}: GraphComponentOptions = {},
 ) {
   if (plain(input) && validatedRecords.has(input))
     return input as unknown as EmbeddedYamlSourceGraphRecord;
@@ -287,7 +290,7 @@ export async function validateEmbeddedYamlSourceGraphRecord(
     record.integrity
   )
     fail('K4-SOURCE-DOCUMENTS-INTEGRITY', 'The raw source graph no longer matches its integrity.');
-  await topology(record);
+  await topology(record, localizedStoryEnabled);
   validatedRecords.add(record);
   return record;
 }
@@ -326,7 +329,7 @@ async function derive(
   options: GraphComponentOptions,
 ) {
   const record = await validateEmbeddedYamlSourceGraphRecord(input, options),
-    graph = await topology(record);
+    graph = await topology(record, options.localizedStoryEnabled);
   if (
     !plain(component.source) ||
     typeof component.source.sourceId !== 'string' ||
@@ -361,14 +364,17 @@ async function derive(
       ? parsedStory
       : validateDsl4AssetDistributionResolution(parsedStory, component.assetDistribution)
           .storyDocument;
-  const source = await createDsl4EmbeddedSourceDescriptor(parsed.canonicalSource, {
-    sourceId: component.source.sourceId,
-    displayName: component.source.displayName,
-    maxSourceBytes: embeddedYamlSourceGraphLimits.maxTotalSourceBytes,
-    ...(component.source.cacheIdentity ? {cacheIdentity: component.source.cacheIdentity} : {}),
-    sourceOrigins: parsedStory.sourceOrigins,
-    subtleCrypto: options.subtleCrypto,
-  });
+  const source = await createDsl4EmbeddedSourceDescriptor(
+    bindDsl4LocalizedSource(parsed.canonicalSource, parsedStory, record),
+    {
+      sourceId: component.source.sourceId,
+      displayName: component.source.displayName,
+      maxSourceBytes: embeddedYamlSourceGraphLimits.maxTotalSourceBytes,
+      ...(component.source.cacheIdentity ? {cacheIdentity: component.source.cacheIdentity} : {}),
+      sourceOrigins: parsedStory.sourceOrigins,
+      subtleCrypto: options.subtleCrypto,
+    },
+  );
   const artifact = await createDsl4RuntimeArtifactDescriptor(
     story,
     source,
@@ -388,6 +394,7 @@ async function derive(
   return {
     record,
     story,
+    parsed,
     source,
     artifact: (artifact as unknown as RuntimeArtifactSuccess).artifact,
   };
@@ -422,7 +429,7 @@ export async function composeGraphComponent<T extends ObjectRecord>(
   });
 }
 /** Check fresh projection bindings without importing or recursing into the component loader. */
-export async function verifyProjection(
+export async function verifyGraphProjection(
   component: ObjectRecord,
   input: unknown,
   frontend: Dsl4SourceFrontend,
@@ -437,8 +444,33 @@ export async function verifyProjection(
       'K4-SOURCE-DOCUMENTS-PROJECTION',
       'The derived source or runtime artifact no longer matches the raw source files.',
     );
-  return built.record;
+  return built;
 }
+
+export async function verifyProjection(
+  component: ObjectRecord,
+  input: unknown,
+  frontend: Dsl4SourceFrontend,
+  options: GraphComponentOptions = {},
+) {
+  return (await verifyGraphProjection(component, input, frontend, options)).record;
+}
+
+// Bind translations and all source files to the existing source/artifact/save identity.
+export function bindDsl4LocalizedSource(
+  source: string,
+  story: Readonly<Record<string, unknown>>,
+  record: EmbeddedYamlSourceGraphRecord | undefined,
+) {
+  if (!story.localization) return source;
+  if (!record)
+    fail(
+      'K4-LOCALIZATION-SOURCE-GRAPH',
+      'Localized playback requires embedded language documents.',
+    );
+  return `${source.trimEnd()}\n# kamishibai-localized-source: ${record.integrity}\n`;
+}
+
 export async function validateGraphComponentProjection(
   component: ObjectRecord,
   frontend: Dsl4SourceFrontend,

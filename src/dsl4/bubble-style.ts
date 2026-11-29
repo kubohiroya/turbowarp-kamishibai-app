@@ -96,7 +96,7 @@ export function composeBubbleStyles(
   return effectiveStyle;
 }
 
-export function bubbleStyleNameForStyleIds(styleIds: ReadonlyArray<string>) {
+export function bubbleStyleNameForStyleIds(styleIds: ReadonlyArray<string>, localized = false) {
   // The Bubble renderer includes this session-only identity in an SVG title.
-  return `@dsl4:${JSON.stringify(styleIds)}`;
+  return `@dsl4:${localized ? 'localized:' : ''}${JSON.stringify(styleIds)}`;
 }

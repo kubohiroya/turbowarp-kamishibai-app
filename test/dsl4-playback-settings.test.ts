@@ -381,6 +381,38 @@ test('the title offers Config without starting the story', () => {
   );
 });
 
+test('language controls are independent and reflect each channel offered by the work', async () => {
+  const {createDsl4LocalizedPlayback} = await import('../src/dsl4/localized-playback.js');
+  const localization = createDsl4LocalizedPlayback({
+    default: 'ja',
+    tracks: {
+      ja: {lines: {opening: {first: {subtitle: '最初', voiceAsset: 'voiceJa'}}}},
+      en: {lines: {opening: {first: {subtitle: 'First', voiceAsset: null}}}},
+    },
+  });
+  const {settings, root} = mountSettings();
+  settings.show({features: {...allFeatures, localization}, locale: 'ja', context: 'playback'});
+  assert.equal(section(root, 'audio').hidden, false);
+  assert.equal(requireByAttribute(root, 'data-dsl4-settings-paused', 'true').hidden, true);
+  assert.equal(section(root, 'languages').hidden, false);
+  assert.equal(requireByAttribute(root, 'data-dsl4-settings-paused', 'true').hidden, true);
+  const subtitle = requireByAttribute(root, 'data-dsl4-settings-language', 'subtitle');
+  const voice = requireByAttribute(root, 'data-dsl4-settings-language', 'voiceAsset');
+  assert.equal(subtitle.value, 'ja');
+  assert.equal(voice.value, 'ja');
+  assert.deepEqual(
+    voice.children.map(({value}) => value),
+    ['', 'ja'],
+  );
+  subtitle.value = 'en';
+  subtitle.dispatch('change');
+  voice.value = '';
+  voice.dispatch('change');
+  assert.deepEqual(localization.getSelection(), {subtitle: 'en', voiceAsset: null});
+  settings.show({features: allFeatures, context: 'playback'});
+  assert.equal(section(root, 'languages').hidden, true);
+});
+
 test('Esc during the story always offers the BGM and sound effect volumes', () => {
   const {settings, root, preferences} = mountSettings();
   settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'playback'});

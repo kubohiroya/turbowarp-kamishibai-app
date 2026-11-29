@@ -12,6 +12,10 @@ const labels = {
     close: '閉じる',
     done: {title: '閉じる', playback: '再生に戻る'},
     paused: '再生を一時停止しています。閉じると、止めた場面から再開します。',
+    languages: '作品の言語',
+    language: {subtitle: '字幕', voiceAsset: '音声'},
+    languageOff: 'なし',
+    nextLine: '言語の変更は次の台詞から反映されます。',
     progress: '進行',
     skip: 'ポーズ待ちのスキップを許可する',
     skipFollows: (allowed: boolean) => `台本の設定に従う（${allowed ? '許可' : '禁止'}）`,
@@ -58,6 +62,10 @@ const labels = {
     close: 'Close',
     done: {title: 'Close', playback: 'Back to the story'},
     paused: 'The story is paused. Closing resumes it from where it stopped.',
+    languages: 'Story languages',
+    language: {subtitle: 'Subtitles', voiceAsset: 'Voice'},
+    languageOff: 'Off',
+    nextLine: 'Language changes apply from the next line.',
     progress: 'Progress',
     skip: 'Allow skipping pose waits',
     skipFollows: (allowed: boolean) =>
@@ -121,7 +129,7 @@ export const dsl4PlaybackSettingsThemeCss = [
   `${root} button:hover:not(:disabled){border-color:var(--looks-secondary,var(--dsl4-ps-accent))}`,
   `${root} [data-dsl4-settings-close]{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:0;padding:0;border:0;background:transparent}`,
   `${root} [data-dsl4-settings-done]{background:var(--dsl4-ps-accent);border-color:transparent;color:var(--dsl4-ps-on-accent);font-weight:600}`,
-  `${root} :is(button,input):focus-visible{outline:2px solid var(--looks-secondary,var(--dsl4-ps-accent));outline-offset:2px}`,
+  `${root} :is(button,input,select):focus-visible{outline:2px solid var(--looks-secondary,var(--dsl4-ps-accent));outline-offset:2px}`,
   `${root} [hidden]{display:none!important}`,
 ].join('\n');
 
@@ -349,6 +357,20 @@ export function createDsl4PlaybackSettings(options: {
   actions.append(camera, compute);
   recognitionSection.append(recognitionHeading, actions);
 
+  const languageSection = create('section');
+  languageSection.setAttribute('data-dsl4-settings-section', 'languages');
+  const languageHeading = create('h3');
+  const languageNote = create('p');
+  const languageControls = (['subtitle', 'voiceAsset'] as const).map((channel) => {
+    const row = create('label');
+    const label = create('span');
+    const select = create('select');
+    select.setAttribute('data-dsl4-settings-language', channel);
+    row.append(label, select);
+    return {channel, row, label, select};
+  });
+  languageSection.append(languageHeading, ...languageControls.map(({row}) => row), languageNote);
+
   // Saved games: open the list, which saves, loads, deletes and quits.
   const savesSection = create('section');
   savesSection.setAttribute('data-dsl4-settings-section', 'saves');
@@ -386,6 +408,7 @@ export function createDsl4PlaybackSettings(options: {
     savesSection,
     progressSection,
     audioSection,
+    languageSection,
     keysSection,
     recognitionSection,
     empty,
@@ -476,7 +499,30 @@ export function createDsl4PlaybackSettings(options: {
     close.setAttribute('aria-label', text.close);
     close.setAttribute('title', text.close);
     pausedNote.textContent = text.paused;
-    pausedNote.hidden = context !== 'playback';
+    pausedNote.hidden = context !== 'playback' || features.localization !== undefined;
+
+    const localization = features.localization;
+    const selection = localization?.getSelection();
+    languageHeading.textContent = text.languages;
+    languageNote.textContent = text.nextLine;
+    languageNote.hidden = context !== 'playback';
+    const displayNames = localization ? new Intl.DisplayNames(locale, {type: 'language'}) : null;
+    for (const {channel, row, label, select} of languageControls) {
+      const available = localization?.channels[channel] ?? [];
+      row.hidden = available.length === 0;
+      label.textContent = text.language[channel];
+      select.replaceChildren(
+        ...['', ...available].map((language) => {
+          const option = create('option');
+          option.value = language;
+          option.textContent =
+            language === '' ? text.languageOff : (displayNames?.of(language) ?? language);
+          return option;
+        }),
+      );
+      select.value = selection?.[channel] ?? '';
+    }
+    languageSection.hidden = languageControls.every(({row}) => row.hidden);
 
     progressSection.hidden = !features.skip;
     progressHeading.textContent = text.progress;
@@ -537,6 +583,7 @@ export function createDsl4PlaybackSettings(options: {
       savesSection.hidden &&
       progressSection.hidden &&
       audioSection.hidden &&
+      languageSection.hidden &&
       recognitionSection.hidden
     );
     done.textContent = text.done[context];
@@ -582,6 +629,16 @@ export function createDsl4PlaybackSettings(options: {
     listeners.push([target, type, listener, capture]);
   };
 
+  for (const {channel, select} of languageControls) {
+    listen(select, 'change', () => {
+      try {
+        features?.localization?.setSelection(channel, select.value || null);
+      } catch (error) {
+        report(error);
+        render();
+      }
+    });
+  }
   listen(close, 'click', requestClose);
   listen(done, 'click', requestClose);
   listen(skip, 'change', () => {

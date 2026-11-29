@@ -551,21 +551,28 @@ const pendingRuntimeExtensionSources = new Map();
 export async function createDsl4RuntimeExtensionSource({
   profile = 'authoring',
   narrativeControlEnabled = dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
+  localizedStoryEnabled = false,
 } = {}) {
   if (!runtimeProfiles.has(profile)) {
     throw new TypeError('DSL 4.0 runtime profile must be authoring or playback');
   }
   if (typeof narrativeControlEnabled !== 'boolean')
     throw new TypeError('narrativeControlEnabled must be boolean');
-  const key = `${profile}:${narrativeControlEnabled}`;
+  if (typeof localizedStoryEnabled !== 'boolean')
+    throw new TypeError('localizedStoryEnabled must be boolean');
+  const key = `${profile}:${narrativeControlEnabled}:${localizedStoryEnabled}`;
   const pending =
     pendingRuntimeExtensionSources.get(key) ??
-    buildDsl4RuntimeExtensionSource(profile, narrativeControlEnabled);
+    buildDsl4RuntimeExtensionSource(profile, narrativeControlEnabled, localizedStoryEnabled);
   pendingRuntimeExtensionSources.set(key, pending);
   return Buffer.from(await pending);
 }
 
-async function buildDsl4RuntimeExtensionSource(profile: string, narrativeControlEnabled: boolean) {
+async function buildDsl4RuntimeExtensionSource(
+  profile: string,
+  narrativeControlEnabled: boolean,
+  localizedStoryEnabled: boolean,
+) {
   const [officialWebsiteFavicon, ...applicationMenuIconFiles] = await Promise.all([
     readFile(officialWebsiteFaviconPath),
     ...Object.values(applicationMenuIconPaths).map((filename) => readFile(filename)),
@@ -583,7 +590,11 @@ async function buildDsl4RuntimeExtensionSource(profile: string, narrativeControl
     profile === 'authoring'
       ? dsl4PlaybackRuntimeSite(
           packageMetadata.version,
-          await createDsl4RuntimeBundleSource({profile: 'playback', narrativeControlEnabled}),
+          await createDsl4RuntimeBundleSource({
+            profile: 'playback',
+            narrativeControlEnabled,
+            localizedStoryEnabled,
+          }),
         )
       : null;
   // The Teachable Machine member owns the only TensorFlow graph; model creation starts after bundle registration.
@@ -598,6 +609,7 @@ async function buildDsl4RuntimeExtensionSource(profile: string, narrativeControl
       ),
       DSL4_AUTHORING_PROFILE: JSON.stringify(profile === 'authoring'),
       DSL4_NARRATIVE_CONTROL: JSON.stringify(narrativeControlEnabled),
+      DSL4_LOCALIZED_STORY: JSON.stringify(localizedStoryEnabled),
       DSL4_TM_RUNTIME: JSON.stringify(await readDsl4TeachableMachineRuntimeSite()),
       DSL4_PLAYBACK_RUNTIME: JSON.stringify(playbackRuntime),
     },
@@ -676,9 +688,10 @@ function extensionSourceDescriptors(
 export async function createDsl4RuntimeBundleSource({
   profile = 'authoring',
   narrativeControlEnabled = dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
+  localizedStoryEnabled = false,
 } = {}) {
   const [runtimeExtensionSource, externalExtensionSources] = await Promise.all([
-    createDsl4RuntimeExtensionSource({profile, narrativeControlEnabled}),
+    createDsl4RuntimeExtensionSource({profile, narrativeControlEnabled, localizedStoryEnabled}),
     loadExternalExtensionSources(),
   ]);
   const extensions = extensionSourceDescriptors(externalExtensionSources);

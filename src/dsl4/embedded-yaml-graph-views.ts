@@ -8,6 +8,7 @@ import {
   type SchemaLineCommentDescriptor,
 } from './embedded-yaml-schema-comments.js';
 import {parse} from 'yaml';
+import {dsl4AuthoringBlockName} from './block-source-shared.js';
 import {readReference} from '@kubohiroya/turbowarp-document-source';
 import {
   createYamlBlockDefinitions,
@@ -34,10 +35,13 @@ import {
   sourceGraphDocumentId,
   sourceGraphDocumentPath,
 } from './embedded-yaml-source-graph.js';
+import {collectDsl4LocalizedSayLines} from './localized-story-validation.js';
 import {resolveDsl4IncludePath} from './source-graph.js';
 import {
   createDsl4StructuredBlockSourceDeclaration,
   createDsl4BlockAuthoringInfo,
+  createDsl4LocalizedBlockMenus,
+  dsl4LocalizedNoVoice,
   readDsl4StructuredBlockSource,
 } from './structured-block-source-codec.js';
 import {
@@ -226,6 +230,66 @@ function relativePath(from: string, to: string) {
   }
   return [...base.map(() => '..'), ...dest].join('/');
 }
+function translateTrackReferences(
+  project: ObjectRecord,
+  graph: ReturnType<typeof readEmbeddedYamlSourceGraphRecord>,
+  reference: SourceDocumentReference,
+  direction: 'to-blocks' | 'to-source',
+) {
+  const entry = parsed(graph.files[graph.entryPath]!.source);
+  const localization = record(entry.localization) ? entry.localization : {};
+  if (!record(entry.localization)) return;
+  const paths = record(localization.tracks) ? Object.values(localization.tracks) : [];
+  const originals = new Map(
+    paths
+      .filter((path): path is string => typeof path === 'string')
+      .map((path) => [resolveDsl4IncludePath(graph.entryPath, path), path] as const),
+  );
+  const references = new Map(
+    Object.keys(graph.files).map((path) => [
+      key({providerId: reference.providerId, documentId: sourceGraphDocumentId(graph, path)}),
+      path,
+    ]),
+  );
+  for (const target of targets(project)) {
+    const blocks = target.blocks as ObjectRecord;
+    for (const block of Object.values(blocks)) {
+      if (!record(block) || dsl4AuthoringBlockName(block.opcode) !== 'localizationTrack') continue;
+      if (!record(block.inputs) || !record(block.fields))
+        fail('VIEW_TRACK_REFERENCE', 'A language reference has invalid arguments.');
+      if (direction === 'to-blocks') {
+        const sourcePath = String(staticValue(blocks, block.inputs.DOCUMENT));
+        const path = resolveDsl4IncludePath(graph.entryPath, sourcePath);
+        if (!Object.hasOwn(graph.files, path))
+          fail('VIEW_TRACK_REFERENCE', 'The language document is missing.');
+        delete block.inputs.DOCUMENT;
+        block.fields.DOCUMENT = [
+          key({
+            providerId: reference.providerId,
+            documentId: sourceGraphDocumentId(graph, path),
+          }),
+          null,
+        ];
+      } else {
+        const field = block.fields.DOCUMENT;
+        const path =
+          Array.isArray(field) && typeof field[0] === 'string'
+            ? references.get(field[0])
+            : undefined;
+        if (Object.hasOwn(block.inputs, 'DOCUMENT') || !path || path === graph.entryPath)
+          fail('VIEW_TRACK_REFERENCE', 'A language must point to a document in this project.');
+        const locale = String(staticValue(blocks, block.inputs.LOCALE));
+        const original = record(localization.tracks) ? localization.tracks[locale] : undefined;
+        const sourcePath =
+          typeof original === 'string' && resolveDsl4IncludePath(graph.entryPath, original) === path
+            ? original
+            : (originals.get(path) ?? relativePath(graph.entryPath, path));
+        block.inputs.DOCUMENT = [1, [10, sourcePath]];
+        delete block.fields.DOCUMENT;
+      }
+    }
+  }
+}
 function descriptorFor(
   project: ObjectRecord,
   reference: SourceDocumentReference,
@@ -295,7 +359,9 @@ function rawDeclarations(project: ObjectRecord, reference: SourceDocumentReferen
   const temporary = {
     targets: [{isStage: true, name: 'Stage', blocks: all}],
   };
-  return createKamishibaiIncludeReferenceView(temporary, {...descriptor}).project as ObjectRecord;
+  const result = createKamishibaiIncludeReferenceView(temporary, descriptor).project;
+  translateTrackReferences(result, selected.graph, reference, 'to-blocks');
+  return result;
 }
 function staticValue(blocks: ObjectRecord, input: unknown): unknown {
   if (!Array.isArray(input) || ![1, 2, 3].includes(input[0] as number))
@@ -444,6 +510,7 @@ function readGraphValues(
       if (r) Object.assign(oldStory.target.blocks as ObjectRecord, subtree(r));
     }
   }
+  translateTrackReferences(temporary, selected.graph, reference, 'to-source');
   flattenConfigurations(temporary, descriptor);
   const extracted = readKamishibaiIncludeReferenceView(temporary, descriptor),
     modulePaths = Object.keys(selected.graph.files)
@@ -493,6 +560,96 @@ function readGraphValues(
       .map((location) => ({path: location.path, blockId: location.blockId}));
   return values;
 }
+interface LocalizedLineKey {
+  scene: string;
+  line: string;
+  signature: string;
+}
+
+function localizedLineKeys(value: ObjectRecord | undefined) {
+  return collectDsl4LocalizedSayLines(value).lines.map(({sceneId, lineId, path}) => {
+    const command = String(path.at(-2));
+    const input = path
+      .slice(0, -1)
+      .reduce<unknown>(
+        (node, key) =>
+          Array.isArray(node) ? node[Number(key)] : record(node) ? node[key] : undefined,
+        value,
+      );
+    const options = record(input) ? {...input} : {};
+    delete options.lineId;
+    return {scene: sceneId, line: lineId, signature: JSON.stringify(canonical([command, options]))};
+  });
+}
+
+function localizedLineMoves(before: ObjectRecord | undefined, after: ObjectRecord | undefined) {
+  const oldKeys = localizedLineKeys(before),
+    newKeys = localizedLineKeys(after);
+  const identity = ({scene, line}: LocalizedLineKey) => JSON.stringify([scene, line]);
+  const oldIds = new Set(oldKeys.map(identity)),
+    newIds = new Set(newKeys.map(identity));
+  const removed = oldKeys.filter((key) => !newIds.has(identity(key)));
+  const added = newKeys.filter((key) => !oldIds.has(identity(key)));
+  const paired: {from: LocalizedLineKey; to: LocalizedLineKey}[] = [];
+  const used = new Set<LocalizedLineKey>();
+  // Same line IDs identify scene moves; same scenes identify edits of local IDs.
+  // Pair only unique matches on both sides, leaving ambiguous edits to graph validation.
+  for (const key of [
+    (item: LocalizedLineKey) => JSON.stringify([item.signature, item.line]),
+    (item: LocalizedLineKey) => JSON.stringify([item.signature, item.scene]),
+    (item: LocalizedLineKey) => item.signature,
+  ]) {
+    const group = (lines: LocalizedLineKey[]) => {
+      const groups = new Map<string, LocalizedLineKey[]>();
+      for (const item of lines) {
+        if (used.has(item)) continue;
+        const id = key(item);
+        const entries = groups.get(id) ?? [];
+        entries.push(item);
+        groups.set(id, entries);
+      }
+      return groups;
+    };
+    const destinations = group(added);
+    for (const [id, [from, ...others]] of group(removed)) {
+      const targets = destinations.get(id);
+      const to = targets?.[0];
+      if (!from || others.length || !to || targets.length !== 1) continue;
+      used.add(from);
+      used.add(to);
+      paired.push({from, to});
+    }
+  }
+  return paired;
+}
+
+function moveLocalizedTranslations(
+  value: ObjectRecord,
+  moves: readonly {from: LocalizedLineKey; to: LocalizedLineKey}[],
+) {
+  const updated = clone(value);
+  const lines = updated.lines;
+  if (!record(lines)) return updated;
+  for (const {from, to} of moves) {
+    const originalScene = lines[from.scene];
+    if (!record(originalScene) || !Object.hasOwn(originalScene, from.line)) continue;
+    if (['__proto__', 'prototype', 'constructor'].includes(to.scene))
+      fail('VIEW_LINE_ID', 'Invalid scene ID.');
+    const target = (lines[to.scene] ??= {});
+    if (!record(target) || Object.hasOwn(target, to.line))
+      fail('VIEW_LINE_ID_CONFLICT', `The language document already has ${to.scene}/${to.line}.`);
+    Object.defineProperty(target, to.line, {
+      value: originalScene[from.line],
+      writable: true,
+      configurable: true,
+      enumerable: true,
+    });
+    delete originalScene[from.line];
+    if (Object.keys(originalScene).length === 0) delete lines[from.scene];
+  }
+  return updated;
+}
+
 export interface KamishibaiGraphDocumentViewInput {
   project: ObjectRecord;
   source: string;
@@ -505,6 +662,7 @@ interface Options {
     project: ObjectRecord,
     documentId: string,
     source: string,
+    relatedSources?: Readonly<Record<string, string>>,
   ) => Promise<{project: ObjectRecord; component: ObjectRecord}>;
 }
 function readGraphDocumentView(project: ObjectRecord, reference: SourceDocumentReference) {
@@ -556,7 +714,7 @@ function readGraphDocumentView(project: ObjectRecord, reference: SourceDocumentR
             patch,
           })
         : patch(source);
-    return {source, values: after};
+    return {source, values: after, previousValues: before};
   }
   return {source};
 }
@@ -602,6 +760,47 @@ export async function buildKamishibaiGraphDocumentViewCandidate(
     const checked = await options.replaceSource(project, reference.documentId, source);
     project = checked.project;
     selected = selectedOwner(project, reference);
+    // Give every localized destination a visible anchor, including documents still in raw mode.
+    const entry = parsed(selected.graph.files[selected.graph.entryPath]!.source);
+    if (record(entry.localization) && request.kind === 'schema-blocks') {
+      const stage = targets(project).find((target) => target.isStage === true);
+      if (!stage) fail('VIEW_PROJECT_INVALID', 'A Stage is required.');
+      const stageBlocks = stage.blocks as ObjectRecord;
+      const prefix = uniquePrefix(project);
+      let x = Math.max(
+        32,
+        ...Object.values(stageBlocks)
+          .filter(record)
+          .filter((block) => block.topLevel === true && typeof block.x === 'number')
+          .map((block) => (block.x as number) + 580),
+      );
+      let index = 0;
+      for (const path of [
+        selected.graph.entryPath,
+        ...Object.keys(selected.graph.files)
+          .filter((path) => path !== selected.graph.entryPath)
+          .sort(),
+      ]) {
+        const destination = {
+          providerId: reference.providerId,
+          documentId: sourceGraphDocumentId(selected.graph, path),
+        };
+        if (!root(project, destination, known.story)) {
+          stageBlocks[`${prefix}document_${index++}`] = {
+            opcode: known.story,
+            parent: null,
+            next: null,
+            topLevel: true,
+            shadow: false,
+            inputs: {},
+            fields: {DOCUMENT: [key(destination), null]},
+            x,
+            y: 32,
+          };
+          x += 580;
+        }
+      }
+    }
     const existing = root(project, reference, known.story);
     if (existing?.block.next)
       fail('VIEW_OCCUPIED', 'The document root already has connected blocks.');
@@ -700,17 +899,69 @@ export async function buildKamishibaiGraphDocumentViewCandidate(
     fail('VIEW_INACTIVE', 'This module does not have that active representation.');
   const read = readGraphDocumentView(project, reference);
   source = read.source;
+  const moves = localizedLineMoves(
+    read.previousValues?.[selected.path],
+    read.values?.[selected.path],
+  );
+  const relatedSources: Record<string, string> = {};
+  const restoreViews: {reference: SourceDocumentReference; kind: string}[] = [];
+  if (moves.length) {
+    for (const [path, file] of Object.entries(selected.graph.files)) {
+      const related = {
+        providerId: reference.providerId,
+        documentId: sourceGraphDocumentId(selected.graph, path),
+      };
+      const {lines} = parsed(file.source);
+      if (
+        !record(lines) ||
+        !moves.some(({from}) => {
+          const scene = lines[from.scene];
+          return record(scene) && Object.hasOwn(scene, from.line);
+        })
+      )
+        continue;
+      const view = readDocumentViewMetadata(selected.owner, related);
+      const previous =
+        view && view.activeKind !== 'source'
+          ? readGraphDocumentView(project, related).source
+          : file.source;
+      const before = parsed(previous);
+      const after = moveLocalizedTranslations(before, moves);
+      if (same(before, after)) continue;
+      relatedSources[path] = patchKamishibaiSourceValue(previous, before, after);
+      if (view && view.activeKind !== 'source') {
+        removeBody(project, related, selected.form, view.activeKind === 'schema-blocks');
+        writeDocumentViewMetadata(selected.owner, related, {activeKind: 'source', descriptors: {}});
+        restoreViews.push({reference: related, kind: view.activeKind});
+      }
+    }
+  }
   if (read.values) {
     const checked = await options.replaceSource(
       cloneKamishibaiDocumentProject(project),
       reference.documentId,
       source,
+      relatedSources,
     );
-    if (!same(read.values, readGraphValues(checked.project, reference)))
+    const values = readGraphValues(checked.project, reference);
+    for (const [path, previous] of Object.entries(read.values))
+      if (
+        !same(
+          Object.hasOwn(relatedSources, path) ? parsed(relatedSources[path]!) : previous,
+          values[path],
+        )
+      )
+        fail('VIEW_NOT_EQUIVALENT', 'The edited module does not preserve the full graph meaning.');
+    if (Object.keys(read.values).length !== Object.keys(values).length)
       fail('VIEW_NOT_EQUIVALENT', 'The edited module does not preserve the full graph meaning.');
   }
   removeBody(project, reference, selected.form, request.kind === 'schema-blocks');
-  const updated = await options.replaceSource(project, reference.documentId, source);
+  const updated = await options.replaceSource(
+    project,
+    reference.documentId,
+    source,
+    relatedSources,
+  );
   project = updated.project;
   selected = selectedOwner(project, reference);
   source = selected.file.source;
@@ -718,6 +969,20 @@ export async function buildKamishibaiGraphDocumentViewCandidate(
     activeKind: 'source',
     descriptors: {},
   });
+  for (const view of restoreViews) {
+    const restored = await buildKamishibaiGraphDocumentViewCandidate(
+      {
+        project,
+        source:
+          selected.graph.files[sourceGraphDocumentPath(selected.graph, view.reference.documentId)]!
+            .source,
+        reference: view.reference,
+        request: {kind: view.kind, direction: 'from-source'},
+      },
+      options,
+    );
+    project = restored.project;
+  }
   return {
     project,
     source,
@@ -779,9 +1044,13 @@ export async function buildKamishibaiGraphDocumentPreviewArtifact(
     }
   }
   if (!rootIds.length) fail('VIEW_ROOT_MISSING', 'The module preview has no root.');
+  const localizedStoryEnabled = record(
+    parsed(current.graph.files[current.graph.entryPath]!.source).localization,
+  );
   const info = createDsl4BlockAuthoringInfo({
       narrativeControlEnabled: true,
       referenceViews: true,
+      localizedStoryEnabled,
     }),
     prefix = known.story.slice(0, -'embeddedYaml'.length),
     runtimeDefinitions = [
@@ -812,8 +1081,19 @@ export async function buildKamishibaiGraphDocumentPreviewArtifact(
       colour: '#6b49a8',
     })),
   ].filter((d) => used.has(d.opcode));
+  const sourceText = record(current.owner.source) ? current.owner.source.text : undefined;
+  const choices = localizedStoryEnabled ? createDsl4LocalizedBlockMenus(sourceText) : undefined;
   const menus = {
     ...info.menus,
+    ...(choices
+      ? {
+          localizedScenes: {items: choices.localizedScenes},
+          localizedLines: {items: choices.localizedLines},
+          localizedVoiceAssets: {
+            items: [{text: 'None', value: dsl4LocalizedNoVoice}, ...choices.localizedVoiceAssets],
+          },
+        }
+      : {}),
     ...createYamlBlockMenus(),
     embeddedYamlDocuments: {
       items: Object.keys(current.graph.files)

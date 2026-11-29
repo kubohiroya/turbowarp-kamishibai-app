@@ -1516,3 +1516,24 @@ test('actor port rejects out-of-range timing before scheduling and supports zero
   assert.deepEqual(values().slice(0, 4), [10, 0, 100, 90]);
   assert.equal(clock.pendingCount(), 0);
 });
+
+test('a hidden subtitle keeps the advance wait without opening a bubble', async () => {
+  const hero = fakeActor();
+  const fake = fakeRuntime([hero.target]);
+  const platform = createDsl4TurboWarpActorPlatform({
+    runtimeHost: fake.runtimeHost,
+    bubbleComposition: fake.bubbleComposition,
+    speechAdvanceTypewriterEnabled: true,
+  });
+  const operation = platform.host.createSay(hero.target, {
+    text: '',
+    subtitleHidden: true,
+    waitFor: 'advance',
+  });
+  const pending = operation.start();
+  await Promise.resolve();
+  assert.deepEqual(fake.bubbleCalls, []);
+  assert.deepEqual(operation.finish('advance'), {consumed: false});
+  await pending;
+  assert.deepEqual(fake.bubbleCalls, []);
+});

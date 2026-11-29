@@ -1520,6 +1520,43 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
 
+  {
+    when: /^K4-LOCALIZATION-(?:DISABLED|RUNTIME)$/u,
+    title: ['この実行環境では多言語台本を再生できません', 'Localized playback is unavailable'],
+    explanation: [
+      '作品で使う多言語機能が無効か、ランタイムが対応していません。',
+      'The story requires localized playback, but the capability is disabled or unavailable.',
+    ],
+    recovery: [
+      '多言語に対応したランタイムを使い、機能を有効にして作品を書き出し直してください。',
+      'Use a compatible runtime with localization enabled and build the story again.',
+    ],
+  },
+  {
+    when: /^K4-LOCALIZATION-VOICE-(?:UNKNOWN|KIND|PLAYBACK)$/u,
+    title: ['台詞の録音を利用できません', 'The dialogue recording is unavailable'],
+    explanation: [
+      '言語稿から参照する音声素材を確認できないか、再生できませんでした。',
+      'The recording referenced by the language track could not be found or played.',
+    ],
+    recovery: [
+      '診断に出た台詞の voiceAsset が、共通台本の音声素材のIDと一致するか確認してください。書き出し後は録音ファイルが同梱されているか確かめてください。',
+      'Check that the reported line’s voiceAsset names a sound in the common script. Check that the recording is included in the built story.',
+    ],
+  },
+  {
+    when: /^K4-LOCALIZATION-/u,
+    title: ['共通台本と言語稿の参照を確認してください', 'Check the language track references'],
+    explanation: [
+      '多言語の設定、言語稿の取り込み、または共通台本と台詞IDの対応を確かめられませんでした。',
+      'The language settings, included source files, or matching scene and line IDs could not be verified.',
+    ],
+    recovery: [
+      '診断に出た文書とシーンを開き、言語稿と include の相対パス、各シーンの lineId、字幕と音声素材の指定を確認して書き出し直してください。',
+      'Open the reported document and scene. Check the relative track and include paths, the scene’s line IDs, and each line’s subtitle and recording, then build again.',
+    ],
+  },
+
   // Runtime capabilities and internal contracts.
   {
     when: ({code}) => /^K4-HOST-/u.test(code) || code === 'K4-RUNTIME-PORT-001',

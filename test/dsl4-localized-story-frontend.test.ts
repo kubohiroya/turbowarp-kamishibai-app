@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {test} from 'vitest';
+
+import schema from '../schema/dsl-4.schema.json' with {type: 'json'};
+import {runCli} from '../src/builder/cli.js';
+import {createDsl4ProductionSourceFrontend} from '../src/dsl4/production-source-frontend.js';
+import {createDsl4SourceGraphFrontend} from '../src/dsl4/source-graph-frontend.js';
+import {createDsl4SourceGraph} from '../src/dsl4/source-graph.js';
+import {captureWrites, cliResult} from './helpers/cli-command.ts';
+import {requireArray, requireRecord} from './helpers/require-value.ts';
+
+const fixture = new URL('./fixtures/dsl4/localized/', import.meta.url);
+const frontend = createDsl4ProductionSourceFrontend(schema, {localizedStoryEnabled: true});
+const graphFrontend = createDsl4SourceGraphFrontend(frontend);
+
+const graphOptions = {
+  featureFlags: {dsl4LocalizedStory: true},
+  maxComposedSourceBytes: 1024 * 1024,
+};
+
+test('validate-dsl4 composes split tracks with scene-scoped IDs and keeps the feature off by default', async () => {
+  const input = fileURLToPath(new URL('story.k4.yml', fixture));
+  const args = ['validate-dsl4', '--input', input];
+  const disabledOutput = captureWrites();
+  const disabled = cliResult(
+    await runCli(args, {stdout: captureWrites(), stderr: disabledOutput}),
+    'validation with the flag off',
+  );
+  assert.equal(disabled.exitCode, 1);
+  assert.match(disabledOutput.text, /K4-LOCALIZATION-DISABLED/u);
+
+  const stdout = captureWrites();
+  const stderr = captureWrites();
+  const enabled = cliResult(
+    await runCli([...args, '--localized-story', '--format', 'canonical-json'], {stdout, stderr}),
+    'validation with the flag on',
+  );
+  assert.equal(enabled.exitCode, 0, stderr.text);
+  const story = requireRecord(
+    requireRecord(JSON.parse(stdout.text), 'canonical result').storyDocument,
+    'canonical story',
+  );
+  const localization = requireRecord(story.localization, 'localization');
+  assert.equal(localization.default, 'ja');
+  assert.deepEqual(requireRecord(localization.tracks, 'tracks').en, {
+    lines: {
+      opening: {
+        arrival: {subtitle: 'Once upon a time…', voiceAsset: 'arrivalEn'},
+        refrain: {subtitle: 'Listen closely.', voiceAsset: null},
+      },
+      beach: {arrival: {subtitle: 'By the sea.', voiceAsset: null}},
+    },
+  });
+  const opening = requireRecord(requireArray(story.scenes, 'scenes')[0], 'opening');
+  const speeches = requireArray(opening.actions, 'opening actions')
+    .map((action) => requireRecord(action, 'action'))
+    .filter((action) => action.command === 'say');
+  assert.deepEqual(
+    speeches.map((action) => requireRecord(action.args, 'args').lineId),
+    [undefined, 'arrival', 'refrain', 'refrain'],
+  );
+  assert.equal(speeches[1]?.stableId, 'storyStart');
+});
+
+test('a bad voice reference points at the included language file', async () => {
+  const sourceGraph = await createDsl4SourceGraph('story.k4.yml', {
+    localizedStoryEnabled: true,
+    readSource: async (sourcePath) => {
+      const text = await readFile(new URL(sourcePath, fixture), 'utf8');
+      return sourcePath === 'tracks/en/opening.k4.yml'
+        ? text.replace('voiceAsset: arrivalEn', 'voiceAsset: NarratorSkin')
+        : text;
+    },
+  });
+  const parsed = graphFrontend.parse(sourceGraph, {...graphOptions, sourceId: 'main'});
+  assert.equal(parsed.ok, false);
+  const diagnostic = parsed.diagnostics.find(({code}) => code === 'K4-LOCALIZATION-VOICE-KIND');
+  assert.equal(diagnostic?.sourceId, 'tracks/en/opening.k4.yml');
+  assert.equal(diagnostic?.range.start.line, 3);
+  assert.match(diagnostic?.message ?? '', /en.*opening\/arrival/u);
+});
+
+test('the validation CLI reports both source locations for duplicate lines', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'dsl4-localized-duplicate-'));
+  const input = path.join(directory, 'story.k4.yml');
+  const lines = 'lines:\n  opening:\n    arrival: {subtitle: Hello, voiceAsset: null}\n';
+  try {
+    await Promise.all([
+      writeFile(
+        input,
+        "kamishibai: '4.0'\nlocalization: {default: en, tracks: {en: en.k4.yml}}\nscenes: {opening: [{wait: 1}]}\n",
+      ),
+      writeFile(path.join(directory, 'en.k4.yml'), `include: second.k4.yml\n${lines}`),
+      writeFile(path.join(directory, 'second.k4.yml'), lines),
+    ]);
+    const stderr = captureWrites();
+    const result = cliResult(
+      await runCli(['validate-dsl4', '--input', input, '--localized-story'], {
+        stderr,
+        stdout: captureWrites(),
+      }),
+      'duplicate validation',
+    );
+    assert.equal(result.exitCode, 1);
+    assert.match(stderr.text, /second\.k4\.yml:3:5: error \[K4-LOCALIZATION-LINE-DUPLICATE\]/u);
+    assert.match(stderr.text, /en\.k4\.yml:4:5: First declaration/u);
+  } finally {
+    await rm(directory, {recursive: true, force: true});
+  }
+});
+
+test('opting in leaves the canonical document for an existing monolingual fixture unchanged', async () => {
+  const input = fileURLToPath(
+    new URL('./fixtures/dsl4/valid/comprehensive.kamishibai.yaml', import.meta.url),
+  );
+  const args = ['validate-dsl4', '--input', input, '--format', 'canonical-json'];
+  const off = captureWrites();
+  const on = captureWrites();
+  const stderr = captureWrites();
+  const legacy = cliResult(await runCli(args, {stdout: off, stderr}), 'legacy validation');
+  assert.equal(legacy.exitCode, 0, stderr.text);
+  assert.equal(
+    cliResult(
+      await runCli([...args, '--localized-story'], {stdout: on, stderr}),
+      'monolingual validation with the flag on',
+    ).exitCode,
+    0,
+    stderr.text,
+  );
+  assert.equal(on.text, off.text);
+});

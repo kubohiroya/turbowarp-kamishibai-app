@@ -3,7 +3,16 @@ import {installEmbeddedYamlMarker} from '@kubohiroya/turbowarp-document-data/doc
 import {installDsl4EmbeddedYamlRoot} from '../src/dsl4/embedded-yaml-hat.js';
 import {dsl4BundledEmbeddedYamlRootOpcode} from '../src/dsl4/embedded-yaml-identity.js';
 import {describe, it, expect} from 'vitest';
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {strFromU8, unzipSync} from 'fflate';
+import {readSb3, serializeSb3} from '../src/builder/sb3.js';
+import {exportDsl4BlockSourcesToYaml} from '../src/builder/dsl4-block-source-export.js';
+import {createDsl4SourceGraph} from '../src/dsl4/source-graph.js';
+import {createDsl4SourceGraphFrontend} from '../src/dsl4/source-graph-frontend.js';
 import schema from '../schema/dsl-4.schema.json' with {type: 'json'};
+import editorSchema from '../schema/dsl-4-editor.schema.json' with {type: 'json'};
 import {createDsl4ProductionSourceFrontend} from '../src/builder/dsl4-source-frontend.js';
 import {createDsl4EmbeddedAssetBundle} from '../src/dsl4/asset-bundle-descriptor.js';
 import {
@@ -11,7 +20,10 @@ import {
   composeGraphComponent,
   readEmbeddedYamlSourceGraphRecord,
 } from '../src/dsl4/embedded-yaml-source-graph.js';
-import {replaceGraphDocumentSource} from '../src/dsl4/embedded-yaml-graph-provider.js';
+import {
+  createKamishibaiGraphDocumentProvider,
+  replaceGraphDocumentSource,
+} from '../src/dsl4/embedded-yaml-graph-provider.js';
 import {
   buildKamishibaiGraphDocumentViewCandidate as build,
   buildKamishibaiGraphDocumentPreview as preview,
@@ -84,24 +96,50 @@ const raws = (p: Record<string, unknown>) =>
       ([path, file]) => [path, file.source],
     ),
   );
-async function fixture(inputFiles: Record<string, string> = files) {
-  const frontend = createDsl4ProductionSourceFrontend(schema),
-    parsed = frontend.parse("kamishibai: '4.0'\nscenes:\n  initial:\n    - wait: 0\n", {
-      sourceId: 'story',
-    });
+async function fixture(inputFiles: Record<string, string> = files, localizedStoryEnabled = false) {
+  const frontend = createDsl4ProductionSourceFrontend(schema, {localizedStoryEnabled});
+  const actorSource = localizedStoryEnabled
+    ? 'assets: {NarratorSkin: "costume:Narrator", ArrivalVoice: sound}\n'
+    : '';
+  const parsed = frontend.parse(
+    "kamishibai: '4.0'\n" + actorSource + 'scenes:\n  initial:\n    - wait: 0\n',
+    {sourceId: 'story'},
+  );
   if (!parsed.ok) throw Error('Fixture story invalid');
   const assets = await createDsl4EmbeddedAssetBundle(
       parsed.storyDocument,
       {
-        manifest: {formatVersion: 1, assets: []},
+        manifest: {
+          formatVersion: 1,
+          assets: localizedStoryEnabled
+            ? [
+                {
+                  id: 'ArrivalVoice',
+                  kind: 'sound',
+                  loading: 'eager',
+                  source: {type: 'project', name: 'ArrivalVoice'},
+                },
+                {
+                  id: 'NarratorSkin',
+                  kind: 'costume',
+                  loading: 'eager',
+                  target: 'Narrator',
+                  source: {type: 'project', name: 'NarratorSkin'},
+                },
+              ]
+            : [],
+        },
         getFile: () => new Uint8Array(),
       },
       {maxFiles: 10, maxTotalBytes: 4096},
     ),
-    record = await createEmbeddedYamlSourceGraphRecord({
-      entryPath: 'main.k4.yml',
-      files: inputFiles,
-    });
+    record = await createEmbeddedYamlSourceGraphRecord(
+      {
+        entryPath: 'main.k4.yml',
+        files: inputFiles,
+      },
+      {localizedStoryEnabled},
+    );
   const compiled = await composeGraphComponent(
     {
       source: {sourceId: 'story', displayName: 'main.k4.yml'},
@@ -111,6 +149,7 @@ async function fixture(inputFiles: Record<string, string> = files) {
     },
     record,
     frontend,
+    {localizedStoryEnabled},
   );
   const project: Project = {
     targets: [
@@ -139,6 +178,19 @@ async function fixture(inputFiles: Record<string, string> = files) {
     extensionURLs: {kubohiroyakamishibai4: 'data:unchanged'},
     extra: {preserve: 'yes'},
   };
+  if (localizedStoryEnabled) {
+    project.targets[0].sounds = [
+      {name: 'ArrivalVoice', assetId: 'arrival', md5ext: 'arrival.wav', dataFormat: 'wav'},
+    ];
+    project.targets.push({
+      name: 'Narrator',
+      isStage: false,
+      blocks: {},
+      costumes: [
+        {name: 'NarratorSkin', assetId: 'narrator', md5ext: 'narrator.svg', dataFormat: 'svg'},
+      ],
+    });
+  }
   for (const [index, path] of Object.keys(inputFiles).entries())
     installEmbeddedYamlMarker(project, {
       opcode: dsl4BundledEmbeddedYamlHatOpcode,
@@ -151,8 +203,12 @@ async function fixture(inputFiles: Record<string, string> = files) {
     project,
     options: {
       frontend,
-      replaceSource: (p: Record<string, unknown>, id: string, s: string) =>
-        replaceGraphDocumentSource(p, id, s, frontend),
+      replaceSource: (
+        p: Record<string, unknown>,
+        id: string,
+        s: string,
+        relatedSources?: Readonly<Record<string, string>>,
+      ) => replaceGraphDocumentSource(p, id, s, frontend, localizedStoryEnabled, relatedSources),
     },
   };
 }
@@ -853,4 +909,233 @@ describe('invalidation sections in scene module views', () => {
     expect(groups[0]!.fields.ENABLED![0]).toBe('off');
     expect(raws(rebuilt.project)['main.k4.yml']).toBe(input['main.k4.yml']);
   });
+});
+
+it('edits split language documents and round-trips their scene-local line IDs through SB3 and YAML', async () => {
+  const sources = {
+    'main.k4.yml': [
+      "kamishibai: '4.0'",
+      'assets: {NarratorSkin: "costume:Narrator", ArrivalVoice: sound}',
+      'controls: {keymaps: {production: {Space: navigation.nextAction}}}',
+      'actors: {Narrator: NarratorSkin}',
+      'localization:',
+      '  default: ja',
+      '  tracks: {ja: ./tracks/ja.k4.yml, en: tracks/en.k4.yml}',
+      'scenes:',
+      '  opening: [{Narrator.say: {lineId: arrival, waitFor: advance}}]',
+      '  beach: [{Narrator.say: {lineId: arrival, seconds: 0}}]',
+      '',
+    ].join('\n'),
+    'tracks/ja.k4.yml': [
+      'include: ja/opening.k4.yml',
+      'lines: {beach: {arrival: {subtitle: 海岸, voiceAsset: null}}}',
+      '',
+    ].join('\n'),
+    'tracks/en.k4.yml': [
+      'include: [./en/opening.k4.yml]',
+      'lines: {beach: {arrival: {subtitle: "", voiceAsset: null}}}',
+      '',
+    ].join('\n'),
+    'tracks/ja/opening.k4.yml': 'lines: {opening: {arrival: {subtitle: null, voiceAsset: null}}}\n',
+    'tracks/en/opening.k4.yml': [
+      '# The line stays in its module.',
+      'lines:',
+      '  opening:',
+      '    arrival:',
+      '      subtitle: |-',
+      '        She said "hello".',
+      '        C:\\news',
+      '      voiceAsset: ArrivalVoice',
+      '',
+    ].join('\n'),
+  };
+  const {project, options} = await fixture(sources, true);
+  const provider = createKamishibaiGraphDocumentProvider(
+    {runtime: {extensionStorage: project.extensionStorage}},
+    {
+      sourceFrontend: options.frontend,
+      documentViewsEnabled: true,
+      localizedStoryEnabled: true,
+      editorSchema,
+    },
+  );
+  try {
+    const all = provider.list();
+    const subtitles = all.find(({filename}) => filename === 'tracks/en/opening.k4.yml');
+    expect(subtitles?.schema?.id).toMatch(/localized-track/);
+    expect(subtitles?.representations?.find(({kind}) => kind === 'schema-blocks')?.label).toBe(
+      '台詞モジュールブロック',
+    );
+    expect(
+      all
+        .find(({filename}) => filename === 'tracks/en.k4.yml')
+        ?.representations?.find(({kind}) => kind === 'schema-blocks')?.label,
+    ).toBe('言語稿ブロック');
+  } finally {
+    provider.dispose?.();
+  }
+  let p = project;
+  for (const filename of Object.keys(sources)) {
+    p = (await run(p, options, 'schema-blocks', 'from-source', 'file:' + filename)).project;
+  }
+  const blocks = Object.values(p.targets[0].blocks);
+  const find = (blockName: string) =>
+    blocks.filter((block) => block.opcode.endsWith('__' + blockName));
+  const documentValue = (filename: string) =>
+    encodeSourceDocumentReference(ref('file:' + filename));
+  expect(find('localizationTrack').map((block) => block.fields.DOCUMENT?.[0])).toEqual([
+    documentValue('tracks/ja.k4.yml'),
+    documentValue('tracks/en.k4.yml'),
+  ]);
+  expect(find('embeddedYamlInclude').map((block) => block.fields.DOCUMENT?.[0])).toEqual([
+    documentValue('tracks/ja/opening.k4.yml'),
+    documentValue('tracks/en/opening.k4.yml'),
+  ]);
+  expect(find('sayLine').map((block) => literalValue(block, 'LINE'))).toEqual([
+    'arrival',
+    'arrival',
+  ]);
+  expect(find('localizedLine').map((block) => block.fields.MODE?.[0])).toContain('off');
+  const linePreview = await previewArtifact(
+    {
+      project: p,
+      source: sources['tracks/en/opening.k4.yml'],
+      reference: ref('file:tracks/en/opening.k4.yml'),
+      kind: 'schema-blocks',
+    },
+    options,
+  );
+  expect(linePreview.preview.menus?.localizedScenes?.items).toEqual(['beach', 'opening']);
+  expect(linePreview.preview.menus?.localizedLines?.items).toEqual(['arrival']);
+  expect(linePreview.preview.menus?.localizedVoiceAssets?.items).toContain('ArrivalVoice');
+  const trackReference = ref('file:main.k4.yml');
+  const artifact = await previewArtifact(
+    {
+      project: p,
+      source: sources['main.k4.yml'],
+      reference: trackReference,
+      kind: 'schema-blocks',
+    },
+    options,
+  );
+  const definitions = artifact.preview.blockDefinitions as readonly {
+    opcode: string;
+    scriptRelations?: unknown;
+  }[];
+  expect(
+    definitions.find((d) => d.opcode.endsWith('__localizationTrack'))?.scriptRelations,
+  ).toEqual({
+    references: [{channel: 'kubohiroya.kamishibai4.embeddedYamlDocument', argument: 'DOCUMENT'}],
+  });
+
+  const location = await mkdtemp(join(tmpdir(), 'localized-block-roundtrip-'));
+  try {
+    const write = (value: Project) => serializeSb3({'project.json': new Uint8Array()}, value);
+    p = readSb3(write(p)).project as unknown as Project;
+    expect(raws(p)).toEqual(sources);
+    assertKamishibaiDocumentSourceReady(p);
+    const localizedLine = Object.values(p.targets[0].blocks).find(
+      (block) =>
+        block.opcode.endsWith('__localizedLine') &&
+        String(literalValue(block, 'SUBTITLE')).startsWith('She said'),
+    );
+    expect(literalValue(localizedLine!, 'SUBTITLE')).toBe('She said "hello".\\nC:\\\\news');
+    setLiteral(localizedLine!, 'SUBTITLE', 'Edited subtitle');
+    const input = join(location, 'edited.sb3');
+    await writeFile(input, write(p));
+    const result = await exportDsl4BlockSourcesToYaml({
+      input,
+      outputDir: location,
+      name: 'edited',
+      sourceFrontend: options.frontend,
+      localizedStoryEnabled: true,
+      maxSourceBytes: 32768,
+    });
+    const exported = Object.fromEntries(
+      Object.entries(unzipSync(await readFile(result.outputPath))).map(([filename, bytes]) => [
+        filename.slice('edited-k4/'.length),
+        strFromU8(bytes),
+      ]),
+    );
+    expect(result.entryFilename).toBe('main.k4.yml');
+    expect(Object.keys(exported).sort()).toEqual(Object.keys(sources).sort());
+    expect(exported).toEqual({
+      ...sources,
+      'tracks/en/opening.k4.yml': sources['tracks/en/opening.k4.yml'].replace(
+        '      subtitle: |-\n        She said "hello".\n        C:\\news',
+        '      subtitle: |-\n        Edited subtitle',
+      ),
+    });
+    const graph = await createDsl4SourceGraph(result.entryFilename, {
+      localizedStoryEnabled: true,
+      readSource: (filename) => exported[filename]!,
+    });
+    const restored = createDsl4SourceGraphFrontend(options.frontend).parse(graph, {
+      featureFlags: {dsl4LocalizedStory: true},
+      maxComposedSourceBytes: 32768,
+    });
+    expect(restored.ok).toBe(true);
+    expect(graph.localization?.tracks.en?.lines).toEqual({
+      opening: {arrival: {subtitle: 'Edited subtitle', voiceAsset: 'ArrivalVoice'}},
+      beach: {arrival: {subtitle: '', voiceAsset: null}},
+    });
+    const common = Object.values(p.targets[0].blocks).find(
+      (block) => block.opcode.endsWith('__sayLine') && literalValue(block, 'WAIT') === 'advance',
+    )!;
+    setLiteral(common, 'LINE', 'greeting');
+    const renamed = (await run(p, options, 'schema-blocks', 'to-source', 'file:main.k4.yml'))
+      .project;
+    assertKamishibaiDocumentSourceReady(renamed);
+    const updated = raws(renamed);
+    expect(parse(updated['tracks/en/opening.k4.yml']!)).toEqual({
+      lines: {opening: {greeting: {subtitle: 'Edited subtitle', voiceAsset: 'ArrivalVoice'}}},
+    });
+    expect(parse(updated['tracks/ja/opening.k4.yml']!)).toEqual({
+      lines: {opening: {greeting: {subtitle: null, voiceAsset: null}}},
+    });
+    expect(updated['tracks/en.k4.yml']).toEqual(sources['tracks/en.k4.yml']);
+    expect(
+      readDocumentViewMetadata(component(renamed), ref('file:tracks/en/opening.k4.yml'))
+        ?.activeKind,
+    ).toBe('schema-blocks');
+    const commonAgain = (
+      await run(renamed, options, 'schema-blocks', 'from-source', 'file:main.k4.yml')
+    ).project;
+    const opening = Object.values(commonAgain.targets[0].blocks).find(
+      (block) => block.opcode.endsWith('__scene') && literalValue(block, 'SCENE') === 'opening',
+    )!;
+    setLiteral(opening, 'SCENE', 'prologue');
+    const moved = (
+      await run(commonAgain, options, 'schema-blocks', 'to-source', 'file:main.k4.yml')
+    ).project;
+    expect(parse(raws(moved)['tracks/en/opening.k4.yml']!)).toEqual({
+      lines: {prologue: {greeting: {subtitle: 'Edited subtitle', voiceAsset: 'ArrivalVoice'}}},
+    });
+    expect(raws(moved)['tracks/en.k4.yml']).toEqual(sources['tracks/en.k4.yml']);
+    const editing = (await run(moved, options, 'schema-blocks', 'from-source', 'file:main.k4.yml'))
+      .project;
+    const stage = editing.targets[0].blocks;
+    const prologueBlock = Object.values(stage).find(
+      (block) => block.opcode.endsWith('__scene') && literalValue(block, 'SCENE') === 'prologue',
+    )!;
+    const [beachId, beachBlock] = Object.entries(stage).find(
+      ([, block]) => block.opcode.endsWith('__scene') && literalValue(block, 'SCENE') === 'beach',
+    )!;
+    const speechId = prologueBlock.inputs.SUBSTACK?.[1] as string;
+    delete prologueBlock.inputs.SUBSTACK;
+    const speech = stage[speechId]!;
+    speech.parent = beachId;
+    speech.next = beachBlock.inputs.SUBSTACK?.[1] as string;
+    stage[speech.next]!.parent = speechId;
+    beachBlock.inputs.SUBSTACK = [2, speechId];
+    const relocated = (
+      await run(editing, options, 'schema-blocks', 'to-source', 'file:main.k4.yml')
+    ).project;
+    expect(parse(raws(relocated)['tracks/en/opening.k4.yml']!)).toEqual({
+      lines: {beach: {greeting: {subtitle: 'Edited subtitle', voiceAsset: 'ArrivalVoice'}}},
+    });
+    expect(raws(relocated)['tracks/en.k4.yml']).toEqual(sources['tracks/en.k4.yml']);
+  } finally {
+    await rm(location, {recursive: true, force: true});
+  }
 });

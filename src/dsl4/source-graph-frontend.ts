@@ -10,9 +10,10 @@ import {
 } from 'yaml';
 
 import {resolveDsl4FeatureFlags} from './feature-flags.js';
-import type {Dsl4Diagnostic, Dsl4SourceFrontend} from './source-frontend.js';
+import type {Dsl4Diagnostic, Dsl4SourceFrontend, ParseResult} from './source-frontend.js';
 import {createStoryDocument, deepFreeze, sourceRangeForNode} from './story-document.js';
 import type {SourceRange} from './story-document.js';
+import type {Dsl4LocalizationGraph} from './source-graph.js';
 
 const namedDeclarationNamespaces = new Set([
   'assets',
@@ -29,6 +30,7 @@ const singletonDeclarationNames = new Set([
   'recognition',
   'controls',
   'viewport',
+  'localization',
 ]);
 const allowedTopLevelKeys = new Set([
   'include',
@@ -93,6 +95,7 @@ interface Dsl4SourceGraphView {
   order: readonly string[];
   declarations: readonly Dsl4SourceGraphDeclaration[];
   assetFiles: readonly Dsl4SourceGraphAssetFile[];
+  localization?: Dsl4LocalizationGraph;
 }
 
 /** One node of the graph, as discovery hands it over for reparsing. */
@@ -517,6 +520,7 @@ function projectDiagnostics(
   graph: Dsl4SourceGraphView,
   parsedNodes: ReadonlyMap<string, Dsl4ComposableGraphNode>,
   input: Readonly<{diagnostics: readonly Dsl4Diagnostic[]}>,
+  artifactSourceId: string,
 ) {
   const declarationOrigins = new Map<string, Dsl4SourceGraphDeclaration>(
     graph.declarations.map((declaration) => [
@@ -524,11 +528,16 @@ function projectDiagnostics(
       declaration,
     ]),
   );
-  return input.diagnostics.map((value) => {
+  function projectLocation<T extends {sourceId: string; path: string; range: SourceRange}>(
+    value: T,
+  ): T {
+    if (value.sourceId !== artifactSourceId) return value;
     const segments = value.path?.startsWith('/')
       ? jsonPointerSegments(value.path)
       : jsonPathSegments(value.path ?? '$');
     const section = segments[0];
+    // Track diagnostics already use the original source path and range.
+    if (graph.localization && section === 'lines') return value;
     const name = segments[1];
     const declaration =
       typeof section === 'string' &&
@@ -549,7 +558,18 @@ function projectDiagnostics(
           ? sourceRangeForNode(node, parsed.lineCounter)
           : (declaration?.range ?? value.range),
     };
-  });
+  }
+  return input.diagnostics.map((value) => ({
+    ...projectLocation(value),
+    related: value.related.map((related) =>
+      isRecord(related) &&
+      typeof related.sourceId === 'string' &&
+      typeof related.path === 'string' &&
+      isRecord(related.range)
+        ? projectLocation(related as {sourceId: string; path: string; range: SourceRange})
+        : related,
+    ),
+  }));
 }
 
 /** Add graph composition in front of the existing canonical single-source frontend. */
@@ -571,7 +591,7 @@ export function createDsl4SourceGraphFrontend(sourceFrontend: Dsl4SourceFrontend
         maxComposedSourceBytes?: number;
         project?: unknown;
       } = {},
-    ) {
+    ): ParseResult {
       resolveDsl4FeatureFlags(inputFeatureFlags);
       if (!Number.isSafeInteger(maxComposedSourceBytes) || Number(maxComposedSourceBytes) < 1) {
         throw new TypeError('maxComposedSourceBytes must be a positive safe integer');
@@ -597,7 +617,7 @@ export function createDsl4SourceGraphFrontend(sourceFrontend: Dsl4SourceFrontend
       }
       if (sourceDiagnostics.length > 0) {
         return deepFreeze({
-          ok: false,
+          ok: false as const,
           canonicalSource: '',
           diagnostics: sortDiagnostics(sourceDiagnostics, discoveryOrder),
         });
@@ -606,7 +626,7 @@ export function createDsl4SourceGraphFrontend(sourceFrontend: Dsl4SourceFrontend
       const composed = composeRawStory(graph, composableNodes);
       if (composed.diagnostics.length > 0) {
         return deepFreeze({
-          ok: false,
+          ok: false as const,
           canonicalSource: '',
           diagnostics: sortDiagnostics(composed.diagnostics, discoveryOrder),
         });
@@ -616,7 +636,7 @@ export function createDsl4SourceGraphFrontend(sourceFrontend: Dsl4SourceFrontend
       if (composedSourceBytes > Number(maxComposedSourceBytes)) {
         const entry = parsedNodes.get(graph.entryPath) as Dsl4ComposableGraphNode;
         return deepFreeze({
-          ok: false,
+          ok: false as const,
           canonicalSource: effectiveSource,
           diagnostics: [
             diagnostic(
@@ -630,13 +650,20 @@ export function createDsl4SourceGraphFrontend(sourceFrontend: Dsl4SourceFrontend
           ],
         });
       }
-      const parsed = sourceFrontend.parse(effectiveSource, {sourceId: artifactSourceId, project});
+      const parsed = sourceFrontend.parse(effectiveSource, {
+        sourceId: artifactSourceId,
+        project,
+        ...(graph.localization ? {localization: graph.localization} : {}),
+      });
       if (!parsed.ok) {
         return deepFreeze({
           ...parsed,
           diagnostics: sortDiagnostics(
-            projectDiagnostics(graph, composableNodes, parsed),
-            discoveryOrder,
+            projectDiagnostics(graph, composableNodes, parsed, artifactSourceId),
+            [
+              ...discoveryOrder,
+              ...(graph.localization?.nodes.map(({sourcePath}) => sourcePath) ?? []),
+            ],
           ),
         });
       }

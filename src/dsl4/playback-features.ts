@@ -5,9 +5,11 @@
  * without BGM has no BGM slider, and a story without pose waits has no skip switch. The answer is
  * read once from the normalized story document, so it never depends on how far playback got.
  *
- * The module has no imports so the pure DSL 4.0 core can use it.
  */
+import type {Dsl4LocalizedPlayback} from './localized-playback.js';
+
 export interface Dsl4PlaybackFeatures {
+  readonly localization?: Dsl4LocalizedPlayback;
   /** The story plays, stops, or changes the volume of BGM. */
   readonly bgm: boolean;
   /** The story plays sound effects: `sound`, ID-based `audio`, or recognition cue sounds. */

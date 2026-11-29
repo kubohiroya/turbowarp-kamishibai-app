@@ -70,6 +70,7 @@ function validateSpeechPayload(value: unknown, command: string, extended: boolea
     'bubbleStyle',
     'bubbleReveal',
     'bubbleMotions',
+    'subtitleHidden',
   ]);
   const unknown = Object.keys(value).filter((key) => !allowed.has(key));
   const missing = ['target', 'text'].filter((key) => !Object.hasOwn(value, key));
@@ -569,6 +570,7 @@ export function createDsl4ActorActionPort(options: {
         actor,
         Object.freeze({
           text,
+          ...(value.subtitleHidden === true ? {subtitleHidden: true} : {}),
           ...(seconds === undefined ? {} : {seconds}),
           ...(characterIntervalSeconds === undefined ? {} : {characterIntervalSeconds}),
           ...(startSound === undefined ? {} : {startSound}),

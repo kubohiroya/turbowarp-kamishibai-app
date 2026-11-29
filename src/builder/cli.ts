@@ -166,7 +166,7 @@ export function usage() {
     [--asset-config FILE --asset-lock FILE --asset-profile PROFILE \\
      --max-asset-config-bytes N --max-asset-lock-bytes N] \\
     [--max-project-bytes N] [--max-project-json-bytes N] \\
-    [--distribution-profile source|compiled] [--embedded-source-documents] \\
+    [--distribution-profile source|compiled] [--embedded-source-documents] [--localized-story] \\
     [--seal-asset-sources] [options]
 
   turbowarp-kamishibai migrate-embedded-yaml --input OLD.sb3 --output NEW.sb3 \\
@@ -269,6 +269,7 @@ Standard DSL 4.0 narrative controls (enabled by default):
   --narrative-control            Compatibility alias for the Standard narrative capability
 
 DSL 4.0 build-dsl4 options:
+  --localized-story             Build a localized story using a compatible base runtime
   --enable-source-includes       Accepted for compatibility; include is always processed
   --enable-root-binary-entries  Package DSL assets as root content-addressed ZIP entries
   --max-source-files N          Maximum files in the include graph (default: 64)
@@ -353,6 +354,7 @@ audit-dsl4-definitions options:
 validate-dsl4 options:
   --narrative-control        Enable Standard narrative controls (default ON).
   --no-narrative-control     Disable narrative controls for compatibility checks.
+  --localized-story          Enable validation of localized story source graphs (default OFF).
   --format FORMAT         Diagnostic output: pretty (default) or json.
                           canonical-json prints the canonical story document instead,
                           with mapping keys sorted so two frontends that agree on the
@@ -366,6 +368,7 @@ author-block-dsl options:
   --max-include-depth N         Maximum include graph depth (default: 32)
 
 export-block-dsl options:
+  --localized-story             Export localized source documents with their relative paths (default OFF).
   --name NAME                   Work name for the root YAML and the ZIP package
                                 (defaults to the input SB3 filename stem)
   --format FORMAT               Report output: pretty (default) or json
@@ -435,9 +438,10 @@ function parseExportBlockDsl4Arguments(arguments_: string[]): {
   maxSourceFiles?: number;
   maxTotalSourceBytes?: number;
   maxIncludeDepth?: number;
+  localizedStoryEnabled?: boolean;
 } {
-  const {values} = parseCliFlagAndValueOptions(arguments_, {
-    flagOptions: new Set(),
+  const {flags, values} = parseCliFlagAndValueOptions(arguments_, {
+    flagOptions: new Set(['--localized-story']),
     valueOptions: new Set([
       '--input',
       '--output-dir',
@@ -464,6 +468,7 @@ function parseExportBlockDsl4Arguments(arguments_: string[]): {
     ...(values.has('--name') ? {name: values.get('--name') as string} : {}),
     format,
     maxSourceBytes,
+    ...(flags.has('--localized-story') ? {localizedStoryEnabled: true} : {}),
     ...(values.has('--max-source-files')
       ? {maxSourceFiles: readCliInteger(values, '--max-source-files', 1)}
       : {}),
@@ -544,13 +549,21 @@ function parseValidateDsl4Arguments(arguments_: string[]): {
   input: string;
   format: 'pretty' | 'json' | 'canonical-json';
   maxSourceBytes: number;
+  localizedStoryEnabled?: boolean;
 } {
   const values = new Map();
   const allowed = new Set(['--input', '--format', '--max-source-bytes']);
-  for (let index = 0; index < arguments_.length; index += 2) {
+  let localizedStoryEnabled = false;
+  for (let index = 0; index < arguments_.length; index += 1) {
     // The loop is bounded by the argument count, so the empty string is unreachable; it would
     // be rejected as an unknown option like any other unexpected argument.
     const option = arguments_[index] ?? '';
+    if (option === '--localized-story') {
+      if (localizedStoryEnabled)
+        throw new Sb3BuilderError(`Duplicate option: ${option}`, {stage: 'cli'});
+      localizedStoryEnabled = true;
+      continue;
+    }
     const value = arguments_[index + 1];
     if (!allowed.has(option)) {
       throw new Sb3BuilderError(`Unknown option: ${option}`, {stage: 'cli'});
@@ -562,6 +575,7 @@ function parseValidateDsl4Arguments(arguments_: string[]): {
       throw new Sb3BuilderError(`Duplicate option: ${option}`, {stage: 'cli'});
     }
     values.set(option, value);
+    index += 1;
   }
   for (const required of ['--input']) {
     if (!values.has(required)) {
@@ -577,6 +591,7 @@ function parseValidateDsl4Arguments(arguments_: string[]): {
     input: path.resolve(values.get('--input') as string),
     format,
     maxSourceBytes,
+    ...(localizedStoryEnabled ? {localizedStoryEnabled} : {}),
   };
 }
 
@@ -1192,6 +1207,7 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
     '--enable-source-includes',
     '--enable-root-binary-entries',
     '--embedded-source-documents',
+    '--localized-story',
     '--seal-asset-sources',
     '--history-navigation-available',
     '--replace-existing',
@@ -1288,11 +1304,20 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
           maxAssetLockBytes: positiveInteger('--max-asset-lock-bytes'),
         }
       : {}),
-    ...(rootBinaryEntriesEnabled
-      ? {featureFlags: {dsl4Runtime: true, dsl4RootBinaryEntryPackaging: true}}
+    ...(rootBinaryEntriesEnabled || flags.has('--localized-story')
+      ? {
+          featureFlags: {
+            dsl4Runtime: true,
+            ...(rootBinaryEntriesEnabled ? {dsl4RootBinaryEntryPackaging: true} : {}),
+            ...(flags.has('--localized-story') ? {dsl4LocalizedStory: true} : {}),
+          },
+        }
       : {}),
     ...sourceGraphLimits,
-    ...(flags.has('--embedded-source-documents') ? {embeddedSourceDocuments: true} : {}),
+    ...(flags.has('--embedded-source-documents') ||
+    (flags.has('--localized-story') && distributionProfile === 'source')
+      ? {embeddedSourceDocuments: true}
+      : {}),
     ...(flags.has('--seal-asset-sources') ? {sealAssetSources: true} : {}),
     historyNavigationAvailable: flags.has('--history-navigation-available'),
     replaceExisting: flags.has('--replace-existing'),
@@ -1939,9 +1964,13 @@ export async function runCli(
       ...parsed.options,
       sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
         narrativeControlEnabled: narrativeControlEnabled,
+        localizedStoryEnabled: parsed.options.localizedStoryEnabled ?? false,
         limits: {maxCanonicalSourceBytes: parsed.options.maxSourceBytes},
       }),
     });
+    const displaySource = path.basename(parsed.options.input);
+    const diagnosticSource = (diagnostic: {sourceId: string}) =>
+      diagnostic.sourceId === result.sourceId ? displaySource : diagnostic.sourceId;
     if (parsed.options.format === 'json') {
       stdout.write(serializeDsl4ValidationResult(result));
     } else if (parsed.options.format === 'canonical-json') {
@@ -1950,16 +1979,14 @@ export async function runCli(
         stdout.write(serializeDsl4CanonicalDocument(result));
       } else {
         for (const diagnostic of result.diagnostics) {
-          stderr.write(
-            `${formatDsl4Diagnostic(diagnostic, path.basename(parsed.options.input))}\n`,
-          );
+          stderr.write(`${formatDsl4Diagnostic(diagnostic, diagnosticSource(diagnostic))}\n`);
         }
       }
     } else if (result.ok) {
-      stdout.write(`${path.basename(parsed.options.input)}: valid\n`);
+      stdout.write(`${displaySource}: valid\n`);
     } else {
       for (const diagnostic of result.diagnostics) {
-        stderr.write(`${formatDsl4Diagnostic(diagnostic, path.basename(parsed.options.input))}\n`);
+        stderr.write(`${formatDsl4Diagnostic(diagnostic, diagnosticSource(diagnostic))}\n`);
       }
     }
     return {...result, exitCode: result.ok ? 0 : 1};
@@ -2020,6 +2047,7 @@ export async function runCli(
           narrativeControlEnabled:
             parsed.narrativeControlEnabled ??
             dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
+          localizedStoryEnabled: parsed.options.localizedStoryEnabled ?? false,
           limits: {
             maxCanonicalSourceBytes:
               parsed.options.maxTotalSourceBytes ?? parsed.options.maxSourceBytes,
@@ -2120,6 +2148,11 @@ export async function runCli(
     ...parsed.options,
     sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
       narrativeControlEnabled: narrativeControlEnabled,
+      localizedStoryEnabled:
+        typeof parsed.options.featureFlags === 'object' &&
+        parsed.options.featureFlags !== null &&
+        'dsl4LocalizedStory' in parsed.options.featureFlags &&
+        parsed.options.featureFlags.dsl4LocalizedStory === true,
       limits: {
         maxCanonicalSourceBytes:
           parsed.options.maxTotalSourceBytes ?? parsed.options.maxSourceBytes,

@@ -29,6 +29,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The frozen snapshot can predate the base. Fetch history without downloading old blobs.
+          fetch-depth: 0
+          filter: blob:none
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -49,7 +53,6 @@ jobs:
           if [ "$FULL_REQUESTED" = true ]; then
             full=true
           elif [ -n "${BASE_SHA:-}" ]; then
-            git fetch --no-tags --depth=1 origin "$BASE_SHA"
             base="$(git show "$BASE_SHA:package.json" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')"
             head="$(node -p "require('./package.json').version")"
             if [ "$base" != "$head" ]; then full=true; fi
@@ -60,6 +63,8 @@ jobs:
       - name: Run PR checks
         id: pr_checks
         if: ${{ steps.scope.outputs.full != 'true' }}
+        env:
+          DSL4_RELEASE_REFERENCE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
         run: pnpm verify:pr
       - name: Collect failed release source diagnostics
         if: ${{ failure() && steps.pr_checks.outcome == 'failure' }}

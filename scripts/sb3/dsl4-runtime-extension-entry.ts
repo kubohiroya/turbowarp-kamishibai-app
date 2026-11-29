@@ -88,7 +88,11 @@ import {
   dsl4AuthoringBlockNames,
   dsl4UnifiedDeclarationsRuntimeCapability,
 } from '../../dist/dsl4/block-source-shared.js';
-import {createDsl4BlockAuthoringInfo} from '../../dist/dsl4/structured-block-source-codec.js';
+import {
+  createDsl4BlockAuthoringInfo,
+  createDsl4LocalizedBlockMenus,
+  dsl4LocalizedNoVoice,
+} from '../../dist/dsl4/structured-block-source-codec.js';
 import {installDsl4RuntimeDeclarationEditors} from '../../dist/builder/dsl4-runtime-declaration-editors.js';
 import {createDsl4StandardAppShell} from '../../dist/dsl4/platform/standard-app-shell.js';
 import {
@@ -593,12 +597,14 @@ function loggedError(failure: unknown) {
 const productionFeatureFlags = resolveDsl4FeatureFlags({
   ...dsl4StandardProductionFeatureFlags,
   dsl4NarrativeControl: DSL4_NARRATIVE_CONTROL,
+  dsl4LocalizedStory: DSL4_LOCALIZED_STORY,
 });
 
 declare const DSL4_APPLICATION_MENU_ICONS: Readonly<Record<string, string>>;
 declare const DSL4_OFFICIAL_WEBSITE_ICON: string;
 declare const DSL4_AUTHORING_PROFILE: boolean;
 declare const DSL4_NARRATIVE_CONTROL: boolean;
+declare const DSL4_LOCALIZED_STORY: boolean;
 declare const DSL4_TM_RUNTIME: Dsl4TMRuntimeSite;
 /** The playback runtime of this release, set only in the authoring profile. */
 declare const DSL4_PLAYBACK_RUNTIME: Dsl4PlaybackRuntimeSite | null;
@@ -678,6 +684,9 @@ class KamishibaiDsl4RuntimeExtension {
   pendingStart: RuntimeEntryPendingStart | null;
   status: string;
   // Keep the capability marker when a static bundle strips its member Gallery headers.
+  readonly localizedStoryCapability = DSL4_LOCALIZED_STORY
+    ? '// Kamishibai capabilities: localized-story-v1'
+    : undefined;
   readonly narrativeControlCapability = DSL4_NARRATIVE_CONTROL
     ? '// Kamishibai capabilities: narrative-control-v1'
     : undefined;
@@ -753,6 +762,7 @@ class KamishibaiDsl4RuntimeExtension {
       createDsl4ProductionSourceFrontend(schema, {
         runtimeStateExpressionsEnabled: productionFeatureFlags.dsl4ExpressionRuntimeState,
         narrativeControlEnabled: productionFeatureFlags.dsl4NarrativeControl,
+        localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
       }),
     );
     this.shell = null;
@@ -855,6 +865,7 @@ class KamishibaiDsl4RuntimeExtension {
       sourceFrontend: this.frontend,
       // Editing happens in the authoring runtime; playback keeps editable documents without hints.
       editorSchema: DSL4_AUTHORING_PROFILE ? editorSchema : null,
+      localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
       // Explicit Editor requests use the host's fetch; playback keeps the extension's own.
       ...(typeof globalThis.fetch === 'function' ? {fetch: globalThis.fetch.bind(globalThis)} : {}),
     });
@@ -879,6 +890,7 @@ class KamishibaiDsl4RuntimeExtension {
       sourceSections: this.sectionBlocksVisible,
       narrativeControlEnabled: productionFeatureFlags.dsl4NarrativeControl,
       referenceViews: true,
+      localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
     });
     const info = {
       id: extensionId,
@@ -1000,6 +1012,13 @@ class KamishibaiDsl4RuntimeExtension {
         ...coreActionSurface.menus,
         ...runtimeVariableSurface.menus,
         ...createYamlBlockMenus(),
+        ...(productionFeatureFlags.dsl4LocalizedStory
+          ? {
+              localizedScenes: {acceptReporters: false, items: 'localizedScenesMenu'},
+              localizedLines: {acceptReporters: false, items: 'localizedLinesMenu'},
+              localizedVoiceAssets: {acceptReporters: false, items: 'localizedVoiceAssetsMenu'},
+            }
+          : {}),
         embeddedYamlVersions: createEmbeddedYamlRootVersionMenu(['4.0']),
         embeddedYamlDocuments: {acceptReporters: false, items: 'embeddedYamlDocumentsMenu'},
         embeddedYamlIncludeDocuments: {
@@ -1036,6 +1055,38 @@ class KamishibaiDsl4RuntimeExtension {
     (
       this.Scratch.vm as {extensionManager?: {refreshBlocks?: () => unknown}} | undefined
     )?.extensionManager?.refreshBlocks?.();
+  }
+
+  private localizedMenuSource: unknown;
+  private localizedMenus: ReturnType<typeof createDsl4LocalizedBlockMenus> | undefined;
+
+  private localizedBlockMenus() {
+    const source = packagedRuntimeComponent({
+      extensionStorage: (this.turboWarpHost.runtime as {extensionStorage?: unknown})
+        .extensionStorage,
+    } as RuntimeEntryPackagedProject)?.source?.text;
+    if (!this.localizedMenus || source !== this.localizedMenuSource) {
+      this.localizedMenuSource = source;
+      this.localizedMenus = createDsl4LocalizedBlockMenus(source);
+    }
+    return this.localizedMenus;
+  }
+
+  localizedScenesMenu() {
+    const items = this.localizedBlockMenus().localizedScenes;
+    return items.length ? items : [' '];
+  }
+
+  localizedLinesMenu() {
+    const items = this.localizedBlockMenus().localizedLines;
+    return items.length ? items : [' '];
+  }
+
+  localizedVoiceAssetsMenu() {
+    return [
+      {text: this.titleLocale === 'ja' ? 'なし' : 'None', value: dsl4LocalizedNoVoice},
+      ...this.localizedBlockMenus().localizedVoiceAssets.map((value) => ({text: value, value})),
+    ];
   }
 
   embeddedYamlDocumentsMenu() {
@@ -1659,8 +1710,10 @@ class KamishibaiDsl4RuntimeExtension {
   openPlaybackSettings(context: Dsl4PlaybackSettingsContext) {
     const settings = this.ensurePlaybackSettings();
     if (!settings || settings.isOpen()) return;
-    if (context === 'playback') this.pauseForSettings();
-    settings.show({features: this.playbackFeatures(), locale: this.titleLocale, context});
+    const features = this.playbackFeatures();
+    // Keep the current speech running while its language settings are changed for the next cue.
+    if (context === 'playback' && !features.localization) this.pauseForSettings();
+    settings.show({features, locale: this.titleLocale, context});
   }
 
   /** Give the running story the person's own keys, as stored on this device. */
@@ -1851,6 +1904,7 @@ class KamishibaiDsl4RuntimeExtension {
     if (!list || list.isOpen()) return undefined;
     if (context === 'title' && this.status !== 'title') return undefined;
     if (context === 'playback' && (this.status !== 'running' || !this.shell)) return undefined;
+    if (context === 'playback') this.pauseForSettings();
     return list.show({context, locale: this.titleLocale});
   }
 
@@ -2523,6 +2577,7 @@ class KamishibaiDsl4RuntimeExtension {
       sourceFrontend: this.frontend,
       ...limits,
       globalObject: globalThis,
+      localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
       subtleCrypto: globalThis.crypto?.subtle,
     });
     let shell: RuntimeEntryAppShell;

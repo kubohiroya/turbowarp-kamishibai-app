@@ -54,6 +54,9 @@
     "audio": {
       "$ref": "#/$defs/audio"
     },
+    "localization": {
+      "$ref": "#/$defs/localization"
+    },
     "scenes": {
       "$ref": "#/$defs/scenes"
     }
@@ -100,6 +103,116 @@
       "type": "string",
       "minLength": 1,
       "pattern": "^(?!/)(?![A-Za-z]:[\\\\/])(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\\\u0000]+$"
+    },
+    "localizedLocale": {
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$"
+    },
+    "localizedSourcePath": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/filePath"
+        },
+        {
+          "type": "string",
+          "pattern": "[.](?:k4|kamishibai)[.]ya?ml$"
+        }
+      ]
+    },
+    "localization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default",
+        "tracks"
+      ],
+      "properties": {
+        "default": {
+          "$ref": "#/$defs/localizedLocale"
+        },
+        "tracks": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/localizedLocale"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/localizedSourcePath"
+          }
+        }
+      }
+    },
+    "localizedTrackDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "include": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/localizedSourcePath"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/localizedSourcePath"
+              }
+            }
+          ]
+        },
+        "lines": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/sceneId"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/$defs/localizedLineId"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/localizedLine"
+            }
+          }
+        }
+      }
+    },
+    "localizedLineId": {
+      "type": "string",
+      "$ref": "#/$defs/id",
+      "not": {
+        "enum": [
+          "__proto__",
+          "constructor",
+          "prototype"
+        ]
+      }
+    },
+    "localizedLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subtitle",
+        "voiceAsset"
+      ],
+      "properties": {
+        "subtitle": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "voiceAsset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/assetId"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
     },
     "loadingPolicy": {
       "type": "string",
@@ -3561,6 +3674,122 @@
         }
       }
     },
+    "sayArgs": {
+      "type": "object",
+      "if": {
+        "required": [
+          "lineId"
+        ],
+        "properties": {
+          "lineId": true
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/localizedSayArgs"
+      },
+      "else": {
+        "$ref": "#/$defs/speechArgs"
+      }
+    },
+    "localizedSayArgs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lineId"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "closePolicy"
+          ],
+          "properties": {
+            "closePolicy": true
+          }
+        },
+        {
+          "required": [
+            "seconds"
+          ],
+          "properties": {
+            "seconds": true
+          }
+        },
+        {
+          "required": [
+            "waitFor"
+          ],
+          "properties": {
+            "waitFor": true
+          }
+        }
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "closePolicy",
+              "seconds"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "closePolicy",
+              "waitFor"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "stableId": {
+          "$ref": "#/$defs/stableId"
+        },
+        "lineId": {
+          "$ref": "#/$defs/localizedLineId"
+        },
+        "closePolicy": {
+          "$ref": "#/$defs/bubbleClosePolicyName"
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "waitFor": {
+          "const": "advance"
+        },
+        "styles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/bubbleStyleName"
+          }
+        },
+        "characterIntervalSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "startSound": {
+          "$ref": "#/$defs/assetId"
+        },
+        "characterSound": {
+          "$ref": "#/$defs/assetId"
+        },
+        "noSoundCharacters": {
+          "type": "string",
+          "minLength": 1
+        },
+        "restCharacters": {
+          "type": "string",
+          "minLength": 1
+        },
+        "restCharacterIntervalSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
     "setSkinArgs": {
       "oneOf": [
         {
@@ -4189,7 +4418,7 @@
       "additionalProperties": false,
       "patternProperties": {
         "^[\\p{L}_][\\p{L}\\p{N}_-]*\\.say$": {
-          "$ref": "#/$defs/speechArgs"
+          "$ref": "#/$defs/sayArgs"
         }
       }
     },
@@ -4530,6 +4759,214 @@
           "$ref": "#/$defs/editorScopedNarrative_reference"
         }
       ]
+    },
+    "editorAction_localizedLocale": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$"
+        },
+        {
+          "$ref": "#/$defs/editorScopedNarrative_reference"
+        }
+      ]
+    },
+    "editorAction_localizedSourcePath": {
+      "anyOf": [
+        {
+          "allOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_filePath"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                }
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "[.](?:k4|kamishibai)[.]ya?ml$"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "$ref": "#/$defs/editorScopedNarrative_reference"
+        }
+      ]
+    },
+    "editorAction_localization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default",
+        "tracks"
+      ],
+      "properties": {
+        "default": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_localizedLocale"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "tracks": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/editorAction_localizedLocale"
+              },
+              {
+                "$ref": "#/$defs/editorScopedNarrative_reference"
+              }
+            ]
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/editorAction_localizedSourcePath"
+              },
+              {
+                "$ref": "#/$defs/editorScopedNarrative_reference"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "editorAction_localizedTrackDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "include": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_localizedSourcePath"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    }
+                  ]
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/editorAction_localizedSourcePath"
+                      },
+                      {
+                        "$ref": "#/$defs/editorScopedNarrative_reference"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "lines": {
+          "type": "object",
+          "propertyNames": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/editorAction_sceneId"
+              },
+              {
+                "$ref": "#/$defs/editorScopedNarrative_reference"
+              }
+            ]
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/$defs/editorAction_localizedLineId"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/editorAction_localizedLine"
+            }
+          }
+        }
+      }
+    },
+    "editorAction_localizedLineId": {
+      "type": "string",
+      "$ref": "#/$defs/editorAction_id",
+      "not": {
+        "enum": [
+          "__proto__",
+          "constructor",
+          "prototype"
+        ]
+      }
+    },
+    "editorAction_localizedLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subtitle",
+        "voiceAsset"
+      ],
+      "properties": {
+        "subtitle": {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "voiceAsset": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_assetId"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        }
+      }
     },
     "editorAction_loadingPolicy": {
       "anyOf": [
@@ -11106,6 +11543,199 @@
         }
       }
     },
+    "editorAction_sayArgs": {
+      "type": "object",
+      "if": {
+        "required": [
+          "lineId"
+        ],
+        "properties": {
+          "lineId": true
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/editorAction_localizedSayArgs"
+      },
+      "else": {
+        "$ref": "#/$defs/editorAction_speechArgs"
+      }
+    },
+    "editorAction_localizedSayArgs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lineId"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "closePolicy"
+          ],
+          "properties": {
+            "closePolicy": true
+          }
+        },
+        {
+          "required": [
+            "seconds"
+          ],
+          "properties": {
+            "seconds": true
+          }
+        },
+        {
+          "required": [
+            "waitFor"
+          ],
+          "properties": {
+            "waitFor": true
+          }
+        }
+      ],
+      "allOf": [
+        {
+          "not": {
+            "required": [
+              "closePolicy",
+              "seconds"
+            ]
+          }
+        },
+        {
+          "not": {
+            "required": [
+              "closePolicy",
+              "waitFor"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "stableId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_stableId"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "lineId": {
+          "$ref": "#/$defs/editorAction_localizedLineId"
+        },
+        "closePolicy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_bubbleClosePolicyName"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "seconds": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "waitFor": {
+          "anyOf": [
+            {
+              "const": "advance"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "styles": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/editorAction_bubbleStyleName"
+              },
+              {
+                "$ref": "#/$defs/editorScopedNarrative_reference"
+              }
+            ]
+          }
+        },
+        "characterIntervalSeconds": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "startSound": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_assetId"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "characterSound": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_assetId"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "noSoundCharacters": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "restCharacters": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        },
+        "restCharacterIntervalSeconds": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            }
+          ]
+        }
+      }
+    },
     "editorAction_setSkinArgs": {
       "anyOf": [
         {
@@ -12091,7 +12721,7 @@
       "additionalProperties": false,
       "patternProperties": {
         "^[\\p{L}_][\\p{L}\\p{N}_-]*\\.say$": {
-          "$ref": "#/$defs/editorAction_speechArgs"
+          "$ref": "#/$defs/editorAction_sayArgs"
         }
       }
     },

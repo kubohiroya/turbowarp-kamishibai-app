@@ -191,6 +191,9 @@ export function collectDsl4DefinitionReferences(story: Record<string, unknown>, 
       if (Array.isArray(alternatives))
         for (const alternative of alternatives) walk(value, alternative, path, depth + 1);
     }
+    // Follow both schema branches conservatively so an audit never removes a possible reference.
+    for (const branch of [rule.then, rule.else])
+      if (branch !== undefined) walk(value, branch, path, depth + 1);
     if (Array.isArray(value)) {
       if (rule.items !== undefined)
         value.forEach((child, i) => walk(child, rule.items, [...path, i], depth + 1));

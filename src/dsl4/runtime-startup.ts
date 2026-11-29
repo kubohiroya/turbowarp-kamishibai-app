@@ -279,6 +279,7 @@ export async function createDsl4RuntimeStartup(
     ...(assetBundleFormat === 'binary-entry' ? {maxAssetFileBytes: options.maxAssetFileBytes} : {}),
     maxTotalAssetBytes,
     historyNavigationAvailable: options.historyNavigationAvailable ?? false,
+    localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
     subtleCrypto: options.subtleCrypto,
   });
   if (!loaded.ok) {
@@ -447,6 +448,7 @@ export async function createDsl4RuntimeStartup(
       ...(options.onInputError === undefined ? {} : {onInputError: options.onInputError}),
       poseNavigationPolicyEnabled: featureFlags.dsl4PoseFeedbackModes,
       structuredDataIntegrationEnabled: featureFlags.structuredDataIntegrationEnabled,
+      localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
       posePreviewMirroringEnabled:
         featureFlags.dsl4PosePreviewMirroring || cameraMirroringControlEnabled,
       cameraPreviewControlsEnabled: featureFlags.dsl4CameraPreviewControls,

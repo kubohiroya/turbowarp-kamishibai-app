@@ -160,12 +160,15 @@ export async function buildDsl4RuntimeComponentFile(options: {
     Array.isArray(baseProject.extensions) &&
     baseProject.extensions.includes('kubohiroyakamishibai4') &&
     typeof baseProject.extensionURLs?.kubohiroyakamishibai4 === 'string';
-  const runtimeExtensionSource = usesStandardRuntime
-    ? await (resolveDsl4BuildFeatureFlags(options.featureFlags).runtimeFeatureFlags
-        .dsl4NarrativeControl
-        ? readDsl4NarrativeRuntimeExtensionSource()
-        : readDsl4PlaybackRuntimeExtensionSource())
-    : undefined;
+  const {runtimeFeatureFlags} = resolveDsl4BuildFeatureFlags(options.featureFlags);
+  // The opt-in authoring base already carries the matching runtime. The published replacement
+  // bundles have localization disabled; the component builder checks the base capability.
+  const runtimeExtensionSource =
+    usesStandardRuntime && !runtimeFeatureFlags.dsl4LocalizedStory
+      ? await (runtimeFeatureFlags.dsl4NarrativeControl
+          ? readDsl4NarrativeRuntimeExtensionSource()
+          : readDsl4PlaybackRuntimeExtensionSource())
+      : undefined;
   // Works fetch PoseNet from the Kamishibai site and share it through Cache Storage; a build whose
   // asset profile forbids the network embeds the model data instead.
   const poseNetBundle = usesStandardRuntime
@@ -245,6 +248,7 @@ export async function buildDsl4RuntimeComponentFile(options: {
         maxAssetFileBytes: options.maxAssetFileBytes,
         maxTotalAssetBytes: options.maxTotalAssetBytes,
         historyNavigationAvailable: options.historyNavigationAvailable ?? false,
+        localizedStoryEnabled: runtimeFeatureFlags.dsl4LocalizedStory,
         ...(options.subtleCrypto === undefined ? {} : {subtleCrypto: options.subtleCrypto}),
       });
       if (!loaded.ok) {

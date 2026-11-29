@@ -27,7 +27,10 @@ import {
 } from '../dsl4/source-descriptor.js';
 import type {Dsl4SourceFrontend} from '../dsl4/source-frontend.js';
 import {Dsl4SourceGraphError, dsl4SourceGraphDefaultLimits} from '../dsl4/source-graph.js';
-import {dsl4SourceDeclaresIncludes} from '../dsl4/source-include-detection.js';
+import {
+  dsl4SourceDeclaresIncludes,
+  dsl4SourceDeclaresLocalization,
+} from '../dsl4/source-include-detection.js';
 import {createDsl4SourceGraphFrontend} from '../dsl4/source-graph-frontend.js';
 import {deepFreeze} from '../dsl4/story-document.js';
 import {
@@ -64,6 +67,7 @@ import {readSb3, serializeSb3} from './sb3.js';
 import {Dsl4CompiledStoryError} from '../dsl4/compiled-story-artifact.js';
 import {
   createEmbeddedYamlSourceGraphRecord,
+  bindDsl4LocalizedSource,
   graphDocumentId,
 } from '../dsl4/embedded-yaml-source-graph.js';
 import {readReference, encodeReference} from '@kubohiroya/turbowarp-document-source';
@@ -334,6 +338,9 @@ export async function buildDsl4RuntimeComponent(options: {
     maxSourceBytes,
   }).maxSourceFileBytes;
 
+  // Keep the original language documents until the source projection is verified and compiled.
+  const compileLocalizedGraph =
+    distributionProfile === 'compiled' && !usesBlockSource && featureFlags.dsl4LocalizedStory;
   let blockSourceSet = null;
   const source = usesBlockSource
     ? await loadDsl4BlockSourceFromSb3(baseSb3Bytes, {
@@ -344,7 +351,7 @@ export async function buildDsl4RuntimeComponent(options: {
         maxSourceBytes: maxSourceFileBytes,
         subtleCrypto,
         fileSystem,
-        preserveOriginalSource: embeddedSourceDocuments,
+        preserveOriginalSource: embeddedSourceDocuments || compileLocalizedGraph,
         ...(readSource === undefined ? {} : {readSource}),
       });
   if (usesBlockSource) {
@@ -360,9 +367,13 @@ export async function buildDsl4RuntimeComponent(options: {
   // A source that declares `include` is composed with what it names; any other source is built on
   // its own, so its packaged text stays the authored text. Block sources and embedded source
   // documents are always read as a graph.
+  const declaresLocalization = dsl4SourceDeclaresLocalization(source.descriptor.text);
+  const retainSourceGraph =
+    embeddedSourceDocuments || (compileLocalizedGraph && declaresLocalization);
   const sourceGraphEnabled =
     usesBlockSource ||
-    embeddedSourceDocuments ||
+    retainSourceGraph ||
+    declaresLocalization ||
     dsl4SourceDeclaresIncludes(source.descriptor.text);
   const sourceLimits = resolveDsl4BuildSourceLimits({
     sourceIncludesEnabled: sourceGraphEnabled,
@@ -387,11 +398,12 @@ export async function buildDsl4RuntimeComponent(options: {
       ? await createDsl4VirtualBlockSourceGraph(blockSourceSet, graphLimits)
       : await loadDsl4BuildSourceGraph(projectRoot, source, {
           limits: graphLimits,
-          preserveOriginalSources: embeddedSourceDocuments,
+          preserveOriginalSources: retainSourceGraph,
+          localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
           ...(fileSystem === undefined ? {} : {fileSystem}),
           ...(readSource === undefined ? {} : {readSource}),
         });
-    if (embeddedSourceDocuments) {
+    if (retainSourceGraph) {
       const originals = 'originalSources' in sourceGraph ? sourceGraph.originalSources : undefined;
       if (!originals) throw new TypeError('The build did not capture the original source files.');
       sourceDocuments = await createEmbeddedYamlSourceGraphRecord(
@@ -399,7 +411,7 @@ export async function buildDsl4RuntimeComponent(options: {
           entryPath: sourceGraph.entryPath,
           sources: originals as Readonly<Record<string, string>>,
         },
-        {subtleCrypto},
+        {subtleCrypto, localizedStoryEnabled: featureFlags.dsl4LocalizedStory},
       );
     }
     const graphFrontend = createDsl4SourceGraphFrontend(sourceFrontend);
@@ -411,18 +423,21 @@ export async function buildDsl4RuntimeComponent(options: {
     }) as unknown as Dsl4BuildParseResult;
     if (parsed.ok) {
       try {
-        sourceDescriptor = await createDsl4EmbeddedSourceDescriptor(parsed.canonicalSource, {
-          sourceId: source.descriptor.sourceId,
-          displayName: source.descriptor.displayName,
-          maxSourceBytes: sourceLimits.maxPackagedSourceBytes,
-          ...(source.descriptor.cacheIdentity
-            ? {cacheIdentity: source.descriptor.cacheIdentity}
-            : {}),
-          ...(parsed.storyDocument.sourceOrigins
-            ? {sourceOrigins: parsed.storyDocument.sourceOrigins}
-            : {}),
-          subtleCrypto,
-        });
+        sourceDescriptor = await createDsl4EmbeddedSourceDescriptor(
+          bindDsl4LocalizedSource(parsed.canonicalSource, parsed.storyDocument, sourceDocuments),
+          {
+            sourceId: source.descriptor.sourceId,
+            displayName: source.descriptor.displayName,
+            maxSourceBytes: sourceLimits.maxPackagedSourceBytes,
+            ...(source.descriptor.cacheIdentity
+              ? {cacheIdentity: source.descriptor.cacheIdentity}
+              : {}),
+            ...(parsed.storyDocument.sourceOrigins
+              ? {sourceOrigins: parsed.storyDocument.sourceOrigins}
+              : {}),
+            subtleCrypto,
+          },
+        );
       } catch (error) {
         if (error instanceof Dsl4SourceDescriptorError) {
           throw new Dsl4BuildError(error.message, {
@@ -442,6 +457,25 @@ export async function buildDsl4RuntimeComponent(options: {
   }
   if (!parsed.ok) failDiagnostics(parsed.diagnostics, 'dsl4-parse');
   let storyDocument = parsed.storyDocument;
+  if (storyDocument.localization) {
+    const base = readSb3(baseSb3Bytes).project;
+    const extensionId =
+      channel === 'bundled' ? 'kubohiroyakamishibai4' : 'kubohiroyakamishibairuntime4';
+    const url = isRecord(base.extensionURLs) ? base.extensionURLs[extensionId] : undefined;
+    const baseRuntime =
+      typeof url === 'string' && url.startsWith('data:text/javascript;base64,')
+        ? Buffer.from(url.slice(url.indexOf(',') + 1), 'base64').toString('utf8')
+        : '';
+    const capable = (runtimeExtensionSource ?? baseRuntime).includes(
+      '// Kamishibai capabilities: localized-story-v1',
+    );
+    if (!sourceDocuments || !featureFlags.dsl4LocalizedStory || !capable) {
+      throw new Dsl4BuildError(
+        'Localized playback requires embedded language documents and a matching opt-in runtime.',
+        {stage: 'dsl4-runtime-capability', code: 'K4-LOCALIZATION-RUNTIME'},
+      );
+    }
+  }
   const needsPresentationEffects = dsl4FirstPresentationEffectStoryPath(storyDocument) !== null;
   const needsTextInterpolation = dsl4StoryUsesTextInterpolation(storyDocument);
   if ((needsPresentationEffects || needsTextInterpolation) && !localPreviewRuntime) {
@@ -766,6 +800,7 @@ export async function buildDsl4RuntimeComponent(options: {
     maxAssetFileBytes,
     maxTotalAssetBytes,
     historyNavigationAvailable,
+    localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
     subtleCrypto,
   };
   const verified = await loadComponent(embedded.project, sourceFrontend, loadOptions);
@@ -784,6 +819,8 @@ export async function buildDsl4RuntimeComponent(options: {
     await convertDsl4ProjectToCompiledProfile(compiledProject, {
       sourceFrontend,
       maxSourceBytes: sourceLimits.maxPackagedSourceBytes,
+      localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
+      historyNavigationAvailable,
       subtleCrypto,
     });
   } catch (error) {

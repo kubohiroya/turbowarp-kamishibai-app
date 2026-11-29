@@ -1,0 +1,23 @@
+kamishibai: '4.0'
+assets:
+  NarratorSkin: costume:Narrator
+  arrivalJa: {kind: sound, file: assets/arrival-ja.mp3}
+  arrivalEn: {kind: sound, file: assets/arrival-en.mp3}
+actors:
+  Narrator: NarratorSkin
+localization:
+  default: ja
+  tracks:
+    ja: tracks/ja.k4.yml
+    en: tracks/en.k4.yml
+scenes:
+  opening:
+    - Narrator.say: {text: Ready?, seconds: 1}
+    - Narrator.say: {lineId: arrival, stableId: storyStart, waitFor: advance}
+    - repeat:
+        times: 2
+        do:
+          - Narrator.say: {lineId: refrain, seconds: 1}
+  beach:
+    actions:
+      - Narrator.say: {lineId: arrival, seconds: 1}

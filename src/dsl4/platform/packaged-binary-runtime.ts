@@ -130,6 +130,7 @@ export async function createDsl4PackagedBinaryRuntimeBridge(options: {
   project: unknown;
   sourceFrontend: Dsl4SourceFrontend;
   maxSourceBytes: number;
+  localizedStoryEnabled?: boolean;
   maxAssetFiles: number;
   maxTotalAssetBytes: number;
   globalObject?: Record<PropertyKey, unknown>;
@@ -148,6 +149,7 @@ export async function createDsl4PackagedBinaryRuntimeBridge(options: {
     {
       maxSourceBytes: positiveSafeInteger(options.maxSourceBytes, 'maxSourceBytes'),
       ...assetLimits,
+      localizedStoryEnabled: options.localizedStoryEnabled ?? false,
       subtleCrypto: options.subtleCrypto,
     },
   );

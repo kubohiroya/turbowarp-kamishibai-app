@@ -169,6 +169,7 @@ export async function loadDsl4BuildSourceGraph(
     fileSystem = defaultFileSystem,
     readSource,
     preserveOriginalSources = false,
+    localizedStoryEnabled = false,
   }: {
     limits?: Partial<{
       maxSourceFiles: number;
@@ -179,6 +180,7 @@ export async function loadDsl4BuildSourceGraph(
     fileSystem?: Pick<Dsl4FileSystem, 'realpath' | 'lstat' | 'open'>;
     readSource?: (filePath: string, limit: number) => Promise<Buffer | Uint8Array>;
     preserveOriginalSources?: boolean;
+    localizedStoryEnabled?: boolean;
   } = {},
 ) {
   if (typeof projectRoot !== 'string' || projectRoot.length === 0) {
@@ -234,6 +236,7 @@ export async function loadDsl4BuildSourceGraph(
     const originals: Record<string, string> = {};
     const graph = await createDsl4SourceGraph(source.manifest.path, {
       limits,
+      localizedStoryEnabled,
       readSource: async (sourcePath, maximum) => {
         const loaded =
           sourcePath === source.manifest.path

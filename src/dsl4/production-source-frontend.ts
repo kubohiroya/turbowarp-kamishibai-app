@@ -14,6 +14,7 @@ export function createDsl4ProductionSourceFrontend(
     createRuntimeExpressionComposition?: () => unknown;
     runtimeStateExpressionsEnabled?: boolean;
     narrativeControlEnabled?: boolean;
+    localizedStoryEnabled?: boolean;
   } = {},
 ) {
   const createComposition =
