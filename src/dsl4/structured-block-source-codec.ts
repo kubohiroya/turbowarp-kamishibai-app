@@ -256,10 +256,11 @@ export function createDsl4LocalizedBlockMenus(source: unknown) {
   }
   const scenes = isRecord(value) && isRecord(value.scenes) ? value.scenes : {};
   const assets = isRecord(value) && isRecord(value.assets) ? value.assets : {};
-  const {lines} = collectDsl4LocalizedSayLines(value);
+  const {lines, labels} = collectDsl4LocalizedSayLines(value);
   return {
     localizedScenes: Object.keys(scenes).sort(),
     localizedLines: [...new Set(lines.map(({lineId}) => lineId))].sort(),
+    localizedLabels: [...new Set(labels.map(({labelId}) => labelId))].sort(),
     localizedVoiceAssets: Object.entries(assets)
       .filter(([, asset]) => asset === 'sound' || (isRecord(asset) && asset.kind === 'sound'))
       .map(([id]) => id)
@@ -268,6 +269,22 @@ export function createDsl4LocalizedBlockMenus(source: unknown) {
 }
 
 export const dsl4LocalizedNoVoice = ' ';
+
+function encodeLocalizedBlockText(text: string) {
+  return text.replace(/[\\\r\n]/gu, (character) => {
+    if (character === '\r') return '\\r';
+    if (character === '\n') return '\\n';
+    return '\\\\';
+  });
+}
+
+function decodeLocalizedBlockText(text: string) {
+  return text.replace(/\\([\\nr])/gu, (_, escape: string) => {
+    if (escape === 'r') return '\r';
+    if (escape === 'n') return '\n';
+    return '\\';
+  });
+}
 
 /** Pure declarations shared by authored extensions and isolated read-only previews. */
 export function createDsl4BlockAuthoringInfo({
@@ -406,6 +423,33 @@ export function createDsl4BlockAuthoringInfo({
               SUBTITLE: stringArgument(''),
               MODE: {type: 'string', menu: 'localizedSubtitleModes'},
               VOICE: {type: 'string', menu: 'localizedVoiceAssets'},
+            },
+          },
+          {
+            opcode: 'localizedSceneLabels',
+            blockType: 'command',
+            branchCount: 1,
+            text: 'labels for scene [SCENE]',
+            arguments: {SCENE: {type: 'string', menu: 'localizedScenes'}},
+          },
+          {
+            opcode: 'localizedLabel',
+            blockType: 'command',
+            text: 'label [LABEL] text [TEXT]',
+            arguments: {
+              LABEL: {type: 'string', menu: 'localizedLabels'},
+              TEXT: stringArgument(''),
+            },
+          },
+          {
+            opcode: 'setTextLabel',
+            blockType: 'command',
+            text: 'set text actor [TARGET] to label ID [LABEL] style [STYLE] stable ID [STABLEID]',
+            arguments: {
+              TARGET: stringArgument('StairsLabel'),
+              LABEL: stringArgument('takeStairs'),
+              STYLE: stringArgument('ChoiceLabel'),
+              STABLEID: stringArgument(''),
             },
           },
           {
@@ -620,6 +664,21 @@ export function createDsl4StructuredBlockSourceDeclaration({
         WAIT: waitFor ?? '',
         OPTIONS: json(options),
       });
+    }
+    if (
+      target !== null &&
+      command === 'setText' &&
+      isRecord(value) &&
+      typeof value.labelId === 'string'
+    ) {
+      const id = add(`${prefix}setTextLabel`, {
+        TARGET: target,
+        LABEL: value.labelId,
+        STYLE: typeof value.style === 'string' ? value.style : '',
+        STABLEID: value.stableId ?? '',
+      });
+      if (isRecord(value.style)) attachNode(id, 'STYLE', value.style);
+      return id;
     }
     const blockCommand =
       (command === 'say' || command === 'think') &&
@@ -852,14 +911,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
           if (!isRecord(line)) fail('Localized line must be a mapping');
           const subtitle = line.subtitle;
           const lineBlock = add(`${prefix}localizedLine`, {
-            SUBTITLE:
-              typeof subtitle === 'string'
-                ? subtitle.replace(/[\\\r\n]/gu, (character) => {
-                    if (character === '\r') return '\\r';
-                    if (character === '\n') return '\\n';
-                    return '\\\\';
-                  })
-                : '',
+            SUBTITLE: typeof subtitle === 'string' ? encodeLocalizedBlockText(subtitle) : '',
           });
           blocks[lineBlock]!.fields = {
             LINE: [lineId, null],
@@ -868,6 +920,23 @@ export function createDsl4StructuredBlockSourceDeclaration({
           };
           connect(previousLine, lineBlock, previousLine === scene);
           previousLine = lineBlock;
+        }
+      }
+      continue;
+    }
+    if (key === 'labels' && isRecord(value) && Object.keys(value).length) {
+      for (const [name, labels] of Object.entries(value)) {
+        if (!isRecord(labels)) fail('Localized scene labels must be a mapping');
+        const scene = add(`${prefix}localizedSceneLabels`);
+        blocks[scene]!.fields = {SCENE: [name, null]};
+        appendDeclaration(scene, key);
+        let previousLabel = scene;
+        for (const [labelId, text] of Object.entries(labels)) {
+          if (typeof text !== 'string') fail('Localized label text must be a string');
+          const labelBlock = add(`${prefix}localizedLabel`, {TEXT: encodeLocalizedBlockText(text)});
+          blocks[labelBlock]!.fields = {LABEL: [labelId, null]};
+          connect(previousLabel, labelBlock, previousLabel === scene);
+          previousLabel = labelBlock;
         }
       }
       continue;
@@ -1241,6 +1310,9 @@ export function readDsl4StructuredBlockSource(
       [`${prefix}localizedSceneLines`]: ['SCENE', 'SUBSTACK'],
       [`${prefix}localizedLine`]: ['LINE', 'SUBTITLE', 'MODE', 'VOICE'],
       [`${prefix}sayLine`]: ['TARGET', 'LINE', 'WAIT', 'OPTIONS'],
+      [`${prefix}localizedSceneLabels`]: ['SCENE', 'SUBSTACK'],
+      [`${prefix}localizedLabel`]: ['LABEL', 'TEXT'],
+      [`${prefix}setTextLabel`]: ['TARGET', 'LABEL', 'STYLE', 'STABLEID'],
       [`${prefix}customAction`]: ['TARGET', 'COMMAND', 'ARGUMENTS', 'STABLEID'],
       [dsl4IncludeBlocksOpcode]: ['LABEL'],
       ...Object.fromEntries(
@@ -1311,6 +1383,16 @@ export function readDsl4StructuredBlockSource(
           lineId: String(input(block, 'LINE')),
           ...(wait ? {waitFor: wait} : {}),
           ...options,
+        },
+      };
+    }
+    if (block.opcode === `${prefix}setTextLabel`) {
+      const stableId = String(input(block, 'STABLEID'));
+      return {
+        [`${String(input(block, 'TARGET'))}.setText`]: {
+          labelId: String(input(block, 'LABEL')),
+          style: input(block, 'STYLE'),
+          ...(stableId ? {stableId} : {}),
         },
       };
     }
@@ -1605,14 +1687,7 @@ export function readDsl4StructuredBlockSource(
             const text = String(input(line, 'SUBTITLE'));
             if (mode !== 'off' && mode !== 'text')
               fail('Subtitle mode must be text or off', lineBlockId);
-            const subtitle =
-              mode === 'off'
-                ? null
-                : text.replace(/\\([\\nr])/gu, (_, escape: string) => {
-                    if (escape === 'r') return '\r';
-                    if (escape === 'n') return '\n';
-                    return '\\';
-                  });
+            const subtitle = mode === 'off' ? null : decodeLocalizedBlockText(text);
             const voice = localizedField(line, 'VOICE');
             return {
               subtitle,
@@ -1624,6 +1699,17 @@ export function readDsl4StructuredBlockSource(
           assignProperty(['lines', scene], Object.fromEntries(entries), id);
           for (const [line, , lineId] of entries)
             onSourceLocation?.(['lines', scene, line], lineId);
+        }
+      } else if (block.opcode === `${prefix}localizedSceneLabels`) {
+        const scene = localizedField(block, 'SCENE');
+        if (forbiddenKeys.has(scene)) fail('Invalid localized scene ID', id);
+        const entries = readLocalizedBranch(block, id, 'localizedLabel', 'LABEL', (label) =>
+          decodeLocalizedBlockText(String(input(label, 'TEXT'))),
+        );
+        if (enabled) {
+          assignProperty(['labels', scene], Object.fromEntries(entries), id);
+          for (const [label, , labelBlockId] of entries)
+            onSourceLocation?.(['labels', scene, label], labelBlockId);
         }
       } else if (block.opcode === `${prefix}property`) {
         const path = parseJson(input(block, 'PATH'), id);

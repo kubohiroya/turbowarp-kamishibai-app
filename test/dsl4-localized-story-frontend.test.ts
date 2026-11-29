@@ -133,3 +133,52 @@ test('opting in leaves the canonical document for an existing monolingual fixtur
   );
   assert.equal(on.text, off.text);
 });
+
+test('reports localized choice labels with track and common-script locations', async () => {
+  const choices = new URL('./fixtures/dsl4/localized-choices/', import.meta.url);
+  const sourcePath = 'tracks/ja/crossroads.k4.yml';
+  const original = await readFile(new URL(sourcePath, choices), 'utf8');
+  const load = (text: string) =>
+    createDsl4SourceGraph('story.k4.yml', {
+      localizedStoryEnabled: true,
+      readSource: (filename) =>
+        filename === sourcePath
+          ? Promise.resolve(text)
+          : readFile(new URL(filename, choices), 'utf8'),
+    });
+  const graph = await load(original.replace('    followShore: 水辺へ進む', '    unused: 未参照'));
+  const result = graphFrontend.parse(graph, {...graphOptions, sourceId: 'main'});
+  const missing = result.diagnostics.find(({code}) => code === 'K4-LOCALIZATION-LABEL-MISSING');
+  const unused = result.diagnostics.find(({code}) => code === 'K4-LOCALIZATION-LABEL-UNKNOWN');
+  assert.match(missing?.message ?? '', /ja.*crossroads\/followShore/u);
+  assert.equal(
+    requireRecord(missing?.related[0], 'common-script reference').sourceId,
+    'story.k4.yml',
+  );
+  assert.equal(unused?.sourceId, sourcePath);
+  assert.equal(unused?.range.start.line, 4);
+
+  await assert.rejects(load(original.replace('水辺へ進む', "''")), {
+    code: 'K4-LOCALIZATION-LABEL-INVALID',
+    message: /ja.*crossroads\/followShore/u,
+  });
+  await assert.rejects(load(original + '    takeStairs: 石段へ\n'), {
+    code: 'K4-LOCALIZATION-LABEL-DUPLICATE',
+    message: /ja.*crossroads\/takeStairs/u,
+  });
+  await assert.rejects(
+    createDsl4SourceGraph('story.k4.yml', {
+      localizedStoryEnabled: true,
+      readSource: (filename) =>
+        filename === 'tracks/ja.k4.yml'
+          ? Promise.resolve(
+              'include: ja/crossroads.k4.yml\nlabels: {crossroads: {takeStairs: 石段へ}}\n',
+            )
+          : readFile(new URL(filename, choices), 'utf8'),
+    }),
+    {
+      code: 'K4-LOCALIZATION-LABEL-DUPLICATE',
+      message: /ja.*crossroads\/takeStairs/u,
+    },
+  );
+});

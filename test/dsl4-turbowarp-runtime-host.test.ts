@@ -1,3 +1,4 @@
+import {createDsl4TurboWarpChoicePointer} from '../src/dsl4/platform/turbowarp-choice-pointer.js';
 import assert from 'node:assert/strict';
 import {createDsl4AudioMixer} from '../src/dsl4/platform/audio-mixer.js';
 import {createDsl4PlaybackPreferences} from '../src/dsl4/platform/playback-preferences.js';
@@ -5278,4 +5279,47 @@ scenes:
     'a save of another version of the story is refused',
   );
   await third.dispose('save-test');
+});
+
+test('choice pointer passes through a label overlay and keeps the renderer hit order', () => {
+  const stairs = {drawableID: 8};
+  const shore = {drawableID: 3};
+  const label = {drawableID: 4};
+  const named = {Stairs: stairs, Shore: shore, Label: label};
+  const canvas = Object.assign(new EventTarget(), {
+    clientWidth: 480,
+    clientHeight: 360,
+    getBoundingClientRect: () => ({left: 10, top: 20, width: 240, height: 180}),
+  });
+  const order = [3, 8, 4];
+  const pointer = createDsl4TurboWarpChoicePointer({
+    renderer: {
+      canvas,
+      getDrawableOrder: (id: number) => order.indexOf(id),
+      pick(x: number, y: number, _w?: number, _h?: number, candidates?: number[]) {
+        assert.deepEqual([x, y], [120, 80]);
+        if (candidates === undefined) return 4;
+        assert.deepEqual(candidates, [3, 8]);
+        return 8;
+      },
+    },
+    targets: () => [label, stairs, shore],
+    resolveActor: (id) => named[id as keyof typeof named],
+  });
+  assert(pointer);
+  const input: string[] = [];
+  const stop = pointer.source.subscribeActorTouchCandidate(({actorId}) => input.push(actorId));
+  const send = (button = 0, isPrimary = true) =>
+    canvas.dispatchEvent(
+      Object.assign(new Event('pointerdown'), {clientX: 70, clientY: 60, button, isPrimary}),
+    );
+  const end = pointer.begin({actors: ['Stairs', 'Shore'], labelActors: ['Label']});
+  send(2);
+  send(0, false);
+  send();
+  assert.deepEqual(input, ['Stairs']);
+  end();
+  send();
+  stop();
+  assert.deepEqual(input, ['Stairs']);
 });

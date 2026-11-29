@@ -20,6 +20,7 @@ test('one authored line can be repeated, with the same local ID in a different s
   };
 
   assert.deepEqual(collectDsl4LocalizedSayLines(story), {
+    labels: [],
     lines: [
       {
         sceneId: 'opening',

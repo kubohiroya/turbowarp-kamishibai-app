@@ -1139,3 +1139,82 @@ it('edits split language documents and round-trips their scene-local line IDs th
     await rm(location, {recursive: true, force: true});
   }
 });
+
+it('preserves the localized choice IDs and edited labels through SB3 and YAML export', async () => {
+  const directory = new URL('./fixtures/dsl4/localized-choices/', import.meta.url);
+  const names = [
+    'tracks/ja.k4.yml',
+    'tracks/ja/crossroads.k4.yml',
+    'tracks/en.k4.yml',
+    'tracks/fr.k4.yml',
+    'tracks/de.k4.yml',
+  ];
+  const sources: Record<string, string> = {
+    ...Object.fromEntries(
+      await Promise.all(
+        names.map(async (name) => [name, await readFile(new URL(name, directory), 'utf8')]),
+      ),
+    ),
+    'main.k4.yml': [
+      "kamishibai: '4.0'",
+      'assets: {NarratorSkin: "costume:Narrator", ArrivalVoice: sound}',
+      'controls: {keymaps: {production: {Space: navigation.nextAction}}}',
+      'actors: {Narrator: NarratorSkin}',
+      'textStyles: {ChoiceLabel: {color: white}}',
+      'localization: {default: ja, tracks: {ja: tracks/ja.k4.yml, en: tracks/en.k4.yml, fr: tracks/fr.k4.yml, de: tracks/de.k4.yml}}',
+      'scenes:',
+      '  crossroads:',
+      '    - Narrator.setText: {labelId: takeStairs, style: ChoiceLabel}',
+      '    - Narrator.setText: {labelId: followShore, style: ChoiceLabel}',
+      '',
+    ].join('\n'),
+  };
+  const {project, options} = await fixture(sources, true);
+  let converted = project;
+  for (const filename of ['main.k4.yml', 'tracks/ja/crossroads.k4.yml']) {
+    converted = (await run(converted, options, 'schema-blocks', 'from-source', 'file:' + filename))
+      .project;
+  }
+  const write = (value: Project) => serializeSb3({'project.json': new Uint8Array()}, value);
+  const reopened = readSb3(write(converted)).project as unknown as Project;
+  const blocks = Object.values(reopened.targets[0].blocks);
+  expect(
+    blocks
+      .filter((block) => block.opcode.endsWith('__setTextLabel'))
+      .map((block) => literalValue(block, 'LABEL')),
+  ).toEqual(['takeStairs', 'followShore']);
+  const label = blocks.find(
+    (block) =>
+      block.opcode.endsWith('__localizedLabel') && block.fields.LABEL?.[0] === 'takeStairs',
+  );
+  expect(label).toBeDefined();
+  setLiteral(label!, 'TEXT', '石段を進む');
+  const location = await mkdtemp(join(tmpdir(), 'localized-choice-roundtrip-'));
+  try {
+    const input = join(location, 'edited.sb3');
+    await writeFile(input, write(reopened));
+    const result = await exportDsl4BlockSourcesToYaml({
+      input,
+      outputDir: location,
+      name: 'edited',
+      sourceFrontend: options.frontend,
+      localizedStoryEnabled: true,
+      maxSourceBytes: 32768,
+    });
+    const exported = Object.fromEntries(
+      Object.entries(unzipSync(await readFile(result.outputPath))).map(([filename, bytes]) => [
+        filename.slice('edited-k4/'.length),
+        strFromU8(bytes),
+      ]),
+    );
+    expect(exported).toEqual({
+      ...sources,
+      'tracks/ja/crossroads.k4.yml': sources['tracks/ja/crossroads.k4.yml']!.replace(
+        '石段をのぼる',
+        '石段を進む',
+      ),
+    });
+  } finally {
+    await rm(location, {recursive: true, force: true});
+  }
+});

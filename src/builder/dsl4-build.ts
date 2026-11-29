@@ -471,10 +471,22 @@ export async function buildDsl4RuntimeComponent(options: {
     const capable = (runtimeExtensionSource ?? baseRuntime).includes(
       '// Kamishibai capabilities: localized-story-v1',
     );
+    const tracks = isRecord(storyDocument.localization)
+      ? storyDocument.localization.tracks
+      : undefined;
+    const usesLabels =
+      isRecord(tracks) &&
+      Object.values(tracks).some(
+        (track) =>
+          isRecord(track) && isRecord(track.labels) && Object.keys(track.labels).length > 0,
+      );
+    const supportsLabels = (runtimeExtensionSource ?? baseRuntime).includes(
+      '// Kamishibai capabilities: localized-labels-v1',
+    );
     if (
       !sourceDocuments ||
       !featureFlags.dsl4LocalizedStory ||
-      (!localPreviewRuntime && !capable)
+      (!localPreviewRuntime && (!capable || (usesLabels && !supportsLabels)))
     ) {
       throw new Dsl4BuildError(
         'Localized playback requires embedded language documents and a matching opt-in runtime.',

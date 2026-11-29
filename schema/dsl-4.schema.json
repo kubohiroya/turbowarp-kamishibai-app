@@ -88,9 +88,19 @@
             "propertyNames": {"$ref": "#/$defs/localizedLineId"},
             "additionalProperties": {"$ref": "#/$defs/localizedLine"}
           }
+        },
+        "labels": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/sceneId"},
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {"$ref": "#/$defs/localizedLineId"},
+            "additionalProperties": {"$ref": "#/$defs/localizedLabel"}
+          }
         }
       }
     },
+    "localizedLabel": {"type": "string", "pattern": "\\S"},
     "localizedLineId": {
       "type": "string",
       "$ref": "#/$defs/id",
@@ -2983,8 +2993,13 @@
     "setTextArgs": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["text", "style"],
+      "required": ["style"],
+      "oneOf": [
+        {"required": ["text"], "properties": {"text": {}}},
+        {"required": ["labelId"], "properties": {"labelId": {}}}
+      ],
       "properties": {
+        "labelId": {"$ref": "#/$defs/localizedLineId"},
         "stableId": {
           "$ref": "#/$defs/stableId"
         },

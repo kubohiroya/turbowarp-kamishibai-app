@@ -7,8 +7,11 @@ export type Dsl4LocalizedLines = Readonly<
   Record<string, Readonly<Record<string, Dsl4LocalizedLine>>>
 >;
 
+export type Dsl4LocalizedLabels = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
 export interface Dsl4LocalizedTrack {
   readonly lines: Dsl4LocalizedLines;
+  readonly labels?: Dsl4LocalizedLabels;
 }
 
 export interface Dsl4LocalizedStory {
@@ -38,6 +41,18 @@ export function normalizeDsl4LocalizedStory(value: Dsl4LocalizedStory): Dsl4Loca
     Object.entries(value.tracks).map(([locale, track]) => [
       locale,
       Object.freeze({
+        ...(track.labels === undefined
+          ? {}
+          : {
+              labels: Object.freeze(
+                Object.fromEntries(
+                  Object.entries(track.labels).map(([sceneId, labels]) => [
+                    sceneId,
+                    Object.freeze({...labels}),
+                  ]),
+                ),
+              ),
+            }),
         lines: Object.freeze(
           Object.fromEntries(
             Object.entries(track.lines).map(([sceneId, lines]) => [

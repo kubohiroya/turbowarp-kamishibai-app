@@ -1089,6 +1089,7 @@ export async function buildKamishibaiGraphDocumentPreviewArtifact(
       ? {
           localizedScenes: {items: choices.localizedScenes},
           localizedLines: {items: choices.localizedLines},
+          localizedLabels: {items: choices.localizedLabels},
           localizedVoiceAssets: {
             items: [{text: 'None', value: dsl4LocalizedNoVoice}, ...choices.localizedVoiceAssets],
           },
