@@ -469,11 +469,14 @@ test('requires a localized-story opt-in and retains a compatible base runtime fo
   await withFixture(async (fixture) => {
     await writeFile(
       fixture.sourcePath,
-      validSource.replace('scenes:', `localization:
+      validSource.replace(
+        'scenes:',
+        `localization:
   default: ja
   tracks:
     ja: tracks/ja.k4.yml
-scenes:`),
+scenes:`,
+      ),
     );
     await mkdir(path.join(fixture.directory, 'tracks'));
     await writeFile(path.join(fixture.directory, 'tracks', 'ja.k4.yml'), 'lines: {}');
