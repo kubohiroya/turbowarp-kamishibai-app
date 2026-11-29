@@ -36,8 +36,9 @@ function lineLabel(sceneId: string, lineId: string) {
 /** Read authored scene actions once, before conditions and loops are expanded. */
 export function collectDsl4LocalizedSayLines(story: unknown) {
   const lines: Dsl4LocalizedSayLine[] = [];
+  const labels: {sceneId: string; labelId: string; path: SourcePath}[] = [];
   const issues: Dsl4LocalizedSayIssue[] = [];
-  if (!isRecord(story) || !isRecord(story.scenes)) return {lines, issues};
+  if (!isRecord(story) || !isRecord(story.scenes)) return {lines, labels, issues};
 
   for (const [sceneId, scene] of Object.entries(story.scenes)) {
     const byId = new Map<string, SourcePath>();
@@ -56,6 +57,25 @@ export function collectDsl4LocalizedSayLines(story: unknown) {
           if (command === 'if') walk(args.else, [...path, 'else']);
         } else if (command === 'repeat' || command === 'forEach') {
           walk(args.do, [...path, 'do']);
+        } else if (command.endsWith('.setText') && Object.hasOwn(args, 'labelId')) {
+          const {labelId} = args;
+          const labelPath = [...path, 'labelId'];
+          if (typeof labelId !== 'string' || !isDsl4LocalizedLineId(labelId)) {
+            issues.push({
+              code: 'K4-LOCALIZATION-LABEL-ID',
+              message: 'setText.labelId must be a literal DSL identifier',
+              path: labelPath,
+            });
+            continue;
+          }
+          if (Object.hasOwn(args, 'text')) {
+            issues.push({
+              code: 'K4-LOCALIZATION-LABEL-TEXT',
+              message: `Localized label ${lineLabel(sceneId, labelId)} cannot also declare setText.text`,
+              path: labelPath,
+            });
+          }
+          labels.push({sceneId, labelId, path: labelPath});
         } else if (command.endsWith('.say') && Object.hasOwn(args, 'lineId')) {
           const {lineId} = args;
           const linePath = [...path, 'lineId'];
@@ -104,7 +124,15 @@ export function collectDsl4LocalizedSayLines(story: unknown) {
       path: firstLine.path,
     });
   }
-  return {lines, issues};
+  const firstLabel = labels[0];
+  if (firstLabel && !Object.hasOwn(story, 'localization')) {
+    issues.push({
+      code: 'K4-LOCALIZATION-MISSING',
+      message: `Localized label ${lineLabel(firstLabel.sceneId, firstLabel.labelId)} requires story.localization`,
+      path: firstLabel.path,
+    });
+  }
+  return {lines, labels, issues};
 }
 
 /** Validate merged, schema-checked tracks against the common authored lines and asset table. */
@@ -183,6 +211,54 @@ export function validateDsl4LocalizedTracks(
             path: [...path, 'voiceAsset'],
           });
         }
+      }
+    }
+  }
+  return issues;
+}
+
+export function validateDsl4LocalizedLabels(
+  localization: Dsl4LocalizedStory,
+  labels: ReturnType<typeof collectDsl4LocalizedSayLines>['labels'],
+  maxIssues: number,
+): Dsl4LocalizedTrackIssue[] {
+  const issues: Dsl4LocalizedTrackIssue[] = [];
+  const known = new Map<string, Map<string, SourcePath>>();
+  for (const {sceneId, labelId, path} of labels) {
+    let scene = known.get(sceneId);
+    if (!scene) {
+      scene = new Map();
+      known.set(sceneId, scene);
+    }
+    if (!scene.has(labelId)) scene.set(labelId, path);
+  }
+  for (const [locale, track] of Object.entries(localization.tracks)) {
+    if (locale === localization.default) {
+      for (const [sceneId, scene] of known) {
+        for (const [labelId, authoredPath] of scene) {
+          if (issues.length >= maxIssues) return issues;
+          const label = track.labels?.[sceneId];
+          if (label && Object.hasOwn(label, labelId)) continue;
+          issues.push({
+            code: 'K4-LOCALIZATION-LABEL-MISSING',
+            message: `Default language ${locale} is missing localized label ${lineLabel(sceneId, labelId)}`,
+            locale,
+            path: ['labels', sceneId, labelId],
+            authoredPath,
+          });
+        }
+      }
+    }
+    for (const [sceneId, scene] of Object.entries(track.labels ?? {})) {
+      for (const labelId of Object.keys(scene)) {
+        if (issues.length >= maxIssues) return issues;
+        if (known.get(sceneId)?.has(labelId)) continue;
+        issues.push({
+          code: 'K4-LOCALIZATION-LABEL-UNKNOWN',
+          message: `Track ${locale} declares localized label ${lineLabel(sceneId, labelId)} with no matching setText action`,
+          locale,
+          path: ['labels', sceneId, labelId],
+        });
       }
     }
   }

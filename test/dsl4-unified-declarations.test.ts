@@ -39,9 +39,12 @@ test('the declaration list matches the Block Script and localization declaration
   assert.deepEqual(enabled.filter((name) => !standard.has(name)).sort(), [
     'localizationSettings',
     'localizationTrack',
+    'localizedLabel',
     'localizedLine',
+    'localizedSceneLabels',
     'localizedSceneLines',
     'sayLine',
+    'setTextLabel',
   ]);
 });
 

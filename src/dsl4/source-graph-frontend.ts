@@ -537,7 +537,7 @@ function projectDiagnostics(
       : jsonPathSegments(value.path ?? '$');
     const section = segments[0];
     // Track diagnostics already use the original source path and range.
-    if (graph.localization && section === 'lines') return value;
+    if (graph.localization && (section === 'lines' || section === 'labels')) return value;
     const name = segments[1];
     const declaration =
       typeof section === 'string' &&

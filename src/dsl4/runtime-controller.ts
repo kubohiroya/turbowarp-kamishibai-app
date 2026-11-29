@@ -86,6 +86,7 @@ export interface RuntimeEvent {
 export interface ActionContext {
   signal: AbortSignal;
   actionSignal?: AbortSignal;
+  localizedLabelActors?: readonly string[];
   generation: number;
   sceneId: string;
   actionIndex: number;
@@ -474,6 +475,11 @@ export function createDsl4RuntimeController({
     string | number | boolean
   >;
   let status: RuntimeStatus = 'idle';
+  const visibleLabels = new Map<
+    string,
+    {sceneId: string; labelId: string; style: unknown; displayed: string}
+  >();
+  let labelRefresh: AbortController | undefined;
   let currentSceneIndex = -1;
   let currentActionIndex = -1;
   let generation = 0;
@@ -1148,6 +1154,8 @@ export function createDsl4RuntimeController({
     const nextScene = scenes[nextIndex];
     // enterScene resolves the index against the scene list before reaching here.
     if (!nextScene) throw new TypeError(`DSL 4.0 scene index ${nextIndex} does not exist`);
+    labelRefresh?.abort();
+    visibleLabels.clear();
     const fromId = currentScene()?.id;
     const from = fromId === undefined || fromId === null ? null : String(fromId);
     port.hideSceneActors?.(
@@ -1459,6 +1467,40 @@ export function createDsl4RuntimeController({
       waitForRecognitionModel(context) ?? undefined,
   });
 
+  async function refreshLocalizedLabels() {
+    const context = activeActionContext;
+    if (
+      !localizedPlayback ||
+      !context ||
+      currentAction()?.command !== 'touchInputToChangeScene' ||
+      !isCurrent(context.generation) ||
+      context.signal.aborted
+    )
+      return;
+    labelRefresh?.abort();
+    const refresh = new AbortController();
+    labelRefresh = refresh;
+    const signal = AbortSignal.any([context.signal, refresh.signal]);
+    try {
+      for (const [target, label] of visibleLabels) {
+        if (signal.aborted || !isCurrent(context.generation)) return;
+        if (label.sceneId !== context.sceneId) continue;
+        const text = localizedPlayback.resolveLabel(label.sceneId, label.labelId);
+        if (text === undefined || text === label.displayed) continue;
+        await invokePort(
+          'setText',
+          {target, style: label.style, text: normalizeDsl4ContentRuns(text)},
+          {...context, signal},
+        );
+        if (!signal.aborted && isCurrent(context.generation)) label.displayed = text;
+      }
+    } catch (error) {
+      if (!signal.aborted && isCurrent(context.generation)) throw error;
+    } finally {
+      if (labelRefresh === refresh) labelRefresh = undefined;
+    }
+  }
+
   function dispatch(
     action: Readonly<Record<string, unknown>>,
     context: ActionContext,
@@ -1490,6 +1532,45 @@ export function createDsl4RuntimeController({
     }
     if (
       action.handler !== 'custom' &&
+      action.command === 'setText' &&
+      typeof action.target === 'string' &&
+      isRecord(action.args) &&
+      typeof action.args.labelId === 'string'
+    ) {
+      if (!localizedPlayback)
+        throw invocationError(
+          'K4-LOCALIZATION-DISABLED',
+          'Localized labels require localized playback',
+        );
+      const {labelId, ...args} = action.args;
+      const target = action.target;
+      const sceneId = context.sceneId;
+      const text = localizedPlayback.resolveLabel(sceneId, labelId);
+      if (text === undefined)
+        throw invocationError(
+          'K4-LOCALIZATION-LABEL-MISSING',
+          `Missing default localized label ${sceneId}/${labelId}`,
+        );
+      return runtimeActionDispatcher
+        .dispatch(
+          {...action, args: {...args, text: normalizeDsl4ContentRuns(text)}},
+          context,
+          options,
+        )
+        .then((result) => {
+          if (isCurrent(context.generation) && !context.signal.aborted)
+            visibleLabels.set(target, {sceneId, labelId, style: args.style, displayed: text});
+          return result;
+        });
+    }
+    if (
+      action.handler !== 'custom' &&
+      typeof action.target === 'string' &&
+      ['setText', 'show', 'setSkin', 'loop'].includes(String(action.command))
+    )
+      visibleLabels.delete(action.target);
+    if (
+      action.handler !== 'custom' &&
       ['say', 'think', 'setText'].includes(String(action.command)) &&
       isRecord(action.args) &&
       isDsl4TextInterpolation(action.args.text)
@@ -1516,6 +1597,16 @@ export function createDsl4RuntimeController({
         ...action,
         args: Object.fromEntries(Object.entries(action.args).filter(([key]) => key !== 'saveSafe')),
       });
+    }
+    if (action.handler !== 'custom' && action.command === 'touchInputToChangeScene') {
+      const labelActors = [...visibleLabels]
+        .filter(([, label]) => label.sceneId === context.sceneId)
+        .map(([actorId]) => actorId);
+      return runtimeActionDispatcher.dispatch(
+        action,
+        labelActors.length ? {...context, localizedLabelActors: labelActors} : context,
+        options,
+      );
     }
     const transitionKey = {
       stage: 'backdrop',
@@ -2746,6 +2837,7 @@ export function createDsl4RuntimeController({
   }
 
   return Object.freeze({
+    refreshLocalizedLabels,
     validateRestoreCheckpoint(
       checkpoint: Readonly<{
         sceneId: string;
@@ -2860,6 +2952,8 @@ export function createDsl4RuntimeController({
           }
           if (presentationEffectsEnabled) finishPresentationTransitions('save-restore');
           abandonQuiesce('save-restore');
+          labelRefresh?.abort();
+          visibleLabels.clear();
           actionAbortController?.abort('save-restore');
           actionAbortController = null;
           pendingVariableWrites = [];

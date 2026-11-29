@@ -620,7 +620,9 @@ export function createDsl4NavigationSession({
 
   const playbackFeatures = Object.freeze({
     ...resolveDsl4PlaybackFeatures(storyDocument),
-    ...(localizedPlayback ? {localization: localizedPlayback} : {}),
+    ...(localizedPlayback
+      ? {localization: localizedPlayback, refreshLocalizedLabels: controller.refreshLocalizedLabels}
+      : {}),
   });
   const scenes = storyDocument.scenes as ReadonlyArray<Readonly<Record<string, unknown>>>;
   const actionsByPath = new Map(

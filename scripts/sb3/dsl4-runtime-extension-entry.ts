@@ -695,6 +695,9 @@ class KamishibaiDsl4RuntimeExtension {
   readonly localizedStoryCapability = DSL4_LOCALIZED_STORY
     ? '// Kamishibai capabilities: localized-story-v1'
     : undefined;
+  readonly localizedLabelCapability = DSL4_LOCALIZED_STORY
+    ? '// Kamishibai capabilities: localized-labels-v1'
+    : undefined;
   readonly narrativeControlCapability = DSL4_NARRATIVE_CONTROL
     ? '// Kamishibai capabilities: narrative-control-v1'
     : undefined;
@@ -1025,6 +1028,7 @@ class KamishibaiDsl4RuntimeExtension {
           ? {
               localizedScenes: {acceptReporters: false, items: 'localizedScenesMenu'},
               localizedLines: {acceptReporters: false, items: 'localizedLinesMenu'},
+              localizedLabels: {acceptReporters: false, items: 'localizedLabelsMenu'},
               localizedVoiceAssets: {acceptReporters: false, items: 'localizedVoiceAssetsMenu'},
             }
           : {}),
@@ -1088,6 +1092,11 @@ class KamishibaiDsl4RuntimeExtension {
 
   localizedLinesMenu() {
     const items = this.localizedBlockMenus().localizedLines;
+    return items.length ? items : [' '];
+  }
+
+  localizedLabelsMenu() {
+    const items = this.localizedBlockMenus().localizedLabels;
     return items.length ? items : [' '];
   }
 
@@ -1759,6 +1768,7 @@ class KamishibaiDsl4RuntimeExtension {
     this.computeSettings?.hide();
     this.saveList?.hide();
     if (context !== 'playback') return;
+    await this.playbackFeatures().refreshLocalizedLabels?.();
     const pause = this.settingsPause;
     this.settingsPause = null;
     if (!pause || !(await pause.paused) || this.shell !== pause.shell) return;

@@ -5,7 +5,12 @@ export function createDsl4LocalizedPlayback(story: Dsl4LocalizedStory) {
   for (const [locale, track] of Object.entries(story.tracks)) {
     const lines = Object.values(track.lines).flatMap((scene) => Object.values(scene));
     for (const channel of ['subtitle', 'voiceAsset'] as const) {
-      if (lines.some((line) => line[channel] !== null)) languages[channel].push(locale);
+      if (
+        lines.some((line) => line[channel] !== null) ||
+        (channel === 'subtitle' &&
+          Object.values(track.labels ?? {}).some((scene) => Object.keys(scene).length > 0))
+      )
+        languages[channel].push(locale);
     }
   }
   const channels = Object.freeze({
@@ -26,6 +31,15 @@ export function createDsl4LocalizedPlayback(story: Dsl4LocalizedStory) {
         throw new TypeError('This language is unavailable for the selected channel');
       }
       selection = Object.freeze({...selection, [channel]: locale});
+    },
+    resolveLabel(sceneId: string, labelId: string) {
+      const resolve = (locale: string | null) => {
+        if (locale === null) return undefined;
+        const labels = story.tracks[locale]?.labels;
+        const scene = labels && Object.hasOwn(labels, sceneId) ? labels[sceneId] : undefined;
+        return scene && Object.hasOwn(scene, labelId) ? scene[labelId] : undefined;
+      };
+      return resolve(selection.subtitle) ?? resolve(story.default);
     },
     resolveLine(sceneId: string, lineId: string) {
       const current = selection;

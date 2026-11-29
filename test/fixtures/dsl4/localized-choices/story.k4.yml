@@ -1,0 +1,43 @@
+kamishibai: '4.0'
+controls: {keymaps: {production: {Space: navigation.nextAction}}}
+assets:
+  StairsButton: costume:StairsChoice
+  ShoreButton: costume:ShoreChoice
+  StairsText: costume:StairsLabel
+  ShoreText: costume:ShoreLabel
+actors:
+  {
+    StairsChoice: StairsButton,
+    ShoreChoice: ShoreButton,
+    StairsLabel: StairsText,
+    ShoreLabel: ShoreText,
+  }
+textStyles:
+  ChoiceLabel:
+    {background: transparent, color: '#ffffff', font: sans-serif, size: 116, align: center}
+localization:
+  default: ja
+  tracks: {ja: tracks/ja.k4.yml, en: tracks/en.k4.yml, fr: tracks/fr.k4.yml, de: tracks/de.k4.yml}
+scenes:
+  crossroads:
+    - StairsChoice.show: {skin: StairsButton, x: 0, y: 48, scale: 100}
+    - ShoreChoice.show: {skin: ShoreButton, x: 0, y: -38, scale: 100}
+    - StairsLabel.show: {skin: StairsText, x: 0, y: 48, scale: 100}
+    - ShoreLabel.show: {skin: ShoreText, x: 0, y: -38, scale: 100}
+    - StairsLabel.setLayer: front
+    - ShoreLabel.setLayer: front
+    - StairsLabel.setText: {labelId: takeStairs, style: ChoiceLabel}
+    - ShoreLabel.setText: {labelId: followShore, style: ChoiceLabel}
+    - touchInputToChangeScene:
+        routes: {StairsChoice: chooseStairs, ShoreChoice: chooseShore}
+  chooseStairs:
+    - StairsLabel.show: {skin: StairsText, x: 0, y: 0, scale: 100}
+    - StairsLabel.setText: {text: Lighthouse via the stone steps, style: ChoiceLabel}
+    - wait: 5
+    - goto: ending
+  chooseShore:
+    - ShoreLabel.show: {skin: ShoreText, x: 0, y: 0, scale: 100}
+    - ShoreLabel.setText: {text: Lighthouse via the shore, style: ChoiceLabel}
+    - wait: 5
+    - goto: ending
+  ending: []

@@ -116,10 +116,20 @@ function assertLocalizationShape(value: unknown, sceneIds: ReadonlySet<string>, 
     if (
       canonicalizeDsl4LocalizedLocale(locale) !== locale ||
       !isRecord(track) ||
-      Object.keys(track).length !== 1 ||
+      Object.keys(track).some((key) => key !== 'lines' && key !== 'labels') ||
       !isRecord(track.lines)
     )
       return invalid();
+    if (Object.hasOwn(track, 'labels')) {
+      if (!isRecord(track.labels)) return invalid();
+      for (const [scene, labels] of Object.entries(track.labels)) {
+        if (!sceneIds.has(scene) || !isRecord(labels)) return invalid();
+        for (const [id, text] of Object.entries(labels)) {
+          if (!isDsl4LocalizedLineId(id) || typeof text !== 'string' || !text.trim())
+            return invalid();
+        }
+      }
+    }
     for (const [scene, lines] of Object.entries(track.lines)) {
       if (!sceneIds.has(scene) || !isRecord(lines)) return invalid();
       for (const [id, line] of Object.entries(lines)) {

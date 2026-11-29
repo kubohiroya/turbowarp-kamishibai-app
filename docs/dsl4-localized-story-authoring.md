@@ -109,7 +109,7 @@ node bin/turbowarp-kamishibai.mjs export-block-dsl --localized-story \
 
 ## 3. 配布用SB3とWeb版を作る
 
-編集用SB3とは別ファイルに、配布用SB3を生成します。`compiled` は共通台本と各言語の台詞を上演用データにまとめ、元のYAMLや台本編集ブロックを省きます。ローカル素材はSB3に同梱されます。多言語に対応していないベースでは生成時に `K4-LOCALIZATION-RUNTIME` が出ます。
+編集用SB3とは別ファイルに、配布用SB3を生成します。`compiled` は共通台本と各言語の台詞・選択肢の表示文を上演用データにまとめ、元のYAMLや台本編集ブロックを省きます。ローカル素材はSB3に同梱されます。多言語に対応していないベースでは生成時に `K4-LOCALIZATION-RUNTIME` が出ます。
 
 ~~~sh
 node bin/turbowarp-kamishibai.mjs build-dsl4 --localized-story \
@@ -146,3 +146,27 @@ JS
 4. 再生用SB3とWeb版をどちらも確認し、編集用SB3とYAML・録音の原本は別に保管します。従来の単言語作品も同じ環境で再生確認できます。
 
 機能を切り戻す場合は、単言語の原本から多言語対応フラグを付けずに生成した、検証済みのSB3とWeb版に戻します。
+
+## 選択肢の表示ラベルを翻訳する
+
+共通台本では、文字を表示するアクターの `setText` にシーン内の `labelId` と書式を指定します。文字なしのボタンコスチュームと `touchInputToChangeScene` は、従来どおり分岐先と対応づけます。文字用のアクターはボタンの上に重ねられます。
+
+```yaml
+scenes:
+  crossroads:
+    - StairsLabel.setText: {labelId: takeStairs, style: ChoiceLabel}
+    - touchInputToChangeScene:
+        routes: {StairsChoice: chooseStairs}
+```
+
+言語稿または相対 `include` で取り込むモジュールに `labels` を書きます。
+
+```yaml
+labels:
+  crossroads:
+    takeStairs: Take the stone steps
+```
+
+ブロックでは、共通台本に「文字の登場人物をラベルIDにする」、言語稿に「シーンの表示ラベル」と「ラベル・表示文」を置きます。同じシーンとラベルIDで対応づけます。既定言語には必ず表示文を書き、ほかの言語では訳がない項目を省略できます。
+
+表示文は再生設定の「字幕」に従います。「なし」や訳がない場合は既定言語で表示するため、分岐に必要な文言は引き続き読めます。選択待ちに設定を開いた場合は、設定を閉じたときに表示文だけが切り替わります。音声とアプリUIの言語はそれぞれの設定に従います。

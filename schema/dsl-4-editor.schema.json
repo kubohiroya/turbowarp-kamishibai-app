@@ -174,8 +174,27 @@
               "$ref": "#/$defs/localizedLine"
             }
           }
+        },
+        "labels": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/sceneId"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/$defs/localizedLineId"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/localizedLabel"
+            }
+          }
         }
       }
+    },
+    "localizedLabel": {
+      "type": "string",
+      "pattern": "\\S"
     },
     "localizedLineId": {
       "type": "string",
@@ -4034,10 +4053,30 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "text",
         "style"
       ],
+      "oneOf": [
+        {
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "text": {}
+          }
+        },
+        {
+          "required": [
+            "labelId"
+          ],
+          "properties": {
+            "labelId": {}
+          }
+        }
+      ],
       "properties": {
+        "labelId": {
+          "$ref": "#/$defs/localizedLineId"
+        },
         "stableId": {
           "$ref": "#/$defs/stableId"
         },
@@ -4907,8 +4946,48 @@
               "$ref": "#/$defs/editorAction_localizedLine"
             }
           }
+        },
+        "labels": {
+          "type": "object",
+          "propertyNames": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/editorAction_sceneId"
+              },
+              {
+                "$ref": "#/$defs/editorScopedNarrative_reference"
+              }
+            ]
+          },
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/$defs/editorAction_localizedLineId"
+            },
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_localizedLabel"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                }
+              ]
+            }
+          }
         }
       }
+    },
+    "editorAction_localizedLabel": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        {
+          "$ref": "#/$defs/editorScopedNarrative_reference"
+        }
+      ]
     },
     "editorAction_localizedLineId": {
       "type": "string",
@@ -12162,10 +12241,30 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "text",
         "style"
       ],
+      "oneOf": [
+        {
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "text": {}
+          }
+        },
+        {
+          "required": [
+            "labelId"
+          ],
+          "properties": {
+            "labelId": {}
+          }
+        }
+      ],
       "properties": {
+        "labelId": {
+          "$ref": "#/$defs/editorAction_localizedLineId"
+        },
         "stableId": {
           "anyOf": [
             {

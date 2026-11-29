@@ -1,3 +1,4 @@
+import {createDsl4TurboWarpChoicePointer} from './turbowarp-choice-pointer.js';
 import type {TMCompositionOptions} from '@kubohiroya/turbowarp-teachable-machine/composition';
 import {withDsl4LocalizedNarration} from './localized-narration.js';
 import type {Dsl4SceneProgress} from '../navigation-session.js';
@@ -777,6 +778,22 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       throw new TypeError('setLoading must be a function');
     }
     const setLoading = options.setLoading;
+    const localization = component.storyDocument.localization;
+    const hasLocalizedLabels =
+      isRecord(localization) &&
+      isRecord(localization.tracks) &&
+      Object.values(localization.tracks).some((track) => isRecord(track) && isRecord(track.labels));
+    const choicePointer =
+      featureFlags.dsl4LocalizedStory &&
+      hasLocalizedLabels &&
+      options.actorTouchSource === undefined
+        ? createDsl4TurboWarpChoicePointer({
+            renderer: isRecord(options.runtime) ? options.runtime.renderer : undefined,
+            targets: () => turboWarpHost.targets(),
+            resolveActor: actorPlatform.resolveActor,
+          })
+        : undefined;
+    const actorTouchSource = options.actorTouchSource ?? choicePointer?.source;
     assetSession = createDsl4PlatformAssetSession({
       ...(options.videoAssetAdapter === undefined
         ? {}
@@ -830,9 +847,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         ? {}
         : {createAsyncInputComposition: options.createAsyncInputComposition}),
       ...(options.keySource === undefined ? {} : {keySource: options.keySource}),
-      ...(options.actorTouchSource === undefined
-        ? {}
-        : {actorTouchSource: options.actorTouchSource}),
+      ...(actorTouchSource === undefined ? {} : {actorTouchSource}),
       ...(options.poseSchedule === undefined ? {} : {poseSchedule: options.poseSchedule}),
       ...(options.poseNow === undefined ? {} : {poseNow: options.poseNow}),
       ...(poseFeedbackEnabled
@@ -1309,6 +1324,20 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     }
     if (options.actorTouchSource !== undefined) {
       addPortMethods(port, asyncInputPort, ['touchInputToChangeScene'], 'async input action port');
+    } else if (choicePointer && hostPort.touchInputToChangeScene === undefined) {
+      port.touchInputToChangeScene = async (payload, context) => {
+        const actors = isRecord(payload) && Array.isArray(payload.actors) ? payload.actors : [];
+        const labelActors =
+          isRecord(context) && Array.isArray(context.localizedLabelActors)
+            ? context.localizedLabelActors
+            : [];
+        const end = choicePointer.begin({actors, labelActors});
+        try {
+          return await asyncInputPort.touchInputToChangeScene(payload, context);
+        } finally {
+          end();
+        }
+      };
     }
 
     const injectedPort = hostPort as Record<string, Dsl4RuntimePortOperation | undefined>;

@@ -638,3 +638,94 @@ scenes:
     await rm(directory, {recursive: true, force: true});
   }
 });
+
+test('refreshes a localized choice during its wait in source and compiled SB3s', async () => {
+  const directory = fileURLToPath(new URL('./fixtures/dsl4/localized-choices/', import.meta.url));
+  const featureFlags = {dsl4Runtime: true, dsl4LocalizedStory: true};
+  const sourceFrontend = createDsl4SourceFrontend(schema, {localizedStoryEnabled: true});
+  const marker = '// Kamishibai capabilities: localized-story-v1\n';
+  const options = buildOptions(directory, {
+    featureFlags,
+    sourceFrontend,
+    channel: 'bundled',
+    baseSb3Bytes: baseSb3(marker + '// Kamishibai capabilities: localized-labels-v1\n'),
+  });
+  await assert.rejects(
+    buildDsl4RuntimeComponent({
+      ...options,
+      distributionProfile: 'compiled',
+      baseSb3Bytes: baseSb3(marker),
+    }),
+    {code: 'K4-LOCALIZATION-RUNTIME'},
+  );
+  for (const distributionProfile of ['source', 'compiled'] as const) {
+    const built = await buildDsl4RuntimeComponent({
+      ...options,
+      distributionProfile,
+      embeddedSourceDocuments: distributionProfile === 'source',
+    });
+    const project = readSb3(built.bytes).project;
+    const selected = deferred<string>();
+    const waiting = deferred<void>();
+    const text = new Map<string, string>();
+    let waits = 0;
+    const session = requireSession(
+      await createDsl4RuntimeStartup({
+        project,
+        sourceFrontend,
+        featureFlags,
+        maxSourceBytes: 16 * 1024,
+        maxAssetFiles: 10,
+        maxTotalAssetBytes: 16 * 1024,
+        port: {
+          show() {},
+          setLayer() {},
+          wait() {},
+          setText({target, text: runs}: {target: string; text: {text: string}[]}) {
+            text.set(target, runs.map((run) => run.text).join(''));
+          },
+          touchInputToChangeScene({actors}: {actors: string[]}) {
+            assert.deepEqual(actors, ['StairsChoice', 'ShoreChoice']);
+            waits += 1;
+            waiting.resolve();
+            return selected.promise;
+          },
+        },
+      }),
+    ) as ReturnType<typeof requireSession> & {
+      getPlaybackFeatures: () => import('../src/dsl4/playback-features.js').Dsl4PlaybackFeatures;
+    };
+    const running = session.start();
+    await Promise.race([
+      waiting.promise,
+      running.then((outcome) => assert.fail(JSON.stringify(outcome))),
+    ]);
+    const playback = session.getPlaybackFeatures();
+    const localization = requireDefined(playback.localization, 'choice language settings');
+    assert.deepEqual(localization.channels.subtitle, ['ja', 'en', 'fr', 'de']);
+    assert.deepEqual(localization.channels.voiceAsset, []);
+    assert.equal(text.get('StairsLabel'), '石段をのぼる');
+    localization.setSelection('subtitle', 'fr');
+    assert.equal(text.get('StairsLabel'), '石段をのぼる');
+    await playback.refreshLocalizedLabels?.();
+    assert.equal(text.get('StairsLabel'), 'Prendre l’escalier de pierre');
+    assert.equal(text.get('ShoreLabel'), 'Longer le bord de l’eau');
+    localization.setSelection('subtitle', 'de');
+    await playback.refreshLocalizedLabels?.();
+    assert.equal(text.get('StairsLabel'), 'Die Steintreppe nehmen');
+    assert.equal(text.get('ShoreLabel'), '水辺へ進む');
+    localization.setSelection('subtitle', null);
+    await playback.refreshLocalizedLabels?.();
+    assert.equal(text.get('StairsLabel'), '石段をのぼる');
+    assert.equal(waits, 1);
+    selected.resolve(distributionProfile === 'source' ? 'StairsChoice' : 'ShoreChoice');
+    assert.equal((await running).status, 'finished');
+    assert.equal(
+      distributionProfile === 'source' ? text.get('StairsLabel') : text.get('ShoreLabel'),
+      distributionProfile === 'source'
+        ? 'Lighthouse via the stone steps'
+        : 'Lighthouse via the shore',
+    );
+    await session.dispose();
+  }
+});

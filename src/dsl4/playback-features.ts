@@ -10,6 +10,7 @@ import type {Dsl4LocalizedPlayback} from './localized-playback.js';
 
 export interface Dsl4PlaybackFeatures {
   readonly localization?: Dsl4LocalizedPlayback;
+  readonly refreshLocalizedLabels?: () => Promise<void>;
   /** The story plays, stops, or changes the volume of BGM. */
   readonly bgm: boolean;
   /** The story plays sound effects: `sound`, ID-based `audio`, or recognition cue sounds. */

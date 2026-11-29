@@ -28,6 +28,7 @@ import {normalizeDsl4LocalizedStory} from './localized-story.js';
 import {
   collectDsl4LocalizedSayLines,
   validateDsl4LocalizedTracks,
+  validateDsl4LocalizedLabels,
 } from './localized-story-validation.js';
 import type {Dsl4LocalizationGraph} from './source-graph.js';
 
@@ -773,7 +774,9 @@ export function createDsl4SourceFrontend(
       });
       const localizedPath = declaresLocalization
         ? ['localization']
-        : (authoredLines.lines[0]?.path ?? authoredLines.issues[0]?.path);
+        : (authoredLines.lines[0]?.path ??
+          authoredLines.labels[0]?.path ??
+          authoredLines.issues[0]?.path);
       if (localizedPath && !localizedStoryEnabled) {
         return deepFreeze({
           ok: false,
@@ -1012,16 +1015,28 @@ export function createDsl4SourceFrontend(
           : undefined;
       const localizedDiagnostics: Dsl4Diagnostic[] =
         localization && localizedStory
-          ? validateDsl4LocalizedTracks(
-              localizedStory,
-              authoredLines.lines,
-              story.assets,
-              limits.maxDiagnostics + 1,
-            ).map((issue) => {
+          ? [
+              ...validateDsl4LocalizedLabels(
+                localizedStory,
+                authoredLines.labels,
+                limits.maxDiagnostics + 1,
+              ),
+              ...validateDsl4LocalizedTracks(
+                localizedStory,
+                authoredLines.lines,
+                story.assets,
+                limits.maxDiagnostics + 1,
+              ),
+            ].map((issue) => {
               const track = localization.tracks[issue.locale]!;
-              const origin = track.origins[issue.path[1]!]?.[issue.path[2]!];
+              const sceneId = issue.path[1]!;
+              const id = issue.path[2]!;
+              const lineOrigin =
+                issue.path[0] === 'lines' ? track.origins[sceneId]?.[id] : undefined;
+              const origin =
+                issue.path[0] === 'labels' ? track.labelOrigins?.[sceneId]?.[id] : lineOrigin;
               const range =
-                issue.path[3] === 'voiceAsset' ? origin?.voiceAssetRange : origin?.range;
+                issue.path[3] === 'voiceAsset' ? lineOrigin?.voiceAssetRange : origin?.range;
               return {
                 version: 1,
                 code: issue.code,
