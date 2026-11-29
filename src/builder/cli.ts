@@ -269,6 +269,7 @@ Standard DSL 4.0 narrative controls (enabled by default):
   --narrative-control            Compatibility alias for the Standard narrative capability
 
 DSL 4.0 build-dsl4 options:
+  --localized-story             Build a localized story using a compatible base runtime
   --enable-source-includes       Accepted for compatibility; include is always processed
   --enable-root-binary-entries  Package DSL assets as root content-addressed ZIP entries
   --max-source-files N          Maximum files in the include graph (default: 64)
@@ -1313,7 +1314,8 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
         }
       : {}),
     ...sourceGraphLimits,
-    ...(flags.has('--embedded-source-documents') || flags.has('--localized-story')
+    ...(flags.has('--embedded-source-documents') ||
+    (flags.has('--localized-story') && distributionProfile === 'source')
       ? {embeddedSourceDocuments: true}
       : {}),
     ...(flags.has('--seal-asset-sources') ? {sealAssetSources: true} : {}),

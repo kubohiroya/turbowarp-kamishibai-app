@@ -3,6 +3,7 @@ import {validateDsl4CacheIdentity} from './cache-identity.js';
 import {computeDsl4Sha256Integrity} from './source-descriptor.js';
 import {deepFreeze} from './story-document.js';
 import type {Dsl4SubtleCrypto} from './subtle-crypto.js';
+import {canonicalizeDsl4LocalizedLocale, isDsl4LocalizedLineId} from './localized-story.js';
 import {resolveDsl4Viewport} from './viewport.js';
 
 /**
@@ -64,12 +65,16 @@ function stripAuthoring(value: unknown, depth = 0): unknown {
   return Object.fromEntries(
     Object.entries(value)
       .filter(([key]) => !authoringKeys.has(key))
-      .map(([key, item]) => [key, stripAuthoring(item, depth + 1)]),
+      .map(([key, item]) => [
+        key,
+        // Localization maps contain authored scene and line identifiers, not source annotations.
+        depth === 0 && key === 'localization' ? item : stripAuthoring(item, depth + 1),
+      ]),
   );
 }
 
 /** Refuse anything a JSON round trip would not reproduce, and any authoring member left behind. */
-function assertStoryIr(value: unknown, path: string, depth = 0): void {
+function assertStoryIr(value: unknown, path: string, depth = 0, localization = false): void {
   if (depth > maxStoryDepth) fail('K4-COMPILED-STORY-001', 'Story IR is nested too deeply');
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
   if (typeof value === 'number') {
@@ -77,16 +82,64 @@ function assertStoryIr(value: unknown, path: string, depth = 0): void {
     return;
   }
   if (Array.isArray(value)) {
-    value.forEach((item, index) => assertStoryIr(item, `${path}[${index}]`, depth + 1));
+    value.forEach((item, index) =>
+      assertStoryIr(item, `${path}[${index}]`, depth + 1, localization),
+    );
     return;
   }
   const prototype = isRecord(value) ? Object.getPrototypeOf(value) : undefined;
   if (!isRecord(value) || (prototype !== Object.prototype && prototype !== null))
     fail('K4-COMPILED-STORY-001', `${path} is not JSON data`);
   for (const [key, item] of Object.entries(value)) {
-    if (authoringKeys.has(key))
+    if (!localization && authoringKeys.has(key))
       fail('K4-COMPILED-STORY-SOURCE-001', `${path}.${key} is authoring data`);
-    assertStoryIr(item, `${path}.${key}`, depth + 1);
+    assertStoryIr(
+      item,
+      `${path}.${key}`,
+      depth + 1,
+      localization || (depth === 0 && key === 'localization'),
+    );
+  }
+}
+
+function assertLocalizationShape(value: unknown, sceneIds: ReadonlySet<string>, assets: unknown) {
+  const invalid = () => fail('K4-COMPILED-LOCALIZATION-001', 'Story IR localization is malformed');
+  if (
+    !isRecord(value) ||
+    Object.keys(value).length !== 2 ||
+    typeof value.default !== 'string' ||
+    !isRecord(value.tracks) ||
+    !Object.hasOwn(value.tracks, value.default)
+  )
+    return invalid();
+  for (const [locale, track] of Object.entries(value.tracks)) {
+    if (
+      canonicalizeDsl4LocalizedLocale(locale) !== locale ||
+      !isRecord(track) ||
+      Object.keys(track).length !== 1 ||
+      !isRecord(track.lines)
+    )
+      return invalid();
+    for (const [scene, lines] of Object.entries(track.lines)) {
+      if (!sceneIds.has(scene) || !isRecord(lines)) return invalid();
+      for (const [id, line] of Object.entries(lines)) {
+        if (
+          !isDsl4LocalizedLineId(id) ||
+          !isRecord(line) ||
+          Object.keys(line).length !== 2 ||
+          (line.subtitle !== null && typeof line.subtitle !== 'string')
+        )
+          return invalid();
+        const voice = line.voiceAsset;
+        if (voice !== null) {
+          const asset =
+            typeof voice === 'string' && isRecord(assets) && Object.hasOwn(assets, voice)
+              ? assets[voice]
+              : undefined;
+          if (!isRecord(asset) || asset.kind !== 'sound') return invalid();
+        }
+      }
+    }
   }
 }
 
@@ -147,6 +200,8 @@ function assertStoryShape(story: Record<string, unknown>) {
         fail('K4-COMPILED-STORY-001', `Story IR action is malformed in scene ${scene.id}`);
     }
   }
+  if (story.localization !== undefined)
+    assertLocalizationShape(story.localization, sceneIds, story.assets);
   const invalidated = metadata.invalidatedRecognitionScenes;
   if (
     invalidated !== undefined &&

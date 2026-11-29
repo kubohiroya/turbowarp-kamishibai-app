@@ -299,6 +299,14 @@ export async function loadDsl4RuntimeArtifact(
     }
     try {
       const artifact = await validateDsl4CompiledStoryArtifact(compiled.artifact, {subtleCrypto});
+      if (artifact.story.localization !== undefined && !localizedStoryEnabled)
+        return failure(
+          null,
+          dsl4CompiledStorySourceId,
+          'K4-LOCALIZATION-DISABLED',
+          'Localized stories require dsl4LocalizedStory',
+          '$.localization',
+        );
       storyDocument = deepFreeze(artifact.story);
       source = deepFreeze({
         channel: compiled.channel,

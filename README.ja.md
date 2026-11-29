@@ -94,6 +94,8 @@ SB3内素材の暗黙参照、cover・startSceneIndexの既定値、削除対象
 
 完全なコマンドリファレンス、終了status、release workflowは[メンテナンスガイド](https://kubohiroya.github.io/turbowarp-kamishibai-docs/developer-guides/developer-guide/)を参照してください。
 
+開発版の[多言語作品の作り方](docs/dsl4-localized-story-authoring.md)では、言語稿の分割、Editorでの編集、オフライン向けSB3とWeb版の生成を案内します。
+
 ## 仕組み
 
 ```text

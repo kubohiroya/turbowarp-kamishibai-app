@@ -2246,6 +2246,7 @@ class KamishibaiDsl4RuntimeExtension {
       sourceFrontend: this.frontend,
       ...limits,
       globalObject: globalThis,
+      localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
       subtleCrypto: globalThis.crypto?.subtle,
     });
     let shell: RuntimeEntryAppShell;

@@ -27,7 +27,10 @@ import {
 } from '../dsl4/source-descriptor.js';
 import type {Dsl4SourceFrontend} from '../dsl4/source-frontend.js';
 import {Dsl4SourceGraphError, dsl4SourceGraphDefaultLimits} from '../dsl4/source-graph.js';
-import {dsl4SourceDeclaresIncludes} from '../dsl4/source-include-detection.js';
+import {
+  dsl4SourceDeclaresIncludes,
+  dsl4SourceDeclaresLocalization,
+} from '../dsl4/source-include-detection.js';
 import {createDsl4SourceGraphFrontend} from '../dsl4/source-graph-frontend.js';
 import {deepFreeze} from '../dsl4/story-document.js';
 import {
@@ -335,6 +338,9 @@ export async function buildDsl4RuntimeComponent(options: {
     maxSourceBytes,
   }).maxSourceFileBytes;
 
+  // Keep the original language documents until the source projection is verified and compiled.
+  const compileLocalizedGraph =
+    distributionProfile === 'compiled' && !usesBlockSource && featureFlags.dsl4LocalizedStory;
   let blockSourceSet = null;
   const source = usesBlockSource
     ? await loadDsl4BlockSourceFromSb3(baseSb3Bytes, {
@@ -345,7 +351,7 @@ export async function buildDsl4RuntimeComponent(options: {
         maxSourceBytes: maxSourceFileBytes,
         subtleCrypto,
         fileSystem,
-        preserveOriginalSource: embeddedSourceDocuments,
+        preserveOriginalSource: embeddedSourceDocuments || compileLocalizedGraph,
         ...(readSource === undefined ? {} : {readSource}),
       });
   if (usesBlockSource) {
@@ -361,9 +367,13 @@ export async function buildDsl4RuntimeComponent(options: {
   // A source that declares `include` is composed with what it names; any other source is built on
   // its own, so its packaged text stays the authored text. Block sources and embedded source
   // documents are always read as a graph.
+  const declaresLocalization = dsl4SourceDeclaresLocalization(source.descriptor.text);
+  const retainSourceGraph =
+    embeddedSourceDocuments || (compileLocalizedGraph && declaresLocalization);
   const sourceGraphEnabled =
     usesBlockSource ||
-    embeddedSourceDocuments ||
+    retainSourceGraph ||
+    declaresLocalization ||
     dsl4SourceDeclaresIncludes(source.descriptor.text);
   const sourceLimits = resolveDsl4BuildSourceLimits({
     sourceIncludesEnabled: sourceGraphEnabled,
@@ -388,12 +398,12 @@ export async function buildDsl4RuntimeComponent(options: {
       ? await createDsl4VirtualBlockSourceGraph(blockSourceSet, graphLimits)
       : await loadDsl4BuildSourceGraph(projectRoot, source, {
           limits: graphLimits,
-          preserveOriginalSources: embeddedSourceDocuments,
+          preserveOriginalSources: retainSourceGraph,
           localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
           ...(fileSystem === undefined ? {} : {fileSystem}),
           ...(readSource === undefined ? {} : {readSource}),
         });
-    if (embeddedSourceDocuments) {
+    if (retainSourceGraph) {
       const originals = 'originalSources' in sourceGraph ? sourceGraph.originalSources : undefined;
       if (!originals) throw new TypeError('The build did not capture the original source files.');
       sourceDocuments = await createEmbeddedYamlSourceGraphRecord(
@@ -459,7 +469,7 @@ export async function buildDsl4RuntimeComponent(options: {
     const capable = (runtimeExtensionSource ?? baseRuntime).includes(
       '// Kamishibai capabilities: localized-story-v1',
     );
-    if (!embeddedSourceDocuments || !featureFlags.dsl4LocalizedStory || !capable) {
+    if (!sourceDocuments || !featureFlags.dsl4LocalizedStory || !capable) {
       throw new Dsl4BuildError(
         'Localized playback requires embedded language documents and a matching opt-in runtime.',
         {stage: 'dsl4-runtime-capability', code: 'K4-LOCALIZATION-RUNTIME'},
@@ -809,6 +819,8 @@ export async function buildDsl4RuntimeComponent(options: {
     await convertDsl4ProjectToCompiledProfile(compiledProject, {
       sourceFrontend,
       maxSourceBytes: sourceLimits.maxPackagedSourceBytes,
+      localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
+      historyNavigationAvailable,
       subtleCrypto,
     });
   } catch (error) {

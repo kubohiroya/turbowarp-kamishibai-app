@@ -1,5 +1,13 @@
 import {assertKamishibaiDocumentSourceReady} from './embedded-yaml-view-state.js';
-import {removeDsl4EmbeddedYamlHats} from './embedded-yaml-hat.js';
+import {
+  dsl4EmbeddedYamlHatOpcode,
+  dsl4BundledEmbeddedYamlHatOpcode,
+  dsl4EmbeddedYamlConfigHatOpcode,
+  dsl4BundledEmbeddedYamlConfigHatOpcode,
+  dsl4EmbeddedYamlRootOpcode,
+  dsl4BundledEmbeddedYamlRootOpcode,
+} from './embedded-yaml-identity.js';
+import {verifyGraphProjection} from './embedded-yaml-source-graph.js';
 import {
   createDsl4CompiledStoryArtifact,
   Dsl4CompiledStoryError,
@@ -31,7 +39,18 @@ interface CompileOptions {
   maxSourceBytes: number;
   subtleCrypto?: Dsl4SubtleCrypto | undefined;
   project?: unknown;
+  localizedStoryEnabled?: boolean;
+  historyNavigationAvailable?: boolean;
 }
+
+const documentHats = new Set([
+  dsl4EmbeddedYamlHatOpcode,
+  dsl4BundledEmbeddedYamlHatOpcode,
+  dsl4EmbeddedYamlConfigHatOpcode,
+  dsl4BundledEmbeddedYamlConfigHatOpcode,
+  dsl4EmbeddedYamlRootOpcode,
+  dsl4BundledEmbeddedYamlRootOpcode,
+]);
 
 /**
  * Drop every kamishibai source declaration stack, with its shadows and the comments on it.
@@ -39,7 +58,10 @@ interface CompileOptions {
  * A block-source project keeps its YAML as text inputs under these hats, so the compiled profile
  * cannot leave them behind. Other scripts are untouched.
  */
-export function removeDsl4BlockSourceDeclarations(project: Record<string, unknown>) {
+export function removeDsl4BlockSourceDeclarations(
+  project: Record<string, unknown>,
+  {includeEmbeddedDocumentViews = false}: {includeEmbeddedDocumentViews?: boolean} = {},
+) {
   if (!Array.isArray(project.targets)) fail('K4-COMPILED-BUILD-001', 'Project has no targets');
   let removed = 0;
   for (const target of project.targets) {
@@ -59,7 +81,12 @@ export function removeDsl4BlockSourceDeclarations(project: Record<string, unknow
     const doomed = new Set(
       Object.keys(blocks).filter((id) => {
         const top = blocks[root(id)];
-        return isRecord(top) && typeof top.opcode === 'string' && isDsl4BlockSourceHat(top.opcode);
+        return (
+          isRecord(top) &&
+          typeof top.opcode === 'string' &&
+          (isDsl4BlockSourceHat(top.opcode) ||
+            (includeEmbeddedDocumentViews && documentHats.has(top.opcode)))
+        );
       }),
     );
     for (const id of doomed) delete blocks[id];
@@ -77,8 +104,7 @@ export function removeDsl4BlockSourceDeclarations(project: Record<string, unknow
 /**
  * Replace one runtime component's YAML descriptor by its compiled story, in place.
  *
- * The story is re-parsed from the embedded canonical source, exactly as the runtime loader would,
- * and that StoryDocument is compiled. The runtime artifact descriptor is left as it is, because it
+ * The same verified source projection as playback supplies the StoryDocument to compile. The runtime artifact descriptor is left as it is, because it
  * already names the source integrity the compiled story carries.
  */
 export async function compileDsl4RuntimeComponentStorage(
@@ -88,6 +114,8 @@ export async function compileDsl4RuntimeComponentStorage(
     maxSourceBytes,
     subtleCrypto = globalThis.crypto?.subtle,
     project,
+    localizedStoryEnabled = false,
+    historyNavigationAvailable,
   }: CompileOptions,
 ) {
   if (component.compiled !== undefined)
@@ -96,16 +124,29 @@ export async function compileDsl4RuntimeComponentStorage(
     maxSourceBytes,
     subtleCrypto,
   });
-  const parsed = sourceFrontend.parse(descriptor.text, {
-    sourceId: descriptor.sourceId,
-    project,
-  });
-  if (!parsed.ok) fail('K4-COMPILED-BUILD-001', 'Embedded source no longer parses');
-  const storyDocument =
-    component.assetDistribution === undefined
-      ? parsed.storyDocument
-      : validateDsl4AssetDistributionResolution(parsed.storyDocument, component.assetDistribution)
-          .storyDocument;
+  let storyDocument;
+  if (component.sourceDocuments !== undefined) {
+    const projection = await verifyGraphProjection(
+      component,
+      component.sourceDocuments,
+      sourceFrontend,
+      {
+        localizedStoryEnabled,
+        ...(historyNavigationAvailable === undefined ? {} : {historyNavigationAvailable}),
+        subtleCrypto,
+        project,
+      },
+    );
+    storyDocument = projection.story;
+  } else {
+    const parsed = sourceFrontend.parse(descriptor.text, {sourceId: descriptor.sourceId, project});
+    if (!parsed.ok) fail('K4-COMPILED-BUILD-001', 'Embedded source no longer parses');
+    storyDocument =
+      component.assetDistribution === undefined
+        ? parsed.storyDocument
+        : validateDsl4AssetDistributionResolution(parsed.storyDocument, component.assetDistribution)
+            .storyDocument;
+  }
   const compiled = await createDsl4CompiledStoryArtifact(storyDocument, {
     sourceIntegrity: descriptor.integrity,
     ...(descriptor.cacheIdentity === undefined ? {} : {cacheIdentity: descriptor.cacheIdentity}),
@@ -140,7 +181,6 @@ export async function convertDsl4ProjectToCompiledProfile(
     ...options,
     project,
   });
-  removeDsl4BlockSourceDeclarations(project);
-  removeDsl4EmbeddedYamlHats(project);
+  removeDsl4BlockSourceDeclarations(project, {includeEmbeddedDocumentViews: true});
   return compiled;
 }
