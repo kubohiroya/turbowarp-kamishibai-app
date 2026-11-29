@@ -12,6 +12,7 @@ import {
   type Dsl4AssetPreloadLifecycle,
 } from './asset-preload-coordinator.js';
 import {createDsl4AssetDependencyIndex} from './asset-dependency-index.js';
+import type {Dsl4LocalizedPlayback} from './localized-playback.js';
 import {bubbleStyleNameForStyleIds, composeBubbleStyles} from './bubble-style.js';
 import {deepFreeze, sourceOriginForStoryPath} from './story-document.js';
 import {mapDsl4RuntimeExpressionError} from './expression-diagnostics.js';
@@ -186,6 +187,7 @@ interface QuiesceRequest {
 export function createDsl4RuntimeController({
   storyDocument,
   port,
+  localizedPlayback,
   assetLifecycle,
   evaluateCondition,
   onEvent,
@@ -207,6 +209,7 @@ export function createDsl4RuntimeController({
 }: {
   storyDocument: Readonly<Record<string, unknown>>;
   port: Dsl4RuntimePort;
+  localizedPlayback?: Dsl4LocalizedPlayback | undefined;
   assetLifecycle?: Dsl4AssetPreloadLifecycle;
   evaluateCondition?: (
     expression: string,
@@ -1297,7 +1300,7 @@ export function createDsl4RuntimeController({
         ? {bubbleMotions: resolvedStyle.visibleAnimations}
         : {}),
       ...actionArgs,
-      bubbleStyle: bubbleStyleNameForStyleIds(styleIds),
+      bubbleStyle: bubbleStyleNameForStyleIds(styleIds, resolvedArgs.localizedSpeech === true),
     };
   }
 
@@ -1447,6 +1450,30 @@ export function createDsl4RuntimeController({
     context: ActionContext,
     options?: {rehearsalSceneSkip?: boolean; sceneEntryStaging?: boolean},
   ) {
+    if (
+      action.handler !== 'custom' &&
+      action.command === 'say' &&
+      isRecord(action.args) &&
+      typeof action.args.lineId === 'string'
+    ) {
+      if (!localizedPlayback)
+        throw invocationError(
+          'K4-LOCALIZATION-DISABLED',
+          'Localized speech requires localized playback',
+        );
+      const {lineId, ...args} = action.args;
+      const {subtitle, voiceAsset} = localizedPlayback.resolveLine(context.sceneId, lineId);
+      action = {
+        ...action,
+        args: {
+          ...args,
+          text: subtitle ?? '',
+          localizedSpeech: true,
+          ...(subtitle === null ? {subtitleHidden: true} : {}),
+          ...(voiceAsset === null ? {} : {voiceAsset}),
+        },
+      };
+    }
     if (
       action.handler !== 'custom' &&
       ['say', 'think', 'setText'].includes(String(action.command)) &&

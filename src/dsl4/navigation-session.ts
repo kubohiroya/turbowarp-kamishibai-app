@@ -10,6 +10,8 @@ import {createDsl4ActionQuiesceResolver} from './action-quiesce.js';
 import {createDsl4HistoryReducer} from './history-reducer.js';
 import {createDsl4KamishibaiStructuredDataSession} from './kamishibai-structured-data.js';
 import {createDsl4KeymapInputAdapter} from './keymap-input-adapter.js';
+import {createDsl4LocalizedPlayback} from './localized-playback.js';
+import type {Dsl4LocalizedStory} from './localized-story.js';
 import {createDsl4RuntimeController} from './runtime-controller.js';
 import type {ActionContext, RuntimeEvent} from './runtime-controller.js';
 import {deepFreeze, sourceOriginForStoryPath} from './story-document.js';
@@ -141,6 +143,7 @@ export function createDsl4NavigationSession({
   crossfadeTransitionsEnabled = false,
   presentationEffectsEnabled = false,
   narrativeControlEnabled = false,
+  localizedStoryEnabled = false,
   inputArbitration,
   resolveActionQuiesceMode,
   actionRegistrySnapshot,
@@ -176,6 +179,7 @@ export function createDsl4NavigationSession({
   crossfadeTransitionsEnabled?: boolean;
   presentationEffectsEnabled?: boolean;
   narrativeControlEnabled?: boolean;
+  localizedStoryEnabled?: boolean;
   inputArbitration?: unknown;
   resolveActionQuiesceMode?: (
     action: Readonly<Record<string, unknown>> | null,
@@ -247,6 +251,11 @@ export function createDsl4NavigationSession({
   });
   if (!profileResult.ok) return profileResult;
   const profile = profileResult as unknown as ResolvedControlProfile;
+
+  const localizedPlayback =
+    localizedStoryEnabled && storyDocument.localization
+      ? createDsl4LocalizedPlayback(storyDocument.localization as Dsl4LocalizedStory)
+      : undefined;
 
   let historyReducer: HistoryReducer | null = null;
   let historyState: HistoryState | null = null;
@@ -332,6 +341,7 @@ export function createDsl4NavigationSession({
     controller = createDsl4RuntimeController({
       storyDocument,
       port,
+      localizedPlayback,
       ...(debugExecution === undefined ? {} : {debugExecution}),
       ...(skipOverride === undefined ? {} : {skipOverride}),
       ...(resolvedAssetLifecycle === undefined ? {} : {assetLifecycle: resolvedAssetLifecycle}),
@@ -545,7 +555,10 @@ export function createDsl4NavigationSession({
     ...(onInputError === undefined ? {} : {onError: onInputError}),
   });
 
-  const playbackFeatures = resolveDsl4PlaybackFeatures(storyDocument);
+  const playbackFeatures = Object.freeze({
+    ...resolveDsl4PlaybackFeatures(storyDocument),
+    ...(localizedPlayback ? {localization: localizedPlayback} : {}),
+  });
   const actionsByPath = new Map(
     (storyDocument.scenes as ReadonlyArray<Readonly<Record<string, unknown>>>).flatMap((scene) =>
       (scene.actions as ReadonlyArray<Readonly<Record<string, unknown>>>).map((action) => [

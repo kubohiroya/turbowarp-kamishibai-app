@@ -1,4 +1,5 @@
 import type {TMCompositionOptions} from '@kubohiroya/turbowarp-teachable-machine/composition';
+import {withDsl4LocalizedNarration} from './localized-narration.js';
 import {
   createDsl4CreationCleanup,
   cleanupDsl4FailedCreation,
@@ -1088,11 +1089,55 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         'setTransparency',
         'moveTo',
         ...(featureFlags.dsl4PresentationEffects ? ['animate'] : []),
-        'say',
+        ...(component.storyDocument.localization ? [] : ['say']),
         ...(speechAdvanceTypewriterEnabled ? ['think'] : []),
       ],
       'actor action port',
     );
+    if (component.storyDocument.localization) {
+      const speech = actorPort.say.bind(actorPort);
+      const assets = assetSession;
+      port.say = (payload, context) => {
+        if (!isRecord(payload) || payload.localizedSpeech !== true) return speech(payload, context);
+        const {voiceAsset} = payload;
+        const args: Record<string, unknown> = {...payload};
+        delete args.localizedSpeech;
+        delete args.voiceAsset;
+        const speak = () => speech(args, context);
+        if (typeof voiceAsset !== 'string' || !isRecord(context)) return speak();
+        return withDsl4LocalizedNarration({
+          signal: context.signal as AbortSignal,
+          speak,
+          async createPlayback(signal) {
+            if (!assets.getAssetResource(voiceAsset)) {
+              await assets.lifecycle.prepare({assetIds: [voiceAsset]}, {...context, signal});
+            }
+            if (signal.aborted) return;
+            if (typeof imageComposition.createAudioPlayback !== 'function')
+              throw hostError(
+                'K4-AUDIO-UNAVAILABLE',
+                'Asset Manager composition requires createAudioPlayback',
+              );
+            return Promise.resolve(
+              imageComposition.createAudioPlayback({asset: voiceAsset}, {}),
+            ) as ReturnType<Parameters<typeof createDsl4AudioActionPort>[0]['createAudioPlayback']>;
+          },
+          onError(error) {
+            try {
+              void Promise.resolve(
+                options.onBackgroundActionError?.(error, {
+                  command: 'say',
+                  code: 'K4-LOCALIZATION-VOICE-PLAYBACK',
+                  assetId: voiceAsset,
+                }),
+              ).catch(() => {});
+            } catch {
+              // A voice diagnostic cannot interrupt the shared speech action.
+            }
+          },
+        });
+      };
+    }
     const activeActorPlatform = actorPlatform;
     const storyActors = isRecord(component.storyDocument.actors)
       ? component.storyDocument.actors

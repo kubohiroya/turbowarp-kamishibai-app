@@ -102,10 +102,13 @@ export function createDsl4BubblePlatform(options: {
           const args = (action.args ?? {}) as Record<string, unknown>;
           if (!Array.isArray(args.styles) || args.styles.length === 0) continue;
           const styleIds = args.styles as string[];
-          const name = bubbleStyleNameForStyleIds(styleIds);
+          const localized = typeof args.lineId === 'string';
+          const name = bubbleStyleNameForStyleIds(styleIds, localized);
           if (definedCompositions.has(name)) continue;
           definedCompositions.add(name);
-          defineStyle(composition, name, composeBubbleStyles(styleIds, styles));
+          const style = composeBubbleStyles(styleIds, styles);
+          if (localized && isRecord(style.audio)) delete style.audio.voice;
+          defineStyle(composition, name, style);
         }
       }
       return Object.freeze({composition, releaseAll: () => composition.releaseAll()});

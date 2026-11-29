@@ -562,12 +562,14 @@ function loggedError(failure: unknown) {
 const productionFeatureFlags = resolveDsl4FeatureFlags({
   ...dsl4StandardProductionFeatureFlags,
   dsl4NarrativeControl: DSL4_NARRATIVE_CONTROL,
+  dsl4LocalizedStory: DSL4_LOCALIZED_STORY,
 });
 
 declare const DSL4_APPLICATION_MENU_ICONS: Readonly<Record<string, string>>;
 declare const DSL4_OFFICIAL_WEBSITE_ICON: string;
 declare const DSL4_AUTHORING_PROFILE: boolean;
 declare const DSL4_NARRATIVE_CONTROL: boolean;
+declare const DSL4_LOCALIZED_STORY: boolean;
 declare const DSL4_TM_RUNTIME: Dsl4TMRuntimeSite;
 /** The playback runtime of this release, set only in the authoring profile. */
 declare const DSL4_PLAYBACK_RUNTIME: Dsl4PlaybackRuntimeSite | null;
@@ -647,6 +649,9 @@ class KamishibaiDsl4RuntimeExtension {
   pendingStart: RuntimeEntryPendingStart | null;
   status: string;
   // Keep the capability marker when a static bundle strips its member Gallery headers.
+  readonly localizedStoryCapability = DSL4_LOCALIZED_STORY
+    ? '// Kamishibai capabilities: localized-story-v1'
+    : undefined;
   readonly narrativeControlCapability = DSL4_NARRATIVE_CONTROL
     ? '// Kamishibai capabilities: narrative-control-v1'
     : undefined;
@@ -715,6 +720,7 @@ class KamishibaiDsl4RuntimeExtension {
       createDsl4ProductionSourceFrontend(schema, {
         runtimeStateExpressionsEnabled: productionFeatureFlags.dsl4ExpressionRuntimeState,
         narrativeControlEnabled: productionFeatureFlags.dsl4NarrativeControl,
+        localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
       }),
     );
     this.shell = null;
@@ -1610,7 +1616,9 @@ class KamishibaiDsl4RuntimeExtension {
   openPlaybackSettings(context: Dsl4PlaybackSettingsContext) {
     const settings = this.ensurePlaybackSettings();
     if (!settings || settings.isOpen()) return;
-    if (context === 'playback') {
+    const features = this.playbackFeatures();
+    // Quiescing a speech cancels and replays it. Language choices take effect on the next speech.
+    if (context === 'playback' && !features.localization) {
       const shell = this.shell;
       const host = shell?.runtimeHost;
       if (shell && typeof host?.quiesce === 'function' && !this.settingsPause) {
@@ -1627,7 +1635,7 @@ class KamishibaiDsl4RuntimeExtension {
         this.settingsPause = {shell, candidateId, paused};
       }
     }
-    settings.show({features: this.playbackFeatures(), locale: this.titleLocale, context});
+    settings.show({features, locale: this.titleLocale, context});
   }
 
   async closePlaybackSettings(context: Dsl4PlaybackSettingsContext) {
