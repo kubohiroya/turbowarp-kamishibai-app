@@ -34,6 +34,21 @@ export type RuntimeController = ReturnType<typeof createDsl4RuntimeController>;
 
 export type SessionDiagnostic = ReturnType<typeof diagnostic>;
 
+export interface Dsl4SceneProgress {
+  hasCompleted(sceneId: string): boolean;
+  complete(sceneId: string): void;
+  onBlocked(): void;
+}
+
+const forwardCommands = new Set([
+  'navigation.nextAction',
+  'navigation.nextScene',
+  'history.nextScene',
+  'rehearsal.skipPose',
+  'rehearsal.skipAction',
+  'rehearsal.skipScene',
+]);
+
 interface NavigationDebugExecution {
   beforeAction(
     action: Readonly<{
@@ -129,6 +144,7 @@ export function createDsl4NavigationSession({
   port,
   debugExecution,
   skipOverride,
+  sceneProgress,
   assetLifecycle,
   createAssetLifecycle,
   evaluateCondition,
@@ -160,6 +176,7 @@ export function createDsl4NavigationSession({
   port: Dsl4RuntimePort;
   debugExecution?: NavigationDebugExecution | undefined;
   skipOverride?: (() => boolean | null) | undefined;
+  sceneProgress?: Dsl4SceneProgress;
   assetLifecycle?: Dsl4AssetPreloadLifecycle;
   createAssetLifecycle?: () => Dsl4AssetPreloadLifecycle;
   evaluateCondition?: (
@@ -189,6 +206,15 @@ export function createDsl4NavigationSession({
   quiesceTimeoutMs?: number;
   scheduleQuiesceTimeout?: (callback: () => void, milliseconds: number) => () => void;
 }) {
+  if (
+    sceneProgress !== undefined &&
+    (!sceneProgress ||
+      typeof sceneProgress.hasCompleted !== 'function' ||
+      typeof sceneProgress.complete !== 'function' ||
+      typeof sceneProgress.onBlocked !== 'function')
+  ) {
+    throw new TypeError('sceneProgress must provide hasCompleted, complete, and onBlocked');
+  }
   if (typeof structuredDataIntegrationEnabled !== 'boolean') {
     throw new TypeError('structuredDataIntegrationEnabled must be boolean');
   }
@@ -358,6 +384,9 @@ export function createDsl4NavigationSession({
           }),
       onEvent: (event: RuntimeEvent) =>
         handleRuntimeEvent(event as unknown as Readonly<Record<string, unknown>>),
+      ...(sceneProgress
+        ? {onSceneCompleted: (sceneId: string) => sceneProgress.complete(sceneId)}
+        : {}),
       ...(structuredDataIntegration
         ? {
             structuredDataIntegration,
@@ -382,13 +411,32 @@ export function createDsl4NavigationSession({
     throw error;
   }
 
+  function sceneAdvanceBlocked(runtime = controller.getState()) {
+    return (
+      sceneProgress !== undefined &&
+      (runtime.status === 'running' || runtime.status === 'paused') &&
+      typeof runtime.sceneId === 'string' &&
+      !sceneProgress.hasCompleted(runtime.sceneId)
+    );
+  }
+
+  function blockedForwardCommand(command: string) {
+    return (
+      forwardCommands.has(command) &&
+      !(command === 'navigation.nextAction' && historyState?.mode === 'history') &&
+      sceneAdvanceBlocked()
+    );
+  }
+
   function snapshot() {
+    const runtime = controller.getState();
     return deepFreeze({
       controlProfile: profile.profile,
       keymap: profile.keymap,
       canonicalKeymap: profile.canonicalKeymap,
       historyEnabled: profile.historyEnabled,
-      runtime: controller.getState(),
+      runtime,
+      ...(sceneProgress ? {sceneAdvanceBlocked: sceneAdvanceBlocked(runtime)} : {}),
       history: historyState,
       diagnostic: sessionDiagnostic,
       disposed,
@@ -438,6 +486,15 @@ export function createDsl4NavigationSession({
         String(sessionDiagnostic.code),
         'Navigation session stopped after a history failure',
       );
+    }
+
+    if (sceneProgress && blockedForwardCommand(command)) {
+      try {
+        sceneProgress.onBlocked();
+      } catch {
+        // Feedback cannot change the result of a blocked command.
+      }
+      return deepFreeze({ok: true, changed: false, state: snapshot(), diagnostics: []});
     }
 
     if (command === 'navigation.nextAction') {
@@ -517,8 +574,12 @@ export function createDsl4NavigationSession({
       : {}),
     ...(speechAdvanceTypewriterEnabled
       ? {
-          consumeAnyKey({code}) {
+          consumeAnyKey({code}): boolean {
             if (persistence.isBusy()) return false;
+            // Mapped forward shortcuts use the playback policy. Other keys can answer a story prompt.
+            const command = inputAdapter.getKeymap()[code];
+            if (sceneProgress && command !== undefined && forwardCommands.has(command))
+              return false;
             return controller.consumeAdvanceInput({kind: 'key', code});
           },
           consumePointer({pointerType}) {
@@ -541,6 +602,7 @@ export function createDsl4NavigationSession({
         }
       : {}),
     shouldConsumeCommand(command) {
+      if (sceneProgress && blockedForwardCommand(command)) return true;
       if (command.startsWith('rehearsal.')) return controller.canRehearsalSkip(command);
       if (
         poseNavigationPolicyEnabled &&
@@ -560,8 +622,9 @@ export function createDsl4NavigationSession({
     ...resolveDsl4PlaybackFeatures(storyDocument),
     ...(localizedPlayback ? {localization: localizedPlayback} : {}),
   });
+  const scenes = storyDocument.scenes as ReadonlyArray<Readonly<Record<string, unknown>>>;
   const actionsByPath = new Map(
-    (storyDocument.scenes as ReadonlyArray<Readonly<Record<string, unknown>>>).flatMap((scene) =>
+    scenes.flatMap((scene) =>
       (scene.actions as ReadonlyArray<Readonly<Record<string, unknown>>>).map((action) => [
         action.id,
         action,
@@ -630,12 +693,31 @@ export function createDsl4NavigationSession({
       };
     },
     validate: validateSavedHistory,
-    prepare: (save, signal) =>
-      controller.prepareRestoreCheckpoint(
+    prepare(save, signal) {
+      const history = saveHistoryReducer.restore(save.runtime.history);
+      const scene = sceneProgress ? scenes.find(({id}) => id === save.runtime.sceneId) : undefined;
+      const actions = scene?.actions as
+        ReadonlyArray<Readonly<Record<string, unknown>>> | undefined;
+      const visit = history.sceneVisits.at(-1);
+      let scenePrefixPlayed = false;
+      if (actions && visit) {
+        // A checkpoint can carry the natural action commits before the saved position.
+        const committed = new Set(
+          history.actionEntries
+            .slice(Number(visit.firstActionHistoryIndex))
+            .map(({actionPath}) => actionPath),
+        );
+        scenePrefixPlayed = actions
+          .slice(0, save.runtime.actionIndex)
+          .every(({id}) => committed.has(id));
+      }
+      return controller.prepareRestoreCheckpoint(
         save.runtime,
         signal,
-        saveHistoryReducer.restore(save.runtime.history).lastSequence + 1,
-      ),
+        history.lastSequence + 1,
+        scenePrefixPlayed,
+      );
+    },
     async preparePresentation(save, signal) {
       if (typeof port.prepareRestorePresentation === 'function')
         return (await port.prepareRestorePresentation(save.presentation, {

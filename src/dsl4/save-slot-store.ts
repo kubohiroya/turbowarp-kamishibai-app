@@ -9,6 +9,13 @@ export interface Dsl4SaveSlotEntry {
 
 /** The largest stage picture kept with a save, as a data URL. */
 export const dsl4SaveThumbnailMaxLength = 256 * 1024;
+export const dsl4DefaultSaveSlot = 'default';
+
+type StoredSceneProgress = {completedSceneIds: string[]};
+
+function validSceneId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
 
 /** A stage picture is a PNG, JPEG or WebP data URL within the limit; anything else is dropped. */
 function validThumbnail(value: unknown): string | null {
@@ -74,7 +81,7 @@ export function createDsl4SaveSlotStore({
     void opening.then(done, done);
     return opening;
   }
-  function identity(storyId: string, slot: string) {
+  function identity(storyId: string, slot: string, metadata?: 'completedSceneIds') {
     if (
       typeof storyId !== 'string' ||
       !storyId ||
@@ -86,7 +93,7 @@ export function createDsl4SaveSlotStore({
       slot.includes('\0')
     )
       throw new TypeError('Invalid story/slot ID');
-    return JSON.stringify([storyId, slot]);
+    return JSON.stringify(metadata === undefined ? [storyId, slot] : [storyId, slot, metadata]);
   }
   function operation<T>(task: () => Promise<T>): Promise<T> {
     active();
@@ -142,15 +149,46 @@ export function createDsl4SaveSlotStore({
       }
     });
   }
+
+  function mergeCompletedSceneIds(
+    store: IDBObjectStore,
+    key: string,
+    sceneIds: readonly string[],
+    done: (value: void) => void,
+    fail: (error: unknown) => void,
+  ) {
+    const request = store.get(key);
+    request.onsuccess = () => {
+      try {
+        const progress = request.result as StoredSceneProgress | undefined;
+        const previous = progress?.completedSceneIds ?? [];
+        const completedSceneIds = new Set([...previous, ...sceneIds]);
+        if (completedSceneIds.size > previous.length) {
+          // Keep metadata out of the storyId index used for listing and counting checkpoints.
+          store.put({key, completedSceneIds: [...completedSceneIds]});
+        }
+        done(undefined);
+      } catch (error) {
+        fail(error);
+      }
+    };
+  }
+
   return Object.freeze({
     /**
      * Keep a save in a slot. `thumbnail` is an optional picture of the stage at the save point,
      * kept beside the save rather than in it, so the save format and its limits stay unchanged.
      */
-    put(slot: string, input: unknown, metadata: {thumbnail?: string | null} = {}) {
+    put(
+      slot: string,
+      input: unknown,
+      metadata: {thumbnail?: string | null; completedSceneIds?: readonly string[]} = {},
+    ) {
       const save = decodeDsl4SaveData(input),
         key = identity(save.storyId, slot);
       const thumbnail = validThumbnail(metadata?.thumbnail);
+      const sceneIds = [...(metadata?.completedSceneIds ?? [])];
+      if (!sceneIds.every(validSceneId)) throw new TypeError('Invalid scene ID');
       return operation(() =>
         transaction<void>('readwrite', (store, result, fail) => {
           const existing = store.get(key);
@@ -169,11 +207,48 @@ export function createDsl4SaveSlotStore({
                   json: JSON.stringify(save),
                   ...(thumbnail === null ? {} : {thumbnail}),
                 });
-                result(undefined);
+                if (sceneIds.length > 0) {
+                  const progressKey = identity(save.storyId, slot, 'completedSceneIds');
+                  mergeCompletedSceneIds(store, progressKey, sceneIds, result, fail);
+                } else {
+                  result(undefined);
+                }
               } catch (error) {
                 fail(error);
               }
             };
+          };
+        }),
+      );
+    },
+    getCompletedSceneIds(storyId: string, slot = dsl4DefaultSaveSlot) {
+      const key = identity(storyId, slot, 'completedSceneIds');
+      return operation(() =>
+        transaction<readonly string[]>('readonly', (store, result) => {
+          const request = store.get(key);
+          request.onsuccess = () => {
+            const progress = request.result as StoredSceneProgress | undefined;
+            result(Object.freeze(progress?.completedSceneIds ?? []));
+          };
+        }),
+      );
+    },
+    markSceneCompleted(storyId: string, sceneId: string, slot = dsl4DefaultSaveSlot) {
+      const key = identity(storyId, slot, 'completedSceneIds');
+      if (!validSceneId(sceneId)) throw new TypeError('Invalid scene ID');
+      return operation(() =>
+        transaction<void>('readwrite', (store, result, fail) => {
+          if (slot === dsl4DefaultSaveSlot) {
+            mergeCompletedSceneIds(store, key, [sceneId], result, fail);
+            return;
+          }
+          const checkpoint = store.getKey(identity(storyId, slot));
+          checkpoint.onsuccess = () => {
+            if (checkpoint.result === undefined) {
+              result(undefined);
+            } else {
+              mergeCompletedSceneIds(store, key, [sceneId], result, fail);
+            }
           };
         }),
       );
@@ -244,9 +319,11 @@ export function createDsl4SaveSlotStore({
     },
     delete(storyId: string, slot: string) {
       const key = identity(storyId, slot);
+      const progressKey = identity(storyId, slot, 'completedSceneIds');
       return operation(() =>
         transaction<void>('readwrite', (store, result) => {
           store.delete(key);
+          store.delete(progressKey);
           result(undefined);
         }),
       );

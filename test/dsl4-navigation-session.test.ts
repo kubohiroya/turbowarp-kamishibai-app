@@ -862,3 +862,266 @@ scenes:
   pending.resolve();
   await staleRun;
 });
+
+test.each([
+  ['navigation.nextAction', 'navigation.nextScene'],
+  ['rehearsal.skipAction', 'rehearsal.skipScene'],
+])(
+  'protects first viewing from %s and %s, including rebound keys',
+  async (nextAction, nextScene) => {
+    const storyDocument = parseStory(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      ArrowRight: ${nextAction}
+      ArrowDown: ${nextScene}
+scenes:
+  opening:
+    - wait: 1
+    - wait: 2
+  ending:
+    - wait: 3
+`);
+    const waits: ReturnType<typeof deferred<void>>[] = [];
+    const completed = new Set<string>();
+    let warnings = 0;
+    function createSession() {
+      const created = createDsl4NavigationSession({
+        storyDocument,
+        controlProfile: 'production',
+        poseNavigationPolicyEnabled: true,
+        sceneProgress: {
+          hasCompleted: (sceneId) => completed.has(sceneId),
+          complete: (sceneId) => completed.add(sceneId),
+          onBlocked: () => warnings++,
+        },
+        port: {
+          wait(_payload: unknown, {signal}: {signal: AbortSignal}) {
+            const pending = deferred<void>();
+            signal.addEventListener('abort', () => pending.resolve(), {once: true});
+            waits.push(pending);
+            return pending.promise;
+          },
+        },
+      });
+      return requireSession(created) as RuntimeSessionMembers & {
+        setKeyBindings(bindings: Readonly<Record<string, string>>): void;
+      };
+    }
+
+    const first = createSession();
+    const firstRun = first.start();
+    await waitFor(() => waits.length === 1, 'first action did not start');
+    for (const code of ['ArrowRight', 'ArrowDown']) {
+      const key = keyEvent(code);
+      assert.equal(first.handleKeyDown(key), true);
+      assert.deepEqual(key.counters, {preventDefault: 1, stopPropagation: 1});
+    }
+    const heldKey = keyEvent('ArrowRight');
+    heldKey.repeat = true;
+    assert.equal(first.handleKeyDown(heldKey), true);
+    await first.whenInputIdle();
+    assert.equal(warnings, 2);
+    assert.equal(waits.length, 1);
+    assert.equal(runtimeStateOf(first.getState()).actionPath, '/scenes/opening/actions/0');
+    assert.deepEqual([...completed], []);
+
+    requireDefined(waits[0], 'the first action').resolve();
+    await waitFor(() => waits.length === 2, 'second action did not start');
+    assert.deepEqual([...completed], []);
+    requireDefined(waits[1], 'the second action').resolve();
+    await waitFor(() => waits.length === 3, 'ending did not start');
+    assert.deepEqual([...completed], ['opening']);
+    first.stop('test-cleanup');
+    await firstRun;
+    await first.dispose();
+
+    const replay = createSession();
+    replay.setKeyBindings({[nextAction]: 'KeyF', [nextScene]: 'KeyG'});
+    const replayRun = replay.start();
+    await waitFor(() => waits.length === 4, 'replayed scene did not start');
+    assert.equal(replay.handleKeyDown(keyEvent('ArrowRight')), false);
+    assert.equal(replay.handleKeyDown(keyEvent('ArrowDown')), false);
+    assert.equal(replay.handleKeyDown(keyEvent('KeyF')), true);
+    await waitFor(() => waits.length === 5, 'rebound next action did not advance');
+    assert.equal(runtimeStateOf(replay.getState()).actionPath, '/scenes/opening/actions/1');
+    assert.equal(replay.handleKeyDown(keyEvent('KeyG')), true);
+    await waitFor(() => waits.length === 6, 'rebound next scene did not advance');
+    assert.equal(runtimeStateOf(replay.getState()).sceneId, 'ending');
+    assert.equal(warnings, 2);
+
+    assert.equal(replay.handleKeyDown(keyEvent('KeyG')), true);
+    await replay.whenInputIdle();
+    assert.equal(warnings, 3);
+    assert.equal(runtimeStateOf(replay.getState()).status, 'running');
+    assert.deepEqual([...completed], ['opening']);
+
+    const endingRun = replay.getRunPromise();
+    requireDefined(waits[5], 'the ending action').resolve();
+    await Promise.all([replayRun, endingRun]);
+    assert.deepEqual([...completed], ['opening', 'ending']);
+    await replay.dispose();
+  },
+);
+
+test('accepts authored speech input during first viewing while mapped forward keys are blocked', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      ArrowRight: navigation.nextAction
+      ArrowDown: navigation.nextScene
+assets:
+  HeroIdle: costume:Hero
+actors: {Hero: HeroIdle}
+scenes:
+  opening:
+    - Hero.say: {text: first, waitFor: advance}
+    - Hero.say: {text: second, waitFor: advance}
+`);
+  const completed: string[] = [];
+  let warnings = 0;
+  let speechActions = 0;
+  const created = createDsl4NavigationSession({
+    storyDocument,
+    controlProfile: 'production',
+    speechAdvanceTypewriterEnabled: true,
+    sceneProgress: {
+      hasCompleted: (sceneId) => completed.includes(sceneId),
+      complete: (sceneId) => completed.push(sceneId),
+      onBlocked: () => warnings++,
+    },
+    port: {
+      async say(
+        _payload: unknown,
+        context: {createAdvanceWait: () => {promise: Promise<unknown>}},
+      ) {
+        const advance = context.createAdvanceWait();
+        speechActions += 1;
+        const outcome = requireRecord(await advance.promise, 'the speech advance outcome');
+        assert.equal(outcome.outcome, 'advance');
+      },
+    },
+  });
+  const session = requireSession(created);
+  const run = session.start();
+  await waitFor(() => speechActions === 1, 'first speech did not start');
+
+  assert.equal(session.handleKeyDown(keyEvent('ArrowRight')), true);
+  assert.equal(session.handleKeyDown(keyEvent('ArrowDown')), true);
+  await session.whenInputIdle();
+  assert.equal(warnings, 2);
+  assert.equal(speechActions, 1);
+  assert.deepEqual(completed, []);
+
+  assert.equal(session.handleKeyDown(keyEvent('Space')), true);
+  await waitFor(() => speechActions === 2, 'unmapped speech key did not advance');
+  assert.equal(session.handlePointerUp(pointerEvent()), true);
+  assert.equal((await run).status, 'finished');
+  assert.deepEqual(completed, ['opening']);
+  assert.equal(warnings, 2);
+  await session.dispose();
+});
+
+test('records authored scene transitions only after playback from the scene start', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+${controls}
+scenes:
+  opening:
+    - wait: 0
+    - goto: ending
+  ending: []
+`);
+  const completed = new Set<string>();
+  const session = requireSession(
+    createDsl4NavigationSession({
+      storyDocument,
+      controlProfile: 'production',
+      sceneProgress: {
+        hasCompleted: (sceneId) => completed.has(sceneId),
+        complete: (sceneId) => completed.add(sceneId),
+        onBlocked: () => assert.fail('no skip was requested'),
+      },
+      port: {wait: async () => {}},
+    }),
+  );
+
+  assert.equal((await session.start({sceneId: 'opening', actionIndex: 1})).status, 'finished');
+  assert.deepEqual([...completed], ['ending']);
+  assert.equal((await session.start()).status, 'finished');
+  assert.deepEqual([...completed], ['ending', 'opening']);
+  await session.dispose();
+});
+
+test('restores scene completion eligibility only when the checkpoint includes the played prefix', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+${controls}
+scenes:
+  opening:
+    - wait: 1
+    - wait: 2
+`);
+  const completed: string[] = [];
+  const saveIdentity = {storyId: 'scene-progress', sourceIntegrity: `sha256-${'a'.repeat(43)}=`};
+  function createSession(
+    wait: (payload: {seconds: number}, context: {signal: AbortSignal}) => unknown,
+    trackProgress = true,
+  ) {
+    return requireSession(
+      createDsl4NavigationSession({
+        storyDocument,
+        controlProfile: 'production',
+        saveIdentity,
+        structuredDataIntegrationEnabled: true,
+        ...(trackProgress
+          ? {
+              sceneProgress: {
+                hasCompleted: (sceneId) => completed.includes(sceneId),
+                complete: (sceneId) => completed.push(sceneId),
+                onBlocked: () => assert.fail('no skip was requested'),
+              },
+            }
+          : {}),
+        port: {wait},
+      }),
+    ) as RuntimeSessionMembers & {
+      captureSave(): Promise<{runtime: {actionIndex: number}}>;
+      restore(save: unknown): Promise<unknown>;
+      resumeFromSave(): Promise<Readonly<Record<string, unknown>>>;
+    };
+  }
+
+  for (const playedPrefix of [false, true]) {
+    let currentAction = 0;
+    const source = createSession(({seconds}, {signal}) => {
+      currentAction = seconds;
+      if (playedPrefix && seconds === 1) return;
+      return new Promise<void>((resolve) =>
+        signal.addEventListener('abort', () => resolve(), {once: true}),
+      );
+    }, false);
+    const run = source.start();
+    if (!playedPrefix) {
+      await waitFor(() => currentAction === 1, 'the first action did not start');
+      source.dispatchCommand('navigation.nextAction');
+    }
+    await waitFor(() => currentAction === 2, 'the action at the checkpoint did not start');
+    const save = await source.captureSave();
+    assert.equal(save.runtime.actionIndex, 1);
+    await source.dispose();
+    await run;
+    assert.deepEqual(completed, []);
+
+    const resumedActions: number[] = [];
+    const restored = createSession(({seconds}) => resumedActions.push(seconds));
+    await restored.restore(save);
+    assert.equal((await restored.resumeFromSave()).status, 'finished');
+    assert.deepEqual(resumedActions, [2]);
+    assert.deepEqual(completed, playedPrefix ? ['opening'] : []);
+    await restored.dispose();
+  }
+});

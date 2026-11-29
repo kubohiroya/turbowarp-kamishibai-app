@@ -9,7 +9,7 @@ import {createDsl4PlaybackSettings} from '../src/dsl4/platform/playback-settings
 import {createDsl4RuntimeTitleControls} from '../src/dsl4/platform/runtime-title-controls.js';
 import {createDsl4SaveList, type Dsl4SaveListEntry} from '../src/dsl4/platform/save-list.js';
 import type {Dsl4SaveDataV1} from '../src/dsl4/save-data.js';
-import {createDsl4SaveSlotStore} from '../src/dsl4/save-slot-store.js';
+import {createDsl4SaveSlotStore, dsl4DefaultSaveSlot} from '../src/dsl4/save-slot-store.js';
 import {dsl4TestSourceFrontend as frontend} from './helpers/dsl4-test-frontend.ts';
 import {
   createFakeDocument,
@@ -144,6 +144,49 @@ test('save slots list one story newest first and forget deleted slots', async ()
   assert.deepEqual(await store.list('no-saves-yet'), []);
   assert.throws(() => store.list(''), /Invalid story/u);
   await store.dispose();
+});
+
+test('completed scenes persist per story and slot without counting as checkpoints', async () => {
+  const options = {indexedDB: new IDBFactory(), maxSlots: 1};
+  const store = createDsl4SaveSlotStore(options);
+  const otherTab = createDsl4SaveSlotStore(options);
+  const save = await saveAtSecondWait();
+  const storyId = save.storyId;
+
+  await Promise.all([
+    store.markSceneCompleted(storyId, 'intro'),
+    otherTab.markSceneCompleted(storyId, 'river'),
+    store.markSceneCompleted(storyId, 'intro'),
+  ]);
+  const defaultProgress = await store.getCompletedSceneIds(storyId);
+  assert.deepEqual(new Set(defaultProgress), new Set(['intro', 'river']));
+  assert.equal(defaultProgress.length, 2);
+  assert.equal(await store.get(storyId, dsl4DefaultSaveSlot), null);
+  assert.deepEqual(await store.list(storyId), []);
+  await store.put('named', save, {completedSceneIds: defaultProgress});
+  await store.markSceneCompleted(storyId, 'forest', 'named');
+  await store.put('named', save);
+  await assert.rejects(store.put('overflow', save), /Save slot limit exceeded/u);
+  assert.deepEqual(await store.getCompletedSceneIds('another-story'), []);
+  assert.deepEqual(await store.getCompletedSceneIds(storyId), defaultProgress);
+  await store.dispose();
+  await otherTab.dispose();
+
+  const reopened = createDsl4SaveSlotStore(options);
+  assert.deepEqual(await reopened.getCompletedSceneIds(storyId, 'named'), [
+    ...defaultProgress,
+    'forest',
+  ]);
+  assert.deepEqual(await reopened.getCompletedSceneIds(storyId), defaultProgress);
+  assert.deepEqual(
+    (await reopened.list(storyId)).map(({slot}) => slot),
+    ['named'],
+  );
+  await reopened.delete(storyId, 'named');
+  await reopened.markSceneCompleted(storyId, 'late-scene', 'named');
+  assert.deepEqual(await reopened.getCompletedSceneIds(storyId, 'named'), []);
+  assert.deepEqual(await reopened.getCompletedSceneIds(storyId), defaultProgress);
+  await reopened.dispose();
 });
 
 /** A one-pixel JPEG, standing in for the stage picture taken at a save. */
