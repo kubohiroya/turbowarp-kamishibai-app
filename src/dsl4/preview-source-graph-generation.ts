@@ -30,6 +30,7 @@ export async function createDsl4PreviewSourceGraphGeneration(
     sourceId: inputSourceId,
     displayName: inputDisplayName,
     maxComposedSourceBytes,
+    localizedStoryEnabled = false,
     cacheIdentity: inputCacheIdentity,
     subtleCrypto = globalThis.crypto?.subtle,
   }: {
@@ -37,6 +38,7 @@ export async function createDsl4PreviewSourceGraphGeneration(
     sourceId: string;
     displayName: string;
     maxComposedSourceBytes: number;
+    localizedStoryEnabled?: boolean;
     /** The entry source's persisted story cache, when its manifest names one. */
     cacheIdentity?: unknown;
     subtleCrypto?: Dsl4SubtleCrypto | undefined;
@@ -87,7 +89,7 @@ export async function createDsl4PreviewSourceGraphGeneration(
   );
   const graphFrontend = createDsl4SourceGraphFrontend(sourceFrontend as Dsl4SourceFrontend);
   const parsed = graphFrontend.parse(sourceGraph, {
-    featureFlags: {dsl4Runtime: true},
+    featureFlags: {dsl4Runtime: true, dsl4LocalizedStory: localizedStoryEnabled},
     sourceId,
     maxComposedSourceBytes: Number(maxComposedSourceBytes),
     // `canonicalSource` is named because the snapshot below reads it and the result republishes

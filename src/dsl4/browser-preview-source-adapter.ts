@@ -10,7 +10,10 @@ import {
   validateDsl4ExternalSourceManifestContract,
 } from './external-source-manifest.js';
 import {resolveDsl4FeatureFlags} from './feature-flags.js';
-import {dsl4SourceDeclaresIncludes} from './source-include-detection.js';
+import {
+  dsl4SourceDeclaresIncludes,
+  dsl4SourceDeclaresLocalization,
+} from './source-include-detection.js';
 import {
   createDsl4EmbeddedSourceDescriptor,
   Dsl4SourceDescriptorError,
@@ -543,7 +546,7 @@ export function createDsl4BrowserPreviewSourceAdapter(options: {
   const sourceFrontend = validateSourceFrontend(options.sourceFrontend);
   const maxSourceBytes = positiveInteger(options.maxSourceBytes, 'maxSourceBytes');
   // Validated for the caller's sake; include processing no longer depends on a flag.
-  resolveDsl4FeatureFlags(options.featureFlags ?? {});
+  const featureFlags = resolveDsl4FeatureFlags(options.featureFlags ?? {});
   const sourceGraphLimits = {
     maxSourceFiles: positiveInteger(
       options.maxSourceFiles ?? browserSourceGraphDefaultLimits.maxSourceFiles,
@@ -1019,6 +1022,7 @@ export function createDsl4BrowserPreviewSourceAdapter(options: {
     try {
       graph = await graphFactory(manifest.path, {
         limits: sourceGraphLimits,
+        localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
         async readSource(sourcePath, maximumBytes) {
           try {
             const handle = await resolveSourceHandle(projectRoot, sourcePath);
@@ -1050,6 +1054,7 @@ export function createDsl4BrowserPreviewSourceAdapter(options: {
     }
     return generationFactory(graph, {
       sourceFrontend,
+      localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
       sourceId: manifest.sourceId,
       displayName: sourceDisplayName(manifest.path),
       maxComposedSourceBytes: sourceGraphLimits.maxTotalSourceBytes,
@@ -1109,9 +1114,11 @@ export function createDsl4BrowserPreviewSourceAdapter(options: {
           // read on its own, so its preview text stays the authored text.
           const descriptor = await readStableSource(requestedGeneration);
           if (descriptor) {
-            prepared = dsl4SourceDeclaresIncludes(descriptor.text)
-              ? await readStableSourceGraph(requestedGeneration)
-              : {key: descriptor.integrity, descriptor};
+            prepared =
+              dsl4SourceDeclaresIncludes(descriptor.text) ||
+              dsl4SourceDeclaresLocalization(descriptor.text)
+                ? await readStableSourceGraph(requestedGeneration)
+                : {key: descriptor.integrity, descriptor};
           }
           break;
         } catch (error) {

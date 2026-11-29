@@ -1,4 +1,5 @@
 import {createDsl4BrowserStagePresentationEffectSurfaces} from '../dsl4/platform/presentation-effect-surfaces.js';
+import {resolveAppShellLocale} from '@kubohiroya/turbowarp-app-shell';
 import {createDsl4BrowserPreviewRuntimeBridge} from '../dsl4/browser-preview-runtime-bridge.js';
 import {
   createDsl4BrowserTurboWarpStage,
@@ -6,11 +7,15 @@ import {
   dsl4BrowserTurboWarpStageMaximumProjectBytes,
 } from '../dsl4/browser-turbowarp-stage.js';
 import {createDsl4TurboWarpPreviewSessionFactory} from '../dsl4/platform/turbowarp-preview-session.js';
+import {readDsl4BrowserPreferredLanguages} from '../dsl4/platform/browser-language-preferences.js';
 import {
   createDsl4RuntimeApplicationMenu,
   dsl4RuntimeApplicationMenuDefaultIcons,
 } from '../dsl4/platform/runtime-application-menu.js';
 import {createDsl4RuntimeErrorIndicator} from '../dsl4/platform/runtime-error-indicator.js';
+import {createDsl4PlaybackSettings} from '../dsl4/platform/playback-settings.js';
+import {createDsl4PlaybackPreferences} from '../dsl4/platform/playback-preferences.js';
+import {dsl4NoPlaybackFeatures} from '../dsl4/playback-features.js';
 import {dsl4RuntimeProvenance} from '../dsl4/runtime-provenance.js';
 import {createDsl4RuntimeTitleControls} from '../dsl4/platform/runtime-title-controls.js';
 import type {Dsl4PreviewDocument, Dsl4PreviewElement} from '../dsl4/preview-dom.js';
@@ -31,7 +36,9 @@ type PreviewCallback = (...args: unknown[]) => unknown;
 
 interface RuntimeGlobalObject extends Record<string, unknown> {
   Scratch?: unknown;
-  navigator?: Readonly<{language?: string}>;
+  navigator?: Readonly<{language?: string; languages?: readonly string[]}>;
+  addEventListener?: Window['addEventListener'];
+  removeEventListener?: Window['removeEventListener'];
   open?: (url: string, target?: string, features?: string) => unknown;
 }
 
@@ -246,11 +253,11 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
   let stage: ReturnType<typeof createDsl4BrowserTurboWarpStage> | null = null;
   let bridge: ReturnType<typeof createDsl4BrowserPreviewRuntimeBridge> | null = null;
   let applicationMenu: ReturnType<typeof createDsl4RuntimeApplicationMenu> | null = null;
+  let playbackSettings: ReturnType<typeof createDsl4PlaybackSettings> | null = null;
   let titleControls: ReturnType<typeof createDsl4RuntimeTitleControls> | null = null;
   let errorIndicator: ReturnType<typeof createDsl4RuntimeErrorIndicator> | null = null;
-  let applicationLocale: 'en' | 'ja' = /^ja(?:-|$)/iu.test(globalObject.navigator?.language ?? '')
-    ? 'ja'
-    : 'en';
+  let applicationLocale = resolveAppShellLocale(globalObject.navigator);
+  let removeLocaleListener: (() => void) | undefined;
   let restoreScratchCompatibility: (() => void) | null = null;
   let startPromise: Promise<Readonly<Record<string, unknown>>> | null = null;
   let cleanupPromise: Promise<void> | null = null;
@@ -284,6 +291,11 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
   const resourceCleanup = createDsl4RetryableCleanup({
     message: 'Local preview browser runtime cleanup failed',
     steps: [
+      () => removeLocaleListener?.(),
+      () => {
+        playbackSettings?.dispose();
+        playbackSettings = null;
+      },
       async () => {
         await applicationMenu?.dispose();
         applicationMenu = null;
@@ -361,6 +373,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
           maxAssetFiles: options.maxAssetFiles,
           maxTotalAssetBytes: options.maxTotalAssetBytes,
           historyNavigationAvailable: options.historyNavigationAvailable,
+          localizedStoryEnabled: isRecord(featureFlags) && featureFlags.dsl4LocalizedStory === true,
           subtleCrypto: options.subtleCrypto,
         })) as unknown as RuntimeComponentResult;
         if (!component.ok) throw componentError(component);
@@ -403,13 +416,17 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             ? options.mount
             : ((canvas as unknown as HTMLCanvasElement)
                 .parentElement as unknown as Dsl4PreviewElement);
+        let applicationScreen: 'menu' | 'title' | null = null;
         const showApplicationMenu = () => {
           if (disposeRequested || disposed) return;
+          applicationScreen = 'menu';
           titleControls?.hide();
           activeStage.showApplicationMenu(applicationLocale);
           applicationMenu?.show(applicationLocale);
         };
         const hideApplicationUi = () => {
+          applicationScreen = null;
+          playbackSettings?.hide();
           errorIndicator?.hide();
           applicationMenu?.hide();
           titleControls?.hide();
@@ -422,6 +439,8 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             ? diagnosticInput
             : {message: String(diagnosticInput ?? 'DSL 4.0 story execution failed.')};
           try {
+            applicationScreen = null;
+            playbackSettings?.hide();
             applicationMenu?.hide();
             titleControls?.hide();
             errorIndicator ??= createDsl4RuntimeErrorIndicator({
@@ -452,15 +471,15 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
           document: options.document,
           mount: presentationMount,
           locales: {
-            en: {open: 'Open', reload: 'Reload', about: 'About', language: 'Language'},
+            en: {open: 'Open', reload: 'Reload', about: 'About'},
             ja: {
               open: '台本を開く',
               reload: 'もう一度',
               about: 'アプリ情報',
-              language: '言語',
             },
           },
           icons: dsl4RuntimeApplicationMenuDefaultIcons,
+          initialLocale: applicationLocale,
           onOpen() {
             const hostOpenButton = options.document.querySelector?.(
               '#dsl4-web-preview-open-project',
@@ -479,19 +498,37 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             }
           },
           onAbout() {
+            applicationScreen = 'title';
             applicationMenu?.hide();
             activeStage.showApplicationTitle(applicationLocale);
             titleControls?.show(applicationLocale);
           },
-          onLocaleChange(locale) {
-            applicationLocale = locale;
-            showApplicationMenu();
+          onSettings() {
+            playbackSettings ??= createDsl4PlaybackSettings({
+              document: options.document,
+              mount: presentationMount,
+              preferences: createDsl4PlaybackPreferences(),
+              onClose() {
+                showApplicationMenu();
+                applicationMenu?.element
+                  .querySelector?.<HTMLButtonElement>('[data-dsl4-menu-action="settings"]')
+                  ?.focus?.();
+              },
+              onError: reportError,
+            });
+            applicationMenu?.hide();
+            playbackSettings.show({
+              features: bridge?.getPlaybackFeatures() ?? dsl4NoPlaybackFeatures,
+              locale: applicationLocale,
+              context: 'title',
+            });
           },
           onError: reportError,
         });
         titleControls = createDsl4RuntimeTitleControls({
           document: options.document,
           mount: presentationMount,
+          initialLocale: applicationLocale,
           locales: {
             en: {website: 'Open Official Website', close: 'Close', start: 'Start Kamishibai'},
             ja: {website: '公式Webサイトを開く', close: '閉じる', start: '紙芝居を始める'},
@@ -506,6 +543,19 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
           onClose: showApplicationMenu,
           onError: reportError,
         });
+        const refreshLocale = () => {
+          applicationLocale = resolveAppShellLocale(globalObject.navigator);
+          applicationMenu?.setLocale(applicationLocale);
+          playbackSettings?.setLocale(applicationLocale);
+          if (applicationScreen === 'menu') activeStage.showApplicationMenu(applicationLocale);
+          if (applicationScreen === 'title') {
+            activeStage.showApplicationTitle(applicationLocale);
+            titleControls?.show(applicationLocale);
+          }
+        };
+        globalObject.addEventListener?.('languagechange', refreshLocale);
+        removeLocaleListener = () =>
+          globalObject.removeEventListener?.('languagechange', refreshLocale);
         restoreScratchCompatibility = installScratchCompatibility(
           globalObject,
           activeStage.getRuntime(),
@@ -514,6 +564,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
         const createSession = createDsl4TurboWarpPreviewSessionFactory({
           ...runtimeOptions,
           featureFlags,
+          preferredStoryLanguages: readDsl4BrowserPreferredLanguages(globalObject.navigator),
           runtimeComponent: component,
           runtime: activeStage.getRuntime(),
           ...(isRecord(featureFlags) && featureFlags.dsl4PresentationEffects === true

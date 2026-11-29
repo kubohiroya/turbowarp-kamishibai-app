@@ -301,6 +301,7 @@ function previewHtml(
   },
   narrativeControlEnabled = false,
   presentationEffectsEnabled = false,
+  localizedStoryEnabled = true,
 ) {
   const safeName = sourceDisplayName.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
   const runtimeDescription =
@@ -312,7 +313,7 @@ function previewHtml(
       ? '/runtime/browser.js'
       : '/modules/builder/dsl4-local-preview-client.js';
   return `<!doctype html>
-<html lang="en" data-dsl4-max-project-bytes="${runtimeLimits.maxProjectBytes}" data-dsl4-max-project-json-bytes="${runtimeLimits.maxProjectJsonBytes}" data-dsl4-max-asset-files="${runtimeLimits.maxAssetFiles}" data-dsl4-max-total-asset-bytes="${runtimeLimits.maxTotalAssetBytes}"${narrativeControlEnabled ? ' data-dsl4-narrative-control="true"' : ''}${presentationEffectsEnabled ? ' data-dsl4-presentation-effects="true"' : ''}>
+<html lang="en" data-dsl4-max-project-bytes="${runtimeLimits.maxProjectBytes}" data-dsl4-max-project-json-bytes="${runtimeLimits.maxProjectJsonBytes}" data-dsl4-max-asset-files="${runtimeLimits.maxAssetFiles}" data-dsl4-max-total-asset-bytes="${runtimeLimits.maxTotalAssetBytes}"${narrativeControlEnabled ? ' data-dsl4-narrative-control="true"' : ''}${presentationEffectsEnabled ? ' data-dsl4-presentation-effects="true"' : ''}${localizedStoryEnabled ? '' : ' data-dsl4-localized-story="false"'}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1145,6 +1146,7 @@ export function createDsl4LocalPreviewHost(options: {
           },
           featureFlags.dsl4NarrativeControl,
           featureFlags.dsl4PresentationEffects,
+          featureFlags.dsl4LocalizedStory,
         );
         const browserRuntimeSources =
           runtimeOwner === 'browser' ? "; worker-src 'self' blob:; font-src 'self' data:" : '';

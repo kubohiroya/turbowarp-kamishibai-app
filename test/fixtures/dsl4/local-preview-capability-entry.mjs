@@ -117,7 +117,7 @@ globalThis.dsl4LocalPreviewCapabilityFixture = fixture;
 
 fixture.client = createDsl4LocalPreviewBrowserBootstrap({
   globalObject: globalThis,
-  sourceFrontend: createDsl4ProductionSourceFrontend(schema),
+  sourceFrontend: createDsl4ProductionSourceFrontend(schema, {localizedStoryEnabled: true}),
   tmPoseRuntime,
   onApplicationOpen() {
     fixture.applicationOpenRequests += 1;

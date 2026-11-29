@@ -60,6 +60,7 @@ import {
   type FakeDocument,
   type FakeElement,
   findByAttribute,
+  requireByAttribute,
   findById,
   requireById,
   requireFirst,
@@ -245,7 +246,7 @@ const applicationMenuIconFilenames = Object.freeze({
   open: 'application-menu-open.svg',
   reload: 'application-menu-reload.svg',
   about: 'application-menu-about.svg',
-  language: 'application-menu-language.svg',
+  settings: 'application-menu-settings.svg',
 });
 const applicationMenuIconDataUrls = Object.freeze(
   Object.fromEntries(
@@ -1831,6 +1832,11 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'actionOptions',
       'poseSteps',
       'poseStep',
+      'localizationSettings',
+      'localizationTrack',
+      'localizedSceneLines',
+      'localizedLine',
+      'sayLine',
       'narrativeIf',
       'narrativeRepeat',
       'narrativeForEach',
@@ -2181,7 +2187,7 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
     assert.equal(applicationMenus.length, 1);
     const applicationMenu = requireFirst(applicationMenus, 'the application menu');
     assert.equal(applicationMenu.style.display, 'block');
-    for (const action of ['open', 'reload', 'about', 'language']) {
+    for (const action of ['open', 'reload', 'about', 'settings']) {
       const buttons = findByAttribute(applicationMenu, 'data-dsl4-menu-action', action);
       assert.equal(buttons.length, 1);
       const button = requireFirst(buttons, `the ${action} button`);
@@ -2203,13 +2209,19 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
       assert.doesNotMatch(requireString(label.style.cssText, 'its inline style'), /clamp|px/u);
     }
 
-    const languageButton = requireFirst(
-      findByAttribute(applicationMenu, 'data-dsl4-menu-action', 'language'),
-      'the queried element',
+    requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'settings').click();
+    const settings = requireByAttribute(
+      shellBody(restoreGlobals),
+      'data-dsl4-playback-settings',
+      'true',
     );
-    languageButton.click();
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'MenuRuntime');
-    assert.equal(requireDefined(languageButton.children[1], 'its label').textContent, '言語');
+    assert.equal(settings.hidden, false);
+    assert.equal(
+      requireByAttribute(settings, 'data-dsl4-settings-section', 'languages').hidden,
+      true,
+    );
+    requireByAttribute(settings, 'data-dsl4-settings-done', 'true').click();
+    assert.equal(settings.hidden, true);
 
     const aboutButton = requireFirst(
       findByAttribute(applicationMenu, 'data-dsl4-menu-action', 'about'),
@@ -2217,7 +2229,7 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
     );
     aboutButton.click();
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'TitleRuntime');
+    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'Title');
     assert.equal(applicationMenu.style.display, 'none');
     assert.equal(titleControls.style.display, 'block');
     assert.equal(
@@ -2226,7 +2238,7 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
     );
     await extensionReporter(vm, 'closeTitle');
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'MenuRuntime');
+    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'Menu');
     assert.equal(applicationMenu.style.display, 'block');
 
     const reloadButton = requireFirst(
@@ -2976,6 +2988,9 @@ test('localizes the Stage title using the host language ahead of the browser lan
     value: {language: 'en-US', languages: ['en-US']},
   });
   const vm = new VirtualMachine();
+  vm.on('CREATE_UNSANDBOXED_EXTENSION_API', (scratch: {gui?: object}) => {
+    scratch.gui = {};
+  });
   const previousLocale = vm.getLocale();
   try {
     vm.setLocale('ja-JP', {});
@@ -3059,8 +3074,34 @@ test('localizes the Stage title using the host language ahead of the browser lan
     }
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
     assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'MenuRuntime');
+    const applicationMenu = requireByAttribute(
+      shellBody(restoreGlobals),
+      'data-dsl4-application-menu',
+      'true',
+    );
+    assert.equal(
+      requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'open').getAttribute(
+        'aria-label',
+      ),
+      '台本を開く',
+    );
+    assert.equal(
+      requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'settings').getAttribute(
+        'aria-label',
+      ),
+      '設定',
+    );
     assert.equal(titleControls.style.display, 'none');
     assert.equal(shellBody(restoreGlobals).style.cursor, 'pointer');
+
+    await vm.setLocale('en-US', {});
+    assert.equal(
+      requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'open').getAttribute(
+        'aria-label',
+      ),
+      'Open',
+    );
+    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'Menu');
   } finally {
     await vm.setLocale(previousLocale, {});
     vm.quit();

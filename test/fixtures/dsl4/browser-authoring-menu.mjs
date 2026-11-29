@@ -38,7 +38,7 @@ if (mode === 'start') {
     onReload() {},
     onBuild() {},
     onAbout() {},
-    onLocaleChange() {},
+    onSettings() {},
     reloadEnabled: true,
     buildVisible: true,
     buildEnabled: mode === 'build',

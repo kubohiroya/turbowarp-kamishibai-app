@@ -4,6 +4,7 @@ import {test} from 'vitest';
 
 import schema from '../schema/dsl-4.schema.json' with {type: 'json'};
 import editorSchema from '../schema/dsl-4-editor.schema.json' with {type: 'json'};
+import {createDsl4LocalizedPlayback} from '../src/dsl4/localized-playback.js';
 import {
   canonicalizeDsl4LocalizedLocale,
   isDsl4LocalizedLineId,
@@ -100,4 +101,31 @@ test('normalization copies localized lines and deeply freezes the runtime model'
   assert.equal(canonicalizeDsl4LocalizedLocale('en_US'), undefined);
   assert.equal(isDsl4LocalizedLineId('arrival-2'), true);
   assert.equal(isDsl4LocalizedLineId('__proto__'), false);
+});
+
+test('selects subtitle and audio defaults independently from browser preferences', () => {
+  const track = (subtitle: string | null, voiceAsset: string | null) => ({
+    lines: {opening: {arrival: {subtitle, voiceAsset}}},
+  });
+  const story = normalizeDsl4LocalizedStory({
+    default: 'ja',
+    tracks: {
+      ja: track('こんにちは', 'greetingJa'),
+      en: track('Hello', null),
+      'en-GB': track('Hello there', null),
+      fr: track(null, 'greetingFr'),
+    },
+  });
+  assert.deepEqual(createDsl4LocalizedPlayback(story, ['en-gb', 'fr-FR']).getSelection(), {
+    subtitle: 'en-GB',
+    voiceAsset: 'fr',
+  });
+  assert.deepEqual(createDsl4LocalizedPlayback(story, ['en-US']).getSelection(), {
+    subtitle: 'en',
+    voiceAsset: 'ja',
+  });
+  assert.deepEqual(createDsl4LocalizedPlayback(story, ['de']).getSelection(), {
+    subtitle: 'ja',
+    voiceAsset: 'ja',
+  });
 });
