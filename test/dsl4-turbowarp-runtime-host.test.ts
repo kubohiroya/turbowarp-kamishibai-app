@@ -5209,3 +5209,73 @@ test('forwards the selected compute mode from the runtime host to the Teachable 
     await hostOf(result).dispose('compute-mode-test');
   }
 });
+
+test('starts a packaged story at a save point captured by another host of the same story', async () => {
+  const project = await packagedProject(`kamishibai: '4.0'
+controls:
+  keymaps:
+    production: {Space: navigation.nextAction}
+scenes:
+  opening:
+    - wait: 30
+    - wait: 30
+    - wait: 30
+`);
+  const settle = async (done: () => boolean) => {
+    for (let attempts = 0; attempts < 200 && !done(); attempts += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  };
+  const runtimeOf = (host: RuntimeHost) =>
+    reported(reported(host.getState(), 'the host state').runtime, 'the runtime state');
+
+  const first = hostOf(
+    await createDsl4TurboWarpRuntimeHost(enabledOptions(project, platformFixture([]))),
+  );
+  const identity = first.getSaveIdentity();
+  assert(identity, 'a packaged story carries a verified save identity');
+  assert.match(identity.sourceIntegrity, /^sha256-/u);
+  const firstRun = first.start();
+  await settle(() => runtimeOf(first).status === 'running');
+  first.dispatchCommand('navigation.nextAction');
+  await settle(() => runtimeOf(first).actionIndex === 1);
+  const save = await first.captureSave();
+  first.stop('save-test');
+  assert.equal(reported(await firstRun, 'the first result').status, 'stopped');
+  await first.dispose('save-test');
+
+  const events: Readonly<Record<string, unknown>>[] = [];
+  const second = hostOf(
+    await createDsl4TurboWarpRuntimeHost(
+      enabledOptions(project, platformFixture([]), {onEvent: (event: never) => events.push(event)}),
+    ),
+  );
+  assert.deepEqual(second.getSaveIdentity(), identity);
+  const secondRun = second.start({save});
+  await settle(() => runtimeOf(second).status === 'running');
+  assert.equal(runtimeOf(second).sceneId, 'opening');
+  assert.equal(runtimeOf(second).actionIndex, 1, 'playback begins at the saved action');
+  assert.equal(
+    events.some((event) => event.type === 'runtime.start'),
+    false,
+    'the story is resumed, not started from its first scene',
+  );
+  assert.equal(
+    events.some((event) => event.type === 'runtime.resume'),
+    true,
+  );
+  second.stop('save-test');
+  assert.equal(reported(await secondRun, 'the resumed result').status, 'stopped');
+  await second.dispose('save-test');
+
+  const third = hostOf(
+    await createDsl4TurboWarpRuntimeHost(enabledOptions(project, platformFixture([]))),
+  );
+  await assert.rejects(
+    third.start({
+      save: {...reported(save, 'the save'), sourceIntegrity: `sha256-${'c'.repeat(43)}=`},
+    }),
+    'a save of another version of the story is refused',
+  );
+  await third.dispose('save-test');
+});

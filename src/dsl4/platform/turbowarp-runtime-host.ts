@@ -1841,11 +1841,32 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
   const session = successfulStartup.session;
 
   function startSessionUntilTerminal(startOptions?: {sceneId?: string}) {
+    return runSessionUntilTerminal('runtime.start', () => session.start(startOptions));
+  }
+
+  /**
+   * Restore a save and play on from it. A save made after the story finished restores as
+   * finished, with nothing left to run, so its state is the terminal result.
+   */
+  async function startSessionFromSave(save: unknown) {
+    if (!session.restore || !session.resumeFromSave)
+      throw hostError('K4-HOST-SAVE-UNAVAILABLE', 'Restore unavailable');
+    await session.restore(save);
+    const restored = session.getState().runtime as Readonly<Record<string, unknown>>;
+    if (restored.status !== 'paused') return restored;
+    const resumeFromSave = session.resumeFromSave.bind(session);
+    return runSessionUntilTerminal('runtime.resume', () => resumeFromSave());
+  }
+
+  function runSessionUntilTerminal(
+    startEvent: 'runtime.start' | 'runtime.resume',
+    begin: () => Promise<Readonly<Record<string, unknown>>>,
+  ) {
     let observedStart = false;
     let listener: (event: Readonly<Record<string, unknown>>) => void = () => {};
     const terminalEvent = new Promise((resolve) => {
       listener = (event) => {
-        if (event.type === 'runtime.start') {
+        if (event.type === startEvent) {
           observedStart = true;
           return;
         }
@@ -1856,7 +1877,7 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
     });
     let initialRun;
     try {
-      initialRun = Promise.resolve(session.start(startOptions));
+      initialRun = Promise.resolve(begin());
     } catch (error) {
       runtimeEventListeners.delete(listener);
       throw error;
@@ -1908,7 +1929,11 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
       throw hostError('K4-HOST-DISPOSED', 'DSL 4.0 TurboWarp host is disposed');
   }
   const host = Object.freeze({
-    start(startOptions?: {sceneId?: string}) {
+    /**
+     * Run the story until it ends. With `save`, playback begins at that save point instead of the
+     * first scene: the save is restored first, and a rejected save fails the start.
+     */
+    start(startOptions?: {sceneId?: string; save?: unknown}) {
       ensureActive();
       cacheExecutionId += 1;
       const activeCacheExecutionId = cacheExecutionId;
@@ -1917,7 +1942,13 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
           await cacheLeaseLifecycle.activate();
           if (cacheExecutionId !== activeCacheExecutionId) return session.getState().runtime;
           ensureActive();
-          const result = await startSessionUntilTerminal(startOptions);
+          const {save, ...positionOptions} = startOptions ?? {};
+          const result =
+            save === undefined
+              ? await startSessionUntilTerminal(
+                  startOptions === undefined ? undefined : positionOptions,
+                )
+              : await startSessionFromSave(save);
           // The runtime lifecycle observer already starts terminal camera cleanup. Camera
           // startup may still be pending (for example, while browser permission settles), so
           // awaiting that cleanup here would prevent the terminal result and menu from publishing.
@@ -2017,6 +2048,30 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
       ensureActive();
       if (!session.exportSave) throw new TypeError('Save unavailable');
       return session.exportSave();
+    },
+    /** Apply the person's own keys; null restores the story's keymap. */
+    setKeyBindings(bindings: Readonly<Record<string, string>> | null) {
+      ensureActive();
+      session.setKeyBindings?.(bindings);
+    },
+    /** The story's keymap and the one in use, or null when the session cannot tell. */
+    getKeymaps() {
+      ensureActive();
+      return session.getKeymaps?.() ?? null;
+    },
+    /** The story a save must belong to; null when this story cannot save. */
+    getSaveIdentity() {
+      ensureActive();
+      return session.getSaveIdentity?.() ?? null;
+    },
+    /**
+     * Continue a story that a restore during playback left paused at its save point. The running
+     * `start()` keeps waiting and settles when the resumed story ends.
+     */
+    resumeFromSave() {
+      ensureActive();
+      if (!session.resumeFromSave) throw new TypeError('Restore unavailable');
+      return session.resumeFromSave();
     },
     restore(save: unknown) {
       ensureActive();

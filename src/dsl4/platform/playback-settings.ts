@@ -1,4 +1,5 @@
 import type {Dsl4PlaybackFeatures} from '../playback-features.js';
+import {isDsl4KeyBindingCode} from '../keymap-overrides.js';
 import type {Dsl4AudioChannel, Dsl4PlaybackPreferences} from './playback-preferences.js';
 
 export type Dsl4PlaybackSettingsLocale = 'en' | 'ja';
@@ -23,6 +24,33 @@ const labels = {
     recognition: 'カメラと認識',
     camera: 'カメラの設定',
     computeBackend: 'Teachable Machine の計算方式',
+    keys: 'キー操作',
+    keysNote: '「変更」を押してから、割り当てるキーを押します。Esc でやめます。',
+    keyChange: '変更',
+    keyCapturing: 'キーを押してください…',
+    keyNone: 'なし',
+    keysReset: '台本の設定に戻す',
+    command: {
+      'navigation.nextAction': 'アクションを先に進める',
+      'history.previousAction': 'アクションの前に戻る',
+      'navigation.nextScene': '次のシーンへ進む',
+      'history.previousScene': 'シーンの前に戻る',
+      'history.nextScene': '次のシーンへ進む（履歴）',
+      'rehearsal.skipPose': 'ポーズを飛ばす（リハーサル）',
+      'rehearsal.skipAction': 'アクションを飛ばす（リハーサル）',
+      'rehearsal.skipScene': 'シーンを飛ばす（リハーサル）',
+    } as Record<string, string>,
+    key: {
+      Space: 'スペース',
+      Enter: 'Enter',
+      Backspace: 'Backspace',
+      ArrowRight: '→',
+      ArrowLeft: '←',
+      ArrowUp: '↑',
+      ArrowDown: '↓',
+    } as Record<string, string>,
+    saves: 'セーブデータ',
+    saveList: 'セーブデータ一覧',
     empty: 'この作品で変えられる設定はありません。',
   },
   en: {
@@ -43,6 +71,33 @@ const labels = {
     recognition: 'Camera and recognition',
     camera: 'Camera',
     computeBackend: 'Recognition backend',
+    keys: 'Keys',
+    keysNote: 'Press “Change”, then the key to use. Esc cancels.',
+    keyChange: 'Change',
+    keyCapturing: 'Press a key…',
+    keyNone: 'None',
+    keysReset: 'Use the story’s keys',
+    command: {
+      'navigation.nextAction': 'Next action',
+      'history.previousAction': 'Back before the action',
+      'navigation.nextScene': 'Next scene',
+      'history.previousScene': 'Back to the scene start',
+      'history.nextScene': 'Next scene (history)',
+      'rehearsal.skipPose': 'Skip the pose (rehearsal)',
+      'rehearsal.skipAction': 'Skip the action (rehearsal)',
+      'rehearsal.skipScene': 'Skip the scene (rehearsal)',
+    } as Record<string, string>,
+    key: {
+      Space: 'Space',
+      Enter: 'Enter',
+      Backspace: 'Backspace',
+      ArrowRight: '→',
+      ArrowLeft: '←',
+      ArrowUp: '↑',
+      ArrowDown: '↓',
+    } as Record<string, string>,
+    saves: 'Saved games',
+    saveList: 'Saved games',
     empty: 'This story has no settings to change.',
   },
 } as const;
@@ -88,10 +143,42 @@ function requireMount(value: unknown) {
   return value as unknown as HTMLElement;
 }
 
+/** The order the key controls are listed in; commands not listed here follow by name. */
+const commandOrder = [
+  'navigation.nextAction',
+  'history.previousAction',
+  'navigation.nextScene',
+  'history.previousScene',
+  'history.nextScene',
+  'rehearsal.skipPose',
+  'rehearsal.skipAction',
+  'rehearsal.skipScene',
+];
+
+function orderedCommands(keymap: Readonly<Record<string, string>>) {
+  const commands = [...new Set(Object.values(keymap))];
+  const rank = (command: string) => {
+    const index = commandOrder.indexOf(command);
+    return index === -1 ? commandOrder.length : index;
+  };
+  return commands.sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** A key code as a person reads it: KeyA → A, Digit1 → 1, ArrowRight → →. */
+function keyLabel(code: string, names: Readonly<Record<string, string>>) {
+  if (names[code]) return names[code];
+  const letter = /^Key([A-Z])$/u.exec(code);
+  if (letter) return letter[1] as string;
+  const digit = /^(?:Digit|Numpad)([0-9])$/u.exec(code);
+  if (digit) return digit[1] as string;
+  return code;
+}
+
 /**
  * The playback settings screen: one place for the settings a story can use.
  *
- * It shows only what applies to the story it is opened for (see `resolveDsl4PlaybackFeatures`).
+ * It shows only what applies to the story it is opened for (see `resolveDsl4PlaybackFeatures`),
+ * except the BGM and sound effect volumes, which the screen opened by Esc always offers.
  * Sound and skip changes go to the shared preferences and apply at once; camera and Teachable
  * Machine settings open the panels that already own them. Pausing and resuming the story is the
  * caller's: this screen only says which context it was opened in and reports when it closes.
@@ -106,6 +193,20 @@ export function createDsl4PlaybackSettings(options: {
   canOpenCamera?: () => boolean;
   /** Opens the Teachable Machine compute backend settings. */
   onOpenRecognition?: () => unknown;
+  /**
+   * Opens the saved games over the settings. Offered only while the story plays and
+   * `canOpenSaveList` answers true, that is, when the story can be saved.
+   */
+  onOpenSaveList?: () => unknown;
+  canOpenSaveList?: () => boolean;
+  /**
+   * The story's keymap and the one in use. With it, the screen opened by Esc lists the story's
+   * commands with their keys, and a key can be moved; the change goes to the preferences.
+   */
+  getKeymaps?: () => Readonly<{
+    story: Readonly<Record<string, string>>;
+    effective: Readonly<Record<string, string>>;
+  }> | null;
   onError?: (error: unknown) => unknown;
 }) {
   if (!isRecord(options)) throw new TypeError('playback settings options are required');
@@ -121,7 +222,15 @@ export function createDsl4PlaybackSettings(options: {
     throw new TypeError('preferences must be playback preferences');
   }
   if (typeof options.onClose !== 'function') throw new TypeError('onClose must be a function');
-  for (const key of ['onOpenCamera', 'canOpenCamera', 'onOpenRecognition', 'onError'] as const) {
+  for (const key of [
+    'onOpenCamera',
+    'canOpenCamera',
+    'onOpenRecognition',
+    'onOpenSaveList',
+    'canOpenSaveList',
+    'getKeymaps',
+    'onError',
+  ] as const) {
     if (options[key] !== undefined && typeof options[key] !== 'function') {
       throw new TypeError(`${key} must be a function`);
     }
@@ -240,6 +349,27 @@ export function createDsl4PlaybackSettings(options: {
   actions.append(camera, compute);
   recognitionSection.append(recognitionHeading, actions);
 
+  // Saved games: open the list, which saves, loads, deletes and quits.
+  const savesSection = create('section');
+  savesSection.setAttribute('data-dsl4-settings-section', 'saves');
+  const savesHeading = create('h3');
+  const saveList = create('button');
+  saveList.type = 'button';
+  saveList.setAttribute('data-dsl4-settings-open', 'save-list');
+  savesSection.append(savesHeading, saveList);
+
+  // Keys: the story's commands, each with the key that runs it, and a way to move it.
+  const keysSection = create('section');
+  keysSection.setAttribute('data-dsl4-settings-section', 'keys');
+  const keysHeading = create('h3');
+  const keysNote = create('p');
+  const keyRows = create('div');
+  keyRows.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
+  const keysReset = create('button');
+  keysReset.type = 'button';
+  keysReset.setAttribute('data-dsl4-settings-keys-reset', 'true');
+  keysSection.append(keysHeading, keysNote, keyRows, keysReset);
+
   const empty = create('p');
   empty.setAttribute('data-dsl4-settings-empty', 'true');
 
@@ -253,8 +383,10 @@ export function createDsl4PlaybackSettings(options: {
   panel.append(
     header,
     pausedNote,
+    savesSection,
     progressSection,
     audioSection,
+    keysSection,
     recognitionSection,
     empty,
     footer,
@@ -268,6 +400,70 @@ export function createDsl4PlaybackSettings(options: {
   let context: Dsl4PlaybackSettingsContext = 'title';
   let features: Dsl4PlaybackFeatures | null = null;
   let previousFocus: Element | null = null;
+  /** The command waiting for its new key, or null. */
+  let capturing: string | null = null;
+  const keyRowListeners: [EventTarget, () => void][] = [];
+
+  function renderKeys(text: (typeof labels)[Dsl4PlaybackSettingsLocale]) {
+    for (const [target, listener] of keyRowListeners.splice(0)) {
+      target.removeEventListener('click', listener);
+    }
+    keyRows.replaceChildren();
+    let keymaps: ReturnType<NonNullable<typeof options.getKeymaps>> = null;
+    if (context === 'playback') {
+      try {
+        keymaps = options.getKeymaps?.() ?? null;
+      } catch (error) {
+        report(error);
+      }
+    }
+    const commands = keymaps ? orderedCommands(keymaps.story) : [];
+    keysSection.hidden = commands.length === 0;
+    keysHeading.textContent = text.keys;
+    keysNote.textContent = text.keysNote;
+    keysReset.textContent = text.keysReset;
+    keysReset.hidden = Object.keys(preferences.getKeyBindings()).length === 0;
+    if (!keymaps) {
+      capturing = null;
+      return;
+    }
+    if (capturing !== null && !commands.includes(capturing)) capturing = null;
+    for (const command of commands) {
+      const row = create('div');
+      row.setAttribute('data-dsl4-settings-key-row', command);
+      row.style.cssText = 'display:flex;align-items:center;gap:8px;min-height:30px;';
+      const name = create('span');
+      name.setAttribute('data-dsl4-settings-key-name', command);
+      name.style.cssText = 'flex:1 1 auto;min-width:0;';
+      name.textContent = text.command[command] ?? command;
+      const keys = create('span');
+      keys.setAttribute('data-dsl4-settings-key-codes', command);
+      keys.style.cssText = 'flex:0 0 auto;min-width:5em;text-align:right;font-weight:600;';
+      const codes = Object.entries(keymaps.effective)
+        .filter(([, bound]) => bound === command)
+        .map(([code]) => keyLabel(code, text.key));
+      keys.textContent =
+        capturing === command ? text.keyCapturing : codes.length ? codes.join(' / ') : text.keyNone;
+      const change = create('button');
+      change.type = 'button';
+      change.setAttribute('data-dsl4-settings-key-change', command);
+      change.textContent = text.keyChange;
+      change.setAttribute('aria-label', `${name.textContent}: ${text.keyChange}`);
+      const onChange = () => {
+        capturing = capturing === command ? null : command;
+        render();
+        // Keep the focus inside the screen so the next key comes here, not to the story.
+        (
+          keyRows.querySelector?.(`[data-dsl4-settings-key-change="${command}"]`) as
+            HTMLElement | null | undefined
+        )?.focus?.();
+      };
+      change.addEventListener('click', onChange);
+      keyRowListeners.push([change, onChange]);
+      row.append(name, keys, change);
+      keyRows.appendChild(row);
+    }
+  }
 
   function render() {
     if (!features) return;
@@ -291,11 +487,14 @@ export function createDsl4PlaybackSettings(options: {
     skipReset.textContent = text.skipReset;
     skipReset.hidden = snapshot.skipOverride === null;
 
+    // While the story plays, Esc is where the volume is changed, so both sliders are always there;
+    // a story that has not used a channel yet may still reach it in a later scene or broadcast.
+    const playing = context === 'playback';
     const channels: Record<Dsl4AudioChannel, boolean> = {
-      bgm: features.bgm,
-      effects: features.effects,
+      bgm: playing || features.bgm,
+      effects: playing || features.effects,
     };
-    audioSection.hidden = !features.bgm && !features.effects;
+    audioSection.hidden = !channels.bgm && !channels.effects;
     audioHeading.textContent = text.audio;
     for (const control of channelControls) {
       const preference = snapshot[control.channel];
@@ -322,14 +521,31 @@ export function createDsl4PlaybackSettings(options: {
     recognitionSection.hidden = !cameraAvailable && !computeAvailable;
     recognitionHeading.textContent = text.recognition;
 
+    const saveListAvailable =
+      context === 'playback' &&
+      options.onOpenSaveList !== undefined &&
+      (options.canOpenSaveList?.() ?? true);
+    savesSection.hidden = !saveListAvailable;
+    savesHeading.textContent = text.saves;
+    saveList.textContent = text.saveList;
+
+    renderKeys(text);
+
     empty.textContent = text.empty;
-    empty.hidden = !(progressSection.hidden && audioSection.hidden && recognitionSection.hidden);
+    empty.hidden = !(
+      keysSection.hidden &&
+      savesSection.hidden &&
+      progressSection.hidden &&
+      audioSection.hidden &&
+      recognitionSection.hidden
+    );
     done.textContent = text.done[context];
   }
 
   function hide() {
     if (!open) return;
     open = false;
+    capturing = null;
     element.hidden = true;
     element.style.display = 'none';
     try {
@@ -338,6 +554,10 @@ export function createDsl4PlaybackSettings(options: {
       // The element that had focus may be gone; nothing else needs it.
     }
     previousFocus = null;
+    // Focus left on a button of the hidden screen would keep the story's keys and Esc from
+    // working, since both ignore keys aimed at a button or a dialog.
+    const focused = document.activeElement as HTMLElement | null;
+    if (focused && focused !== document.body && element.contains(focused)) focused.blur?.();
   }
 
   function requestClose() {
@@ -408,6 +628,16 @@ export function createDsl4PlaybackSettings(options: {
   };
   listen(camera, 'click', run(options.onOpenCamera));
   listen(compute, 'click', run(options.onOpenRecognition));
+  listen(saveList, 'click', run(options.onOpenSaveList));
+  listen(keysReset, 'click', () => {
+    capturing = null;
+    try {
+      preferences.resetKeyBindings();
+    } catch (error) {
+      report(error);
+    }
+    render();
+  });
   // Clicks on the backdrop must not reach the Stage, where they would advance the story.
   listen(element, 'pointerup', (event) => event.stopPropagation());
   listen(element, 'click', (event) => {
@@ -422,6 +652,28 @@ export function createDsl4PlaybackSettings(options: {
     (event) => {
       if (!open) return;
       const key = event as KeyboardEvent;
+      if (capturing !== null) {
+        // The next key is the one being assigned; neither the story nor Esc-to-close sees it.
+        key.preventDefault();
+        key.stopPropagation();
+        key.stopImmediatePropagation?.();
+        if (key.repeat) return;
+        const command = capturing;
+        if (key.code === 'Escape' || key.key === 'Escape') {
+          capturing = null;
+          render();
+          return;
+        }
+        if (!isDsl4KeyBindingCode(key.code)) return;
+        capturing = null;
+        try {
+          preferences.setKeyBinding(command, key.code);
+        } catch (error) {
+          report(error);
+        }
+        render();
+        return;
+      }
       if (key.key !== 'Escape' && key.code !== 'Escape') return;
       const target = key.target as Node | null;
       if (target && target !== document.body && !element.contains(target)) return;
@@ -469,6 +721,9 @@ export function createDsl4PlaybackSettings(options: {
       if (disposed) return;
       disposed = true;
       open = false;
+      for (const [target, listener] of keyRowListeners.splice(0)) {
+        target.removeEventListener('click', listener);
+      }
       for (const [target, type, listener, capture] of listeners.splice(0)) {
         target.removeEventListener(type, listener, capture);
       }

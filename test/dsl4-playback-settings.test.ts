@@ -380,3 +380,24 @@ test('the title offers Config without starting the story', () => {
     0,
   );
 });
+
+test('Esc during the story always offers the BGM and sound effect volumes', () => {
+  const {settings, root, preferences} = mountSettings();
+  settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'playback'});
+  assert.equal(section(root, 'audio').hidden, false);
+  for (const channel of ['bgm', 'effects']) {
+    assert.equal(
+      requireByAttribute(root, 'data-dsl4-settings-channel-row', channel).hidden,
+      false,
+      `${channel} is offered even before the story has used it`,
+    );
+  }
+  assert.equal(requireByAttribute(root, 'data-dsl4-settings-empty', 'true').hidden, true);
+  const effects = requireByAttribute(root, 'data-dsl4-settings-volume', 'effects');
+  effects.value = '40';
+  effects.dispatch('input');
+  assert.equal(preferences.getSnapshot().effects.volume, 40);
+
+  settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'title'});
+  assert.equal(section(root, 'audio').hidden, true, 'the title still shows what the story uses');
+});

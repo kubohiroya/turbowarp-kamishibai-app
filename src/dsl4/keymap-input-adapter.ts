@@ -174,7 +174,7 @@ export function createDsl4KeymapInputAdapter({
     throw new TypeError('onError must be a function');
   }
 
-  const resolvedKeymap = deepFreeze(Object.fromEntries(Object.entries(keymap)));
+  let resolvedKeymap = deepFreeze(Object.fromEntries(Object.entries(keymap)));
   let disposed = false;
   let attachedTarget: KeymapInputTarget | null = null;
   let attachedPointerTarget: KeymapInputTarget | null = null;
@@ -366,7 +366,20 @@ export function createDsl4KeymapInputAdapter({
     detachPointer();
   }
 
+  /** Replace the keys the adapter listens for, for example after the person rebinds one. */
+  function setKeymap(next: Readonly<Record<string, string>>) {
+    if (typeof next !== 'object' || next === null || Array.isArray(next)) {
+      throw new TypeError('keymap must be an object');
+    }
+    if (Object.values(next).some((command) => typeof command !== 'string')) {
+      throw new TypeError('keymap commands must be strings');
+    }
+    resolvedKeymap = deepFreeze(Object.fromEntries(Object.entries(next)));
+  }
+
   return Object.freeze({
+    setKeymap,
+    getKeymap: () => resolvedKeymap,
     attach,
     attachPointer,
     detach,
