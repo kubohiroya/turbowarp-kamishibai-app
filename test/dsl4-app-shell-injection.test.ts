@@ -28,14 +28,14 @@ const menuLocales = Object.freeze({
     reload: 'Reload',
     build: 'Build',
     about: 'About',
-    language: 'Language',
+    settings: 'Settings',
   }),
   ja: Object.freeze({
     open: '台本を開く',
     reload: 'もう一度',
     build: '配布用SB3を作る',
     about: 'アプリ情報',
-    language: '言語',
+    settings: '設定',
   }),
 });
 
@@ -131,13 +131,13 @@ test('application menu keeps the Kamishibai icon set, recolor, and stage-relativ
     onReload() {},
     onBuild() {},
     onAbout() {},
-    onLocaleChange() {},
+    onSettings() {},
   });
 
   const root = requireByAttribute(mount, 'data-dsl4-application-menu', 'true');
   assert.equal(root.getAttribute('aria-label'), 'Kamishibai application menu');
 
-  const menuActionNames = ['open', 'reload', 'build', 'about', 'language'] as const;
+  const menuActionNames = ['open', 'reload', 'build', 'about', 'settings'] as const;
   const button = (action: string) =>
     requireByAttribute(asFake(root), 'data-dsl4-menu-action', action);
   for (const action of menuActionNames) {
@@ -171,7 +171,7 @@ test('application menu keeps the Kamishibai icon set, recolor, and stage-relativ
   menu.dispose();
 });
 
-test('application menu centers reload when only reload, about, and language are offered', () => {
+test('application menu centers reload when only reload, about, and settings are offered', () => {
   const {document, mount} = stageMount();
   const menu = createDsl4RuntimeApplicationMenu({
     document,
@@ -180,7 +180,7 @@ test('application menu centers reload when only reload, about, and language are 
     openVisible: false,
     onReload() {},
     onAbout() {},
-    onLocaleChange() {},
+    onSettings() {},
   });
   const button = (action: string) =>
     requireByAttribute(asFake(menu.element), 'data-dsl4-menu-action', action);
@@ -192,38 +192,42 @@ test('application menu centers reload when only reload, about, and language are 
     Number.parseFloat(String(reload.style.width));
   assert.ok(Math.abs(margins - 100) < 0.001, `reload is off center: ${margins}`);
   assert.equal(button('about').style.left, '10%');
-  assert.equal(button('language').style.left, '53.3333%');
+  assert.equal(button('settings').style.left, '53.3333%');
   menu.dispose();
 });
 
-test('application menu toggles locale through the injected callback', async () => {
+test('application menu follows the UI locale and opens Settings', () => {
   const {document, mount} = stageMount();
-  const locales: unknown[] = [];
+  let settingsOpens = 0;
   const menu = createDsl4RuntimeApplicationMenu({
     document,
     mount,
     locales: menuLocales,
+    initialLocale: 'ja',
     onOpen() {},
     onReload() {},
     onAbout() {},
-    onLocaleChange(locale) {
-      locales.push(locale);
+    onSettings() {
+      settingsOpens += 1;
     },
     reloadEnabled: false,
   });
-  const root = menu.element;
-  const open = requireByAttribute(asFake(root), 'data-dsl4-menu-action', 'open');
-  const reload = requireByAttribute(asFake(root), 'data-dsl4-menu-action', 'reload');
-  assert.equal(menu.show('en'), 'en');
-  assert.equal(open.getAttribute('aria-label'), 'Open');
+  const root = asFake(menu.element);
+  const open = requireByAttribute(root, 'data-dsl4-menu-action', 'open');
+  const reload = requireByAttribute(root, 'data-dsl4-menu-action', 'reload');
+  const settings = requireByAttribute(root, 'data-dsl4-menu-action', 'settings');
+  assert.equal(menu.show(), 'ja');
+  assert.equal(open.getAttribute('aria-label'), '台本を開く');
   assert.equal(reload.disabled, true);
   assert.equal(reload.style.cursor, 'not-allowed');
+  assert.equal(settings.hidden, false);
+  assert.equal(settings.getAttribute('aria-label'), '設定');
+  settings.click();
+  assert.equal(settingsOpens, 1);
 
-  requireByAttribute(asFake(root), 'data-dsl4-menu-action', 'language').click();
-  await Promise.resolve();
-  assert.deepEqual(locales, ['ja']);
-  assert.equal(open.getAttribute('aria-label'), '台本を開く');
-
+  menu.setLocale('en');
+  assert.equal(open.getAttribute('aria-label'), 'Open');
+  assert.equal(settings.getAttribute('aria-label'), 'Settings');
   menu.setReloadEnabled(true);
   assert.equal(reload.disabled, false);
   assert.equal(reload.style.cursor, 'pointer');

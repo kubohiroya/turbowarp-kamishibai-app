@@ -5,6 +5,10 @@ import {
 } from './creation-cleanup.js';
 import {createDsl4RetryableCleanup} from './retryable-cleanup.js';
 import type {Dsl4RuntimePort} from './runtime-port.js';
+import {
+  dsl4LocalizedStoryFlagError,
+  dsl4LocalizedStoryFlagMessage,
+} from './story-language-selection.js';
 import type {Dsl4NavigationSessionSurface} from './navigation-session-surface.js';
 import type {Dsl4AssetPreloadLifecycle} from './asset-preload-coordinator.js';
 import {createDsl4NavigationSession} from './navigation-session.js';
@@ -70,6 +74,7 @@ export type RuntimeStartupContext = Readonly<{
     dsl4PosePreviewMirroring: boolean;
     dsl4CameraPreviewControls: boolean;
     dsl4SpeechAdvanceTypewriter: boolean;
+    dsl4LocalizedStory: boolean;
     dsl4TurboWarpBubbleAdvancedPresentation: boolean;
     dsl4TurboWarpActionSurface: boolean;
     structuredDataIntegrationEnabled: boolean;
@@ -290,6 +295,28 @@ export async function createDsl4RuntimeStartup(
     });
   }
   const component = loaded as unknown as RuntimeStartupComponent;
+  if (component.storyDocument.localization !== undefined && !featureFlags.dsl4LocalizedStory) {
+    const storyPath = '/localization';
+    const origin = sourceOriginForStoryPath(component.storyDocument, storyPath);
+    return deepFreeze({
+      ok: false,
+      enabled: true,
+      featureFlags,
+      diagnostics: [
+        {
+          version: 1,
+          code: dsl4LocalizedStoryFlagError,
+          severity: 'error',
+          message: dsl4LocalizedStoryFlagMessage,
+          sourceId: origin.sourceId,
+          range: origin.range,
+          storyPath,
+          path: storyPath,
+          related: [],
+        },
+      ],
+    });
+  }
   const crossfadeStoryPath = dsl4FirstCrossfadeStoryPath(component.storyDocument);
   if (crossfadeStoryPath !== null && !featureFlags.dsl4CrossfadeTransitions) {
     const origin = sourceOriginForStoryPath(component.storyDocument, crossfadeStoryPath);
@@ -457,6 +484,7 @@ export async function createDsl4RuntimeStartup(
       crossfadeTransitionsEnabled: featureFlags.dsl4CrossfadeTransitions,
       presentationEffectsEnabled: featureFlags.dsl4PresentationEffects,
       narrativeControlEnabled: featureFlags.dsl4NarrativeControl,
+      localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
       inputArbitration: runtimeEnvironment?.inputArbitration,
     });
   } catch (error) {

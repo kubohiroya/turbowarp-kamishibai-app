@@ -150,6 +150,8 @@ export function resolveDsl4ImplicitProjectAssets(
   ))
     ensureActor(reference.name, reference.path);
   for (const reference of references.filter((entry) => entry.namespace === 'assets')) {
+    // Localized recordings must name an explicitly declared shared asset.
+    if (reference.path[0] === 'localization') continue;
     if (Object.hasOwn(definitionRecord(input.assets), reference.name)) continue;
     const kind = reference.assetKind;
     if (!['costume', 'backdrop', 'sound'].includes(kind ?? '')) continue;

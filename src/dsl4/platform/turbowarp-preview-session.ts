@@ -1,3 +1,10 @@
+import {
+  createDsl4StoryLanguageSelection,
+  dsl4LocalizedStoryFlagError,
+  dsl4LocalizedStoryFlagMessage,
+  type Dsl4StoryLanguageKind,
+  type Dsl4StoryLanguageSelection,
+} from '../story-language-selection.js';
 import {computeDsl4Sha256Integrity} from '../source-descriptor.js';
 import {createDsl4RetryableCleanup} from '../retryable-cleanup.js';
 import {
@@ -193,7 +200,10 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
     throw new TypeError('debugExecution is required when dsl4Debugger is enabled');
   }
 
-  async function createConcreteSession(storyDocument: Readonly<Record<string, unknown>>) {
+  async function createConcreteSession(
+    storyDocument: Readonly<Record<string, unknown>>,
+    storyLanguageSelection: Dsl4StoryLanguageSelection | null,
+  ) {
     const generationComponent = validateRuntimeComponent(
       options.resolveRuntimeComponent
         ? await options.resolveRuntimeComponent(
@@ -286,6 +296,8 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         crossfadeTransitionsEnabled: featureFlags.dsl4CrossfadeTransitions,
         presentationEffectsEnabled: featureFlags.dsl4PresentationEffects,
         narrativeControlEnabled: featureFlags.dsl4NarrativeControl,
+        localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
+        ...(storyLanguageSelection === null ? {} : {storyLanguageSelection}),
       });
       if (!created.ok) {
         const failure = new TypeError(
@@ -339,6 +351,14 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
 
   return async function createPreviewSession(contextInput: unknown) {
     const context = validateSessionContext(contextInput);
+    if (context.storyDocument.localization !== undefined && !featureFlags.dsl4LocalizedStory) {
+      const error = new TypeError(dsl4LocalizedStoryFlagMessage);
+      Object.defineProperty(error, 'code', {value: dsl4LocalizedStoryFlagError});
+      throw error;
+    }
+    const storyLanguageSelection = featureFlags.dsl4LocalizedStory
+      ? createDsl4StoryLanguageSelection(context.storyDocument)
+      : null;
     let concreteSession: Dsl4NavigationSessionSurface | null = null;
     let initializationPromise: Promise<Dsl4NavigationSessionSurface> | null = null;
     let runPromise: Promise<unknown> | null = null;
@@ -380,7 +400,10 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
             await options.resetManagedPresentation();
           }
           if (disposed) throw disposedError();
-          const created = await createConcreteSession(context.storyDocument);
+          const created = await createConcreteSession(
+            context.storyDocument,
+            storyLanguageSelection,
+          );
           concreteSession = created;
           if (disposed) {
             const failure = disposedError();
@@ -434,6 +457,10 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
     });
 
     return Object.freeze({
+      getStoryLanguages: () => storyLanguageSelection?.getStoryLanguages() ?? null,
+      setStoryLanguage(kind: Dsl4StoryLanguageKind, language: string | null) {
+        return !disposed && (storyLanguageSelection?.setStoryLanguage(kind, language) ?? false);
+      },
       async captureSave() {
         if (disposed) throw disposedError();
         const session = await initialize();

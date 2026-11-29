@@ -1,6 +1,7 @@
 import {createDsl4EmbeddedAssetBundle} from '../asset-bundle-descriptor.js';
 import {computeDsl4Sha256Integrity} from '../source-descriptor.js';
 import type {Dsl4SubtleCrypto} from '../subtle-crypto.js';
+import type {Dsl4StoryLocalization} from '../story-localization.js';
 import {extractDsl4PoseArchive, isDsl4PoseArchivePath} from './pose-archive-extractor.js';
 
 const defaultQuietWindowMs = 100;
@@ -44,6 +45,7 @@ interface Dsl4BrowserPreviewStoryDocument {
   readonly kind?: unknown;
   readonly version?: unknown;
   readonly assets?: Readonly<Record<string, Dsl4BrowserPreviewAsset>>;
+  readonly localization?: Dsl4StoryLocalization;
 }
 
 interface Dsl4BrowserPreviewSourceSnapshot {

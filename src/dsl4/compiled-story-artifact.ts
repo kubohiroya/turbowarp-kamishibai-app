@@ -64,12 +64,16 @@ function stripAuthoring(value: unknown, depth = 0): unknown {
   return Object.fromEntries(
     Object.entries(value)
       .filter(([key]) => !authoringKeys.has(key))
-      .map(([key, item]) => [key, stripAuthoring(item, depth + 1)]),
+      .map(([key, item]) => [
+        key,
+        // Localization map keys are literal scene and line IDs, including sourceMap.
+        depth === 0 && key === 'localization' ? item : stripAuthoring(item, depth + 1),
+      ]),
   );
 }
 
 /** Refuse anything a JSON round trip would not reproduce, and any authoring member left behind. */
-function assertStoryIr(value: unknown, path: string, depth = 0): void {
+function assertStoryIr(value: unknown, path: string, depth = 0, localized = false): void {
   if (depth > maxStoryDepth) fail('K4-COMPILED-STORY-001', 'Story IR is nested too deeply');
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
   if (typeof value === 'number') {
@@ -77,17 +81,61 @@ function assertStoryIr(value: unknown, path: string, depth = 0): void {
     return;
   }
   if (Array.isArray(value)) {
-    value.forEach((item, index) => assertStoryIr(item, `${path}[${index}]`, depth + 1));
+    value.forEach((item, index) => assertStoryIr(item, `${path}[${index}]`, depth + 1, localized));
     return;
   }
   const prototype = isRecord(value) ? Object.getPrototypeOf(value) : undefined;
   if (!isRecord(value) || (prototype !== Object.prototype && prototype !== null))
     fail('K4-COMPILED-STORY-001', `${path} is not JSON data`);
   for (const [key, item] of Object.entries(value)) {
-    if (authoringKeys.has(key))
+    if (!localized && authoringKeys.has(key))
       fail('K4-COMPILED-STORY-SOURCE-001', `${path}.${key} is authoring data`);
-    assertStoryIr(item, `${path}.${key}`, depth + 1);
+    assertStoryIr(
+      item,
+      `${path}.${key}`,
+      depth + 1,
+      localized || (depth === 0 && key === 'localization'),
+    );
   }
+}
+
+function assertStoryLocalization(localization: unknown) {
+  if (localization === undefined) return undefined;
+  if (
+    !isRecord(localization) ||
+    Object.keys(localization).length !== 2 ||
+    typeof localization.default !== 'string' ||
+    !isRecord(localization.tracks) ||
+    !Object.hasOwn(localization.tracks, localization.default)
+  ) {
+    fail('K4-COMPILED-STORY-001', 'Story IR localization must name a default track');
+  }
+  return Object.entries(localization.tracks).map(([language, track]) => {
+    if (!isRecord(track) || Object.keys(track).length !== 1 || !isRecord(track.lines))
+      fail('K4-COMPILED-STORY-001', `Story IR language ${language} must provide lines`);
+    const linesByScene = new Map<string, Set<string>>();
+    for (const [sceneId, lines] of Object.entries(track.lines)) {
+      if (!isRecord(lines))
+        fail(
+          'K4-COMPILED-STORY-001',
+          `Story IR language ${language} has invalid lines for ${sceneId}`,
+        );
+      for (const [lineId, line] of Object.entries(lines)) {
+        if (
+          !isRecord(line) ||
+          Object.keys(line).length !== 2 ||
+          (line.subtitle !== null && typeof line.subtitle !== 'string') ||
+          (line.voiceAsset !== null && typeof line.voiceAsset !== 'string')
+        )
+          fail(
+            'K4-COMPILED-STORY-001',
+            `Story IR language ${language} has an invalid line ${sceneId}/${lineId}`,
+          );
+      }
+      linesByScene.set(sceneId, new Set(Object.keys(lines)));
+    }
+    return linesByScene;
+  });
 }
 
 /** The structure the runtime reads before it plays anything. */
@@ -122,6 +170,7 @@ function assertStoryShape(story: Record<string, unknown>) {
       ))
   )
     fail('K4-COMPILED-STORY-001', 'Implicit project asset metadata must name existing assets');
+  const localizedLines = assertStoryLocalization(story.localization);
   if (!Array.isArray(story.scenes) || story.scenes.length === 0)
     fail('K4-COMPILED-STORY-001', 'Story IR must contain scenes');
   const sceneIds = new Set<string>();
@@ -145,6 +194,20 @@ function assertStoryShape(story: Record<string, unknown>) {
         !isRecord(action.args)
       )
         fail('K4-COMPILED-STORY-001', `Story IR action is malformed in scene ${scene.id}`);
+      const lineId = action.args.lineId;
+      if (
+        action.command === 'say' &&
+        lineId !== undefined &&
+        (typeof lineId !== 'string' ||
+          Object.hasOwn(action.args, 'text') ||
+          !localizedLines ||
+          !localizedLines.every((lines) => lines.get(scene.id as string)?.has(lineId)))
+      ) {
+        fail(
+          'K4-COMPILED-STORY-001',
+          `Story IR has an unresolved say line ${scene.id}/${String(lineId)}`,
+        );
+      }
     }
   }
   const invalidated = metadata.invalidatedRecognitionScenes;

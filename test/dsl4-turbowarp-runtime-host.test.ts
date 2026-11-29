@@ -3062,6 +3062,88 @@ test('routes speech through Bubble and releases the owned composition', async ()
   assert.equal(bubbleLog.filter(([name]) => name === 'release-all').length, 1);
 });
 
+test('plays and disposes a recorded line through its own native audio playback', async () => {
+  const project = await packagedProject(
+    `
+kamishibai: '4.0'
+assets:
+  HeroIdle: costume:Hero
+  Voice: sound
+actors:
+  Hero: HeroIdle
+controls:
+  keymaps:
+    production: {Space: navigation.nextAction}
+localization:
+  default: ja
+  tracks:
+    ja:
+      lines:
+        opening:
+          hello: {subtitle: 'こんにちは', voiceAsset: Voice}
+    en:
+      lines:
+        opening:
+          hello: {subtitle: Hello, voiceAsset: null}
+scenes:
+  opening:
+    - Hero.say: {lineId: hello, waitFor: advance}
+`,
+  );
+  const log: LogEntry[] = [];
+  const fixture = platformFixture(log);
+  const recording = deferred();
+  fixture.assetManagerComposition.createAudioPlayback = async (source: unknown) => {
+    log.push(['voice.source', source]);
+    return {
+      ended: recording.promise,
+      async play() {
+        log.push(['voice.play']);
+      },
+      dispose() {
+        log.push(['voice.dispose']);
+        recording.resolve();
+      },
+    };
+  };
+  const result = await createDsl4TurboWarpRuntimeHost(
+    enabledOptions(project, fixture, {
+      featureFlags: {
+        dsl4Runtime: true,
+        dsl4AppShell: true,
+        dsl4SpeechAdvanceTypewriter: true,
+        dsl4LocalizedStory: true,
+      },
+    }),
+  );
+  const host = hostOf(result);
+  try {
+    assert.equal(host.setStoryLanguage('subtitle', 'en'), true);
+    const finished = host.start();
+    await waitUntil(() => log.some(([name]) => name === 'voice.play'));
+    assert.deepEqual(
+      log.find(([name]) => name === 'voice.source'),
+      ['voice.source', {asset: 'Voice'}],
+    );
+    assert.equal(
+      log.some(([name, text]) => name === 'actor.say' && text === 'Hello'),
+      true,
+    );
+    assert.equal(
+      log.some(([name]) => name === 'media.play' || name === 'voice.dispose'),
+      false,
+    );
+    assert.equal(
+      host.handleKeyDown({code: 'Space', preventDefault() {}, stopPropagation() {}}),
+      true,
+    );
+    assert.equal(reported(await finished, 'runtime state').status, 'finished');
+    assert.equal(log.filter(([name]) => name === 'voice.dispose').length, 1);
+  } finally {
+    await host.dispose('test-complete');
+  }
+});
+
 test('creates an idle host, attaches explicitly, runs, and disposes every owned resource once', async () => {
   const project = await packagedProject();
   const log: LogEntry[] = [];

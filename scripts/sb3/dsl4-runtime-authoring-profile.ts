@@ -8,7 +8,10 @@ import {
   inspectDsl4BrowserPreviewSupport,
 } from '../../dist/dsl4/browser-preview-source-adapter.js';
 import {createDsl4DebugExecutionCoordinator} from '../../dist/dsl4/debug-execution.js';
-import {dsl4NonEmbeddedDevelopmentFeatureFlags} from '../../dist/dsl4/feature-flags.js';
+import {
+  dsl4LocalizedStoryRuntimeCapability,
+  dsl4NonEmbeddedDevelopmentFeatureFlags,
+} from '../../dist/dsl4/feature-flags.js';
 import {createDsl4LiveReloadSession} from '../../dist/dsl4/live-reload-session.js';
 import {
   createDsl4BrowserDistributionFilename,
@@ -676,8 +679,13 @@ export function installDsl4RuntimeAuthoringProfile(
           maxAssetFiles: limits.maxAssetFiles,
           maxTotalAssetBytes: limits.maxTotalAssetBytes,
           distributionProfile,
+          localizedStoryEnabled: developmentFeatureFlags.dsl4LocalizedStory,
           subtleCrypto: globalThis.crypto?.subtle,
-          runtimeExtensionSource,
+          runtimeExtensionSource:
+            runtimeComponent.storyDocument.localization !== undefined &&
+            !runtimeExtensionSource?.includes(dsl4LocalizedStoryRuntimeCapability)
+              ? undefined
+              : runtimeExtensionSource,
         });
         const confirmed = await this.previewShell.prepareDistributionBuild();
         if (confirmed.integrity !== prepared.integrity) {

@@ -312,6 +312,8 @@ export function createDsl4BrowserPreviewRuntimeBridge(options: {
     commit,
     defer,
     restart,
+    getStoryLanguages: liveReload.getStoryLanguages,
+    setStoryLanguage: liveReload.setStoryLanguage,
     dispose,
     hasPendingCleanup: cleanup.hasPendingCleanup,
     getState: snapshot,

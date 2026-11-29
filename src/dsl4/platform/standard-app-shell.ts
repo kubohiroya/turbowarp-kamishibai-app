@@ -1,4 +1,5 @@
 import {createDsl4RetryableCleanup} from '../retryable-cleanup.js';
+import {resolveAppShellLocale} from '@kubohiroya/turbowarp-app-shell';
 import {
   createDsl4CreationCleanup,
   cleanupDsl4FailedCreation,
@@ -31,7 +32,7 @@ interface StandardAppShellLocalizedTitle {
   title: string;
   officialWebsite: string;
   close: string;
-  language: string;
+  language?: string;
 }
 
 interface StandardAppShellTitleOptions {
@@ -110,7 +111,7 @@ function requireTitleOptions(value: unknown) {
   for (const locale of ['en', 'ja']) {
     const localized = locales[locale];
     if (!isRecord(localized)) throw new TypeError(`title.locales.${locale} must be an object`);
-    for (const key of ['title', 'officialWebsite', 'close', 'language']) {
+    for (const key of ['title', 'officialWebsite', 'close']) {
       if (typeof localized[key] !== 'string' || localized[key].length === 0) {
         throw new TypeError(`title.locales.${locale}.${key} must be a non-empty string`);
       }
@@ -129,19 +130,6 @@ function requireTitleOptions(value: unknown) {
     throw new TypeError('title.initialLocale must be en or ja');
   }
   return value as unknown as Readonly<StandardAppShellTitleOptions>;
-}
-
-/** @returns {'en' | 'ja'} */
-function resolveBrowserTitleLocale() {
-  const browserNavigator = globalThis.navigator;
-  const preferred =
-    typeof browserNavigator?.language === 'string'
-      ? browserNavigator.language
-      : Array.isArray(browserNavigator?.languages) &&
-          typeof browserNavigator.languages[0] === 'string'
-        ? browserNavigator.languages[0]
-        : '';
-  return /^ja(?:-|$)/iu.test(preferred) ? 'ja' : 'en';
 }
 
 function isRuntimeHostResult(value: unknown): value is StandardRuntimeHostResult {
@@ -252,8 +240,7 @@ export async function createDsl4StandardAppShell(
     const version = document.createElement('p');
     const official = document.createElement('button');
     const close = document.createElement('button');
-    const language = document.createElement('button');
-    const elements = [panel, heading, version, official, close, language];
+    const elements = [panel, heading, version, official, close];
     if (
       elements.some(
         (element) =>
@@ -267,12 +254,12 @@ export async function createDsl4StandardAppShell(
     titleMount = rootElement;
     let restoreMountPosition: (() => void) | null = null;
     let removeOfficial: (() => unknown) | null = null;
-    let removeLanguage: (() => unknown) | null = null;
+    let removeLocaleListener: (() => unknown) | null = null;
     let removeClose: (() => unknown) | null = null;
     let removeBackground: (() => unknown) | null = null;
     const titleSteps: (() => unknown)[] = [
       () => removeOfficial?.(),
-      () => removeLanguage?.(),
+      () => removeLocaleListener?.(),
       () => removeClose?.(),
       () => removeBackground?.(),
       () => rootElement.remove(),
@@ -316,12 +303,6 @@ export async function createDsl4StandardAppShell(
     close.style.position = 'absolute';
     close.style.cursor = 'pointer';
     style(
-      language,
-      'position:absolute;top:18px;left:16px;border:0;background:transparent;color:#007d66;font-size:14px;cursor:pointer;',
-    );
-    language.style.position = 'absolute';
-    language.style.cursor = 'pointer';
-    style(
       official,
       'display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:8px 18px;border:0;border-radius:10px;background:#007d66;color:#fff;font-size:16px;cursor:pointer;',
     );
@@ -329,13 +310,11 @@ export async function createDsl4StandardAppShell(
     style(heading, 'margin:0 24px 8px;font-size:30px;font-weight:600;');
     style(version, 'margin:0 0 22px;font-size:14px;');
     close.type = 'button';
-    language.type = 'button';
     official.type = 'button';
     close.textContent = '×';
     rootElement.setAttribute('data-dsl4-title-shell', 'true');
     rootElement.setAttribute('role', 'dialog');
     rootElement.setAttribute('aria-modal', 'true');
-    panel.appendChild(language);
     panel.appendChild(close);
     panel.appendChild(heading);
     panel.appendChild(version);
@@ -343,7 +322,7 @@ export async function createDsl4StandardAppShell(
     rootElement.appendChild(panel);
     mount.appendChild(rootElement);
 
-    let locale = titleOptions.initialLocale ?? resolveBrowserTitleLocale();
+    let locale = titleOptions.initialLocale ?? resolveAppShellLocale();
     let titleStarted = false;
     const render = () => {
       const localized = titleOptions.locales[locale];
@@ -352,8 +331,6 @@ export async function createDsl4StandardAppShell(
       official.textContent = localized.officialWebsite;
       official.setAttribute('aria-label', localized.officialWebsite);
       close.setAttribute('aria-label', localized.close);
-      language.textContent = localized.language;
-      language.setAttribute('aria-label', localized.language);
     };
     const openOfficialWebsite = () => {
       if (disposed) return;
@@ -386,25 +363,23 @@ export async function createDsl4StandardAppShell(
         runtimeHostOptions.onTitleStart();
       }
     };
-    const toggleTitleLanguage = () => {
+    const refreshTitleLocale = () => {
       if (disposed) return;
-      locale = locale === 'ja' ? 'en' : 'ja';
+      locale = titleOptions.initialLocale ?? resolveAppShellLocale();
       render();
-      if (typeof runtimeHostOptions.onLanguageChange === 'function') {
-        runtimeHostOptions.onLanguageChange(locale);
-      }
     };
     const startFromBackground = (event: {target?: unknown} | null | undefined) => {
       const target = event?.target;
-      if (target === official || target === close || target === language) return;
+      if (target === official || target === close) return;
       startTitle();
     };
     removeOfficial = () => official.removeEventListener('click', openOfficialWebsite);
-    removeLanguage = () => language.removeEventListener('click', toggleTitleLanguage);
+    removeLocaleListener = () =>
+      globalThis.removeEventListener?.('languagechange', refreshTitleLocale);
     removeClose = () => close.removeEventListener('click', closeTitle);
     removeBackground = () => rootElement.removeEventListener('click', startFromBackground);
     official.addEventListener('click', openOfficialWebsite);
-    language.addEventListener('click', toggleTitleLanguage);
+    globalThis.addEventListener?.('languagechange', refreshTitleLocale);
     close.addEventListener('click', closeTitle);
     rootElement.addEventListener('click', startFromBackground);
     render();
@@ -656,13 +631,7 @@ export async function createDsl4StandardAppShell(
     },
     openOfficialWebsite() {
       if (!disposed && titleMount) {
-        const button = titleMount.children?.[0]?.children?.[4];
-        if (isRecord(button) && typeof button.click === 'function') button.click();
-      }
-    },
-    toggleTitleLanguage() {
-      if (!disposed && titleMount) {
-        const button = titleMount.children?.[0]?.children?.[0];
+        const button = titleMount.children?.[0]?.children?.[3];
         if (isRecord(button) && typeof button.click === 'function') button.click();
       }
     },

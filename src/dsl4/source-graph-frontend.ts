@@ -10,32 +10,21 @@ import {
 } from 'yaml';
 
 import {resolveDsl4FeatureFlags} from './feature-flags.js';
-import type {Dsl4Diagnostic, Dsl4SourceFrontend} from './source-frontend.js';
+import type {Dsl4Diagnostic, Dsl4SourceFrontend, ParseResult} from './source-frontend.js';
+import {dsl4NamedSourceSections, dsl4SingletonSourceSections} from './source-graph.js';
 import {createStoryDocument, deepFreeze, sourceRangeForNode} from './story-document.js';
 import type {SourceRange} from './story-document.js';
+import {encodeDsl4StoryPathSegment} from './story-path.js';
 
-const namedDeclarationNamespaces = new Set([
-  'assets',
-  'actors',
-  'textStyles',
-  'bubbleStyles',
-  'variables',
-  'branches',
-  'scenes',
-]);
-const singletonDeclarationNames = new Set([
-  'cover',
-  'loading',
-  'recognition',
-  'controls',
-  'viewport',
-]);
+const namedDeclarationNamespaces = new Set(dsl4NamedSourceSections);
+const singletonDeclarationNames = new Set(dsl4SingletonSourceSections);
 const allowedTopLevelKeys = new Set([
   'include',
   'kamishibai',
   ...namedDeclarationNamespaces,
   ...singletonDeclarationNames,
 ]);
+const trackTopLevelKeys = new Set(['include', 'lines']);
 const forbiddenMappingKeys = new Set(['__proto__', 'constructor', 'prototype']);
 const textEncoder = new TextEncoder();
 
@@ -93,6 +82,7 @@ interface Dsl4SourceGraphView {
   order: readonly string[];
   declarations: readonly Dsl4SourceGraphDeclaration[];
   assetFiles: readonly Dsl4SourceGraphAssetFile[];
+  trackSources?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** One node of the graph, as discovery hands it over for reparsing. */
@@ -216,6 +206,17 @@ function validateSourceGraph(input: unknown) {
       throw new TypeError(`Source Graph ${name} must reference every source node exactly once`);
     }
   }
+  if (
+    input.trackSources !== undefined &&
+    (!isRecord(input.trackSources) ||
+      Object.values(input.trackSources).some(
+        (paths) =>
+          !Array.isArray(paths) ||
+          paths.some((sourcePath) => sourcePath === input.entryPath || !nodes.has(sourcePath)),
+      ))
+  ) {
+    throw new TypeError('Source Graph language tracks must reference discovered source nodes');
+  }
   return {
     graph: input as unknown as Dsl4SourceGraphView,
     nodes,
@@ -242,7 +243,10 @@ interface Dsl4ComposedAction extends Readonly<Record<string, unknown>> {
  * Reparse one graph node for composition. Source Graph discovery has already bounded bytes and
  * rejected YAML syntax errors; this pass enforces the DSL restricted-YAML policy per source.
  */
-function parseGraphNode(node: Dsl4SourceGraphNode): Dsl4ParsedGraphNode {
+function parseGraphNode(
+  node: Dsl4SourceGraphNode,
+  allowedKeys: ReadonlySet<string>,
+): Dsl4ParsedGraphNode {
   const sourceId = node.sourcePath;
   const lineCounter = new LineCounter();
   const documents = parseAllDocuments(node.canonicalSource, {
@@ -339,7 +343,7 @@ function parseGraphNode(node: Dsl4SourceGraphNode): Dsl4ParsedGraphNode {
       );
       continue;
     }
-    if (!allowedTopLevelKeys.has(pair.key.value)) {
+    if (!allowedKeys.has(pair.key.value)) {
       diagnostics.push(
         diagnostic(
           'K4-SCHEMA-UNKNOWN-KEY',
@@ -364,17 +368,126 @@ function parseGraphNode(node: Dsl4SourceGraphNode): Dsl4ParsedGraphNode {
   };
 }
 
+interface GraphOrigin {
+  sourceId: string;
+  range: SourceRange;
+}
+
+function storyPointer(segments: readonly (string | number)[]) {
+  return '/' + segments.map((segment) => encodeDsl4StoryPathSegment(String(segment))).join('/');
+}
+
+function composeLocalizedTracks(
+  composed: Record<string, unknown>,
+  graph: Dsl4SourceGraphView,
+  parsedNodes: ReadonlyMap<string, Dsl4ComposableGraphNode>,
+  diagnostics: Dsl4Diagnostic[],
+) {
+  const origins = new Map<string, GraphOrigin>();
+  if (!isRecord(composed.localization) || !isRecord(composed.localization.tracks)) return origins;
+  const tracks = composed.localization.tracks;
+  for (const [language, paths] of Object.entries(graph.trackSources ?? {})) {
+    if (!Object.hasOwn(tracks, language) || typeof tracks[language] !== 'string') continue;
+    const linesByScene: Record<string, Record<string, unknown>> = Object.create(null);
+    for (const sourcePath of paths) {
+      const parsed = parsedNodes.get(sourcePath)!;
+      if (!Object.hasOwn(parsed.raw, 'lines')) continue;
+      const scopes = parsed.raw.lines;
+      if (!isRecord(scopes)) {
+        diagnostics.push(
+          diagnostic(
+            'K4-LOCALIZATION-LINES-001',
+            `Language ${language} lines must be a mapping`,
+            sourcePath,
+            '$.lines',
+            parsed.document.getIn(['lines'], true),
+            parsed.lineCounter,
+          ),
+        );
+        continue;
+      }
+      for (const [sceneId, lines] of Object.entries(scopes)) {
+        const scenePath = ['lines', sceneId];
+        if (!sceneId || !isRecord(lines)) {
+          diagnostics.push(
+            diagnostic(
+              'K4-LOCALIZATION-LINES-001',
+              sceneId
+                ? `Language ${language}, scene ${sceneId} lines must be a mapping`
+                : `Language ${language} contains an empty scene ID`,
+              sourcePath,
+              sceneId ? storyPointer(scenePath) : '$.lines',
+              parsed.document.getIn(scenePath, true),
+              parsed.lineCounter,
+            ),
+          );
+          continue;
+        }
+        const targetLines = (linesByScene[sceneId] ??= Object.create(null));
+        for (const [lineId, line] of Object.entries(lines)) {
+          const sourceSegments = [...scenePath, lineId];
+          const composedPath = storyPointer([
+            'localization',
+            'tracks',
+            language,
+            ...sourceSegments,
+          ]);
+          const lineNode = parsed.document.getIn(sourceSegments, true);
+          const previous = origins.get(composedPath);
+          if (previous) {
+            diagnostics.push({
+              ...diagnostic(
+                'K4-LOCALIZATION-LINE-DUPLICATE',
+                `Language ${language}, line ${sceneId}/${lineId} is declared more than once`,
+                sourcePath,
+                storyPointer(sourceSegments),
+                lineNode,
+                parsed.lineCounter,
+              ),
+              related: [
+                {
+                  ...previous,
+                  message: 'First line declaration',
+                  path: storyPointer(sourceSegments),
+                },
+              ],
+            });
+            continue;
+          }
+          targetLines[lineId] = structuredClone(line);
+          origins.set(composedPath, {
+            sourceId: sourcePath,
+            range: sourceRangeForNode(lineNode, parsed.lineCounter),
+          });
+          for (const field of ['subtitle', 'voiceAsset']) {
+            const fieldNode = parsed.document.getIn([...sourceSegments, field], true);
+            if (fieldNode)
+              origins.set(`${composedPath}/${field}`, {
+                sourceId: sourcePath,
+                range: sourceRangeForNode(fieldNode, parsed.lineCounter),
+              });
+          }
+        }
+      }
+    }
+    tracks[language] = {lines: linesByScene};
+  }
+  return origins;
+}
+
 function composeRawStory(
   graph: Dsl4SourceGraphView,
   parsedNodes: ReadonlyMap<string, Dsl4ComposableGraphNode>,
 ) {
   const composed: Record<string, unknown> = {};
   const diagnostics: Dsl4Diagnostic[] = [];
+  const trackFiles = new Set(Object.values(graph.trackSources ?? {}).flat());
   const assetPaths = new Map<string, Dsl4SourceGraphAssetFile>(
     graph.assetFiles.map((asset) => [`${asset.sourcePath}\0${asset.assetId}`, asset]),
   );
 
   for (const sourcePath of graph.discoveryOrder) {
+    if (trackFiles.has(sourcePath)) continue;
     const parsed = parsedNodes.get(sourcePath);
     // Every discovery path was parsed into this map before composition began.
     if (!parsed) continue;
@@ -429,7 +542,8 @@ function composeRawStory(
       }
     }
   }
-  return {composed, diagnostics};
+  const localizationOrigins = composeLocalizedTracks(composed, graph, parsedNodes, diagnostics);
+  return {composed, diagnostics, localizationOrigins};
 }
 
 function projectStoryOrigins(
@@ -437,9 +551,12 @@ function projectStoryOrigins(
   parsedNodes: ReadonlyMap<string, Dsl4ComposableGraphNode>,
   storyDocument: Dsl4ComposedStoryDocument,
   artifactSourceId: string,
+  localizationOrigins: ReadonlyMap<string, GraphOrigin>,
 ) {
+  const trackFiles = new Set(Object.values(graph.trackSources ?? {}).flat());
   const knownOrigins: Record<string, {sourceId: string; range: unknown}> = {};
   for (const sourcePath of graph.discoveryOrder) {
+    if (trackFiles.has(sourcePath)) continue;
     const parsed = parsedNodes.get(sourcePath);
     // Every discovery path was parsed into this map before composition began.
     if (!parsed) continue;
@@ -461,6 +578,7 @@ function projectStoryOrigins(
     }
   }
 
+  for (const [path, origin] of localizationOrigins) knownOrigins[path] = origin;
   const rootOrigin = knownOrigins['/'];
   if ((storyDocument.metadata as Record<string, unknown> | undefined)?.narrativeControl === true) {
     for (const scene of storyDocument.scenes) {
@@ -517,6 +635,7 @@ function projectDiagnostics(
   graph: Dsl4SourceGraphView,
   parsedNodes: ReadonlyMap<string, Dsl4ComposableGraphNode>,
   input: Readonly<{diagnostics: readonly Dsl4Diagnostic[]}>,
+  localizationOrigins: ReadonlyMap<string, GraphOrigin>,
 ) {
   const declarationOrigins = new Map<string, Dsl4SourceGraphDeclaration>(
     graph.declarations.map((declaration) => [
@@ -524,10 +643,16 @@ function projectDiagnostics(
       declaration,
     ]),
   );
-  return input.diagnostics.map((value) => {
+  function projectLocation(value: Pick<Dsl4Diagnostic, 'path' | 'range'>) {
     const segments = value.path?.startsWith('/')
       ? jsonPointerSegments(value.path)
       : jsonPathSegments(value.path ?? '$');
+    if (segments[0] === 'localization') {
+      for (let length = segments.length; length >= 6; length -= 1) {
+        const original = localizationOrigins.get(storyPointer(segments.slice(0, length)));
+        if (original) return original;
+      }
+    }
     const section = segments[0];
     const name = segments[1];
     const declaration =
@@ -542,14 +667,25 @@ function projectDiagnostics(
     const parsed = parsedNodes.get(sourceId);
     const node = parsed?.document ? nodeAtPath(parsed.document, segments) : null;
     return {
-      ...value,
       sourceId,
       range:
         parsed?.lineCounter && node
           ? sourceRangeForNode(node, parsed.lineCounter)
           : (declaration?.range ?? value.range),
     };
-  });
+  }
+  return input.diagnostics.map((diagnostic) => ({
+    ...diagnostic,
+    ...projectLocation(diagnostic),
+    related: diagnostic.related.map((location) =>
+      isRecord(location) && typeof location.path === 'string'
+        ? {
+            ...location,
+            ...projectLocation({range: diagnostic.range, ...location, path: location.path}),
+          }
+        : location,
+    ),
+  }));
 }
 
 /** Add graph composition in front of the existing canonical single-source frontend. */
@@ -571,7 +707,7 @@ export function createDsl4SourceGraphFrontend(sourceFrontend: Dsl4SourceFrontend
         maxComposedSourceBytes?: number;
         project?: unknown;
       } = {},
-    ) {
+    ): ParseResult {
       resolveDsl4FeatureFlags(inputFeatureFlags);
       if (!Number.isSafeInteger(maxComposedSourceBytes) || Number(maxComposedSourceBytes) < 1) {
         throw new TypeError('maxComposedSourceBytes must be a positive safe integer');
@@ -590,8 +726,12 @@ export function createDsl4SourceGraphFrontend(sourceFrontend: Dsl4SourceFrontend
       // node in this map parsed cleanly.
       const composableNodes = parsedNodes as ReadonlyMap<string, Dsl4ComposableGraphNode>;
       const sourceDiagnostics: Dsl4Diagnostic[] = [];
+      const trackFiles = new Set(Object.values(graph.trackSources ?? {}).flat());
       for (const sourcePath of discoveryOrder) {
-        const parsed = parseGraphNode(nodes.get(sourcePath) as Dsl4SourceGraphNode);
+        const parsed = parseGraphNode(
+          nodes.get(sourcePath) as Dsl4SourceGraphNode,
+          trackFiles.has(sourcePath) ? trackTopLevelKeys : allowedTopLevelKeys,
+        );
         parsedNodes.set(sourcePath, parsed);
         sourceDiagnostics.push(...parsed.diagnostics);
       }
@@ -635,7 +775,7 @@ export function createDsl4SourceGraphFrontend(sourceFrontend: Dsl4SourceFrontend
         return deepFreeze({
           ...parsed,
           diagnostics: sortDiagnostics(
-            projectDiagnostics(graph, composableNodes, parsed),
+            projectDiagnostics(graph, composableNodes, parsed, composed.localizationOrigins),
             discoveryOrder,
           ),
         });
@@ -648,6 +788,7 @@ export function createDsl4SourceGraphFrontend(sourceFrontend: Dsl4SourceFrontend
           // The single-source frontend already validated the document it returns on `ok`.
           parsed.storyDocument as unknown as Dsl4ComposedStoryDocument,
           artifactSourceId,
+          composed.localizationOrigins,
         ),
       });
     },

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {test} from 'vitest';
+import {test, vi} from 'vitest';
+import {createDsl4RuntimeController} from '../src/dsl4/runtime-controller.js';
 
 import {
   createDsl4ActorActionPort,
@@ -707,6 +708,156 @@ test('shows and clears say on timeout or synchronous finish', async () => {
   ]);
   clock.advance(5000);
   assert.deepEqual(fake.bubbleCalls.at(-1), ['', 'hero-target']);
+});
+
+test('applies independent subtitle and recorded voice choices at the start of each line', async () => {
+  const {target} = fakeActor();
+  const fake = fakeRuntime([target]);
+  const clock = manualScheduler();
+  const voices: Array<{asset: string; signal: AbortSignal}> = [];
+  const platform = createDsl4TurboWarpActorPlatform({
+    runtimeHost: fake.runtimeHost,
+    bubbleComposition: fake.bubbleComposition,
+    scheduler: clock.scheduler,
+    speechAdvanceTypewriterEnabled: true,
+    async playRecordedVoice(asset, signal) {
+      voices.push({asset, signal});
+      if (asset === 'voice-en') throw new Error('Voice playback failed');
+    },
+  });
+  const port = createDsl4ActorActionPort({
+    host: platform.host,
+    resolveActor: platform.resolveActor,
+    speechAdvanceTypewriterEnabled: true,
+    composition: {isRegistered: () => false, getMimeType() {}, applyToTarget() {}},
+  });
+  const storyDocument = {
+    kind: 'StoryDocument',
+    version: '4.0',
+    localization: {
+      default: 'ja',
+      tracks: {
+        ja: {
+          lines: {
+            opening: {
+              hello: {subtitle: 'こんにちは', voiceAsset: 'voice-ja'},
+              goodbye: {subtitle: 'さようなら', voiceAsset: null},
+            },
+          },
+        },
+        en: {
+          lines: {
+            opening: {
+              hello: {subtitle: 'Hello', voiceAsset: null},
+              goodbye: {subtitle: null, voiceAsset: 'voice-en'},
+            },
+          },
+        },
+        fr: {
+          lines: {
+            opening: {
+              hello: {subtitle: 'Bonjour', voiceAsset: null},
+              goodbye: {subtitle: null, voiceAsset: null},
+            },
+          },
+        },
+      },
+    },
+    scenes: [
+      {
+        id: 'opening',
+        actions: [
+          {
+            id: '/scenes/opening/actions/0',
+            command: 'say',
+            target: 'Hero',
+            args: {lineId: 'hello', waitFor: 'advance'},
+          },
+          {
+            id: '/scenes/opening/actions/1',
+            command: 'say',
+            target: 'Hero',
+            args: {lineId: 'goodbye', seconds: 1},
+          },
+          {
+            id: '/scenes/opening/actions/2',
+            command: 'say',
+            target: 'Hero',
+            args: {text: 'Always visible', seconds: 0},
+          },
+        ],
+      },
+    ],
+  };
+  const controller = createDsl4RuntimeController({
+    storyDocument,
+    port,
+    speechAdvanceTypewriterEnabled: true,
+    localizedStoryEnabled: true,
+  });
+  assert.deepEqual(controller.getStoryLanguages(), {
+    subtitleLanguages: ['ja', 'en', 'fr'],
+    audioLanguages: ['ja', 'en'],
+    subtitleLanguage: 'ja',
+    audioLanguage: 'ja',
+  });
+  assert.equal(controller.setStoryLanguage('audio', 'fr'), false);
+  assert.equal(controller.setStoryLanguage('subtitle', 'en'), true);
+
+  const run = controller.start();
+  await vi.waitFor(() => assert.equal(voices[0]?.asset, 'voice-ja'));
+  assert.deepEqual(fake.bubbleCalls, [['Hello', 'hero-target']]);
+  assert.equal(controller.getState().actionIndex, 0);
+  assert.equal(voices[0]?.signal.aborted, false);
+  assert.equal(controller.setStoryLanguage('audio', 'en'), true);
+  assert.equal(controller.acceptAdvanceInput({kind: 'key', code: 'Space'}), true);
+
+  await vi.waitFor(() => assert.equal(voices[1]?.asset, 'voice-en'));
+  assert.equal(voices[0]?.signal.aborted, true);
+  assert.deepEqual(fake.bubbleCalls, [
+    ['Hello', 'hero-target'],
+    ['', 'hero-target'],
+  ]);
+  assert.equal(controller.getState().actionIndex, 1);
+  assert.equal(voices[1]?.signal.aborted, false);
+  clock.advance(1000);
+  assert.equal((await run).status, 'finished');
+  assert.equal(voices[1]?.signal.aborted, true);
+  assert.ok(fake.bubbleCalls.some(([subtitle]) => subtitle === 'Always visible'));
+});
+
+test('keeps the continue indicator with subtitles disabled and cancels its recorded voice', async () => {
+  const {target} = fakeActor();
+  const fake = fakeRuntime([target]);
+  const voiceSignals: AbortSignal[] = [];
+  const bubbleRequests: unknown[] = [];
+  const platform = createDsl4TurboWarpActorPlatform({
+    runtimeHost: fake.runtimeHost,
+    bubbleComposition: {
+      ...fake.bubbleComposition,
+      async show(request: {actor: FakeTarget; text: unknown; animationMode: unknown}) {
+        bubbleRequests.push({text: request.text, animationMode: request.animationMode});
+        return fake.bubbleComposition.show(request);
+      },
+    },
+    speechAdvanceTypewriterEnabled: true,
+    playRecordedVoice(_asset, signal) {
+      voiceSignals.push(signal);
+      return new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve()));
+    },
+  });
+  const speech = platform.host.createSay(target, {
+    text: null,
+    voiceAsset: 'voice-ja',
+    waitFor: 'advance',
+  });
+  const playing = speech.start();
+  await settleBubble();
+  assert.deepEqual(bubbleRequests, [{text: '▶', animationMode: 'awaiting-continue'}]);
+  assert.equal(voiceSignals[0]?.aborted, false);
+  speech.finish('cancel');
+  await playing;
+  assert.equal(voiceSignals[0]?.aborted, true);
 });
 
 test('renders typewriter speech through one Bubble handle and closes it on advance', async () => {

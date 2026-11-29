@@ -6,6 +6,13 @@ import {
   dsl4PresentationEffectsFlagMessage,
 } from './presentation-effects-gate.js';
 import type {Dsl4RuntimePort} from './runtime-port.js';
+import {
+  createDsl4StoryLanguageSelection,
+  dsl4LocalizedStoryFlagError,
+  dsl4LocalizedStoryFlagMessage,
+  type Dsl4StoryLanguageKind,
+  type Dsl4StoryLanguageSelection,
+} from './story-language-selection.js';
 import {createRuntimeFailureContext} from './runtime-error-context.js';
 import {
   createDsl4AssetPreloadCoordinator,
@@ -202,6 +209,8 @@ export function createDsl4RuntimeController({
   crossfadeTransitionsEnabled = false,
   presentationEffectsEnabled = false,
   narrativeControlEnabled = false,
+  localizedStoryEnabled = false,
+  storyLanguageSelection,
   quiesceTimeoutMs = dsl4RuntimeQuiesceDefaults.quiesceTimeoutMs,
   scheduleQuiesceTimeout = defaultScheduleQuiesceTimeout,
 }: {
@@ -231,6 +240,8 @@ export function createDsl4RuntimeController({
   crossfadeTransitionsEnabled?: boolean;
   presentationEffectsEnabled?: boolean;
   narrativeControlEnabled?: boolean;
+  localizedStoryEnabled?: boolean;
+  storyLanguageSelection?: Dsl4StoryLanguageSelection;
   quiesceTimeoutMs?: number;
   scheduleQuiesceTimeout?: (callback: () => void, milliseconds: number) => () => void;
 }) {
@@ -348,6 +359,15 @@ export function createDsl4RuntimeController({
   if (port.createSceneCrossfade !== undefined && typeof port.createSceneCrossfade !== 'function') {
     throw new TypeError('createSceneCrossfade runtime port method must be a function');
   }
+
+  if (!localizedStoryEnabled && storyDocument.localization !== undefined) {
+    const error = new TypeError(dsl4LocalizedStoryFlagMessage);
+    Object.defineProperty(error, 'code', {value: dsl4LocalizedStoryFlagError});
+    throw error;
+  }
+  const storyLanguages = localizedStoryEnabled
+    ? (storyLanguageSelection ?? createDsl4StoryLanguageSelection(storyDocument))
+    : null;
 
   const scenes = storyDocument.scenes as ReadonlyArray<Readonly<Record<string, unknown>>>;
   const transitionDefaults = resolveDsl4TransitionDefaults(storyDocument);
@@ -1447,6 +1467,20 @@ export function createDsl4RuntimeController({
     context: ActionContext,
     options?: {rehearsalSceneSkip?: boolean; sceneEntryStaging?: boolean},
   ) {
+    if (
+      storyLanguages &&
+      action.handler !== 'custom' &&
+      action.command === 'say' &&
+      isRecord(action.args) &&
+      typeof action.args.lineId === 'string'
+    ) {
+      const {lineId, ...args} = action.args;
+      const {subtitle, voiceAsset} = storyLanguages.resolveLine(context.sceneId, lineId);
+      action = {
+        ...action,
+        args: {...args, text: subtitle, ...(voiceAsset === null ? {} : {voiceAsset})},
+      };
+    }
     if (
       action.handler !== 'custom' &&
       ['say', 'think', 'setText'].includes(String(action.command)) &&
@@ -2694,6 +2728,10 @@ export function createDsl4RuntimeController({
   }
 
   return Object.freeze({
+    getStoryLanguages: () => storyLanguages?.getStoryLanguages() ?? null,
+    setStoryLanguage(kind: Dsl4StoryLanguageKind, language: string | null) {
+      return !controllerDisposed && (storyLanguages?.setStoryLanguage(kind, language) ?? false);
+    },
     validateRestoreCheckpoint(
       checkpoint: Readonly<{
         sceneId: string;

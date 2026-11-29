@@ -167,6 +167,7 @@ export function usage() {
      --max-asset-config-bytes N --max-asset-lock-bytes N] \\
     [--max-project-bytes N] [--max-project-json-bytes N] \\
     [--distribution-profile source|compiled] [--embedded-source-documents] \\
+    [--localized-story] \\
     [--seal-asset-sources] [options]
 
   turbowarp-kamishibai migrate-embedded-yaml --input OLD.sb3 --output NEW.sb3 \\
@@ -1686,18 +1687,31 @@ function parseCliArgumentsBase(arguments_: string[]):
 }
 
 /** Standard DSL 4.0 commands enable narrative controls; an explicit opt-out is retained. */
-export function parseCliArguments(
-  arguments_: string[],
-): ReturnType<typeof parseCliArgumentsBase> & {narrativeControlEnabled?: boolean} {
+export function parseCliArguments(arguments_: string[]): ReturnType<
+  typeof parseCliArgumentsBase
+> & {
+  narrativeControlEnabled?: boolean;
+  localizedStoryEnabled?: boolean;
+} {
   const switches = ['--narrative-control', '--no-narrative-control'];
   const selected = arguments_.filter((argument) => switches.includes(argument));
+  const localization = arguments_.filter((argument) => argument === '--localized-story');
   if (selected.length > 1)
     throw new Sb3BuilderError('Duplicate or conflicting option: --narrative-control', {
       stage: 'cli',
     });
+  if (localization.length > 1)
+    throw new Sb3BuilderError('Duplicate option: --localized-story', {stage: 'cli'});
   const result = parseCliArgumentsBase(
-    arguments_.filter((argument) => !switches.includes(argument)),
+    arguments_.filter(
+      (argument) => !switches.includes(argument) && argument !== '--localized-story',
+    ),
   );
+  if (localization.length && !['build-dsl4', 'preview-dsl4'].includes(result.action)) {
+    throw new Sb3BuilderError('--localized-story requires build-dsl4 or preview-dsl4', {
+      stage: 'cli',
+    });
+  }
   const supported = [
     'validate-dsl4',
     'author-block-dsl',
@@ -1715,8 +1729,11 @@ export function parseCliArguments(
       throw new Sb3BuilderError(`${selected[0]} requires a DSL4 authoring command`, {stage: 'cli'});
     return result;
   }
-  if (!selected.length) return result;
-  return {...result, narrativeControlEnabled: selected[0] === '--narrative-control'};
+  return {
+    ...result,
+    ...(selected.length ? {narrativeControlEnabled: selected[0] === '--narrative-control'} : {}),
+    ...(localization.length ? {localizedStoryEnabled: true} : {}),
+  };
 }
 
 export async function runCli(
@@ -1744,6 +1761,9 @@ export async function runCli(
     options.featureFlags = {
       ...options.featureFlags,
       dsl4NarrativeControl: narrativeControlEnabled,
+      ...(parsed.localizedStoryEnabled
+        ? {dsl4Runtime: true, dsl4SpeechAdvanceTypewriter: true, dsl4LocalizedStory: true}
+        : {}),
     };
   }
   if (parsed.action === 'help') {

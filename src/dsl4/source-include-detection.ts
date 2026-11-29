@@ -1,7 +1,7 @@
-import {isMap, parseAllDocuments} from 'yaml';
+import {isMap, isScalar, parseAllDocuments} from 'yaml';
 
 /**
- * Whether an entry source declares `include`, which decides if it is read as a Source Graph.
+ * Whether an entry source references other documents and must be read as a Source Graph.
  *
  * Include needs no opt-in: a source that names other sources is composed with them, and a source
  * that does not is read on its own exactly as before, so its packaged text stays the authored text.
@@ -13,7 +13,13 @@ export function dsl4SourceDeclaresIncludes(source: string): boolean {
     const documents = parseAllDocuments(source, {prettyErrors: false, version: '1.2'});
     const document = documents[0];
     if (documents.length !== 1 || !document || document.errors.length > 0) return false;
-    return isMap(document.contents) && document.contents.has('include');
+    if (!isMap(document.contents)) return false;
+    if (document.contents.has('include')) return true;
+    const tracks = document.getIn(['localization', 'tracks'], true);
+    return (
+      isMap(tracks) &&
+      tracks.items.some(({value}) => isScalar(value) && typeof value.value === 'string')
+    );
   } catch {
     return false;
   }

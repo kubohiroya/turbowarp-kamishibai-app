@@ -1,4 +1,5 @@
 import type {TMCompositionOptions} from '@kubohiroya/turbowarp-teachable-machine/composition';
+import type {AssetManagerAudioPlayback} from '@kubohiroya/turbowarp-asset-cache/composition';
 import {
   createDsl4CreationCleanup,
   cleanupDsl4FailedCreation,
@@ -40,6 +41,7 @@ import {
 } from '../runtime-variable-surface.js';
 import type {Dsl4SourceFrontend} from '../source-frontend.js';
 import {deepFreeze} from '../story-document.js';
+import type {Dsl4StoryLanguageKind} from '../story-language-selection.js';
 import type {Dsl4SubtleCrypto} from '../subtle-crypto.js';
 import {createDsl4TurboWarpPresentationEffectSurfaces} from './presentation-effect-surfaces.js';
 import {createDsl4ActorActionPort} from './actor-action-port.js';
@@ -706,6 +708,48 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
             },
             stopSpeechSound(sound) {
               return assetSession?.assetManagerComposition.stopSound(sound);
+            },
+          }
+        : {}),
+      ...(featureFlags.dsl4LocalizedStory && component.storyDocument.localization !== undefined
+        ? {
+            async playRecordedVoice(sound, signal, context) {
+              const session = assetSession;
+              if (!session || signal.aborted) return;
+              const composition = session.assetManagerComposition;
+              if (typeof composition.createAudioPlayback !== 'function') return;
+              if (!composition.isRegistered(sound)) {
+                await session.lifecycle.prepare(
+                  {phase: 'scene', sceneId: context.sceneId, assetIds: [sound]},
+                  {...context, signal},
+                );
+              }
+              if (signal.aborted) return;
+              const playback = (await composition.createAudioPlayback({
+                asset: sound,
+              })) as AssetManagerAudioPlayback;
+              let released = false;
+              function release() {
+                if (released) return;
+                released = true;
+                playback.dispose();
+              }
+              function cancel() {
+                try {
+                  release();
+                } catch {
+                  // A recording cleanup failure cannot interrupt the story.
+                }
+              }
+              signal.addEventListener('abort', cancel, {once: true});
+              try {
+                if (signal.aborted) return;
+                await playback.play({signal});
+                await playback.ended;
+              } finally {
+                signal.removeEventListener('abort', cancel);
+                release();
+              }
             },
           }
         : {}),
@@ -2024,6 +2068,13 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
     },
     getPlaybackFeatures() {
       return session.getPlaybackFeatures?.() ?? dsl4NoPlaybackFeatures;
+    },
+    getStoryLanguages() {
+      return session.getStoryLanguages?.() ?? null;
+    },
+    setStoryLanguage(kind: Dsl4StoryLanguageKind, language: string | null) {
+      ensureActive();
+      return session.setStoryLanguage?.(kind, language) ?? false;
     },
     getState() {
       return session.getState();

@@ -63,6 +63,7 @@ function validateSpeechPayload(value: unknown, command: string, extended: boolea
     'waitFor',
     'characterIntervalSeconds',
     'startSound',
+    ...(command === 'say' ? ['voiceAsset'] : []),
     'characterSound',
     'noSoundCharacters',
     'restCharacters',
@@ -443,8 +444,11 @@ export function createDsl4ActorActionPort(options: {
   async function runSpeech(command: 'say' | 'think', payload: unknown, context: unknown) {
     const value = validateSpeechPayload(payload, command, speechAdvanceTypewriterEnabled);
     const target = requireNonEmptyString(value.target, 'target', command);
-    let text: string | readonly Dsl4ContentRun[];
-    if (typeof value.text === 'string') {
+    let text: string | readonly Dsl4ContentRun[] | null;
+    if (
+      typeof value.text === 'string' ||
+      (value.text === null && command === 'say' && speechAdvanceTypewriterEnabled)
+    ) {
       text = value.text;
     } else {
       try {
@@ -482,6 +486,9 @@ export function createDsl4ActorActionPort(options: {
     if (Object.hasOwn(value, 'startSound')) {
       startSound = requireNonEmptyString(value.startSound, 'startSound', command);
     }
+    const voiceAsset = Object.hasOwn(value, 'voiceAsset')
+      ? requireNonEmptyString(value.voiceAsset, 'voiceAsset', command)
+      : undefined;
     let characterSound;
     if (Object.hasOwn(value, 'characterSound')) {
       characterSound = requireNonEmptyString(value.characterSound, 'characterSound', command);
@@ -572,6 +579,7 @@ export function createDsl4ActorActionPort(options: {
           ...(seconds === undefined ? {} : {seconds}),
           ...(characterIntervalSeconds === undefined ? {} : {characterIntervalSeconds}),
           ...(startSound === undefined ? {} : {startSound}),
+          ...(voiceAsset === undefined ? {} : {voiceAsset}),
           ...(characterSound === undefined ? {} : {characterSound}),
           ...(noSoundCharacters === undefined ? {} : {noSoundCharacters}),
           ...(restCharacters === undefined ? {} : {restCharacters}),

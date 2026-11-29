@@ -5,21 +5,25 @@ import {dsl4SourceFilenameSuffixes, hasDsl4SourceFilenameSuffix} from './source-
 import {deepFreeze, sourceRangeForNode} from './story-document.js';
 import type {SourceRange} from './story-document.js';
 
-const namedDeclarationNamespaces = Object.freeze([
+export const dsl4NamedSourceSections = Object.freeze([
   'assets',
   'actors',
   'textStyles',
   'bubbleStyles',
+  'bubbleClosePolicies',
   'variables',
   'branches',
   'scenes',
 ]);
-const singletonDeclarationNames = Object.freeze([
+export const dsl4SingletonSourceSections = Object.freeze([
   'cover',
   'loading',
   'recognition',
   'controls',
   'viewport',
+  'audio',
+  'presentation',
+  'localization',
 ]);
 const textDecoder = new TextDecoder('utf-8', {fatal: true});
 const textEncoder = new TextEncoder();
@@ -250,12 +254,30 @@ function inspectIncludes(canonicalSource: string, sourcePath: string) {
     specifier: string;
     path: string;
     sourceId: string;
-    range: import('./story-document.js').SourceRange;
+    range: SourceRange;
+    language?: string;
   }[] = [];
   const includeNode = document.get('include', true);
   const includeItems =
     includeNode === undefined ? [] : isSeq(includeNode) ? includeNode.items : [includeNode];
-  for (const node of includeItems) {
+
+  const tracks = document.getIn(['localization', 'tracks'], true);
+  const references = includeItems.map((node) => ({
+    node,
+    language: undefined as string | undefined,
+  }));
+  if (isMap(tracks)) {
+    for (const pair of tracks.items) {
+      if (
+        isScalar(pair.key) &&
+        typeof pair.key.value === 'string' &&
+        isScalar(pair.value) &&
+        typeof pair.value.value === 'string'
+      )
+        references.push({node: pair.value, language: pair.key.value});
+    }
+  }
+  for (const {node, language} of references) {
     if (!isScalar(node) || typeof node.value !== 'string' || node.value.length === 0) {
       fail('K4-INCLUDE-001', 'include must be a source path or a sequence of source paths', {
         sourceId: sourcePath,
@@ -280,6 +302,7 @@ function inspectIncludes(canonicalSource: string, sourcePath: string) {
       path: targetPath,
       sourceId: targetPath,
       range: sourceRangeForNode(node, lineCounter),
+      ...(language === undefined ? {} : {language}),
     });
   }
   return deepFreeze(includes);
@@ -295,7 +318,7 @@ function inspectDeclarations(canonicalSource: string, sourcePath: string) {
     sourcePath: string;
     range: import('./story-document.js').SourceRange;
   }[] = [];
-  for (const namespace of namedDeclarationNamespaces) {
+  for (const namespace of dsl4NamedSourceSections) {
     const namespaceNode = document.get(namespace, true);
     if (!isMap(namespaceNode)) continue;
     for (const pair of namespaceNode.items) {
@@ -309,7 +332,7 @@ function inspectDeclarations(canonicalSource: string, sourcePath: string) {
       });
     }
   }
-  for (const name of singletonDeclarationNames) {
+  for (const name of dsl4SingletonSourceSections) {
     const node = document.get(name, true);
     if (node === undefined) continue;
     declarations.push({
@@ -380,7 +403,10 @@ export interface Dsl4SourceGraphNode extends Readonly<Record<string, unknown>> {
   readonly baseDirectory: string;
   readonly canonicalSource: string;
   readonly byteLength: number;
-  readonly includes: readonly {readonly path: string}[];
+  readonly includes: readonly {
+    readonly path: string;
+    readonly language?: string;
+  }[];
   readonly declarations?: readonly Dsl4SourceGraphDeclaration[];
   readonly assetFiles?: readonly unknown[];
 }
@@ -503,8 +529,43 @@ export async function createDsl4SourceGraph(
     );
   }
 
+  const storySources = new Set<string>();
+  const trackSources = new Map<string, Set<string>>();
+  function collectScope(sourcePath: string, scope: Set<string>) {
+    if (scope.has(sourcePath)) return;
+    scope.add(sourcePath);
+    for (const edge of discovered.get(sourcePath)?.includes ?? []) {
+      if (edge.language === undefined) collectScope(edge.path, scope);
+    }
+  }
+  collectScope(entry, storySources);
+  for (const sourcePath of storySources) {
+    for (const edge of discovered.get(sourcePath)?.includes ?? []) {
+      if (edge.language === undefined) continue;
+      const scope = trackSources.get(edge.language) ?? new Set<string>();
+      trackSources.set(edge.language, scope);
+      collectScope(edge.path, scope);
+    }
+  }
+  for (const [language, scope] of trackSources) {
+    for (const sourcePath of scope) {
+      if (storySources.has(sourcePath)) {
+        fail(
+          'K4-LOCALIZATION-SOURCE-SCOPE',
+          `Language ${language} track also belongs to the common story`,
+          {
+            sourceId: sourcePath,
+            sourcePath,
+          },
+        );
+      }
+    }
+  }
+
   for (const [sourcePath, node] of discovered) {
-    const inspected = inspectDeclarations(node.canonicalSource, sourcePath);
+    const inspected = storySources.has(sourcePath)
+      ? inspectDeclarations(node.canonicalSource, sourcePath)
+      : {declarations: [], assetFiles: []};
     discovered.set(
       sourcePath,
       deepFreeze({
@@ -547,6 +608,13 @@ export async function createDsl4SourceGraph(
     includeDepth,
     nodes,
     declarations: [...declarationIndex.values()],
+    ...(trackSources.size === 0
+      ? {}
+      : {
+          trackSources: Object.fromEntries(
+            [...trackSources].map(([language, scope]) => [language, [...scope]]),
+          ),
+        }),
     assetFiles: nodes.flatMap((node) => node?.assetFiles ?? []),
     limits,
   });

@@ -27,7 +27,10 @@ interface Dsl4RuntimeUiElement {
   ): unknown;
 }
 
-import {createAppShellApplicationMenu} from '@kubohiroya/turbowarp-app-shell';
+import {
+  createAppShellApplicationMenu,
+  resolveAppShellLocale,
+} from '@kubohiroya/turbowarp-app-shell';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -55,8 +58,8 @@ export const dsl4RuntimeApplicationMenuDefaultIcons = Object.freeze({
     'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDQ4IDQ4Ij48cGF0aCBkPSJNOCAxMWgzMnYyN0g4eiIgZmlsbD0iI2Q4NTY1NiIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjIuNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik0yNCA3djIybS04LTggOCA4IDgtOE0xNSAzNmgxOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjwvc3ZnPg==',
   about:
     'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDQ4IDQ4Ij4KICA8Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSIxOSIgZmlsbD0iI2Q4NTY1NiIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjIuNSIvPgogIDxjaXJjbGUgY3g9IjI0IiBjeT0iMTUiIHI9IjIuNSIgZmlsbD0iIzAwMCIvPgogIDxwYXRoIGQ9Ik0yNCAyMnYxMyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K',
-  language:
-    'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDQ4IDQ4Ij4KICA8Y2lyY2xlIGN4PSIyNCIgY3k9IjI0IiByPSIxOSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjUuNSIvPgogIDxjaXJjbGUgY3g9IjI0IiBjeT0iMjQiIHI9IjE5IiBmaWxsPSJub25lIiBzdHJva2U9IiNkODU2NTYiIHN0cm9rZS13aWR0aD0iMi41Ii8+CiAgPHBhdGggZD0iTTUuNSAyNGgzN004LjUgMTVoMzFNOC41IDMzaDMxTTI0IDVjNSA1IDcgMTEgNyAxOXMtMiAxNC03IDE5Yy01LTUtNy0xMS03LTE5czItMTQgNy0xOVoiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzAwMCIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNNS41IDI0aDM3TTguNSAxNWgzMU04LjUgMzNoMzFNMjQgNWM1IDUgNyAxMSA3IDE5cy0yIDE0LTcgMTljLTUtNS03LTExLTctMTlzMi0xNCA3LTE5WiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZDg1NjU2IiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4K',
+  settings:
+    'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgdmlld0JveD0iMCAwIDQ4IDQ4Ij4KICA8cGF0aCBkPSJtMjAgNS0xIDYtNCAyLTYtMi00IDcgNSA0djRsLTUgNCA0IDcgNi0yIDQgMiAxIDZoOGwxLTYgNC0yIDYgMiA0LTctNS00di00bDUtNC00LTctNiAyLTQtMi0xLTZaIiBmaWxsPSIjZDg1NjU2IiBzdHJva2U9IiMwMDAiIHN0cm9rZS13aWR0aD0iMi41IiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPGNpcmNsZSBjeD0iMjQiIGN5PSIyNCIgcj0iNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMDAwIiBzdHJva2Utd2lkdGg9IjIuNSIvPgo8L3N2Zz4K',
 });
 
 // The menu artwork ships as dark line art so it stays legible on a light editor page. The stage
@@ -64,7 +67,7 @@ export const dsl4RuntimeApplicationMenuDefaultIcons = Object.freeze({
 const menuIconFilter = 'invert(1) brightness(1.7) saturate(.35)';
 
 /** The application actions, which are also the keys of both layout tables. */
-type MenuAction = 'open' | 'reload' | 'build' | 'buildCompiled' | 'about' | 'language';
+type MenuAction = 'open' | 'reload' | 'build' | 'buildCompiled' | 'about' | 'settings';
 
 const compactLayout = Object.freeze({
   open: {left: '10%', top: '25.5556%', width: '36.6667%', height: '24.4444%'},
@@ -72,7 +75,7 @@ const compactLayout = Object.freeze({
   build: {left: '10%', top: '45%', width: '36.6667%', height: '24.4444%'},
   buildCompiled: {left: '53.3333%', top: '45%', width: '36.6667%', height: '24.4444%'},
   about: {left: '10%', top: '58.8889%', width: '36.6667%', height: '24.4444%'},
-  language: {left: '53.3333%', top: '58.8889%', width: '36.6667%', height: '24.4444%'},
+  settings: {left: '53.3333%', top: '58.8889%', width: '36.6667%', height: '24.4444%'},
 });
 
 const buildLayout = Object.freeze({
@@ -81,11 +84,10 @@ const buildLayout = Object.freeze({
   build: {left: '10%', top: '43%', width: '80%', height: '20%'},
   buildCompiled: {left: '53.3333%', top: '43%', width: '36.6667%', height: '20%'},
   about: {left: '10%', top: '68%', width: '36.6667%', height: '24.4444%'},
-  language: {left: '53.3333%', top: '68%', width: '36.6667%', height: '24.4444%'},
+  settings: {left: '53.3333%', top: '68%', width: '36.6667%', height: '24.4444%'},
 });
 
-// Without the open action (the playback profile) the menu is reload, about and language. Reload
-// then has its row to itself, so it moves to the horizontal center instead of leaving a gap.
+// Without the open action the reload button occupies its row on its own.
 const playbackLayout = Object.freeze({
   ...compactLayout,
   reload: {left: '31.6667%', top: '25.5556%', width: '36.6667%', height: '24.4444%'},
@@ -109,13 +111,14 @@ export function createDsl4RuntimeApplicationMenu(options: {
   mount: unknown;
   locales: Readonly<Record<'en' | 'ja', Readonly<Record<string, string>>>>;
   icons?: Readonly<Partial<Record<MenuAction, string>>>;
+  initialLocale?: 'en' | 'ja';
   onOpen?: () => unknown | Promise<unknown>;
   onReload: () => unknown | Promise<unknown>;
   onBuild?: () => unknown | Promise<unknown>;
   /** Builds the same distribution without its YAML (the compiled profile). Requires onBuild. */
   onBuildCompiled?: () => unknown | Promise<unknown>;
   onAbout: () => unknown | Promise<unknown>;
-  onLocaleChange: (locale: 'en' | 'ja') => unknown | Promise<unknown>;
+  onSettings?: () => unknown | Promise<unknown>;
   onError?: (error: unknown) => unknown;
   openVisible?: boolean;
   reloadEnabled?: boolean;
@@ -133,7 +136,7 @@ export function createDsl4RuntimeApplicationMenu(options: {
   if (options.onOpen !== undefined && typeof options.onOpen !== 'function') {
     throw new TypeError('onOpen must be a function');
   }
-  for (const callback of ['onReload', 'onAbout', 'onLocaleChange'] as const) {
+  for (const callback of ['onReload', 'onAbout'] as const) {
     if (typeof options[callback] !== 'function') {
       throw new TypeError(`${callback} must be a function`);
     }
@@ -150,7 +153,7 @@ export function createDsl4RuntimeApplicationMenu(options: {
     if (!isRecord(options.locales?.[locale])) {
       throw new TypeError(`locales.${locale} must be an object`);
     }
-    for (const key of ['open', 'reload', 'about', 'language']) {
+    for (const key of ['open', 'reload', 'about']) {
       if (typeof options.locales[locale][key] !== 'string') {
         throw new TypeError(`locales.${locale}.${key} must be a string`);
       }
@@ -171,13 +174,13 @@ export function createDsl4RuntimeApplicationMenu(options: {
   };
   // The compiled build is the same action with another output, so it shares the build artwork.
   icons.buildCompiled ??= icons.build as string;
-  for (const action of ['open', 'reload', 'build', 'about', 'language'] as const) {
+  for (const action of ['open', 'reload', 'build', 'about', 'settings'] as const) {
     if (typeof icons?.[action] !== 'string' || icons[action].length === 0) {
       throw new TypeError(`icons.${action} must be a non-empty string`);
     }
   }
 
-  let locale: 'en' | 'ja' = 'en';
+  let locale = options.initialLocale ?? resolveAppShellLocale();
   let reloadEnabled = options.reloadEnabled ?? true;
   if (typeof reloadEnabled !== 'boolean') {
     throw new TypeError('reloadEnabled must be a boolean');
@@ -191,8 +194,8 @@ export function createDsl4RuntimeApplicationMenu(options: {
   const isBuildAction = (action: MenuAction) => action === 'build' || action === 'buildCompiled';
   const labelsOf = (action: string) =>
     Object.freeze({
-      en: options.locales.en[action] as string,
-      ja: options.locales.ja[action] as string,
+      en: options.locales.en[action] ?? 'Settings',
+      ja: options.locales.ja[action] ?? '設定',
     });
   const actionState = (action: MenuAction) => {
     const enabled =
@@ -210,12 +213,6 @@ export function createDsl4RuntimeApplicationMenu(options: {
     return {enabled, visible, position: layout[action]};
   };
 
-  const toggleLocale = () => {
-    locale = locale === 'ja' ? 'en' : 'ja';
-    menu.setLocale(locale);
-    return options.onLocaleChange(locale);
-  };
-
   const definitions: ReadonlyArray<{id: MenuAction; onSelect: () => unknown | Promise<unknown>}> = [
     {id: 'open', onSelect: options.onOpen ?? (() => undefined)},
     {id: 'reload', onSelect: options.onReload},
@@ -224,14 +221,15 @@ export function createDsl4RuntimeApplicationMenu(options: {
       ? []
       : [{id: 'buildCompiled' as const, onSelect: options.onBuildCompiled}]),
     {id: 'about', onSelect: options.onAbout},
-    {id: 'language', onSelect: toggleLocale},
+    ...(options.onSettings === undefined
+      ? []
+      : [{id: 'settings' as const, onSelect: options.onSettings}]),
   ];
 
   const menu = createAppShellApplicationMenu({
     document: document as unknown as Document,
     mount: mount as unknown as HTMLElement,
-    // Kamishibai starts every surface in English and switches from this menu.
-    initialLocale: 'en',
+    initialLocale: locale,
     fallbackLocale: 'en',
     ariaLabel: 'Kamishibai application menu',
     actions: definitions.map(({id, onSelect}) => ({
@@ -253,6 +251,11 @@ export function createDsl4RuntimeApplicationMenu(options: {
   function render() {
     for (const {id} of definitions) menu.setActionState(id, actionState(id));
     menu.setStatus({text: buildVisible ? buildStatus : '', visible: buildVisible});
+  }
+
+  function setLocale(value: 'en' | 'ja') {
+    locale = value;
+    menu.setLocale(locale);
   }
 
   function setReloadEnabled(enabled: boolean) {
@@ -284,10 +287,11 @@ export function createDsl4RuntimeApplicationMenu(options: {
   return Object.freeze({
     element: menu.element,
     show(nextLocale?: 'en' | 'ja') {
-      if (nextLocale !== undefined) locale = nextLocale === 'ja' ? 'ja' : 'en';
+      if (nextLocale !== undefined) setLocale(nextLocale);
       return menu.show(locale);
     },
     hide: () => menu.hide(),
+    setLocale,
     setReloadEnabled,
     setBuildState,
     dispose: () => menu.dispose(),

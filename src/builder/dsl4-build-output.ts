@@ -9,6 +9,8 @@ import {
   loadDsl4RuntimeComponent,
 } from '../dsl4/runtime-artifact-loader.js';
 import {createDsl4PoseNetRemoteDescriptor} from '../dsl4/platform/posenet-remote.js';
+import {dsl4LocalizedStoryRuntimeCapability} from '../dsl4/feature-flags.js';
+import {dsl4HasRuntimeCapability} from '../dsl4/presentation-effects-gate.js';
 import type {Dsl4SourceFrontend} from '../dsl4/source-frontend.js';
 import type {Dsl4SubtleCrypto} from '../dsl4/subtle-crypto.js';
 import {installBundleTransactionally} from './atomic-output.js';
@@ -156,16 +158,24 @@ export async function buildDsl4RuntimeComponentFile(options: {
     : {created: false, manifest: resolvedSource.manifest};
   const sourceManifest = identity.manifest;
   const baseProject = readSb3(baseSb3Bytes).project;
+  const baseRuntimeUrl = baseProject.extensionURLs?.kubohiroyakamishibai4;
   const usesStandardRuntime =
     Array.isArray(baseProject.extensions) &&
     baseProject.extensions.includes('kubohiroyakamishibai4') &&
-    typeof baseProject.extensionURLs?.kubohiroyakamishibai4 === 'string';
-  const runtimeExtensionSource = usesStandardRuntime
-    ? await (resolveDsl4BuildFeatureFlags(options.featureFlags).runtimeFeatureFlags
-        .dsl4NarrativeControl
+    typeof baseRuntimeUrl === 'string';
+  const {runtimeFeatureFlags} = resolveDsl4BuildFeatureFlags(options.featureFlags);
+  const playbackRuntimeSource = usesStandardRuntime
+    ? await (runtimeFeatureFlags.dsl4NarrativeControl
         ? readDsl4NarrativeRuntimeExtensionSource()
         : readDsl4PlaybackRuntimeExtensionSource())
     : undefined;
+  // Keep a compatible base when the generated playback bundle still comes from an older release.
+  const runtimeExtensionSource =
+    runtimeFeatureFlags.dsl4LocalizedStory &&
+    !playbackRuntimeSource?.includes(dsl4LocalizedStoryRuntimeCapability) &&
+    dsl4HasRuntimeCapability(undefined, baseRuntimeUrl, dsl4LocalizedStoryRuntimeCapability)
+      ? undefined
+      : playbackRuntimeSource;
   // Works fetch PoseNet from the Kamishibai site and share it through Cache Storage; a build whose
   // asset profile forbids the network embeds the model data instead.
   const poseNetBundle = usesStandardRuntime

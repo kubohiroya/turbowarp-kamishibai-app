@@ -1,4 +1,5 @@
 import type {Dsl4PlaybackFeatures} from '../playback-features.js';
+import type {Dsl4StoryLanguageKind, Dsl4StoryLanguages} from '../story-language-selection.js';
 import {isDsl4KeyBindingCode} from '../keymap-overrides.js';
 import type {Dsl4AudioChannel, Dsl4PlaybackPreferences} from './playback-preferences.js';
 
@@ -18,6 +19,10 @@ const labels = {
     skipOverridden: '台本の設定を上書きしています',
     skipReset: '台本の設定に戻す',
     audio: '音',
+    language: '言語',
+    subtitle: '字幕',
+    voice: '音声',
+    none: 'なし',
     channel: {bgm: 'BGM', effects: '効果音'},
     enabled: 'オン',
     volume: '音量',
@@ -65,6 +70,10 @@ const labels = {
     skipOverridden: 'Overriding the story',
     skipReset: 'Follow the story',
     audio: 'Sound',
+    language: 'Language',
+    subtitle: 'Subtitles',
+    voice: 'Audio',
+    none: 'None',
     channel: {bgm: 'BGM', effects: 'Sound effects'},
     enabled: 'On',
     volume: 'Volume',
@@ -193,6 +202,8 @@ export function createDsl4PlaybackSettings(options: {
   canOpenCamera?: () => boolean;
   /** Opens the Teachable Machine compute backend settings. */
   onOpenRecognition?: () => unknown;
+  getStoryLanguages?: () => Dsl4StoryLanguages | null;
+  onStoryLanguageChange?: (kind: Dsl4StoryLanguageKind, language: string | null) => unknown;
   /**
    * Opens the saved games over the settings. Offered only while the story plays and
    * `canOpenSaveList` answers true, that is, when the story can be saved.
@@ -226,6 +237,8 @@ export function createDsl4PlaybackSettings(options: {
     'onOpenCamera',
     'canOpenCamera',
     'onOpenRecognition',
+    'getStoryLanguages',
+    'onStoryLanguageChange',
     'onOpenSaveList',
     'canOpenSaveList',
     'getKeymaps',
@@ -372,6 +385,29 @@ export function createDsl4PlaybackSettings(options: {
 
   const empty = create('p');
   empty.setAttribute('data-dsl4-settings-empty', 'true');
+  const languageSection = create('section');
+  languageSection.setAttribute('data-dsl4-settings-section', 'language');
+  const languageHeading = create('h3');
+  languageSection.appendChild(languageHeading);
+  const languageFields = (['subtitle', 'audio'] as const).map((kind) => {
+    const row = create('label');
+    const text = create('span');
+    const select = create('select');
+    select.setAttribute('data-dsl4-story-language', kind);
+    select.style.cssText = 'min-height:28px;font:inherit;color:inherit;';
+    select.addEventListener('change', () => {
+      try {
+        void Promise.resolve(options.onStoryLanguageChange?.(kind, select.value || null)).catch(
+          report,
+        );
+      } catch (error) {
+        report(error);
+      }
+    });
+    row.append(text, select);
+    languageSection.appendChild(row);
+    return {kind, row, text, select};
+  });
 
   const footer = create('footer');
   footer.style.cssText = 'display:flex;justify-content:flex-end;margin-top:8px;';
@@ -386,6 +422,7 @@ export function createDsl4PlaybackSettings(options: {
     savesSection,
     progressSection,
     audioSection,
+    languageSection,
     keysSection,
     recognitionSection,
     empty,
@@ -528,6 +565,28 @@ export function createDsl4PlaybackSettings(options: {
     savesSection.hidden = !saveListAvailable;
     savesHeading.textContent = text.saves;
     saveList.textContent = text.saveList;
+    const languages = options.onStoryLanguageChange ? options.getStoryLanguages?.() : null;
+    languageSection.hidden = !(
+      languages &&
+      (languages.subtitleLanguages.length || languages.audioLanguages.length)
+    );
+    if (languages && !languageSection.hidden) {
+      languageHeading.textContent = text.language;
+      const names = new Intl.DisplayNames(locale, {type: 'language'});
+      for (const field of languageFields) {
+        const available = languages[`${field.kind}Languages`];
+        field.row.hidden = available.length === 0;
+        field.text.textContent = field.kind === 'subtitle' ? text.subtitle : text.voice;
+        field.select.replaceChildren();
+        for (const language of [null, ...available]) {
+          const choice = create('option');
+          choice.value = language ?? '';
+          choice.textContent = language === null ? text.none : (names.of(language) ?? language);
+          field.select.appendChild(choice);
+        }
+        field.select.value = languages[`${field.kind}Language`] ?? '';
+      }
+    }
 
     renderKeys(text);
 
@@ -537,6 +596,7 @@ export function createDsl4PlaybackSettings(options: {
       savesSection.hidden &&
       progressSection.hidden &&
       audioSection.hidden &&
+      languageSection.hidden &&
       recognitionSection.hidden
     );
     done.textContent = text.done[context];
@@ -687,6 +747,10 @@ export function createDsl4PlaybackSettings(options: {
 
   return Object.freeze({
     element,
+    setLocale(nextLocale: Dsl4PlaybackSettingsLocale) {
+      locale = nextLocale;
+      if (open) render();
+    },
     show(state: {
       features: Dsl4PlaybackFeatures;
       locale?: Dsl4PlaybackSettingsLocale;

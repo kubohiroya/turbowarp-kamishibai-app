@@ -367,8 +367,8 @@ test('shows an accessible build action only for the non-embedded authoring menu'
     document,
     mount: document.body,
     locales: {
-      en: {open: 'Open', reload: 'Reload', build: 'Build', about: 'About', language: 'Language'},
-      ja: {open: '開く', reload: '再実行', build: '作る', about: '情報', language: '言語'},
+      en: {open: 'Open', reload: 'Reload', build: 'Build', about: 'About', settings: 'Settings'},
+      ja: {open: '開く', reload: '再実行', build: '作る', about: '情報', settings: '設定'},
     },
     onOpen() {},
     onReload() {},
@@ -376,7 +376,7 @@ test('shows an accessible build action only for the non-embedded authoring menu'
       buildCalls += 1;
     },
     onAbout() {},
-    onLocaleChange() {},
+    onSettings() {},
     buildVisible: false,
   });
   const menuElement = requireFakeElement(menu.element, 'the menu element');
@@ -416,7 +416,7 @@ test('offers the compiled build beside the source build, sharing its state', asy
       build: 'Build',
       buildCompiled: 'Build without YAML',
       about: 'About',
-      language: 'Language',
+      settings: 'Settings',
     },
     ja: {
       open: '開く',
@@ -424,7 +424,7 @@ test('offers the compiled build beside the source build, sharing its state', asy
       build: '作る',
       buildCompiled: 'YAMLなしで作る',
       about: '情報',
-      language: '言語',
+      settings: '設定',
     },
   };
   const menu = createDsl4RuntimeApplicationMenu({
@@ -440,7 +440,7 @@ test('offers the compiled build beside the source build, sharing its state', asy
       calls.push('compiled');
     },
     onAbout() {},
-    onLocaleChange() {},
+    onSettings() {},
     buildVisible: false,
   });
   const menuElement = requireFakeElement(menu.element, 'the menu element');
@@ -472,7 +472,7 @@ test('offers the compiled build beside the source build, sharing its state', asy
         onReload() {},
         onBuildCompiled() {},
         onAbout() {},
-        onLocaleChange() {},
+        onSettings() {},
       }),
     /onBuildCompiled requires onBuild/,
   );
@@ -484,12 +484,12 @@ test('hides the open action when the playback profile has no authoring surface',
     document,
     mount: document.body,
     locales: {
-      en: {open: 'Open', reload: 'Reload', about: 'About', language: 'Language'},
-      ja: {open: '開く', reload: '再実行', about: '情報', language: '言語'},
+      en: {open: 'Open', reload: 'Reload', about: 'About', settings: 'Settings'},
+      ja: {open: '開く', reload: '再実行', about: '情報', settings: '設定'},
     },
     onReload() {},
     onAbout() {},
-    onLocaleChange() {},
+    onSettings() {},
     openVisible: false,
   });
   const openButton = requireFirst(

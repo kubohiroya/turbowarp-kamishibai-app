@@ -62,7 +62,7 @@ const applicationMenuIconPaths = Object.freeze({
   open: path.join(projectRoot, 'scripts/sb3/assets/application-menu-open.svg'),
   reload: path.join(projectRoot, 'scripts/sb3/assets/application-menu-reload.svg'),
   about: path.join(projectRoot, 'scripts/sb3/assets/application-menu-about.svg'),
-  language: path.join(projectRoot, 'scripts/sb3/assets/application-menu-language.svg'),
+  settings: path.join(projectRoot, 'scripts/sb3/assets/application-menu-settings.svg'),
 });
 const extensionId = 'kubohiroyakamishibai4';
 const runtimeExtensionId = dsl4RuntimeExtensionMetadata.id;

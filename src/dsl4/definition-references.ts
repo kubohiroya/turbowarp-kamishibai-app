@@ -166,6 +166,8 @@ export function collectDsl4DefinitionReferences(story: Record<string, unknown>, 
       const name = rule.$ref.slice('#/$defs/'.length);
       const namespace = referenceNamespaces[name];
       if (namespace) {
+        // An explicitly omitted localized recording has no asset reference.
+        if (value === null && path[0] === 'localization' && path.at(-1) === 'voiceAsset') return;
         // Media instance IDs share the schema's string type but never name an asset.
         if (
           name === 'assetId' &&

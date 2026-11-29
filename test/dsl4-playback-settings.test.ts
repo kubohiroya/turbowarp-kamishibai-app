@@ -202,7 +202,12 @@ test('the mixer scales authored gains and applies slider changes to live playbac
   mixer.dispose();
 });
 
-function mountSettings(options: {canOpenCamera?: boolean; onOpenRecognition?: boolean} = {}) {
+function mountSettings(
+  options: {canOpenCamera?: boolean; onOpenRecognition?: boolean} & Pick<
+    Parameters<typeof createDsl4PlaybackSettings>[0],
+    'getStoryLanguages' | 'onStoryLanguageChange'
+  > = {},
+) {
   const document = createFakeDocument();
   const mount = document.createElement('div');
   document.body.appendChild(mount);
@@ -218,6 +223,12 @@ function mountSettings(options: {canOpenCamera?: boolean; onOpenRecognition?: bo
     ...(options.onOpenRecognition === false
       ? {}
       : {onOpenRecognition: () => calls.push('recognition')}),
+    ...(options.getStoryLanguages === undefined
+      ? {}
+      : {getStoryLanguages: options.getStoryLanguages}),
+    ...(options.onStoryLanguageChange === undefined
+      ? {}
+      : {onStoryLanguageChange: options.onStoryLanguageChange}),
   });
   const root = settings.element as unknown as FakeElement;
   return {document, mount, preferences, settings, root, calls};
@@ -242,6 +253,66 @@ test('the settings screen shows only what the story can use', () => {
   settings.show({features: dsl4NoPlaybackFeatures, locale: 'en', context: 'title'});
   assert.equal(requireByAttribute(root, 'data-dsl4-settings-empty', 'true').hidden, false);
   assert.equal(section(root, 'audio').hidden, true);
+});
+
+test('Settings selects story subtitle and audio languages independently', () => {
+  const tracks = {
+    subtitleLanguages: ['ja', 'en'],
+    audioLanguages: ['ja', 'fr'],
+    subtitleLanguage: 'ja' as string | null,
+    audioLanguage: 'fr' as string | null,
+  };
+  const changes: [string, string | null][] = [];
+  const {settings, root} = mountSettings({
+    getStoryLanguages: () => tracks,
+    onStoryLanguageChange(kind, language) {
+      tracks[`${kind}Language`] = language;
+      changes.push([kind, language]);
+    },
+  });
+
+  settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'title'});
+  const languageSection = section(root, 'language');
+  const subtitle = requireByAttribute(languageSection, 'data-dsl4-story-language', 'subtitle');
+  const audio = requireByAttribute(languageSection, 'data-dsl4-story-language', 'audio');
+  assert.equal(languageSection.hidden, false);
+  assert.equal(requireByAttribute(root, 'data-dsl4-settings-empty', 'true').hidden, true);
+  assert.deepEqual(
+    subtitle.children.map(({value}) => value),
+    ['', 'ja', 'en'],
+  );
+  assert.deepEqual(
+    audio.children.map(({value}) => value),
+    ['', 'ja', 'fr'],
+  );
+  assert.equal(subtitle.value, 'ja');
+  assert.equal(audio.value, 'fr');
+
+  subtitle.value = 'en';
+  subtitle.dispatch('change');
+  assert.deepEqual(changes, [['subtitle', 'en']]);
+  assert.equal(audio.value, 'fr');
+
+  audio.value = '';
+  audio.dispatch('change');
+  settings.refresh();
+  assert.deepEqual(changes, [
+    ['subtitle', 'en'],
+    ['audio', null],
+  ]);
+  assert.equal(subtitle.value, 'en');
+  assert.equal(audio.value, '');
+  assert.equal(requireByAttribute(root, 'data-dsl4-settings-done', 'true').textContent, '閉じる');
+
+  tracks.audioLanguages = [];
+  settings.refresh();
+  assert.equal(audio.parentNode?.hidden, true);
+  assert.equal(subtitle.parentNode?.hidden, false);
+  tracks.subtitleLanguages = [];
+  settings.refresh();
+  assert.equal(languageSection.hidden, true);
+  assert.equal(requireByAttribute(root, 'data-dsl4-settings-empty', 'true').hidden, false);
+  settings.dispose();
 });
 
 test('skip follows the story until the person overrides it, and can return to the story', () => {

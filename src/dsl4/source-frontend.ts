@@ -9,6 +9,7 @@ import {
   validateDsl4ActionRegistrySnapshot,
 } from './action-registry.js';
 import {validateDsl4Semantics} from './semantic-validator.js';
+import {indexDsl4LocalizedSay, validateDsl4StoryLocalization} from './story-localization.js';
 import {canonicalizeDsl4Source} from './source-canonicalizer.js';
 import {normalizeDsl4DiagnosticSequence} from './diagnostic-sequence-policy.js';
 import {createStoryDocument, deepFreeze, sourceRangeForNode} from './story-document.js';
@@ -746,6 +747,44 @@ export function createDsl4SourceFrontend(
       const originalDocument = parsed.document;
       let yamlDocument = originalDocument;
       const originalStory = applyDsl4StoryVariableDefaults(yamlDocument.toJS({maxAliasCount: 0}));
+      const localizedSay = indexDsl4LocalizedSay(originalStory);
+      const localizationDiagnostic = ({
+        code,
+        message,
+        path,
+        relatedPath,
+      }: ReturnType<typeof validateDsl4StoryLocalization>[number]) => ({
+        ...diagnostic({
+          code,
+          message,
+          sourceId,
+          path: escapedJsonPath(path),
+          node: nodeAtPath(originalDocument, path),
+          lineCounter: parsed.lineCounter,
+        }),
+        ...(relatedPath
+          ? {
+              related: [
+                {
+                  message: 'Related line or track declaration',
+                  sourceId,
+                  path: escapedJsonPath(relatedPath),
+                  range: sourceRangeForNode(
+                    nodeAtPath(originalDocument, relatedPath),
+                    parsed.lineCounter,
+                  ),
+                },
+              ],
+            }
+          : {}),
+      });
+      if (localizedSay.issues.length > 0) {
+        return deepFreeze({
+          ok: false,
+          canonicalSource,
+          diagnostics: finalizeDiagnostics(localizedSay.issues.map(localizationDiagnostic), limits),
+        });
+      }
       let rawStory = originalStory;
       let implicitProjectAssets: string[] = [];
       let implicitProjectActors: string[] = [];
@@ -927,6 +966,10 @@ export function createDsl4SourceFrontend(
       }
 
       const story = rawStory as Record<string, unknown>;
+      const localizationDiagnostics = validateDsl4StoryLocalization(
+        story,
+        localizedSay.references,
+      ).map(localizationDiagnostic);
       const semanticDiagnostics = validateDsl4Semantics(story, {actionRegistry: registry}).map(
         (issue) => {
           const segments = jsonPathSegments(issue.path);
@@ -956,7 +999,12 @@ export function createDsl4SourceFrontend(
         createRuntimeExpressionComposition,
       );
       const finalDiagnostics = finalizeDiagnostics(
-        [...semanticDiagnostics, ...resourceDiagnostics, ...expressionDiagnostics].map((issue) =>
+        [
+          ...semanticDiagnostics,
+          ...localizationDiagnostics,
+          ...resourceDiagnostics,
+          ...expressionDiagnostics,
+        ].map((issue) =>
           narrative && issue.path.startsWith('$.branches[')
             ? {...issue, path: escapedJsonPath(narrativePath(jsonPathSegments(issue.path)))}
             : issue,

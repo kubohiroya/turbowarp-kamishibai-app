@@ -327,7 +327,7 @@ export function createDsl4AssetPreloadCoordinator({
     }
   }
 
-  /** Load one recognition model in the background, or join its load if one is running. */
+  /** Load one asset in the background, or join its load if one is running. */
   function loadBackground(
     sceneId: string,
     generation: number,
@@ -358,7 +358,7 @@ export function createDsl4AssetPreloadCoordinator({
       (error) => {
         if (background.get(assetId) !== entry) return;
         background.delete(assetId);
-        // The recognition action that needs the model reports the failure when it waits.
+        // Actions can check asset availability when they need it so preparation stays non-blocking.
         onEvent('assets.background.error', {
           sceneId,
           assetIds: [assetId],
@@ -371,9 +371,8 @@ export function createDsl4AssetPreloadCoordinator({
   }
 
   /**
-   * Start loading a scene's recognition models without holding up the scene. A recognition action
-   * waits for its model through {@link waitForSceneAsset}, and only while it is still loading. Once
-   * the scene's own models have settled, the models of the scenes it can move to next load too.
+   * Prepare a scene's background assets without holding up playback. Once its own assets settle,
+   * start preparations for the scenes it can move to next.
    */
   function startBackground(
     sceneId: string,
@@ -545,7 +544,7 @@ export function createDsl4AssetPreloadCoordinator({
         'A superseded scene could not release one or more assets',
       );
       if (pendingFailure) throw pendingFailure;
-      // Models prefetched for the scenes that can follow stay loaded with the committed scene.
+      // Assets prefetched for the scenes that can follow stay loaded with the committed scene.
       const required = new Set([...persistentSceneAssetIds, ...scene.all, ...scene.prefetch]);
       const releaseAssetIds = index.sceneRetained.filter((assetId) => !required.has(assetId));
       await scheduleAssetRelease(releaseAssetIds, reason, sceneId);

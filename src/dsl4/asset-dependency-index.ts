@@ -1,6 +1,7 @@
 import {deepFreeze} from './story-document.js';
 import {composeBubbleStyles} from './bubble-style.js';
 import {isDsl4RecognitionCommand} from './recognition-actions.js';
+import type {Dsl4StoryLocalization} from './story-localization.js';
 
 function sortedUnique(values: Iterable<string>) {
   return [...new Set(values)].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
@@ -152,7 +153,21 @@ export function createDsl4AssetDependencyIndex(storyDocument: Readonly<Record<st
     for (const assetId of posePreviewControlDependencies) startup.add(assetId);
   }
 
-  const startupAssets = sortedUnique(startup);
+  const voicesBySceneId = new Map<string, Set<string>>();
+  const localization = storyDocument.localization as Dsl4StoryLocalization | undefined;
+  for (const track of Object.values(localization?.tracks ?? {})) {
+    for (const [sceneId, lines] of Object.entries(track.lines)) {
+      const voices = voicesBySceneId.get(sceneId) ?? new Set<string>();
+      for (const line of Object.values(lines)) addDependency(line.voiceAsset, voices);
+      voicesBySceneId.set(sceneId, voices);
+    }
+  }
+  const requiredAssets = new Set([
+    ...coverDependencies,
+    ...actorDependencies,
+    ...loadingDependencies,
+    ...recognitionDependencies,
+  ]);
   const bgmDependencies = new Set<string>();
   /** The four dependency phases every scene entry carries. */
   const scenes: Record<
@@ -161,7 +176,7 @@ export function createDsl4AssetDependencyIndex(storyDocument: Readonly<Record<st
       all: ReadonlyArray<string>;
       eager: ReadonlyArray<string>;
       lazy: ReadonlyArray<string>;
-      /** Recognition models the scene loads in the background without waiting for them. */
+      /** Recognition models and recorded voices loaded without blocking the scene. */
       background: ReadonlyArray<string>;
       /**
        * Recognition models of the scenes this scene can move to next, loaded in the background
@@ -229,15 +244,23 @@ export function createDsl4AssetDependencyIndex(storyDocument: Readonly<Record<st
     if (usesPoseRecognition) {
       for (const assetId of recognitionDependencies) dependencies.add(assetId);
     }
-    const all = sortedUnique(dependencies);
+    for (const assetId of dependencies) requiredAssets.add(assetId);
+    const voices = voicesBySceneId.get(String(scene.id)) ?? new Set<string>();
+    const all = sortedUnique([...dependencies, ...voices]);
     backgroundBySceneId.set(
       String(scene.id),
-      all.filter((assetId) => recognitionModels.has(assetId)),
+      all.filter(
+        (assetId) =>
+          recognitionModels.has(assetId) || (voices.has(assetId) && !dependencies.has(assetId)),
+      ),
     );
     scenes[String(scene.id)] = {
       all,
-      eager: all.filter((assetId) => startup.has(assetId)),
-      lazy: all.filter((assetId) => !startup.has(assetId) && !recognitionModels.has(assetId)),
+      eager: all.filter((assetId) => dependencies.has(assetId) && startup.has(assetId)),
+      lazy: all.filter(
+        (assetId) =>
+          dependencies.has(assetId) && !startup.has(assetId) && !recognitionModels.has(assetId),
+      ),
       background: backgroundBySceneId.get(String(scene.id)) ?? [],
       prefetch: [],
       sceneRetained: all.filter((assetId) => sceneRetainedAssets.has(assetId)),
@@ -254,9 +277,14 @@ export function createDsl4AssetDependencyIndex(storyDocument: Readonly<Record<st
     scenes[sceneId] = deepFreeze({...entry, prefetch: sortedUnique(prefetch)});
   }
 
+  for (const voices of voicesBySceneId.values()) {
+    for (const assetId of voices) {
+      if (!requiredAssets.has(assetId)) startup.delete(assetId);
+    }
+  }
   return deepFreeze({
     formatVersion: 1,
-    startup: startupAssets,
+    startup: sortedUnique(startup),
     cover: sortedUnique(coverDependencies),
     actors: sortedUnique(actorDependencies),
     loading: sortedUnique(loadingDependencies),

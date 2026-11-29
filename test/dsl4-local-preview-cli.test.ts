@@ -533,6 +533,11 @@ test('waits for runtime-ready, redacts the token, and cleans up on SIGINT', asyn
   assert.equal(fixture.disposeCount, 1);
   assert.equal(fixture.runtimeOptions.maxSourceBytes, dsl4CliDefaultLimits.maxSourceBytes);
   assert.equal(fixture.hostOptions.maxAssetFiles, dsl4CliDefaultLimits.maxAssetFiles);
+  for (const options of [fixture.runtimeOptions, fixture.hostOptions]) {
+    const flags = requireRecord(options.featureFlags, 'preview feature flags');
+    assert.equal(flags.dsl4LocalizedStory, true);
+    assert.equal(flags.dsl4SpeechAdvanceTypewriter, true);
+  }
   assert.equal(fixture.signalTarget.listenerCount('SIGINT'), 0);
   assert.equal(fixture.signalTarget.listenerCount('SIGTERM'), 0);
 });

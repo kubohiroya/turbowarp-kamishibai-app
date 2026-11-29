@@ -91,6 +91,7 @@ function validateSpeechSpec(value: unknown, operation: string, extended: boolean
     'seconds',
     'characterIntervalSeconds',
     'startSound',
+    ...(operation === 'say' ? ['voiceAsset'] : []),
     'characterSound',
     'noSoundCharacters',
     'restCharacters',
@@ -286,6 +287,11 @@ export function createDsl4TurboWarpActorPlatform(options: {
   frameMilliseconds?: number;
   speechAdvanceTypewriterEnabled?: boolean;
   playSpeechSound?: (sound: string) => unknown | Promise<unknown>;
+  playRecordedVoice?: (
+    sound: string,
+    signal: AbortSignal,
+    context: Readonly<Record<string, unknown>>,
+  ) => unknown | Promise<unknown>;
   stopSpeechSound?: (sound: string) => unknown | Promise<unknown>;
   segmentText?: (text: string) => string[];
   /** Speech renderer owned by `@kubohiroya/turbowarp-bubble`. */
@@ -319,6 +325,10 @@ export function createDsl4TurboWarpActorPlatform(options: {
     throw new TypeError('stopSpeechSound must be a function');
   }
   const playSpeechSound = options.playSpeechSound;
+  const playRecordedVoice = options.playRecordedVoice;
+  if (playRecordedVoice !== undefined && typeof playRecordedVoice !== 'function') {
+    throw new TypeError('playRecordedVoice must be a function');
+  }
   const stopSpeechSound = options.stopSpeechSound;
   const segmentText = options.segmentText ?? defaultSegmentText;
   if (typeof segmentText !== 'function') throw new TypeError('segmentText must be a function');
@@ -391,7 +401,12 @@ export function createDsl4TurboWarpActorPlatform(options: {
     return validateActor(matches[0]);
   }
 
-  function createSpeech(kind: 'say' | 'think', target: unknown, speech: unknown) {
+  function createSpeech(
+    kind: 'say' | 'think',
+    target: unknown,
+    speech: unknown,
+    context: Readonly<Record<string, unknown>> = {},
+  ) {
     if (kind === 'think' && !speechAdvanceTypewriterEnabled) {
       throw adapterError('K4-TW-ACTOR-002', 'think is disabled');
     }
@@ -399,8 +414,10 @@ export function createDsl4TurboWarpActorPlatform(options: {
     const value = validateSpeechSpec(speech, kind, speechAdvanceTypewriterEnabled);
     // Plain text keeps the string path. Content runs with ruby go to the bubble as runs, and the
     // typewriter reveals each ruby run as one unit so a reading is never shown without its base.
+    const subtitleDisabled =
+      value.text === null && kind === 'say' && speechAdvanceTypewriterEnabled;
     let content: readonly Dsl4ContentRun[] | null = null;
-    if (typeof value.text !== 'string') {
+    if (!subtitleDisabled && typeof value.text !== 'string') {
       try {
         content = normalizeDsl4ContentRuns(value.text);
       } catch (error) {
@@ -413,15 +430,19 @@ export function createDsl4TurboWarpActorPlatform(options: {
       }
       if (!dsl4ContentRunsNeedRichText(content)) content = null;
     }
-    const text =
-      typeof value.text === 'string'
+    const text = subtitleDisabled
+      ? ''
+      : typeof value.text === 'string'
         ? value.text
         : dsl4PlainTextFromContentRuns(normalizeDsl4ContentRuns(value.text));
+    const voiceAsset = Object.hasOwn(value, 'voiceAsset')
+      ? requireNonEmptyString(value.voiceAsset, `${kind}.voiceAsset`)
+      : null;
     const bubbleStyle = Object.hasOwn(value, 'bubbleStyle')
       ? requireNonEmptyString(value.bubbleStyle, `${kind}.bubbleStyle`)
       : '__dsl4_default__';
     let bubbleReveal = null;
-    if (Object.hasOwn(value, 'bubbleReveal')) {
+    if (!subtitleDisabled && Object.hasOwn(value, 'bubbleReveal')) {
       try {
         bubbleReveal = normalizeBubbleReveal(value.bubbleReveal);
       } catch (error) {
@@ -552,6 +573,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
     let resolveOperation: (() => void) | undefined;
     let rejectOperation: ((error: unknown) => void) | undefined;
     const playedSounds = new Set<string>();
+    const voiceController = voiceAsset !== null && playRecordedVoice ? new AbortController() : null;
     let bubbleHandle: Dsl4BubbleHandle | null = null;
     let presentationTail = Promise.resolve();
 
@@ -687,6 +709,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
     const complete = (reason: 'advance' | 'timeout' | 'cancel') => {
       if (state === 'completed' || state === 'completing' || state === 'failed') return;
       cancelTimers();
+      voiceController?.abort();
       try {
         if (bubbleReveal === null && reason !== 'cancel' && visibleCount < segments.length) {
           reveal(segments.length, false);
@@ -714,6 +737,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
     function fail(error: unknown) {
       if (state === 'completed' || state === 'failed') return;
       cancelTimers();
+      voiceController?.abort();
       stopSounds();
       state = 'failed';
       void Promise.resolve(bubbleHandle?.close()).then(
@@ -735,7 +759,20 @@ export function createDsl4TurboWarpActorPlatform(options: {
           resolveOperation = () => resolve(undefined);
           rejectOperation = (error) => reject(error);
           try {
-            if (bubbleReveal !== null) {
+            if (voiceAsset !== null && voiceController && playRecordedVoice) {
+              try {
+                void Promise.resolve(
+                  playRecordedVoice(voiceAsset, voiceController.signal, context),
+                ).catch(() => {});
+              } catch {
+                // Missing recordings cannot interrupt the dialogue or its advance condition.
+              }
+            }
+            if (subtitleDisabled) {
+              // Keep a visible advance cue even when a line has no subtitle.
+              if (waitForAdvance) queueBubbleText('▶', true);
+              playSound(startSound);
+            } else if (bubbleReveal !== null) {
               queueBubbleText(content ?? text, false);
               playSound(startSound);
               presentationTail = presentationTail.then(async () => {
@@ -1286,8 +1323,8 @@ export function createDsl4TurboWarpActorPlatform(options: {
       });
     },
 
-    createSay(target: unknown, speech: unknown) {
-      return createSpeech('say', target, speech);
+    createSay(target: unknown, speech: unknown, context?: Readonly<Record<string, unknown>>) {
+      return createSpeech('say', target, speech, context);
     },
 
     createThink(target: unknown, speech: unknown) {

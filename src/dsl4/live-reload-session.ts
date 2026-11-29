@@ -7,6 +7,7 @@ import {
 import {createDsl4ReloadPlan} from './reload-planner.js';
 import {deepFreeze, sourceOriginForStoryPath} from './story-document.js';
 import {encodeDsl4StoryPathSegment} from './story-path.js';
+import type {Dsl4StoryLanguageKind, Dsl4StoryLanguages} from './story-language-selection.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -99,6 +100,8 @@ export interface LiveReloadRuntimeSession {
   invokeAction?(action: unknown): unknown;
   queueVariableWrite?(request: unknown): unknown;
   getRuntimeVariableSnapshot?(): unknown;
+  getStoryLanguages?(): Dsl4StoryLanguages | null;
+  setStoryLanguage?(kind: Dsl4StoryLanguageKind, language: string | null): boolean;
   rejectActionInvocation?(error: unknown): unknown;
 }
 
@@ -729,6 +732,13 @@ export function createDsl4LiveReloadSession({
       let previousStopped = false;
       try {
         if (disposed) throw new TypeError('live reload session is disposed');
+        const previousSource = sourceOriginForStoryPath(previous.storyDocument, '/').sourceId;
+        const nextSource = sourceOriginForStoryPath(selected.storyDocument, '/').sourceId;
+        const languages = previous.session.getStoryLanguages?.();
+        if (previousSource === nextSource && languages) {
+          next.setStoryLanguage?.('subtitle', languages.subtitleLanguage);
+          next.setStoryLanguage?.('audio', languages.audioLanguage);
+        }
         previousStopped = true;
         ownSession(previous.session).stopRequested = true;
         await releaseSession(previous.session, 'live-reload-replaced');
@@ -878,6 +888,10 @@ export function createDsl4LiveReloadSession({
     invokeAction,
     queueVariableWrite,
     getRuntimeVariableSnapshot,
+    getStoryLanguages: () => current?.session.getStoryLanguages?.() ?? null,
+    setStoryLanguage(kind: Dsl4StoryLanguageKind, language: string | null) {
+      return !disposed && (current?.session.setStoryLanguage?.(kind, language) ?? false);
+    },
     rejectActionInvocation,
     dispose,
     hasPendingCleanup: () =>

@@ -26,6 +26,7 @@ import {
   validateDsl4TMOfflineRuntime,
 } from '../src/dsl4/platform/tm-runtime-owner.js';
 import {sha256} from '../src/builder/hash.js';
+import {dsl4LocalizedStoryRuntimeCapability} from '../src/dsl4/feature-flags.js';
 import {thrown} from './helpers/thrown-error.ts';
 import {captureWrites, cliResult, parsedOptions} from './helpers/cli-command.ts';
 import {requireDefined, requireRecord, requireString} from './helpers/require-value.ts';
@@ -461,6 +462,45 @@ test('replaces the Standard authoring runtime with the generated playback profil
       loadDsl4PoseNetProjectBundle(outputProject),
       createDsl4PoseNetRemoteDescriptor(),
     );
+  });
+});
+
+test('requires a localized-story opt-in and retains a compatible base runtime for it', async () => {
+  await withFixture(async (fixture) => {
+    await writeFile(
+      fixture.sourcePath,
+      validSource.replace('scenes:', `localization:
+  default: ja
+  tracks:
+    ja: tracks/ja.k4.yml
+scenes:`),
+    );
+    await mkdir(path.join(fixture.directory, 'tracks'));
+    await writeFile(path.join(fixture.directory, 'tracks', 'ja.k4.yml'), 'lines: {}');
+    const io = {stdout: captureWrites()};
+    await assert.rejects(runCli(cliArguments(fixture), io), /dsl4LocalizedStory must be enabled/u);
+    const args = cliArguments(fixture, 'localized.sb3', ['--localized-story']);
+    await assert.rejects(runCli(args, io), /requires a compatible Kamishibai runtime/u);
+
+    const project = baseProject();
+    project.extensions = ['kubohiroyakamishibai4'];
+    const runtimeUrl =
+      'data:text/javascript;base64,' +
+      Buffer.from(dsl4LocalizedStoryRuntimeCapability).toString('base64');
+    project.extensionURLs = {kubohiroyakamishibai4: runtimeUrl};
+    await writeFile(
+      fixture.baseSb3Path,
+      zipSync({'project.json': strToU8(JSON.stringify(project))}),
+    );
+    const result = await runCli(args, io);
+    const built = readSb3(await readFile(outputPathOf(result, 'the localized build'))).project;
+    assert.equal(built.extensionURLs.kubohiroyakamishibai4, runtimeUrl);
+    const loaded = await loadDsl4RuntimeComponent(built, frontend, {
+      maxSourceBytes: limits.maxSourceBytes,
+      maxAssetFiles: limits.maxAssetFiles,
+      maxTotalAssetBytes: limits.maxTotalAssetBytes,
+    });
+    assert.equal(loaded.ok, true, JSON.stringify(loaded.diagnostics));
   });
 });
 

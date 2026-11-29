@@ -1116,7 +1116,7 @@ test('streams generations to a browser-owned runtime without creating a Node pro
     runtimeOwner: 'browser',
     projectBytes,
     browserBundleBytes,
-    featureFlags: {dsl4NarrativeControl: true},
+    featureFlags: {dsl4NarrativeControl: true, dsl4LocalizedStory: false},
     maxProjectBytes: 300 * 1024 * 1024,
     maxProjectJsonBytes: 400 * 1024 * 1024,
     maxAssetFiles: 123,
@@ -1141,6 +1141,7 @@ test('streams generations to a browser-owned runtime without creating a Node pro
     const pageBody = await page.text();
     assert.match(pageBody, /src="\/runtime\/browser\.js"/u);
     assert.match(pageBody, /data-dsl4-narrative-control="true"/u);
+    assert.match(pageBody, /data-dsl4-localized-story="false"/u);
     assert.match(pageBody, /data-dsl4-max-project-bytes="314572800"/u);
     assert.match(pageBody, /data-dsl4-max-project-json-bytes="419430400"/u);
     assert.match(pageBody, /data-dsl4-max-asset-files="123"/u);

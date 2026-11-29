@@ -2,6 +2,7 @@ import {deepFreeze} from './story-document.js';
 
 const featureFlagKeys = new Set([
   'dsl4NarrativeControl',
+  'dsl4LocalizedStory',
   'dsl4Runtime',
   'dsl4Video',
   'dsl4CrossfadeTransitions',
@@ -29,6 +30,7 @@ const featureFlagKeys = new Set([
 
 export const dsl4DefaultFeatureFlags = deepFreeze({
   dsl4NarrativeControl: false,
+  dsl4LocalizedStory: false,
   dsl4Runtime: false,
   dsl4Video: false,
   dsl4CrossfadeTransitions: false,
@@ -75,6 +77,7 @@ export const dsl4DefaultFeatureFlags = deepFreeze({
 // default falls back to direct reads when IndexedDB is unavailable, so enabling it never hard-fails.
 export const dsl4StandardProductionFeatureFlags = deepFreeze({
   dsl4NarrativeControl: true,
+  dsl4LocalizedStory: true,
   dsl4Runtime: true,
   dsl4Video: true,
   dsl4CrossfadeTransitions: true,
@@ -196,6 +199,12 @@ export function resolveDsl4FeatureFlags(input: unknown = {}) {
     throw new TypeError('dsl4SpeechAdvanceTypewriter requires dsl4Runtime');
   }
   if (
+    resolved.dsl4LocalizedStory &&
+    (!resolved.dsl4Runtime || !resolved.dsl4SpeechAdvanceTypewriter)
+  ) {
+    throw new TypeError('dsl4LocalizedStory requires dsl4Runtime and dsl4SpeechAdvanceTypewriter');
+  }
+  if (
     resolved.dsl4TurboWarpBubbleAdvancedPresentation &&
     (!resolved.dsl4Runtime || !resolved.dsl4AppShell || !resolved.dsl4SpeechAdvanceTypewriter)
   ) {
@@ -209,12 +218,17 @@ export function resolveDsl4FeatureFlags(input: unknown = {}) {
   return deepFreeze(resolved);
 }
 
+export const dsl4LocalizedStoryRuntimeCapability = '// Kamishibai capabilities: localized-story-v1';
+
 /** Keep preview on by default while preserving explicit low-level overrides. */
 export function resolveDsl4LocalPreviewFeatureFlags(input: unknown = {}) {
   if (!isRecord(input)) return resolveDsl4FeatureFlags(input);
+  const runtimeEnabled = input.dsl4Runtime !== false;
   return resolveDsl4FeatureFlags({
     dsl4Runtime: true,
-    dsl4PresentationEffects: input.dsl4Runtime !== false,
+    dsl4PresentationEffects: runtimeEnabled,
+    dsl4SpeechAdvanceTypewriter: runtimeEnabled,
+    dsl4LocalizedStory: runtimeEnabled && input.dsl4SpeechAdvanceTypewriter !== false,
     ...input,
   });
 }

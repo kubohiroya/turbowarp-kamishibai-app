@@ -12,6 +12,7 @@ import {createDsl4KamishibaiStructuredDataSession} from './kamishibai-structured
 import {createDsl4KeymapInputAdapter} from './keymap-input-adapter.js';
 import {applyDsl4KeyBindings, type Dsl4KeyBindings} from './keymap-overrides.js';
 import {createDsl4RuntimeController} from './runtime-controller.js';
+import type {Dsl4StoryLanguageSelection} from './story-language-selection.js';
 import type {ActionContext, RuntimeEvent} from './runtime-controller.js';
 import {deepFreeze, sourceOriginForStoryPath} from './story-document.js';
 
@@ -142,6 +143,8 @@ export function createDsl4NavigationSession({
   crossfadeTransitionsEnabled = false,
   presentationEffectsEnabled = false,
   narrativeControlEnabled = false,
+  localizedStoryEnabled = false,
+  storyLanguageSelection,
   inputArbitration,
   resolveActionQuiesceMode,
   actionRegistrySnapshot,
@@ -177,6 +180,8 @@ export function createDsl4NavigationSession({
   crossfadeTransitionsEnabled?: boolean;
   presentationEffectsEnabled?: boolean;
   narrativeControlEnabled?: boolean;
+  localizedStoryEnabled?: boolean;
+  storyLanguageSelection?: Dsl4StoryLanguageSelection;
   inputArbitration?: unknown;
   resolveActionQuiesceMode?: (
     action: Readonly<Record<string, unknown>> | null,
@@ -364,6 +369,8 @@ export function createDsl4NavigationSession({
       crossfadeTransitionsEnabled,
       presentationEffectsEnabled,
       narrativeControlEnabled,
+      localizedStoryEnabled,
+      ...(storyLanguageSelection === undefined ? {} : {storyLanguageSelection}),
       ...(quiesceTimeoutMs === undefined ? {} : {quiesceTimeoutMs}),
       ...(scheduleQuiesceTimeout === undefined ? {} : {scheduleQuiesceTimeout}),
     });
@@ -766,6 +773,8 @@ export function createDsl4NavigationSession({
       return controller.resumeQuiesce(candidateId);
     },
     getPlaybackFeatures: () => playbackFeatures,
+    getStoryLanguages: controller.getStoryLanguages,
+    setStoryLanguage: controller.setStoryLanguage,
     hasPendingCleanup: cleanup.hasPendingCleanup,
     dispose() {
       disposed = true;

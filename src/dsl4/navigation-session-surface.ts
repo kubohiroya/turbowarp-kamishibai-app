@@ -14,6 +14,7 @@
  * shape for no gain.
  */
 import type {Dsl4PlaybackFeatures} from './playback-features.js';
+import type {Dsl4StoryLanguageKind, Dsl4StoryLanguages} from './story-language-selection.js';
 
 export interface Dsl4NavigationSessionSurface {
   captureSave?(): Promise<unknown>;
@@ -60,6 +61,8 @@ export interface Dsl4NavigationSessionSurface {
   rejectActionInvocation(error: unknown): Promise<unknown>;
   /** What the playback settings can offer for this story; preview doubles may omit it. */
   getPlaybackFeatures?(): Dsl4PlaybackFeatures;
+  getStoryLanguages?(): Dsl4StoryLanguages | null;
+  setStoryLanguage?(kind: Dsl4StoryLanguageKind, language: string | null): boolean;
   /** Probed before use: only sessions with the debugger surface expose it. */
   getRuntimeVariableSnapshot?(): unknown;
 }

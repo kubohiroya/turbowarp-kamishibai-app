@@ -44,12 +44,15 @@ const narrativeControlEnabled =
   globalThis.document?.documentElement?.dataset?.dsl4NarrativeControl === 'true';
 const presentationEffectsEnabled =
   globalThis.document?.documentElement?.dataset?.dsl4PresentationEffects === 'true';
+const localizedStoryDisabled =
+  globalThis.document?.documentElement?.dataset?.dsl4LocalizedStory === 'false';
 const client = createDsl4LocalPreviewBrowserBootstrap({
   globalObject: globalThis,
   sourceFrontend: createDsl4ProductionSourceFrontend(schema, {narrativeControlEnabled}),
   featureFlags: {
     dsl4NarrativeControl: narrativeControlEnabled,
     dsl4PresentationEffects: presentationEffectsEnabled,
+    ...(localizedStoryDisabled ? {dsl4LocalizedStory: false} : {}),
   },
   getTMRuntime: resolveTMRuntime,
   maxProjectBytes: configuredLimit('dsl4MaxProjectBytes'),

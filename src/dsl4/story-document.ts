@@ -637,6 +637,7 @@ export function createStoryDocument(
   for (const [field, value] of [
     ['presentation', presentation],
     ['audio', audio],
+    ['localization', story.localization],
   ] as Array<[string, Record<string, unknown> | undefined]>) {
     if (value === undefined) continue;
     const node = document.getIn([field], true);
@@ -730,6 +731,7 @@ export function createStoryDocument(
     branches: cloneValue(sourceBranches),
     ...(presentation === undefined ? {} : {presentation}),
     ...(audio === undefined ? {} : {audio}),
+    ...(story.localization === undefined ? {} : {localization: cloneValue(story.localization)}),
     scenes,
     sourceMap,
   };

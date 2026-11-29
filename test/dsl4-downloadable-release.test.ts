@@ -61,6 +61,7 @@ import {
   type FakeElement,
   findByAttribute,
   findById,
+  requireByAttribute,
   requireById,
   requireFirst,
 } from './helpers/fake-dom.ts';
@@ -245,7 +246,7 @@ const applicationMenuIconFilenames = Object.freeze({
   open: 'application-menu-open.svg',
   reload: 'application-menu-reload.svg',
   about: 'application-menu-about.svg',
-  language: 'application-menu-language.svg',
+  settings: 'application-menu-settings.svg',
 });
 const applicationMenuIconDataUrls = Object.freeze(
   Object.fromEntries(
@@ -292,7 +293,10 @@ function buildCurrentRuntimeRelease() {
   return built;
 }
 
-async function buildEmbeddedStoryRelease({navigationFixture = false} = {}) {
+async function buildEmbeddedStoryRelease({
+  navigationFixture = false,
+  localizedFixture = false,
+} = {}) {
   const result = await buildRelease();
   const projectDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-restart-project-'));
   const baseSb3Path = path.join(projectDirectory, 'base.sb3');
@@ -318,7 +322,21 @@ async function buildEmbeddedStoryRelease({navigationFixture = false} = {}) {
           scale: 100
       - wait: 60`
     : `  opening:
-    - wait: 0.05`;
+    - ${localizedFixture ? 'Actor.say: {lineId: greeting, seconds: 0.05}' : 'wait: 0.05'}`;
+  const localization = localizedFixture
+    ? `localization:
+  default: ja
+  tracks:
+    ja:
+      lines:
+        opening:
+          greeting: {subtitle: こんにちは, voiceAsset: null}
+    en:
+      lines:
+        opening:
+          greeting: {subtitle: Hello, voiceAsset: null}
+`
+    : '';
   const sourceText = `kamishibai: '4.0'
 controls:
   keymaps:
@@ -335,7 +353,7 @@ actors:
   Actor: ActorSkin
 cover:
   backdrop: EndCover
-scenes:
+${localization}scenes:
 ${sceneSource}
 `;
   const parsed = frontend.parse(sourceText, {sourceId: 'main'});
@@ -1026,8 +1044,8 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   const localizedMenuSvg = strFromU8(entryOf(archive, costumeOf(stage, 'MenuRuntime').md5ext));
   assert.match(menuSvg, />TurboWarp Kamishibai</u);
   assert.match(localizedMenuSvg, />TurboWarp紙芝居</u);
-  assert.doesNotMatch(menuSvg, />Open|>Reload|>About|>Language/u);
-  assert.doesNotMatch(localizedMenuSvg, />台本を開く|>もう一度|>アプリ情報|>言語/u);
+  assert.doesNotMatch(menuSvg, />Open|>Reload|>About|>Settings/u);
+  assert.doesNotMatch(localizedMenuSvg, />台本を開く|>もう一度|>アプリ情報|>設定/u);
   assert.deepEqual(
     stage.costumes.map(({name}) => name),
     ['Title', 'TitleRuntime', 'Menu', 'MenuRuntime'],
@@ -2116,6 +2134,7 @@ test('opens the non-embedded title and menu without validating a packaged story 
 async function assertNaturallyFinishedStoryReturnsToMenu(
   archive: unknown,
   expectedDisplayNames: string[] = [],
+  expectedSubtitleLanguages: string[] = [],
 ) {
   const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
   const vm = new VirtualMachine();
@@ -2181,7 +2200,7 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
     assert.equal(applicationMenus.length, 1);
     const applicationMenu = requireFirst(applicationMenus, 'the application menu');
     assert.equal(applicationMenu.style.display, 'block');
-    for (const action of ['open', 'reload', 'about', 'language']) {
+    for (const action of ['open', 'reload', 'about', 'settings']) {
       const buttons = findByAttribute(applicationMenu, 'data-dsl4-menu-action', action);
       assert.equal(buttons.length, 1);
       const button = requireFirst(buttons, `the ${action} button`);
@@ -2203,13 +2222,27 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
       assert.doesNotMatch(requireString(label.style.cssText, 'its inline style'), /clamp|px/u);
     }
 
-    const languageButton = requireFirst(
-      findByAttribute(applicationMenu, 'data-dsl4-menu-action', 'language'),
-      'the queried element',
+    requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'settings').click();
+    const settings = requireByAttribute(
+      shellBody(restoreGlobals),
+      'data-dsl4-playback-settings',
+      'true',
     );
-    languageButton.click();
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'MenuRuntime');
-    assert.equal(requireDefined(languageButton.children[1], 'its label').textContent, '言語');
+    assert.equal(settings.hidden, false);
+    assert.equal(
+      requireByAttribute(settings, 'data-dsl4-settings-section', 'language').hidden,
+      expectedSubtitleLanguages.length === 0,
+    );
+    if (expectedSubtitleLanguages.length) {
+      const subtitle = requireByAttribute(settings, 'data-dsl4-story-language', 'subtitle');
+      assert.equal(subtitle.value, 'en');
+      assert.deepEqual(
+        subtitle.children.map((option) => option.value),
+        ['', ...expectedSubtitleLanguages],
+      );
+    }
+    requireByAttribute(settings, 'data-dsl4-settings-done', 'true').click();
+    assert.equal(settings.hidden, true);
 
     const aboutButton = requireFirst(
       findByAttribute(applicationMenu, 'data-dsl4-menu-action', 'about'),
@@ -2217,7 +2250,7 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
     );
     aboutButton.click();
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'TitleRuntime');
+    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'Title');
     assert.equal(applicationMenu.style.display, 'none');
     assert.equal(titleControls.style.display, 'block');
     assert.equal(
@@ -2226,7 +2259,7 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
     );
     await extensionReporter(vm, 'closeTitle');
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'MenuRuntime');
+    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'Menu');
     assert.equal(applicationMenu.style.display, 'block');
 
     const reloadButton = requireFirst(
@@ -2287,6 +2320,16 @@ test('returns a naturally finished embedded story to the menu and allows a resta
     'Actor',
     'Narration',
   ]);
+});
+
+test('defaults packaged story subtitles to the browser language without a URL option', async () => {
+  const archive = await buildEmbeddedStoryRelease({localizedFixture: true});
+  vi.stubGlobal('navigator', {language: 'en-GB', languages: ['en-GB']});
+  try {
+    await assertNaturallyFinishedStoryReturnsToMenu(archive, ['Actor', 'Narration'], ['ja', 'en']);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 async function buildBlockStoryRelease() {
@@ -2979,6 +3022,9 @@ test('localizes the Stage title using the host language ahead of the browser lan
     value: {language: 'en-US', languages: ['en-US']},
   });
   const vm = new VirtualMachine();
+  vm.on('CREATE_UNSANDBOXED_EXTENSION_API', (scratch: {gui?: object}) => {
+    scratch.gui = {};
+  });
   const previousLocale = vm.getLocale();
   try {
     vm.setLocale('ja-JP', {});
@@ -3062,8 +3108,34 @@ test('localizes the Stage title using the host language ahead of the browser lan
     }
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
     assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'MenuRuntime');
+    const applicationMenu = requireByAttribute(
+      shellBody(restoreGlobals),
+      'data-dsl4-application-menu',
+      'true',
+    );
+    assert.equal(
+      requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'open').getAttribute(
+        'aria-label',
+      ),
+      '台本を開く',
+    );
+    assert.equal(
+      requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'settings').getAttribute(
+        'aria-label',
+      ),
+      '設定',
+    );
     assert.equal(titleControls.style.display, 'none');
     assert.equal(shellBody(restoreGlobals).style.cursor, 'pointer');
+
+    await vm.setLocale('en-US', {});
+    assert.equal(
+      requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'open').getAttribute(
+        'aria-label',
+      ),
+      'Open',
+    );
+    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'Menu');
   } finally {
     await vm.setLocale(previousLocale, {});
     vm.quit();

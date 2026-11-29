@@ -3,6 +3,11 @@ import {
   dsl4TextInterpolationRuntimeCapability,
 } from '../text-interpolation.js';
 import {strFromU8, strToU8, zipSync} from 'fflate';
+import {dsl4LocalizedStoryRuntimeCapability} from '../feature-flags.js';
+import {
+  dsl4LocalizedStoryFlagError,
+  dsl4LocalizedStoryFlagMessage,
+} from '../story-language-selection.js';
 
 import {
   convertDsl4ProjectToCompiledProfile,
@@ -399,6 +404,7 @@ export async function createDsl4BrowserDistributionSb3(options: {
   maxArchiveBytes?: number;
   maxProjectBytes?: number;
   network?: 'allowed' | 'forbidden';
+  localizedStoryEnabled?: boolean;
   /** `source` (default) keeps the YAML; `compiled` stores only the validated Story IR. */
   distributionProfile?: Dsl4DistributionProfile;
   subtleCrypto?: Dsl4SubtleCrypto | undefined;
@@ -466,6 +472,24 @@ export async function createDsl4BrowserDistributionSb3(options: {
     component,
     (artifactResult as unknown as Dsl4BrowserDistributionArtifactResult).artifact,
   );
+  if (component.storyDocument.localization !== undefined) {
+    if (options.localizedStoryEnabled !== true)
+      fail(dsl4LocalizedStoryFlagError, dsl4LocalizedStoryFlagMessage);
+    if (
+      !dsl4HasRuntimeCapability(
+        options.runtimeExtensionSource,
+        isRecord(outputProject.extensionURLs)
+          ? outputProject.extensionURLs.kubohiroyakamishibai4
+          : undefined,
+        dsl4LocalizedStoryRuntimeCapability,
+      )
+    ) {
+      fail(
+        'K4-LOCALIZATION-RUNTIME-001',
+        'Localized dialogue requires a compatible Kamishibai runtime.',
+      );
+    }
+  }
   if (
     dsl4FirstPresentationEffectStoryPath(component.storyDocument) !== null &&
     !dsl4HasPresentationEffectsRuntime(

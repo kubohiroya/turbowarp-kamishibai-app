@@ -26,6 +26,11 @@ import {
   Dsl4SourceDescriptorError,
 } from '../dsl4/source-descriptor.js';
 import type {Dsl4SourceFrontend} from '../dsl4/source-frontend.js';
+import {dsl4LocalizedStoryRuntimeCapability} from '../dsl4/feature-flags.js';
+import {
+  dsl4LocalizedStoryFlagError,
+  dsl4LocalizedStoryFlagMessage,
+} from '../dsl4/story-language-selection.js';
 import {Dsl4SourceGraphError, dsl4SourceGraphDefaultLimits} from '../dsl4/source-graph.js';
 import {dsl4SourceDeclaresIncludes} from '../dsl4/source-include-detection.js';
 import {createDsl4SourceGraphFrontend} from '../dsl4/source-graph-frontend.js';
@@ -442,6 +447,28 @@ export async function buildDsl4RuntimeComponent(options: {
   }
   if (!parsed.ok) failDiagnostics(parsed.diagnostics, 'dsl4-parse');
   let storyDocument = parsed.storyDocument;
+  if (storyDocument.localization !== undefined) {
+    if (!featureFlags.dsl4LocalizedStory) {
+      throw new Dsl4BuildError(dsl4LocalizedStoryFlagMessage, {
+        stage: 'dsl4-runtime-capability',
+        code: dsl4LocalizedStoryFlagError,
+      });
+    }
+    const project = readSb3(baseSb3Bytes).project;
+    if (
+      !localPreviewRuntime &&
+      !dsl4HasRuntimeCapability(
+        runtimeExtensionSource,
+        isRecord(project.extensionURLs) ? project.extensionURLs.kubohiroyakamishibai4 : undefined,
+        dsl4LocalizedStoryRuntimeCapability,
+      )
+    ) {
+      throw new Dsl4BuildError('Localized dialogue requires a compatible Kamishibai runtime.', {
+        stage: 'dsl4-runtime-capability',
+        code: 'K4-LOCALIZATION-RUNTIME-001',
+      });
+    }
+  }
   const needsPresentationEffects = dsl4FirstPresentationEffectStoryPath(storyDocument) !== null;
   const needsTextInterpolation = dsl4StoryUsesTextInterpolation(storyDocument);
   if ((needsPresentationEffects || needsTextInterpolation) && !localPreviewRuntime) {
