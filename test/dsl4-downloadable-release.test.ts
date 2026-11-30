@@ -1901,6 +1901,15 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
         },
       ],
     });
+    assert.deepEqual(relationsOf('choice'), {
+      references: [
+        {
+          channel: 'kubohiroya.kamishibai4.scene',
+          argument: 'OPTIONS',
+          json: {objectPaths: [['options'], []], valuePath: ['scene']},
+        },
+      ],
+    });
     const navigateSource = vm.runtime.getOpcodeFunction(
       `${bundleExtensionId}_${runtimeExtensionId}__embeddedYaml`,
     );
