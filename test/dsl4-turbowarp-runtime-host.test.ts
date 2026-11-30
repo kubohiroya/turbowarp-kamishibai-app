@@ -5302,6 +5302,45 @@ scenes:
   await third.dispose('save-test');
 });
 
+test('choice pointer shows the pointer cursor only over an accepted actor', () => {
+  const door = {drawableID: 5};
+  const wall = {drawableID: 6};
+  const named = {Door: door, Wall: wall};
+  const canvas = Object.assign(new EventTarget(), {
+    clientWidth: 480,
+    clientHeight: 360,
+    style: {cursor: 'auto'},
+    getBoundingClientRect: () => ({left: 0, top: 0, width: 480, height: 360}),
+  });
+  const pointer = createDsl4TurboWarpChoicePointer({
+    renderer: {
+      canvas,
+      getDrawableOrder: (id: number) => id,
+      pick: (x: number) => (x < 100 ? 5 : x < 200 ? 6 : -1),
+    },
+    targets: () => [door, wall],
+    resolveActor: (id) => named[id as keyof typeof named],
+  });
+  assert(pointer);
+  const move = (clientX: number) =>
+    canvas.dispatchEvent(Object.assign(new Event('pointermove'), {clientX, clientY: 10}));
+  move(50);
+  assert.equal(canvas.style.cursor, 'auto', 'no pointer while nothing waits for a touch');
+  const end = pointer.begin({actors: ['Door'], labelActors: []});
+  move(50);
+  assert.equal(canvas.style.cursor, 'pointer');
+  move(150);
+  assert.equal(canvas.style.cursor, 'auto', 'an actor the wait does not accept keeps the cursor');
+  move(50);
+  canvas.dispatchEvent(new Event('pointerleave'));
+  assert.equal(canvas.style.cursor, 'auto');
+  move(50);
+  end();
+  assert.equal(canvas.style.cursor, 'auto', 'the cursor returns once the wait ends');
+  move(50);
+  assert.equal(canvas.style.cursor, 'auto');
+});
+
 test('choice pointer passes through a label overlay and keeps the renderer hit order', () => {
   const stairs = {drawableID: 8};
   const shore = {drawableID: 3};

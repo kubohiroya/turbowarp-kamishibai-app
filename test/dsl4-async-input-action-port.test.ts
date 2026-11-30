@@ -121,6 +121,22 @@ test('publishes action wait ownership and one accepted touch release to the arbi
   );
 });
 
+test('leaves the cursor to the stage when it marks touchable actors itself', async () => {
+  const cursors: CursorEvent[] = [];
+  const port = createDsl4AsyncInputActionPort({
+    touchCursor: false,
+    setCursor(event: CursorEvent) {
+      cursors.push(event);
+    },
+    composition: {
+      waitForKeyCandidate: () => Promise.resolve('Enter'),
+      waitForActorTouchCandidate: () => Promise.resolve('Hero'),
+    },
+  });
+  assert.equal(await port.touchInputToChangeScene({actors: ['Hero']}, context()), 'Hero');
+  assert.deepEqual(cursors, []);
+});
+
 test('restores the cursor when an actor touch wait is cancelled', async () => {
   const cursors: CursorEvent[] = [];
   const controller = new AbortController();
