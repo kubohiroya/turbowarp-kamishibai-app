@@ -7,6 +7,7 @@ import {dsl4BlockSourceRuntimeExtensionId} from '../src/dsl4/block-source-shared
 import {computeDsl4Sha256Integrity} from '../src/dsl4/source-descriptor.js';
 import {mountDsl4BlockIconAssetPreview} from '../src/dsl4/platform/block-icon-asset-preview.js';
 import {createDsl4PoseNetProjectBundleFromLoader} from '../src/dsl4/platform/posenet-bundle.js';
+import {dsl4TMRuntimeOwnerKey} from '../src/dsl4/platform/tm-runtime-owner.js';
 import {createFakeDocument} from './helpers/fake-dom.ts';
 import {deferred} from './helpers/async-test-helpers.ts';
 
@@ -242,6 +243,34 @@ test('the asset dialog starts each device explicitly, updates both scores and re
     assert.equal(audioDispose.mock.calls.length, 1);
   } finally {
     f.close();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+
+test('the asset dialog loads the page Teachable Machine runtime before reading its globals', async () => {
+  vi.useFakeTimers();
+  const f = fixture();
+  const dispose = vi.fn();
+  const owner = Symbol.for(dsl4TMRuntimeOwnerKey);
+  const ensure = vi.fn(async () => {
+    vi.stubGlobal('tmImage', {
+      loadFromFiles: async () => ({predict: async () => predictions(0.75), dispose}),
+    });
+    vi.stubGlobal('tf', {ready: async () => {}});
+  });
+  Object.defineProperty(globalThis, owner, {value: {ensure}, configurable: true});
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    assert.equal((globalThis as {tf?: unknown}).tf, undefined);
+    f.panel().children[1]!.click();
+    await vi.advanceTimersByTimeAsync(32);
+    assert.equal(ensure.mock.calls.length, 1);
+    assert.equal(f.panel().children[2]!.textContent, 'カメラで認識中');
+    assert.equal(f.panel().children[4]!.children[1]!.children[2]!.textContent, '75%');
+  } finally {
+    f.close();
+    delete (globalThis as Record<PropertyKey, unknown>)[owner];
     vi.unstubAllGlobals();
     vi.useRealTimers();
   }

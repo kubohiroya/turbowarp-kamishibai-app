@@ -2,6 +2,7 @@ import type {CustomPoseNet, drawKeypoints, drawSkeleton} from '@teachablemachine
 import {definitionRecord as record} from '../definition-references.js';
 import {parseDsl4RemotePoseJson} from '../remote-pose-directory.js';
 import {createDsl4ProjectTMRuntime} from './posenet-bundle.js';
+import {dsl4TMRuntimeOwnerKey} from './tm-runtime-owner.js';
 
 type Prediction = {className: string; probability: number};
 type ImageModel = {
@@ -424,6 +425,12 @@ export function mountDsl4RecognitionModelPreview(
           {once: true, signal},
         );
       }
+      // The page loads TensorFlow.js and Teachable Machine only when recognition first needs them.
+      const owner = (globalThis as Record<PropertyKey, unknown>)[
+        Symbol.for(dsl4TMRuntimeOwnerKey)
+      ] as {ensure?: () => Promise<void>} | undefined;
+      await owner?.ensure?.();
+      signal.throwIfAborted();
       const tf = (globalThis as typeof globalThis & {tf?: typeof import('@tensorflow/tfjs')}).tf;
       if (!tf) throw new Error('Teachable Machine の認識機能を利用できません。');
       await tf.ready();
