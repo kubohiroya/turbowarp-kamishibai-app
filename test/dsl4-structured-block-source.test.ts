@@ -234,6 +234,17 @@ test('rejects an old runner before writing a block script with dialogue interpol
       if (input[0] === 1) assert.equal(typeof (input[1] as unknown[])[1], 'string');
 });
 
+test('refuses to turn formatted numbers and booleans into blocks until blocks can show them', () => {
+  const original = source.replace(
+    'text: こんにちは, seconds: 1',
+    'text: {interpolate: {number: {variable: score}, grouping: true}}, seconds: 1',
+  );
+  assert.throws(
+    () => authored(original, dsl4TextInterpolationRuntimeCapability + '\n'),
+    /not available as blocks yet/u,
+  );
+});
+
 test('keeps legacy animate and presentationEffect on the custom actor block', () => {
   const raw = {
     kamishibai: '4.0',

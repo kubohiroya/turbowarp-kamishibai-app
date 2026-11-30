@@ -1,4 +1,5 @@
 import {
+  dsl4TextInterpolationFormats,
   dsl4TextInterpolationLimits,
   evaluateDsl4TextInterpolation,
   isDsl4TextInterpolation,
@@ -792,6 +793,8 @@ export function createDsl4StructuredBlockSourceDeclaration({
       inputs[name] = spec.arguments.find((argument) => argument.name === name)?.defaultValue ?? '';
     const id = add(`${runtimePrefix}${blockCommand}`, inputs);
     if (Object.hasOwn(inputs, 'TEXT') && isDsl4TextInterpolation(args.text)) {
+      if (dsl4TextInterpolationFormats(args.text))
+        fail('Formatted numbers and booleans in story text are not available as blocks yet');
       evaluateDsl4TextInterpolation(
         args.text,
         () => '',

@@ -1,4 +1,8 @@
-import {evaluateDsl4TextInterpolation, isDsl4TextInterpolation} from './text-interpolation.js';
+import {
+  dsl4TextInterpolationFormats,
+  evaluateDsl4TextInterpolation,
+  isDsl4TextInterpolation,
+} from './text-interpolation.js';
 
 /**
  * Story constants: named scalar values declared once at the top of a story and fixed for the whole
@@ -142,23 +146,28 @@ export function resolveDsl4StoryConstants(story: unknown): unknown {
    */
   function interpolation(value: Record<string, unknown>, path: Path) {
     let variables = false;
-    function leaf(node: unknown, at: Path, depth: number): unknown {
+    // `operand` is true for the value a number or boolean node formats, which stays a raw value.
+    function leaf(node: unknown, at: Path, depth: number, operand = false): unknown {
       if (depth > 64) fail('Text interpolation is nested too deeply', at);
       if (isDsl4ConstantReference(node)) {
         const resolved = lookupDsl4StoryConstant(constants, node, at);
-        return typeof resolved === 'boolean' ? String(resolved) : resolved;
+        return typeof resolved === 'boolean' && !operand ? String(resolved) : resolved;
       }
       if (Array.isArray(node)) return node.map((child, i) => leaf(child, [...at, i], depth + 1));
       if (!record(node)) return node;
       if (Object.hasOwn(node, 'variable')) variables = true;
+      const formats = Object.hasOwn(node, 'number') || Object.hasOwn(node, 'boolean');
       return Object.fromEntries(
-        Object.entries(node).map(([key, child]) => [key, leaf(child, [...at, key], depth + 1)]),
+        Object.entries(node).map(([key, child]) => [
+          key,
+          leaf(child, [...at, key], depth + 1, formats && (key === 'number' || key === 'boolean')),
+        ]),
       );
     }
     const resolved = Object.fromEntries(
       Object.entries(value).map(([key, child]) => [key, leaf(child, [...path, key], 0)]),
     );
-    if (variables) return resolved;
+    if (variables || dsl4TextInterpolationFormats(resolved)) return resolved;
     // A whole expression that was one constant is that constant's text.
     if (typeof resolved.interpolate === 'string' || typeof resolved.interpolate === 'number')
       return String(resolved.interpolate);

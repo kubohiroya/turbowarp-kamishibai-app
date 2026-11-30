@@ -69,6 +69,8 @@ export function createDsl4LocalizedPlayback(
   return Object.freeze({
     channels,
     getSelection: () => selection,
+    /** The language interpolated numbers are formatted in: the subtitle track, else the default. */
+    getFormattingLocale: () => selection.subtitle ?? story.default,
     setSelection(channel: Channel, locale: string | null) {
       if (locale !== null && !channels[channel].includes(locale)) {
         throw new TypeError('This language is unavailable for the selected channel');

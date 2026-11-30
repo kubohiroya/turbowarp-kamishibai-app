@@ -86,6 +86,38 @@ test('dialogue expressions take constants and fold to text when no variable rema
   });
 });
 
+test('a constant read by a number or boolean node stays a raw value and is not formatted early', () => {
+  const resolved = resolveDsl4StoryConstants({
+    kamishibai: '4.0',
+    constants: {price: 1200.5, open: true},
+    scenes: {
+      opening: [
+        {
+          'Narration.setText': {
+            text: {
+              interpolate: {
+                join: [
+                  {number: {constant: 'price'}, grouping: true},
+                  {boolean: {constant: 'open'}, true: ' 営業中', false: ' 休業'},
+                ],
+              },
+            },
+          },
+        },
+      ],
+    },
+  }) as {scenes: {opening: Record<string, {text: unknown}>[]}};
+  // The number is formatted at playback in the playback language, so the expression is kept.
+  assert.deepEqual(resolved.scenes.opening[0]!['Narration.setText']!.text, {
+    interpolate: {
+      join: [
+        {number: 1200.5, grouping: true},
+        {boolean: true, true: ' 営業中', false: ' 休業'},
+      ],
+    },
+  });
+});
+
 test("an expression that is one constant becomes that constant's text", () => {
   const resolved = resolveDsl4StoryConstants({
     kamishibai: '4.0',

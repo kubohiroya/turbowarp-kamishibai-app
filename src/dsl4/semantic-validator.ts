@@ -572,7 +572,7 @@ export function validateDsl4Semantics(
               try {
                 const declared = (story.variables ?? {}) as Record<string, unknown>;
                 evaluateDsl4TextInterpolation(label.text, (name) =>
-                  Object.hasOwn(declared, name) ? '' : undefined,
+                  Object.hasOwn(declared, name) ? declared[name] : undefined,
                 );
               } catch (error) {
                 issues.push({
@@ -611,7 +611,7 @@ export function validateDsl4Semantics(
             // Source validation checks references and the literal part of the size budget. Values
             // are resolved and checked against the same budget only when this action is entered.
             evaluateDsl4TextInterpolation(text, (name) =>
-              Object.hasOwn(declared, name) ? '' : undefined,
+              Object.hasOwn(declared, name) ? declared[name] : undefined,
             );
           } catch (error) {
             issues.push({

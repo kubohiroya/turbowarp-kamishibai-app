@@ -1619,8 +1619,11 @@ export function createDsl4RuntimeController({
       isRecord(action.args) &&
       isDsl4TextInterpolation(action.args.text)
     ) {
-      const text = evaluateDsl4TextInterpolation(action.args.text, (name) =>
-        context.getVariable(name),
+      const text = evaluateDsl4TextInterpolation(
+        action.args.text,
+        (name) => context.getVariable(name),
+        undefined,
+        localizedPlayback ? {locale: localizedPlayback.getFormattingLocale()} : {},
       );
       action = deepFreeze({
         ...action,
