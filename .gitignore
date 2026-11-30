@@ -12,3 +12,6 @@ tmp/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Screenshots the e2e tests write on every run; they depend on the browser and fonts.
+/test-results/
