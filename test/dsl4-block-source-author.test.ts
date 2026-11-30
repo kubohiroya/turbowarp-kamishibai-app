@@ -275,8 +275,8 @@ scenes:
       },
     });
     assert.equal(extension!.getInfo().id, dsl4BlockAuthoringExtensionId);
-    assert.equal(recorded.length, 13);
-    assert.equal(recorded.filter(({argument}) => argument === 'VALUE').length, 8);
+    assert.equal(recorded.length, 14);
+    assert.equal(recorded.filter(({argument}) => argument === 'VALUE').length, 9);
     const sceneEditor = recorded.find(({argument}) => argument === 'PROPERTIES')!;
     assert.deepEqual(sceneEditor.opcodes, [`${dsl4BlockAuthoringExtensionId}_scene`]);
     const scene = Object.values(requireRecord(stage.blocks, 'the Stage blocks')).find(
@@ -318,7 +318,7 @@ scenes:
     }
     extension!.dispose();
     extension!.dispose();
-    assert.equal(removed, 13);
+    assert.equal(removed, 14);
 
     for (const blockEditors of [
       undefined,

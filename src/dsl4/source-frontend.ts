@@ -1,3 +1,4 @@
+import {Dsl4StoryConstantError, resolveDsl4StoryConstants} from './story-constants.js';
 import Ajv2020 from 'ajv/dist/2020.js';
 import type {ErrorObject} from 'ajv';
 import {dsl4SchemaValidationDetail} from './schema-validation-detail.js';
@@ -812,18 +813,42 @@ export function createDsl4SourceFrontend(
           ),
         });
       }
-      let rawStory = originalStory;
+      // Story constants become literals before narrative control and validation read the story.
+      let constantStory: unknown;
+      try {
+        constantStory = resolveDsl4StoryConstants(originalStory);
+      } catch (error) {
+        if (!(error instanceof Dsl4StoryConstantError)) throw error;
+        return deepFreeze({
+          ok: false,
+          canonicalSource,
+          diagnostics: finalizeDiagnostics(
+            [
+              {
+                ...sourceLocation(error.path),
+                version: 1,
+                code: error.code,
+                severity: 'error',
+                message: error.message,
+                related: [],
+              },
+            ],
+            limits,
+          ),
+        });
+      }
+      let rawStory = constantStory;
       let implicitProjectAssets: string[] = [];
       let implicitProjectActors: string[] = [];
       let narrative: NarrativeCompilation | undefined;
       const conditionPaths = new Map<string, NarrativePath>();
-      const narrativePathInSource = findDsl4NarrativeControlPath(originalStory);
+      const narrativePathInSource = findDsl4NarrativeControlPath(constantStory);
       if (
-        isRecord(originalStory) &&
-        (originalStory.kamishibai === '4.1' || narrativePathInSource !== undefined)
+        isRecord(constantStory) &&
+        (constantStory.kamishibai === '4.1' || narrativePathInSource !== undefined)
       ) {
         try {
-          if (originalStory.kamishibai === '4.1')
+          if (constantStory.kamishibai === '4.1')
             throw new Dsl4NarrativeControlError(
               'K4-NARRATIVE-VERSION-001',
               'Experimental DSL 4.1 is not a release series; change kamishibai to 4.0 and validate with --narrative-control using a matching runner',
@@ -835,7 +860,7 @@ export function createDsl4SourceFrontend(
               'DSL 4.0 narrative control requires dsl4NarrativeControl and a matching runner',
               narrativePathInSource!,
             );
-          if (!validateNarrativeSchema!(originalStory)) {
+          if (!validateNarrativeSchema!(constantStory)) {
             const issue = validateNarrativeSchema!.errors?.[0];
             const segments = issue ? schemaErrorSegments(issue) : [];
             return deepFreeze({
@@ -861,7 +886,7 @@ export function createDsl4SourceFrontend(
               ],
             });
           }
-          narrative = compileDsl4NarrativeSource(originalStory, limits);
+          narrative = compileDsl4NarrativeSource(constantStory, limits);
           const scenes = Object.fromEntries(
             Object.entries(narrative.story.scenes as Record<string, unknown>).map(([id, scene]) => {
               const actions = narrative!.validation[id]!.map(({action}) => action);

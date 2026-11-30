@@ -36,6 +36,9 @@
     "variables": {
       "$ref": "#/$defs/variables"
     },
+    "constants": {
+      "$ref": "#/$defs/constants"
+    },
     "loading": {
       "$ref": "#/$defs/loadingScreen"
     },
@@ -2343,6 +2346,28 @@
         "$ref": "#/$defs/variableValue"
       }
     },
+    "constants": {
+      "type": "object",
+      "description": "Story constants: scalar values fixed for the whole playback. A scene action refers to one with {constant: name}; the reference is replaced by the value before validation.",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/variableValue"
+      }
+    },
+    "storyConstantReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "constant"
+      ],
+      "properties": {
+        "constant": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
     "loadingScreen": {
       "type": "object",
       "additionalProperties": false,
@@ -4058,6 +4083,9 @@
           "type": "number"
         },
         {
+          "$ref": "#/$defs/storyConstantReference"
+        },
+        {
           "type": "object",
           "additionalProperties": false,
           "required": [
@@ -4812,6 +4840,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -4824,6 +4855,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -4837,6 +4871,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -4851,6 +4888,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -4864,6 +4904,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -4876,6 +4919,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -4887,6 +4933,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -4901,6 +4950,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -4912,6 +4964,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -4919,6 +4974,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -4937,6 +4995,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -4950,6 +5011,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           },
@@ -4960,6 +5024,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           }
@@ -4982,6 +5049,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -4994,6 +5064,9 @@
                       },
                       {
                         "$ref": "#/$defs/editorScopedNarrative_reference"
+                      },
+                      {
+                        "$ref": "#/$defs/storyConstantReference"
                       }
                     ]
                   }
@@ -5002,6 +5075,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5014,6 +5090,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           },
@@ -5036,6 +5115,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           },
@@ -5051,6 +5133,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -5066,6 +5151,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5098,6 +5186,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5112,6 +5203,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -5122,6 +5216,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -5139,6 +5236,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5153,6 +5253,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5168,6 +5271,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5186,6 +5292,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5197,6 +5306,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5208,6 +5320,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5219,6 +5334,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -5253,6 +5371,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5264,6 +5385,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5275,6 +5399,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5286,6 +5413,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -5313,6 +5443,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5323,6 +5456,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5333,6 +5469,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5343,6 +5482,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5353,6 +5495,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5365,6 +5510,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5375,6 +5523,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5385,6 +5536,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5401,6 +5555,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -5418,6 +5575,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -5438,6 +5598,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -5450,6 +5613,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -5463,6 +5629,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -5472,6 +5641,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5488,6 +5660,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -5505,6 +5680,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -5525,6 +5703,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -5537,6 +5718,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -5550,6 +5734,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -5559,6 +5746,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5577,6 +5767,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -5587,6 +5780,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -5597,6 +5793,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -5607,6 +5806,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -5629,6 +5831,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -5644,6 +5849,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -5661,6 +5869,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5672,6 +5883,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5682,6 +5896,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5700,6 +5917,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5710,6 +5930,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5720,6 +5943,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5730,6 +5956,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -5748,6 +5977,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -5786,6 +6018,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -5824,6 +6059,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -5866,6 +6104,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5876,6 +6117,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5887,6 +6131,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5897,6 +6144,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5910,6 +6160,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5920,6 +6173,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -5930,6 +6186,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -5948,6 +6207,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -5986,6 +6248,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -6024,6 +6289,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6067,6 +6335,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6077,6 +6348,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6088,6 +6362,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6098,6 +6375,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6116,6 +6396,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6126,6 +6409,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6136,6 +6422,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6146,6 +6435,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -6164,6 +6456,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -6202,6 +6497,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -6240,6 +6538,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6282,6 +6583,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6292,6 +6596,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6305,6 +6612,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6315,6 +6625,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6325,6 +6638,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -6343,6 +6659,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -6369,6 +6688,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6399,6 +6721,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6409,6 +6734,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6422,6 +6750,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6432,6 +6763,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6442,6 +6776,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -6460,6 +6797,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -6486,6 +6826,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6513,6 +6856,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6538,6 +6884,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -6555,6 +6904,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6565,6 +6917,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6578,6 +6933,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6588,6 +6946,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -6598,6 +6959,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -6616,6 +6980,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -6642,6 +7009,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6679,6 +7049,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6689,6 +7062,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6700,6 +7076,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6710,6 +7089,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6720,6 +7102,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6731,6 +7116,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6743,6 +7131,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6754,6 +7145,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -6765,6 +7159,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -6814,6 +7211,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6824,6 +7224,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6834,6 +7237,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6845,6 +7251,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6856,6 +7265,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6867,6 +7279,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -6887,6 +7302,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6897,6 +7315,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6907,6 +7328,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6918,6 +7342,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6929,6 +7356,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6940,6 +7370,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -6960,6 +7393,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6970,6 +7406,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6980,6 +7419,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -6991,6 +7433,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7002,6 +7447,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7013,6 +7461,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7033,6 +7484,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7043,6 +7497,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7053,6 +7510,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7073,6 +7533,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7083,6 +7546,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7093,6 +7559,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7104,6 +7573,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7124,6 +7596,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7134,6 +7609,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7144,6 +7622,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7155,6 +7636,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7166,6 +7650,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7177,6 +7664,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7198,6 +7688,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7208,6 +7701,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7218,6 +7714,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7229,6 +7728,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7250,6 +7752,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7260,6 +7765,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7270,6 +7778,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7281,6 +7792,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7302,6 +7816,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7312,6 +7829,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7322,6 +7842,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7332,6 +7855,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7353,6 +7879,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7363,6 +7892,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7373,6 +7905,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7385,6 +7920,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7419,6 +7957,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7429,6 +7970,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7440,6 +7984,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7450,6 +7997,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7460,6 +8010,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7471,6 +8024,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7482,6 +8038,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7492,6 +8051,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7502,6 +8064,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7515,6 +8080,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7527,6 +8095,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7540,6 +8111,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7552,6 +8126,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -7564,6 +8141,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -7613,6 +8193,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7623,6 +8206,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7633,6 +8219,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7653,6 +8242,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7663,6 +8255,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7673,6 +8268,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7693,6 +8291,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7703,6 +8304,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7713,6 +8317,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7733,6 +8340,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7743,6 +8353,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7753,6 +8366,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7773,6 +8389,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7783,6 +8402,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7793,6 +8415,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7813,6 +8438,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7823,6 +8451,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7833,6 +8464,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7854,6 +8488,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7864,6 +8501,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7874,6 +8514,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7885,6 +8528,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7906,6 +8552,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7916,6 +8565,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7926,6 +8578,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7938,6 +8593,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -7959,6 +8617,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7969,6 +8630,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7979,6 +8643,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -7989,6 +8656,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -8010,6 +8680,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -8020,6 +8693,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -8030,6 +8706,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -8042,6 +8721,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -8060,6 +8742,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -8070,6 +8755,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       }
@@ -8083,6 +8771,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -8093,6 +8784,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       }
@@ -8111,6 +8805,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8121,6 +8818,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -8137,6 +8837,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8147,6 +8850,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8158,6 +8864,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8169,6 +8878,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8184,6 +8896,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -8198,6 +8913,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -8220,6 +8938,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           }
@@ -8231,6 +8952,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8242,6 +8966,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8253,6 +8980,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8303,6 +9033,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -8315,6 +9048,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -8322,6 +9058,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8333,6 +9072,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8344,6 +9086,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8361,6 +9106,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -8371,6 +9119,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -8389,6 +9140,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -8399,6 +9153,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -8410,6 +9167,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -8436,6 +9196,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8450,6 +9213,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8460,6 +9226,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8471,6 +9240,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8482,6 +9254,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8493,6 +9268,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8538,6 +9316,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           }
@@ -8550,6 +9331,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -8573,6 +9357,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           }
@@ -8585,6 +9372,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -8604,6 +9394,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8627,6 +9420,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8644,6 +9440,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -8654,6 +9453,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -8672,6 +9474,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -8682,6 +9487,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -8693,6 +9501,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -8709,6 +9520,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -8733,6 +9547,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8744,6 +9561,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8754,6 +9574,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8767,6 +9590,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8778,6 +9604,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8788,6 +9617,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -8804,6 +9636,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8814,6 +9649,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8824,6 +9662,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -8855,6 +9696,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8866,6 +9710,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8881,6 +9728,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8895,6 +9745,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -8906,6 +9759,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -8913,6 +9769,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8924,6 +9783,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8935,6 +9797,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8946,6 +9811,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -8967,6 +9835,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -8981,6 +9852,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -9018,6 +9892,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9028,6 +9905,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9042,6 +9922,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -9060,6 +9943,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -9070,6 +9956,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -9080,6 +9969,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -9087,6 +9979,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -9099,6 +9994,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -9109,8 +10007,53 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
+      }
+    },
+    "editorAction_constants": {
+      "type": "object",
+      "description": "Story constants: scalar values fixed for the whole playback. A scene action refers to one with {constant: name}; the reference is replaced by the value before validation.",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/editorAction_id"
+          },
+          {
+            "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
+          }
+        ]
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/editorAction_variableValue"
+          },
+          {
+            "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
+          }
+        ]
+      }
+    },
+    "editorAction_storyConstantReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "constant"
+      ],
+      "properties": {
+        "constant": {
+          "$ref": "#/$defs/editorAction_id"
+        }
       }
     },
     "editorAction_loadingScreen": {
@@ -9128,6 +10071,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9141,6 +10087,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           }
@@ -9158,6 +10107,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9168,6 +10120,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9207,6 +10162,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9218,6 +10176,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9241,6 +10202,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9251,6 +10215,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9264,6 +10231,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9291,6 +10261,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -9320,6 +10293,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -9337,6 +10313,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9350,6 +10329,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9362,6 +10344,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9381,6 +10366,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9394,6 +10382,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9406,6 +10397,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9424,6 +10418,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9435,6 +10432,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9446,6 +10446,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9457,6 +10460,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9475,6 +10481,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9488,6 +10497,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           },
@@ -9508,6 +10520,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9534,6 +10549,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9556,6 +10574,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -9574,6 +10595,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9587,6 +10611,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9605,6 +10632,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -9615,6 +10645,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -9637,6 +10670,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9650,6 +10686,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9660,6 +10699,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9697,6 +10739,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9716,6 +10761,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9735,6 +10783,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9747,6 +10798,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9759,6 +10813,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9777,6 +10834,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9790,6 +10850,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9802,6 +10865,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9815,6 +10881,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -9835,6 +10904,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -9848,6 +10920,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -9858,6 +10933,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       }
@@ -9879,6 +10957,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           },
@@ -9904,6 +10985,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -9914,6 +10998,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9933,6 +11020,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -9966,6 +11056,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -9984,6 +11077,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10001,6 +11097,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10011,6 +11110,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10021,6 +11123,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -10030,6 +11135,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -10042,6 +11150,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -10054,6 +11165,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -10071,6 +11185,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10085,6 +11202,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10095,6 +11215,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -10104,6 +11227,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -10118,6 +11244,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10135,6 +11264,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10145,6 +11277,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10155,6 +11290,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -10164,6 +11302,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -10178,6 +11319,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10195,6 +11339,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10205,6 +11352,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10215,6 +11365,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10225,6 +11378,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10235,6 +11391,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -10244,6 +11403,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -10258,6 +11420,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10275,6 +11440,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10285,6 +11453,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -10294,6 +11465,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -10309,6 +11483,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10326,6 +11503,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10337,6 +11517,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -10346,6 +11529,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -10361,6 +11547,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10378,6 +11567,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10389,6 +11581,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10400,6 +11595,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -10409,6 +11607,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -10427,6 +11628,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10437,6 +11641,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10448,6 +11655,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -10464,6 +11674,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10481,6 +11694,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10491,6 +11707,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -10500,6 +11719,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -10514,6 +11736,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10531,6 +11756,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10541,6 +11769,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -10550,6 +11781,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -10563,6 +11797,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -10573,6 +11810,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       }
@@ -10596,6 +11836,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10616,6 +11859,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -10626,6 +11872,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       }
@@ -10649,6 +11898,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10669,6 +11921,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -10679,6 +11934,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       }
@@ -10702,6 +11960,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10744,6 +12005,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10755,6 +12019,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10766,6 +12033,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10777,6 +12047,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -10796,6 +12069,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10810,6 +12086,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           },
@@ -10831,6 +12110,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -10851,6 +12133,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10861,6 +12146,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10871,6 +12159,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10881,6 +12172,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10892,6 +12186,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10902,6 +12199,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10912,6 +12212,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -10922,6 +12225,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -10940,6 +12246,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -10957,6 +12266,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -10969,6 +12281,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -10990,6 +12305,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -11002,6 +12320,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -11014,6 +12335,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -11025,6 +12349,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -11035,6 +12362,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -11044,6 +12374,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -11063,6 +12396,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11073,6 +12409,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11083,6 +12422,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11094,6 +12436,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11109,6 +12454,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -11129,6 +12477,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11143,6 +12494,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11153,6 +12507,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11164,6 +12521,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11174,6 +12534,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11186,6 +12549,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -11201,6 +12567,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11216,6 +12585,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11228,6 +12600,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11240,6 +12615,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11250,6 +12628,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11260,6 +12641,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -11284,6 +12668,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11297,6 +12684,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11307,6 +12697,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11319,6 +12712,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11338,6 +12734,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -11352,6 +12751,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -11364,6 +12766,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -11388,6 +12793,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11401,6 +12809,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11411,6 +12822,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11423,6 +12837,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11442,6 +12859,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -11466,6 +12886,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11479,6 +12902,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11489,6 +12915,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11501,6 +12930,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11520,6 +12952,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -11531,6 +12966,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -11555,6 +12993,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11568,6 +13009,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11578,6 +13022,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11590,6 +13037,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -11605,6 +13055,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -11617,6 +13070,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -11684,6 +13140,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11694,6 +13153,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11704,6 +13166,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11715,6 +13180,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11725,6 +13193,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11739,6 +13210,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           }
@@ -11751,6 +13225,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11761,6 +13238,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11771,6 +13251,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11782,6 +13265,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11793,6 +13279,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11804,6 +13293,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -11884,6 +13376,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11897,6 +13392,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11908,6 +13406,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11918,6 +13419,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11932,6 +13436,9 @@
               },
               {
                 "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
               }
             ]
           }
@@ -11944,6 +13451,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11954,6 +13464,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11964,6 +13477,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11975,6 +13491,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11986,6 +13505,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -11997,6 +13519,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12013,6 +13538,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -12030,6 +13558,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -12040,6 +13571,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -12051,6 +13585,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -12061,6 +13598,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -12070,6 +13610,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -12084,6 +13627,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -12094,6 +13640,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12113,6 +13662,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -12123,6 +13675,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -12140,6 +13695,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 },
@@ -12157,6 +13715,9 @@
                             },
                             {
                               "$ref": "#/$defs/editorScopedNarrative_reference"
+                            },
+                            {
+                              "$ref": "#/$defs/storyConstantReference"
                             }
                           ]
                         },
@@ -12167,6 +13728,9 @@
                             },
                             {
                               "$ref": "#/$defs/editorScopedNarrative_reference"
+                            },
+                            {
+                              "$ref": "#/$defs/storyConstantReference"
                             }
                           ]
                         }
@@ -12174,6 +13738,9 @@
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
                     }
                   ]
                 }
@@ -12183,6 +13750,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -12201,6 +13771,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -12212,6 +13785,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12231,6 +13807,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -12254,6 +13833,9 @@
                   },
                   {
                     "$ref": "#/$defs/editorScopedNarrative_reference"
+                  },
+                  {
+                    "$ref": "#/$defs/storyConstantReference"
                   }
                 ]
               }
@@ -12285,6 +13867,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -12296,6 +13881,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             }
@@ -12314,6 +13902,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -12324,6 +13915,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -12337,6 +13931,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       }
@@ -12352,6 +13949,9 @@
         },
         {
           "type": "number"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         },
         {
           "type": "object",
@@ -12408,6 +14008,9 @@
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
                 }
               ]
             },
@@ -12421,6 +14024,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
         }
       ]
     },
@@ -12459,6 +14065,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -12469,6 +14078,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -12479,6 +14091,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12498,6 +14113,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -12508,6 +14126,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -12518,6 +14139,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12537,6 +14161,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -12558,6 +14185,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -12568,6 +14198,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       }
@@ -12583,6 +14216,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -12605,6 +14241,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12636,6 +14275,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12655,6 +14297,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12674,6 +14319,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12693,6 +14341,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12712,6 +14363,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12743,6 +14397,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12775,6 +14432,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -12785,6 +14445,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12805,6 +14468,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -12815,6 +14481,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12858,6 +14527,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12877,6 +14549,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12896,6 +14571,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -12985,6 +14663,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -13047,6 +14728,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -13076,6 +14760,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         }
@@ -13260,6 +14947,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -13274,6 +14964,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -13287,6 +14980,9 @@
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
             }
           ]
         },
@@ -13315,6 +15011,9 @@
           },
           {
             "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
           }
         ]
       },
@@ -13332,6 +15031,26 @@
         "ref": {
           "type": "string",
           "pattern": "^[\\p{L}_][\\p{L}\\p{N}_-]*\\.[\\p{L}_][\\p{L}\\p{N}_-]*$"
+        }
+      }
+    },
+    "editorNarrative_constant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "constant"
+      ],
+      "properties": {
+        "constant": {
+          "type": "string",
+          "pattern": "^[\\p{L}_][\\p{L}\\p{N}_-]*$",
+          "not": {
+            "enum": [
+              "__proto__",
+              "constructor",
+              "prototype"
+            ]
+          }
         }
       }
     },
@@ -13375,6 +15094,9 @@
         },
         {
           "$ref": "#/$defs/editorNarrative_variable"
+        },
+        {
+          "$ref": "#/$defs/editorNarrative_constant"
         }
       ]
     },
@@ -13392,6 +15114,9 @@
         },
         {
           "$ref": "#/$defs/editorNarrative_variable"
+        },
+        {
+          "$ref": "#/$defs/editorNarrative_constant"
         },
         {
           "type": "object",
@@ -13683,7 +15408,14 @@
       ],
       "properties": {
         "condition": {
-          "type": "boolean"
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/editorNarrative_constant"
+            }
+          ]
         },
         "then": {
           "$ref": "#/$defs/editorNarrative_actions"
@@ -13700,6 +15432,26 @@
         "ref": {
           "type": "string",
           "pattern": "^[\\p{L}_][\\p{L}\\p{N}_-]*\\.[\\p{L}_][\\p{L}\\p{N}_-]*$"
+        }
+      }
+    },
+    "editorScopedNarrative_constant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "constant"
+      ],
+      "properties": {
+        "constant": {
+          "type": "string",
+          "pattern": "^[\\p{L}_][\\p{L}\\p{N}_-]*$",
+          "not": {
+            "enum": [
+              "__proto__",
+              "constructor",
+              "prototype"
+            ]
+          }
         }
       }
     },
@@ -13743,6 +15495,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_variable"
+        },
+        {
+          "$ref": "#/$defs/editorScopedNarrative_constant"
         }
       ]
     },
@@ -13760,6 +15515,9 @@
         },
         {
           "$ref": "#/$defs/editorScopedNarrative_variable"
+        },
+        {
+          "$ref": "#/$defs/editorScopedNarrative_constant"
         },
         {
           "type": "object",
@@ -14031,7 +15789,14 @@
       ],
       "properties": {
         "condition": {
-          "type": "boolean"
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_constant"
+            }
+          ]
         },
         "then": {
           "$ref": "#/$defs/editorScopedNarrative_actions"

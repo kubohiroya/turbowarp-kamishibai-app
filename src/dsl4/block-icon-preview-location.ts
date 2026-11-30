@@ -1,4 +1,5 @@
 import {dsl4AuthoringBlockName, isDsl4LabeledBlockSourceHat} from './block-source-shared.js';
+import {mapDsl4IncludeEntries, readDsl4IncludeEntries} from './source-include-entries.js';
 import {isSeq, parse, parseDocument} from 'yaml';
 import {extractDsl4BlockSourcesFromProject} from './turbowarp-yaml-json-block-source.js';
 import {readReference} from '@kubohiroya/turbowarp-document-source';
@@ -276,12 +277,13 @@ export async function projectDsl4NamedBlockIconPreview(
         }
       } else {
         const raw = parse(sources[path]!) as RecordValue;
-        const includes =
-          raw.include === undefined ? [] : Array.isArray(raw.include) ? raw.include : [raw.include];
-        const includeLabels = includes.map((value) =>
-          label(resolveDsl4IncludePath(path, String(value))),
+        const includes = readDsl4IncludeEntries(raw);
+        if (!includes) failure('台本の include を読み取れません。');
+        const includeLabels = mapDsl4IncludeEntries(includes, (value) =>
+          label(resolveDsl4IncludePath(path, value)),
         );
         delete raw.include;
+        delete raw.invalidate;
         let index = 0;
         while (Object.keys(stage.blocks).some((id) => id.startsWith(`blockPreview${index}_`)))
           index++;

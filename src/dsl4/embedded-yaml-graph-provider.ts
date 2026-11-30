@@ -185,11 +185,31 @@ function documentSchema(editorSchema: Readonly<Record<string, unknown>>, entry: 
   result.$id = `https://kubohiroya.github.io/turbowarp-kamishibai-app/schema/dsl-4-editor-${entry ? 'entry' : 'module'}-source.schema.json`;
   result.title = entry ? 'DSL 4.0 entry source document' : 'DSL 4.0 partial source module';
   result.required = entry ? ['kamishibai'] : [];
+  const path = {type: 'string', minLength: 1};
+  const paths = {oneOf: [path, {type: 'array', minItems: 1, items: path}]};
   (result.properties as ObjectRecord).include = {
-    oneOf: [
-      {type: 'string', minLength: 1},
-      {type: 'array', items: {type: 'string', minLength: 1}},
-    ],
+    oneOf: [path, {type: 'array', items: path}],
+  };
+  // "Use this part" around includeBlocks: the section's files are kept but not composed while
+  // the condition is false. `after` names the plain include it follows; omitted, it comes last.
+  (result.properties as ObjectRecord).invalidate = {
+    type: 'array',
+    minItems: 1,
+    items: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['condition', 'then'],
+      properties: {
+        condition: {type: 'boolean'},
+        after: path,
+        then: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['include'],
+          properties: {include: paths},
+        },
+      },
+    },
   };
   return Object.freeze({id: String(result.$id), schema: result});
 }

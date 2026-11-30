@@ -27,6 +27,7 @@ const actionPrefix = 'editorAction_';
 const rootPrefix = 'editorNarrative_';
 const scopedPrefix = 'editorScopedNarrative_';
 const literalLineIdDefinition = 'localizedLineId';
+const constantDefinition = 'storyConstantReference';
 
 /**
  * Preserve runtime schemas; compose an authoring view from their existing structural vocabulary.
@@ -72,7 +73,13 @@ export function composeDsl4EditorSchema(base, narrative) {
       schema[key]?.some(/** @param {Schema} item */ (item) => scalarPossible(item, seen)),
     );
   };
-  /** @param {Schema} schema @param {string} prefix @param {boolean} [allowReferences] @returns {Schema} */
+  /**
+   * `allowReferences` lets a scalar position inside forEach/repeat hold a scoped `{ref}` or a
+   * story `{constant}`. Top-level actions keep the base vocabulary; there a constant is read in
+   * conditions and text interpolation, whose definitions carry it themselves.
+   * @param {Schema} schema @param {string} prefix @param {boolean} [allowReferences]
+   * @returns {Schema}
+   */
   const transform = (schema, prefix, allowReferences = false) => {
     if (typeof schema === 'boolean') return schema;
     // Line IDs identify authored cues before narrative references are expanded.
@@ -97,9 +104,14 @@ export function composeDsl4EditorSchema(base, narrative) {
         );
       else result[key] = copy(value);
     }
-    return allowReferences && scalarPossible(schema)
-      ? {anyOf: [result, {$ref: `#/$defs/${scopedPrefix}reference`}]}
-      : result;
+    if (!allowReferences || !scalarPossible(schema)) return result;
+    return {
+      anyOf: [
+        result,
+        {$ref: `#/$defs/${scopedPrefix}reference`},
+        {$ref: `#/$defs/${constantDefinition}`},
+      ],
+    };
   };
   const output = copy(base);
   output.$id =
@@ -110,7 +122,11 @@ export function composeDsl4EditorSchema(base, narrative) {
   for (const [name, definition] of Object.entries(base.$defs))
     output.$defs[actionPrefix + name] = name.startsWith('textInterpolation')
       ? copy(definition)
-      : transform(definition, actionPrefix, name !== literalLineIdDefinition);
+      : transform(
+          definition,
+          actionPrefix,
+          name !== literalLineIdDefinition && name !== constantDefinition,
+        );
   for (const prefix of [rootPrefix, scopedPrefix]) {
     for (const [name, definition] of Object.entries(narrative.$defs))
       output.$defs[prefix + name] = transform(definition, prefix);

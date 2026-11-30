@@ -271,6 +271,7 @@ export async function exportDsl4BlockSourcesToYaml(options: {
       sourceGraph: {
         entryPath: sourceGraph.entryPath,
         nodes: [...sourceGraph.nodes, ...(sourceGraph.localization?.nodes ?? [])],
+        retainedNodes: sourceGraph.retainedNodes ?? [],
       } as Dsl4BlockSourceExportGraph,
       name,
       preserveSourcePaths: sourceGraph.localization !== undefined,

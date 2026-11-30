@@ -14,6 +14,7 @@ const editorRoots = {
   actor: ['assetId', '登場人物の初期コスチューム'],
   textStyle: ['textStyle', '文字スタイル'],
   variable: ['variableValue', '変数の初期値'],
+  constant: ['variableValue', '定数の値'],
   cover: ['cover', '表紙'],
   loading: ['loadingScreen', '読み込み画面'],
   recognition: ['poseRecognition', 'ポーズ・画像認識'],

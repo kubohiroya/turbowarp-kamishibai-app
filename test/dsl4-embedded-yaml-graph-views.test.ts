@@ -1262,3 +1262,44 @@ it('preserves the localized choice IDs and edited labels through SB3 and YAML ex
     await rm(location, {recursive: true, force: true});
   }
 });
+describe('"use this part" around includes in the editor', () => {
+  const sectionFiles = {
+    'main.k4.yml':
+      "kamishibai: '4.0'\ninclude:\n  - well.k4.yml\n  - haru.k4.yml\ninvalidate:\n  - condition: false\n    after: well.k4.yml\n    then:\n      include:\n        - ryoshi.k4.yml\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\nscenes:\n  main:\n    - wait: 1\n",
+    'well.k4.yml': 'scenes:\n  well:\n    - wait: 1\n',
+    'haru.k4.yml': 'scenes:\n  haru:\n    - wait: 1\n',
+    'ryoshi.k4.yml': 'scenes:\n  ryoshi:\n    - wait: 1\n',
+  };
+  it('shows the section as a block, keeps the raw text unchanged and writes a toggle back', async () => {
+    const {project, options} = await fixture(sectionFiles),
+      built = await run(project, options, 'schema-blocks', 'from-source', 'file:main.k4.yml');
+    expect(raws(built.project)).toEqual(sectionFiles);
+    const blocks = (built.project.targets as Target[])[0]!.blocks;
+    const sections = Object.values(blocks).filter((b) => String(b.opcode).endsWith('_useSection'));
+    expect(sections).toHaveLength(1);
+    expect(sections[0]!.fields.ENABLED![0]).toBe('off');
+    const unchanged = await run(
+      structuredClone(built.project),
+      options,
+      'schema-blocks',
+      'to-source',
+      'file:main.k4.yml',
+    );
+    expect(raws(unchanged.project)['main.k4.yml']).toBe(sectionFiles['main.k4.yml']);
+    sections[0]!.fields.ENABLED = ['on', null];
+    const restored = await run(
+      built.project,
+      options,
+      'schema-blocks',
+      'to-source',
+      'file:main.k4.yml',
+    );
+    const main = parse(raws(restored.project)['main.k4.yml']!);
+    expect(main.include).toEqual(['well.k4.yml', 'haru.k4.yml']);
+    expect(main.invalidate).toEqual([
+      {condition: true, after: 'well.k4.yml', then: {include: ['ryoshi.k4.yml']}},
+    ]);
+    expect(Object.keys(main).slice(0, 3)).toEqual(['kamishibai', 'include', 'invalidate']);
+    expect(raws(restored.project)['ryoshi.k4.yml']).toBe(sectionFiles['ryoshi.k4.yml']);
+  });
+});

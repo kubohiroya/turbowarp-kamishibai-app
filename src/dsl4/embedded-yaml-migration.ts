@@ -248,6 +248,25 @@ function exposeExistingSourceComments(
   }
 }
 
+/** Map every path of a top-level `invalidate` (its `after` and `then.include`). */
+function mapInvalidateIncludes(value: unknown, map: (path: string) => string): unknown[] {
+  if (!Array.isArray(value))
+    fail('K4-MIGRATION-INCLUDE', 'A top-level invalidate must be a sequence.');
+  return value.map((item) => {
+    if (!object(item) || !object(item.then))
+      fail('K4-MIGRATION-INCLUDE', 'A top-level invalidate item must hold then.include.');
+    const include = item.then.include;
+    const paths = typeof include === 'string' ? [include] : include;
+    if (!Array.isArray(paths) || paths.some((p) => typeof p !== 'string'))
+      fail('K4-MIGRATION-INCLUDE', 'A top-level invalidate item must hold then.include.');
+    return {
+      ...item,
+      ...(typeof item.after === 'string' ? {after: map(item.after)} : {}),
+      then: {...item.then, include: (paths as string[]).map(map)},
+    };
+  });
+}
+
 export interface EmbeddedYamlMigrationReport {
   readonly version: 1;
   readonly status: 'migrated' | 'already-migrated';
@@ -478,6 +497,14 @@ export async function migrateDsl4LegacyBlockProject(
       const mapped = refs.map((p) => relative(filename, paths.get(p)!));
       doc.set('include', typeof value.include === 'string' ? mapped[0] : mapped);
     }
+    if (value.invalidate !== undefined) {
+      // Includes behind "use this part" move with the documents too, `after` included.
+      const mapped = mapInvalidateIncludes(value.invalidate, (p) => {
+        if (!paths.has(p)) fail('K4-MIGRATION-INCLUDE', 'A legacy include has no mapped document.');
+        return relative(filename, paths.get(p)!);
+      });
+      doc.set('invalidate', mapped);
+    }
     if (object(value.assets))
       for (const [id, asset] of Object.entries(value.assets))
         if (object(asset) && typeof asset.file === 'string')
@@ -627,6 +654,12 @@ export async function migrateDsl4LegacyBlockProject(
       const resolved = values.map((p) => relative(filename, paths.get(p)!));
       actual.include = typeof actual.include === 'string' ? resolved[0] : resolved;
     }
+    if (actual.invalidate !== undefined)
+      actual.invalidate = mapInvalidateIncludes(actual.invalidate, (p) => {
+        if (!paths.has(p))
+          fail('K4-MIGRATION-NOT-EQUIVALENT', 'The retained body has an unknown include.');
+        return relative(filename, paths.get(p)!);
+      });
     if (JSON.stringify(canonical(actual)) !== JSON.stringify(canonical(expected)))
       fail(
         'K4-MIGRATION-NOT-EQUIVALENT',

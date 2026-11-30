@@ -21,6 +21,7 @@ const namedDeclarationNamespaces = new Set([
   'textStyles',
   'bubbleStyles',
   'variables',
+  'constants',
   'branches',
   'scenes',
 ]);
@@ -34,6 +35,8 @@ const singletonDeclarationNames = new Set([
 ]);
 const allowedTopLevelKeys = new Set([
   'include',
+  // Top-level invalidate holds includes behind "use this part"; the Source Graph reads it.
+  'invalidate',
   'kamishibai',
   ...namedDeclarationNamespaces,
   ...singletonDeclarationNames,
@@ -384,7 +387,7 @@ function composeRawStory(
     if (!parsed) continue;
     const raw = parsed.raw;
     for (const [name, value] of Object.entries(raw)) {
-      if (name === 'include') continue;
+      if (name === 'include' || name === 'invalidate') continue;
       if (name === 'kamishibai') {
         if (sourcePath !== graph.entryPath) {
           diagnostics.push(
@@ -454,6 +457,7 @@ function projectStoryOrigins(
       scenes: isRecord(raw.scenes) ? raw.scenes : {},
     } as Record<string, unknown>;
     delete partialStory.include;
+    delete partialStory.invalidate;
     const partial = createStoryDocument(
       partialStory,
       parsed.document,

@@ -2,6 +2,7 @@ import {createDsl4HistoryReducer, type HistoryState} from './history-reducer.js'
 import {decodeDsl4Envelope} from './format-versions.js';
 import {deepFreeze} from './story-document.js';
 import {isDsl4VideoUrl} from './video-source.js';
+import {readDsl4SceneOrder, type Dsl4SceneOrder} from './scene-order.js';
 
 export const dsl4SaveDataFormatVersion = 1;
 export interface Dsl4SaveLimits {
@@ -28,6 +29,11 @@ export interface Dsl4SaveDataV1 extends Dsl4SaveIdentity {
     variables: Readonly<Record<string, string | number | boolean>>;
     status: 'paused' | 'finished';
     history: Readonly<HistoryState>;
+    /**
+     * The order in which scenes were finished up to this save, and where `history` begins in it.
+     * Absent in saves made before the order was kept.
+     */
+    sceneOrder?: Readonly<Dsl4SceneOrder>;
   }>;
   readonly presentation: Readonly<Record<string, unknown>>;
 }
@@ -146,7 +152,14 @@ export function decodeDsl4SaveData(
   )
     invalid('Save timestamp must be canonical UTC');
   const runtime = object(value.runtime);
-  keys(runtime, ['sceneId', 'actionIndex', 'variables', 'status', 'history']);
+  keys(
+    runtime,
+    Object.hasOwn(runtime, 'sceneOrder')
+      ? ['sceneId', 'actionIndex', 'variables', 'status', 'history', 'sceneOrder']
+      : ['sceneId', 'actionIndex', 'variables', 'status', 'history'],
+  );
+  if (Object.hasOwn(runtime, 'sceneOrder') && !readDsl4SceneOrder(runtime.sceneOrder))
+    invalid('Save scene order is invalid');
   if (
     typeof runtime.sceneId !== 'string' ||
     !runtime.sceneId ||

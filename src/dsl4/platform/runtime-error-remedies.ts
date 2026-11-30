@@ -800,6 +800,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-CONSTANT-001$/u,
+    title: ['台本定数を使えません', 'A story constant cannot be used here'],
+    explanation: [
+      '参照した台本定数が宣言されていない、型が合わない、または使えない場所に書かれています。「この部分を使う」・もし の条件には真偽値の定数が必要です。',
+      'The referenced story constant is not declared, has the wrong type, or is written where constants cannot be read. Conditions of "use this part" and if need a boolean constant.',
+    ],
+    recovery: [
+      '「定数」のブロック（constants）で名前と値を宣言し、条件には true／false の定数を選んでください。台詞では、台本の定数を式の中に置いてください。',
+      'Declare the name and value with a constant block (constants), choose a true/false constant for conditions, and place constants inside the text expression in dialogue.',
+    ],
+  },
+  {
     when: /^K4-VERSION-001$/u,
     title: ['台本の先頭の版の指定が違います', 'The version at the top of the script is wrong'],
     explanation: [

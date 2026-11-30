@@ -1,5 +1,13 @@
 import {cloneKamishibaiDocumentProject} from './embedded-yaml-project-clone.js';
 import {
+  Dsl4IncludeEntriesError,
+  dsl4IncludePaths,
+  mapDsl4IncludeEntries,
+  readDsl4IncludeEntries,
+  writeDsl4IncludeEntries,
+} from './source-include-entries.js';
+import type {Dsl4IncludeEntry} from './source-include-entries.js';
+import {
   addSchemaLineCommentBlocks,
   stripSchemaLineCommentBlocks,
   reconcileSchemaLineComments,
@@ -214,12 +222,14 @@ function parsed(source: string): ObjectRecord {
   if (!record(value)) fail('VIEW_SOURCE_INVALID', 'A source module must be a YAML mapping.');
   return value;
 }
-function includeValues(value: ObjectRecord): string[] {
-  if (value.include === undefined) return [];
-  const values = typeof value.include === 'string' ? [value.include] : value.include;
-  if (!Array.isArray(values) || values.some((v) => typeof v !== 'string'))
-    fail('VIEW_INCLUDE_LITERAL', 'Includes must use static relative source paths.');
-  return values as string[];
+function includeValues(value: ObjectRecord): Dsl4IncludeEntry[] {
+  const entries = readDsl4IncludeEntries(value);
+  if (!entries)
+    fail(
+      'VIEW_INCLUDE_LITERAL',
+      'Includes must use static relative source paths, optionally in a top-level invalidate.',
+    );
+  return entries;
 }
 function relativePath(from: string, to: string) {
   const base = from.split('/').slice(0, -1),
@@ -346,13 +356,14 @@ function rawDeclarations(project: ObjectRecord, reference: SourceDocumentReferen
   const all: ObjectRecord = {};
   for (const path of Object.keys(selected.graph.files).sort()) {
     const source = parsed(selected.graph.files[path]!.source),
-      includes = includeValues(source).map((v) => {
+      includes = mapDsl4IncludeEntries(includeValues(source), (v) => {
         const target = resolveDsl4IncludePath(path, v);
         if (!selected.graph.files[target] || target === selected.graph.entryPath)
           fail('VIEW_INCLUDE_UNKNOWN', 'An include must refer to a known module file.');
         return target;
       });
     delete source.include;
+    delete source.invalidate;
     const declaration = createDsl4StructuredBlockSourceDeclaration({
       source,
       form: selected.form === 'bundled' ? 'bundle' : 'runtime',
@@ -560,26 +571,56 @@ function readGraphValues(
     const value = parsed(source),
       original = parsed(selected.graph.files[path]!.source),
       originalIncludes = includeValues(original),
-      targets = includeValues(value).map((p) => {
+      targets = mapDsl4IncludeEntries(includeValues(value), (p) => {
         const result = paths.get(p);
         if (!result) fail('VIEW_INCLUDE_UNKNOWN', 'An include points outside the source graph.');
         return result;
       });
-    const originalTargets = originalIncludes.map((p) => resolveDsl4IncludePath(path, p));
+    const originalTargets = mapDsl4IncludeEntries(originalIncludes, (p) =>
+      resolveDsl4IncludePath(path, p),
+    );
+    // Rebuild the include keys where the extracted value had them, so key order does not move.
+    const keys = Object.keys(value);
+    const anchor = keys.findIndex((k) => k === 'include' || k === 'invalidate');
+    const before = Object.fromEntries(
+      keys.slice(0, anchor < 0 ? keys.length : anchor).map((k) => [k, value[k]]),
+    );
+    const after = Object.fromEntries(
+      (anchor < 0 ? [] : keys.slice(anchor))
+        .filter((k) => k !== 'include' && k !== 'invalidate')
+        .map((k) => [k, value[k]]),
+    );
+    for (const k of keys) delete value[k];
+    Object.assign(value, before);
     if (same(targets, originalTargets)) {
+      // Keep the author's spelling when the includes and their sections did not change.
       if (Object.hasOwn(original, 'include')) value.include = clone(original.include);
-      else delete value.include;
+      if (Object.hasOwn(original, 'invalidate')) value.invalidate = clone(original.invalidate);
     } else {
-      const rewritten = targets.map(
+      const originalPaths = dsl4IncludePaths(originalIncludes).map(({path: p}) => p);
+      const rewritten = mapDsl4IncludeEntries(
+        targets,
         (target) =>
-          originalIncludes.find((p) => resolveDsl4IncludePath(path, p) === target) ??
+          originalPaths.find((p) => resolveDsl4IncludePath(path, p) === target) ??
           relativePath(path, target),
       );
-      if (!rewritten.length) delete value.include;
-      else
+      let written;
+      try {
+        written = writeDsl4IncludeEntries(rewritten);
+      } catch (error) {
+        if (!(error instanceof Dsl4IncludeEntriesError)) throw error;
+        fail('VIEW_INCLUDE_SECTION', error.message);
+      }
+      if (written.include)
         value.include =
-          typeof original.include === 'string' && rewritten.length === 1 ? rewritten[0] : rewritten;
+          typeof original.include === 'string' &&
+          written.include.length === 1 &&
+          !written.invalidate
+            ? written.include[0]
+            : written.include;
+      if (written.invalidate) value.invalidate = written.invalidate;
     }
+    Object.assign(value, after);
     if (Object.hasOwn(original, 'kamishibai')) value.kamishibai = original.kamishibai;
     else delete value.kamishibai;
     values[path] = value;

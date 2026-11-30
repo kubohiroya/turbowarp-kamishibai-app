@@ -15,6 +15,7 @@
     "bubbleStyles": {"$ref": "#/$defs/bubbleStyles"},
     "bubbleClosePolicies": {"$ref": "#/$defs/bubbleClosePolicies"},
     "variables": {"$ref": "#/$defs/variables"},
+    "constants": {"$ref": "#/$defs/constants"},
     "loading": {"$ref": "#/$defs/loadingScreen"},
     "recognition": {"$ref": "#/$defs/poseRecognition"},
     "controls": {"$ref": "#/$defs/controls"},
@@ -1821,6 +1822,18 @@
       "propertyNames": {"$ref": "#/$defs/id"},
       "additionalProperties": {"$ref": "#/$defs/variableValue"}
     },
+    "constants": {
+      "type": "object",
+      "description": "Story constants: scalar values fixed for the whole playback. A scene action refers to one with {constant: name}; the reference is replaced by the value before validation.",
+      "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {"$ref": "#/$defs/variableValue"}
+    },
+    "storyConstantReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["constant"],
+      "properties": {"constant": {"$ref": "#/$defs/id"}}
+    },
     "loadingScreen": {
       "type": "object",
       "additionalProperties": false,
@@ -3015,6 +3028,7 @@
       "anyOf": [
         {"type": "string", "maxLength": 8192},
         {"type": "number"},
+        {"$ref": "#/$defs/storyConstantReference"},
         {
           "type": "object",
           "additionalProperties": false,

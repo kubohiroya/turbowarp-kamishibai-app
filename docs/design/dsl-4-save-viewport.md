@@ -29,6 +29,7 @@ source graphではviewportをsingletonとして合成し、Story IRとcompiled a
 
 - `formatVersion: 1`、`dslVersion: '4.0'`、`storyId`、`sourceIntegrity`（SHA-256 SRI）、`savedAt`（UTC ISO）。
 - `runtime`: sceneId、actionIndex、有限scalarのvariables、paused/finished、scene visit/action commitの履歴DTO。
+  任意で`sceneOrder`（視聴順。下の「視聴順のシーンIDと巻き戻し」）。この項目のない以前のsaveもそのまま読める。
 - `presentation`: actor/backdropのcostume名とimage asset binding、位置・大きさ・向き・可視性・effect・layer、動画の論理参照と再生状態。
 
 動画はid、assetまたはHTTP(S) URL、矩形、plane、zIndex、fit、time、paused、loop、volume、muted、rateを保存する。Object URL、renderer/decoder、Blob、Promise、timer、Object Store handleは保存しない。
@@ -63,6 +64,19 @@ await store.dispose();
 - 指紋のない作品、IndexedDB を使えない環境では、どちらの入口も出さない。別の版の台本で作った save は復元を拒否されるため、一覧に出さない。保存できない場面（capture が拒否される履歴）では、理由を一覧に表示して save を作らない。
 - 一覧は保存日時（`savedAt`）、シーン（`runtime.sceneId`）と命令の位置、舞台の画面を出す。画面は保存の直前に renderer の `requestSnapshot` で撮り、幅192pxの JPEG にして slot の `thumbnail` に置く。SaveDataV1 には入れず、形式と上限を変えない。256KiB を超えるものや画像の data URL でないものは保存・表示しない。DOM の重ね表示（吹き出し・動画）は写らない。撮れなければ画面なしで保存する。
 - slot ID は保存ごとに新しく作り、既存の save を上書きしない。上限（32）に達したら保存を拒否し、削除を促す。
+
+## 視聴順のシーンIDと巻き戻し
+
+視聴済みシーンの記録（4.0.44、作品とslotごとの完了シーンの集合）に加えて、**完了した順のシーンIDのリスト**を持つ。正本は`src/dsl4/scene-order.ts`。
+
+- 記録：シーンを自然に最後まで再生するたびに、そのIDを末尾へ足す。同じシーンを2回見れば2回入る。停止・失敗・スキップでは足さない。新しい1024件を残し、古いものから捨てる。
+- 保存先：IndexedDBの完了シーンの記録（slotごと）に`sceneOrder`として並べて置く。`getSceneProgress(storyId, slot)`で集合とリストを読む。saveを作るときは、そのsaveのリストをsaveのslotの記録へ写す。
+- セーブデータ：`runtime.sceneOrder = {scenes, historyStart}`。`scenes`は保存時点のリスト、`historyStart`は`runtime.history`（その再生のメモリ上の履歴）が始まる位置で、それより前の項目は履歴より前に見終えたシーン。
+- 巻き戻し：`history.previousScene`は、まずメモリ上の履歴で戻る（従来どおり）。履歴の最も古いシーンの冒頭でさらに押すと、`historyStart`より前の項目を新しい順にたどり、そのシーンの冒頭で止まる。台本にないシーンの項目は飛ばす。
+  `history.nextScene`は逆にたどり、`historyStart`まで来たらメモリ上の履歴の最も古いシーンの冒頭へ戻る。止まっている位置から`navigation.nextAction`で再生を続けると、そのシーンから新しい履歴が始まる（`historyStart`はその項目の位置になる）。`history.previousAction`はリストをたどらない。
+- 再生の開始・「もう一度」・停止のたびに、メモリ上の履歴は空になり、リストはslotの記録から読み直す（`historyStart`はリストの長さ）。saveから復元したときは、saveのリストと`historyStart`を使う。リストのない以前のsaveでは、saveの履歴だけを戻る。
+- 視聴済みシーンの記録と同じく、`saveIdentity`（台本の指紋）があり、`dsl4CompletedSceneNavigation`が有効な再生だけで働く。巻き戻しのキー（`history.*`）がキーマップにない作品では、記録だけを行う。
+- 互換性：リストを含むsaveは、この項目を知らない以前のランタイムでは未知の項目として拒否される。
 
 ## 復元境界と失敗
 

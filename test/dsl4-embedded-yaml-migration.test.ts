@@ -1,3 +1,4 @@
+import {parse} from 'yaml';
 import {canonicalDsl4AuthoringOpcode} from '../src/dsl4/block-source-shared.js';
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
@@ -60,7 +61,11 @@ type Obj = Record<string, unknown> & {
 };
 const frontend = createDsl4ProductionSourceFrontend(schema);
 const controls = {keymaps: {production: {Space: 'navigation.nextAction'}}};
-async function fixture() {
+async function fixture(
+  mainIncludes: Parameters<
+    typeof createDsl4StructuredBlockSourceDeclaration
+  >[0]['includeLabels'] = ['章', 'shared'],
+) {
   const sourceText =
     "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\nscenes:\n  stub: []\n";
   const parsed = frontend.parse(sourceText);
@@ -91,7 +96,9 @@ async function fixture() {
     label: string,
     id: string,
     source: Record<string, unknown>,
-    includes: string[] = [],
+    includes: Parameters<
+      typeof createDsl4StructuredBlockSourceDeclaration
+    >[0]['includeLabels'] = [],
   ) =>
     createDsl4StructuredBlockSourceDeclaration({
       source,
@@ -131,7 +138,7 @@ async function fixture() {
               variables: {message: 'こんにちは'},
               scenes: {opening: [{wait: 1}]},
             },
-            ['章', 'shared'],
+            mainIncludes,
           ),
           ...decl('章', 'chapter', {scenes: {chapter: [{wait: 2}]}}, ['shared']),
           ...decl('shared', 'shared', {scenes: {shared: [{wait: 3}]}}),
@@ -652,4 +659,18 @@ test('file migration gives the editable block source the authoring runtime that 
   } finally {
     await rm(directory, {recursive: true, force: true});
   }
+});
+
+test('moves includes behind "use this part" with their documents', async () => {
+  const result = await migrateDsl4LegacyBlockProject(
+    await fixture(['章', {condition: false, paths: ['shared']}]),
+    {sourceFrontend: frontend, entryFile: '物語.k4.yml'},
+  );
+  assert.equal(result.report.status, 'migrated');
+  const files = component(result.project).sourceDocuments.files as Record<string, {source: string}>;
+  const root = parse(files['物語.k4.yml']!.source);
+  assert.deepEqual(root.include, ['章.k4.yml']);
+  // The section follows the last plain include, so it needs no after.
+  assert.deepEqual(root.invalidate, [{condition: false, then: {include: ['shared.k4.yml']}}]);
+  assert(files['shared.k4.yml']);
 });
