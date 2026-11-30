@@ -16,6 +16,7 @@ import {serializeDsl4CanonicalDocument} from '../src/builder/dsl4-validate.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../src/dsl4/presentation-effects-gate.js';
 import {dsl4VariableExpressionRuntimeCapability} from '../src/dsl4/core-action-block-codec.js';
 import {
+  dsl4TextFormattingBlocksRuntimeCapability,
   dsl4TextFormattingRuntimeCapability,
   dsl4TextInterpolationRuntimeCapability,
 } from '../src/dsl4/text-interpolation.js';
@@ -256,13 +257,94 @@ test('round-trips formatted story text as blocks and rejects an older runtime', 
   assert.throws(() => authored(original, dsl4TextInterpolationRuntimeCapability), {
     code: 'K4-TEXT-INTERPOLATION-RUNTIME-001',
   });
+  // 4.0.53 formats text but has no number or true/false reporters to write it with.
+  assert.throws(
+    () =>
+      authored(
+        original,
+        [dsl4TextInterpolationRuntimeCapability, dsl4TextFormattingRuntimeCapability].join('\n'),
+      ),
+    {code: 'K4-TEXT-INTERPOLATION-RUNTIME-001', message: /Formatted numbers and true\/false text/u},
+  );
   const matching = [
     dsl4TextInterpolationRuntimeCapability,
     dsl4TextFormattingRuntimeCapability,
+    dsl4TextFormattingBlocksRuntimeCapability,
   ].join('\n');
   const project = authored(original, matching);
   assert.deepEqual(parse(extracted(project)), parse(original));
   assert.equal(comparable(extracted(project)), comparable(original));
+  // The formatted values are reporter blocks in the text input, not JSON text.
+  const blocks = Object.values(project.targets[0]!.blocks);
+  const count = (opcode: string) =>
+    blocks.filter(
+      (block) => canonicalDsl4AuthoringOpcode(String(block.opcode)) === helperPrefix + opcode,
+    ).length;
+  assert.equal(count('narrativeNumber'), 2);
+  assert.equal(count('narrativeBoolean'), 1);
+  assert.equal(JSON.stringify(project).includes('textFormat\\":\\"json'), false);
+});
+
+test('still reads formatted text that an earlier version stored as JSON text', async () => {
+  const fixture = JSON.parse(
+    await readFile(
+      new URL('./fixtures/dsl4/block-source-json-formatted-text.project.json', import.meta.url),
+      'utf8',
+    ),
+  ) as {source: string; project: Project};
+  assert.equal(JSON.stringify(fixture.project).includes('textFormat\\":\\"json'), true);
+  assert.equal(comparable(extracted(fixture.project)), comparable(fixture.source));
+});
+
+test('composes number and true/false reporters with joins, variables and constants', () => {
+  const text = (interpolate: unknown) => JSON.stringify({interpolate});
+  const original = source
+    .replace(
+      '      - wait: 1',
+      `      - Hero.say:
+          text: ${text({
+            join: [
+              '所持金 ',
+              {
+                join: [
+                  {number: {variable: 'score'}, fractionDigits: 2, grouping: false},
+                  {boolean: {constant: 'open'}, true: ' 営業中', false: ''},
+                ],
+              },
+            ],
+          })}
+          seconds: 1
+      - Hero.setText:
+          text: ${text({number: {constant: 'rate'}, fractionDigits: 0})}
+          style: body`,
+    )
+    .replace('scenes:\n', 'textStyles: {body: {}}\nconstants: {open: true, rate: 2.5}\nscenes:\n');
+  const runtime = [
+    dsl4TextInterpolationRuntimeCapability,
+    dsl4TextFormattingRuntimeCapability,
+    dsl4TextFormattingBlocksRuntimeCapability,
+  ].join('\n');
+  const project = authored(original, runtime);
+  assert.equal(comparable(extracted(project)), comparable(original));
+
+  // A reporter setting that is not a literal of its kind stops the reading at that block.
+  const blocks = project.targets[0]!.blocks;
+  const numberId = Object.keys(blocks).find(
+    (id) =>
+      canonicalDsl4AuthoringOpcode(String(blocks[id]!.opcode)) === helperPrefix + 'narrativeNumber',
+  )!;
+  for (const [socket, value, message] of [
+    ['DIGITS', '2.5', /Decimals must be blank or a whole number from 0 to 20/u],
+    ['DIGITS', '21', /Decimals must be blank or a whole number from 0 to 20/u],
+    ['GROUPING', 'yes', /Separators must be blank, true or false/u],
+  ] as const) {
+    const bad = structuredClone(project);
+    bad.targets[0]!.blocks[numberId]!.inputs[socket] = [1, [10, value]];
+    assert.throws(() => extracted(bad), message, `${socket}=${value}`);
+  }
+  const badValue = structuredClone(project);
+  badValue.targets[0]!.blocks[numberId]!.inputs.VALUE = [1, [10, 'many']];
+  assert.throws(() => extracted(badValue), /A number is required/u);
 });
 
 test('round-trips setVariable expressions on the block and refuses a runtime that cannot read them', () => {
@@ -1526,7 +1608,7 @@ test('round-trips authored dialogue and caption with native join and story-varia
   bad.targets[0]!.blocks[firstJoin[0]]!.opcode = 'operator_random';
   assert.throws(
     () => extracted(bad),
-    /Only operator_join, narrativeVariable and narrativeConstant/,
+    /Only operator_join and the story variable, constant, number and true\/false reporters/,
   );
 
   const cyclic = structuredClone(project);

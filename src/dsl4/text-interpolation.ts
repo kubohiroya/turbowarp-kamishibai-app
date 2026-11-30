@@ -242,6 +242,13 @@ export const dsl4TextInterpolationRuntimeCapability =
 export const dsl4TextFormattingRuntimeCapability =
   '// Kamishibai capabilities: text-interpolation-format-v1';
 
+/**
+ * The runtime defines the number and true/false text reporters. 4.0.53 formats text but stores it in
+ * block scripts as JSON text, so a block script built from these reporters needs this marker too.
+ */
+export const dsl4TextFormattingBlocksRuntimeCapability =
+  '// Kamishibai capabilities: text-interpolation-format-blocks-v1';
+
 export function dsl4RequiredTextInterpolationRuntimeCapability(story: unknown) {
   if (!record(story) || !Array.isArray(story.scenes)) return undefined;
 

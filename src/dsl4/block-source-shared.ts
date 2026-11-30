@@ -66,6 +66,8 @@ export const dsl4AuthoringBlockNames: ReadonlySet<string> = new Set([
   'narrativeReference',
   'narrativeVariable',
   'narrativeConstant',
+  'narrativeNumber',
+  'narrativeBoolean',
   'narrativeCompare',
   'narrativeLogic',
   'narrativeLogicList',

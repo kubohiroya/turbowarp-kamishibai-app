@@ -84,6 +84,7 @@ import {
 } from '../../dist/dsl4/platform/session-backing-diagnostic.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../../dist/dsl4/presentation-effects-gate.js';
 import {
+  dsl4TextFormattingBlocksRuntimeCapability,
   dsl4TextFormattingRuntimeCapability,
   dsl4TextInterpolationRuntimeCapability,
 } from '../../dist/dsl4/text-interpolation.js';
@@ -725,6 +726,8 @@ class KamishibaiDsl4RuntimeExtension {
   readonly presentationEffectsCapability = dsl4PresentationEffectsRuntimeCapability;
   readonly textInterpolationCapability = dsl4TextInterpolationRuntimeCapability;
   readonly textFormattingCapability = dsl4TextFormattingRuntimeCapability;
+  /** The number and true/false text reporters are defined. */
+  readonly textFormattingBlocksCapability = dsl4TextFormattingBlocksRuntimeCapability;
   /** The setVariable block reads its "expression" type. */
   readonly variableExpressionCapability = dsl4VariableExpressionRuntimeCapability;
   /** Writers check this marker before giving the declarations the runtime's own opcodes. */

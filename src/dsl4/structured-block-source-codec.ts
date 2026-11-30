@@ -4,6 +4,7 @@ import {
   evaluateDsl4TextInterpolation,
   isDsl4TextInterpolation,
   type Dsl4TextExpression,
+  type Dsl4TextValue,
 } from './text-interpolation.js';
 import {isDsl4ActorCoreSourceAction, isDsl4ReservedCustomActionName} from './action-registry.js';
 import {dsl4BlockAuthoringIconSvg} from './authoring-icon.js';
@@ -750,7 +751,6 @@ export function createDsl4StructuredBlockSourceDeclaration({
     const extras = {...args};
     const inputs: Record<string, unknown> = {};
     let textFormat = 'plain';
-    const formattedText = dsl4TextInterpolationFormats(args.text);
     for (const argument of spec.arguments) {
       const name = argument.name;
       const field = argumentFields[name] ?? '';
@@ -787,8 +787,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
         inputs[name] = json(value);
         for (const key of Object.keys(extras)) delete extras[key];
       } else if (name === 'TEXT' && isDsl4TextInterpolation(args.text)) {
-        inputs[name] = formattedText ? json(args.text) : '';
-        if (formattedText) textFormat = 'json';
+        inputs[name] = '';
       } else if (jsonInputs.has(name)) inputs[name] = json(args[field]);
       else if (
         command === 'setText' &&
@@ -806,12 +805,14 @@ export function createDsl4StructuredBlockSourceDeclaration({
     for (const [name] of references)
       inputs[name] = spec.arguments.find((argument) => argument.name === name)?.defaultValue ?? '';
     const id = add(`${runtimePrefix}${blockCommand}`, inputs);
-    if (!formattedText && Object.hasOwn(inputs, 'TEXT') && isDsl4TextInterpolation(args.text)) {
-      evaluateDsl4TextInterpolation(
-        args.text,
-        () => '',
-        () => '',
-      );
+    if (Object.hasOwn(inputs, 'TEXT') && isDsl4TextInterpolation(args.text)) {
+      // Formatting nodes need typed values, which only source validation has; it ran before this.
+      if (!dsl4TextInterpolationFormats(args.text))
+        evaluateDsl4TextInterpolation(
+          args.text,
+          () => '',
+          () => '',
+        );
       attachText(id, 'TEXT', args.text.interpolate as Dsl4TextExpression);
     }
     for (const [name, reference] of references) attachNode(id, name, reference);
@@ -831,6 +832,19 @@ export function createDsl4StructuredBlockSourceDeclaration({
     connect(wrapper, id, true);
     return wrapper;
   }
+  /** The value a number or boolean reporter reads: a literal, or a variable or constant reporter. */
+  function attachTextValue(parent: string, name: string, value: Dsl4TextValue) {
+    if (typeof value !== 'object') {
+      blocks[parent]!.inputs[name] = [1, [typeof value === 'number' ? 4 : 10, String(value)]];
+      return;
+    }
+    const child =
+      'variable' in value
+        ? add(`${prefix}narrativeVariable`, {NAME: value.variable})
+        : add(`${prefix}narrativeConstant`, {NAME: value.constant});
+    blocks[child]!.parent = parent;
+    blocks[parent]!.inputs[name] = [3, child, [10, '']];
+  }
   function attachText(parent: string, name: string, expression: Dsl4TextExpression) {
     if (typeof expression !== 'object') {
       blocks[parent]!.inputs[name] = [
@@ -839,14 +853,24 @@ export function createDsl4StructuredBlockSourceDeclaration({
       ];
       return;
     }
+    // Blank DIGITS and GROUPING keep an omitted setting omitted, so the source reads back the same.
     const child =
-      'variable' in expression
-        ? add(`${prefix}narrativeVariable`, {NAME: expression.variable})
-        : 'constant' in expression
-          ? add(`${prefix}narrativeConstant`, {NAME: expression.constant})
-          : add('operator_join');
+      'number' in expression
+        ? add(`${prefix}narrativeNumber`, {
+            DIGITS: expression.fractionDigits === undefined ? '' : expression.fractionDigits,
+            GROUPING: expression.grouping === undefined ? '' : String(expression.grouping),
+          })
+        : 'boolean' in expression
+          ? add(`${prefix}narrativeBoolean`, {TRUE: expression.true, FALSE: expression.false})
+          : 'variable' in expression
+            ? add(`${prefix}narrativeVariable`, {NAME: expression.variable})
+            : 'constant' in expression
+              ? add(`${prefix}narrativeConstant`, {NAME: expression.constant})
+              : add('operator_join');
     blocks[child]!.parent = parent;
     blocks[parent]!.inputs[name] = [3, child, [10, '']];
+    if ('number' in expression) attachTextValue(child, 'VALUE', expression.number);
+    if ('boolean' in expression) attachTextValue(child, 'VALUE', expression.boolean);
     if ('join' in expression) {
       attachText(child, 'STRING1', expression.join[0]);
       attachText(child, 'STRING2', expression.join[1]);
@@ -1290,18 +1314,92 @@ export function readDsl4StructuredBlockSource(
       if (
         node.opcode === `${prefix}narrativeVariable` ||
         node.opcode === `${prefix}narrativeConstant`
-      ) {
-        const name = node.inputs.NAME;
-        const constant = node.opcode === `${prefix}narrativeConstant`;
-        if (!Array.isArray(name) || name.length !== 2 || name[0] !== 1)
-          fail(`The story ${constant ? 'constant' : 'variable'} name must be a literal`, candidate);
-        const value = String(staticLiteral(name[1], candidate, true));
-        return constant ? {constant: value} : {variable: value};
+      )
+        return reporterName(node, candidate);
+      if (node.opcode === `${prefix}narrativeNumber`) {
+        const digits = setting(node, 'DIGITS', candidate);
+        const grouping = setting(node, 'GROUPING', candidate);
+        if (digits !== '' && !/^(?:[0-9]|1[0-9]|20)$/u.test(digits))
+          fail('Decimals must be blank or a whole number from 0 to 20', candidate);
+        if (!['', 'true', 'false'].includes(grouping))
+          fail('Separators must be blank, true or false', candidate);
+        return {
+          number: readValue(node, 'number', candidate, depth),
+          ...(digits === '' ? {} : {fractionDigits: Number(digits)}),
+          ...(grouping === '' ? {} : {grouping: grouping === 'true'}),
+        };
       }
+      if (node.opcode === `${prefix}narrativeBoolean`)
+        return {
+          boolean: readValue(node, 'boolean', candidate, depth),
+          true: setting(node, 'TRUE', candidate),
+          false: setting(node, 'FALSE', candidate),
+        };
       return fail(
-        'Only operator_join, narrativeVariable and narrativeConstant may connect to story text',
+        'Only operator_join and the story variable, constant, number and true/false reporters may connect to story text',
         candidate,
       );
+    }
+    function reporterName(node: Block, blockId: string): {variable: string} | {constant: string} {
+      const name = node.inputs.NAME;
+      const constant = node.opcode === `${prefix}narrativeConstant`;
+      if (!Array.isArray(name) || name.length !== 2 || name[0] !== 1)
+        fail(`The story ${constant ? 'constant' : 'variable'} name must be a literal`, blockId);
+      const value = String(staticLiteral(name[1], blockId, true));
+      return constant ? {constant: value} : {variable: value};
+    }
+    /** A literal text setting of a number or true/false reporter. */
+    function setting(node: Block, socket: string, blockId: string) {
+      const tuple = node.inputs[socket];
+      if (!Array.isArray(tuple) || tuple.length !== 2 || tuple[0] !== 1)
+        fail(`The ${socket} setting must be a literal`, blockId);
+      return String(staticLiteral(tuple[1], blockId));
+    }
+    /** The value a number or true/false reporter formats: a literal of its kind, or a variable or constant. */
+    function readValue(
+      node: Block,
+      kind: 'number' | 'boolean',
+      blockId: string,
+      depth: number,
+    ): Dsl4TextValue {
+      if (
+        depth + 1 > dsl4TextInterpolationLimits.depth ||
+        ++nodes > dsl4TextInterpolationLimits.nodes
+      )
+        fail('Text interpolation exceeds its nesting or size limit', blockId);
+      const tuple = node.inputs.VALUE;
+      if (!Array.isArray(tuple)) fail('Missing value input', blockId);
+      if (tuple[0] === 1 && tuple.length === 2) {
+        const literal = staticLiteral(tuple[1], blockId);
+        if (kind === 'boolean') {
+          if (literal !== 'true' && literal !== 'false')
+            fail(
+              'A true/false reporter needs true, false, a story variable or a constant',
+              blockId,
+            );
+          return literal === 'true';
+        }
+        const number = typeof literal === 'number' ? literal : Number(literal);
+        if (typeof literal === 'string' && literal.trim() === '')
+          fail('A number is required', blockId);
+        if (!Number.isFinite(number)) fail('A number is required', blockId);
+        return number;
+      }
+      const candidate = tuple[1];
+      if (
+        typeof candidate !== 'string' ||
+        !((tuple[0] === 2 && tuple.length === 2) || (tuple[0] === 3 && tuple.length === 3))
+      )
+        fail('Invalid value connection', blockId);
+      if (tuple[0] === 3 && tuple[2] !== null) staticLiteral(tuple[2], blockId);
+      const reporter = readBlock(candidate, blockId);
+      if (reporter.next !== null) fail('Value reporters cannot contain a next block', candidate);
+      if (
+        reporter.opcode !== `${prefix}narrativeVariable` &&
+        reporter.opcode !== `${prefix}narrativeConstant`
+      )
+        fail('Only a story variable or constant may connect to a formatted value', candidate);
+      return reporterName(reporter, candidate);
     }
     if (raw[0] === 1 && raw.length === 2) {
       const shadow = raw[1];
@@ -1318,11 +1416,13 @@ export function readDsl4StructuredBlockSource(
       fail('Only literal or allowed reporter inputs are supported for story text', ownerId);
     const expression = {interpolate: read(owner, 'TEXT', 0)};
     try {
-      evaluateDsl4TextInterpolation(
-        expression,
-        () => '',
-        () => '',
-      );
+      // readValue has already checked each formatted value's shape against its block.
+      if (!dsl4TextInterpolationFormats(expression))
+        evaluateDsl4TextInterpolation(
+          expression,
+          () => '',
+          () => '',
+        );
     } catch (error) {
       fail((error as Error).message, ids.get(owner));
     }
