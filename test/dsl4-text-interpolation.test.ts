@@ -29,3 +29,29 @@ test('bounds interpolation composition depth, node count and result size', () =>
     'false-12.5',
   );
 });
+
+test('formats scalar variables and constants without applying the display locale', () => {
+  const cases = [
+    [' 既定の文言\n', ' 既定の文言\n'],
+    [1234.5, '1234.5'],
+    [1e21, '1e+21'],
+    [-0, '0'],
+    [true, 'true'],
+    [false, 'false'],
+  ] as const;
+
+  for (const [value, text] of cases) {
+    assert.equal(
+      evaluateDsl4TextInterpolation({interpolate: {variable: 'value'}}, () => value),
+      text,
+    );
+    assert.equal(
+      evaluateDsl4TextInterpolation(
+        {interpolate: {constant: 'value'}},
+        () => undefined,
+        () => value,
+      ),
+      text,
+    );
+  }
+});

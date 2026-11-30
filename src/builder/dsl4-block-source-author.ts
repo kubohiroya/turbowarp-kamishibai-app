@@ -3,10 +3,7 @@ import {
   isDsl4ConfigBlockSourceHat,
   isDsl4LabeledBlockSourceHat,
 } from '../dsl4/block-source-shared.js';
-import {
-  dsl4StoryUsesTextInterpolation,
-  dsl4TextInterpolationRuntimeCapability,
-} from '../dsl4/text-interpolation.js';
+import {dsl4RequiredTextInterpolationRuntimeCapability} from '../dsl4/text-interpolation.js';
 import {
   dsl4FirstPresentationEffectStoryPath,
   dsl4HasPresentationEffectsRuntime,
@@ -129,7 +126,7 @@ function writeAuthoredProject(
   narrativeRuntimeSource?: string,
   invalidatedRecognition = false,
   presentationEffects = false,
-  textInterpolation = false,
+  textInterpolationCapability?: string,
 ) {
   const archive = unzipSync(baseBytes);
   const projectEntry = archive['project.json'];
@@ -195,8 +192,8 @@ function writeAuthoredProject(
     );
   }
   if (
-    textInterpolation &&
-    !dsl4HasRuntimeCapability(undefined, runtimeUrl, dsl4TextInterpolationRuntimeCapability)
+    textInterpolationCapability &&
+    !dsl4HasRuntimeCapability(undefined, runtimeUrl, textInterpolationCapability)
   ) {
     fail(
       'Text interpolation requires a current Kamishibai authoring runtime.',
@@ -387,7 +384,9 @@ export function authorDsl4BlockSourceSb3({
     hasDsl4InvalidatedRecognitionMetadata((parsed as {storyDocument?: unknown}).storyDocument),
     dsl4FirstPresentationEffectStoryPath((parsed as {storyDocument?: unknown}).storyDocument) !==
       null,
-    dsl4StoryUsesTextInterpolation((parsed as {storyDocument?: unknown}).storyDocument),
+    dsl4RequiredTextInterpolationRuntimeCapability(
+      (parsed as {storyDocument?: unknown}).storyDocument,
+    ),
   );
   const readBack = extractDsl4BlockSourcesFromProject(prepared.authoredProject);
   const reparsed = sourceFrontend.parse(readBack.sources[readBack.entryPath] ?? '', {
@@ -480,7 +479,9 @@ export async function authorDsl4BlockSourceGraphSb3({
     hasDsl4InvalidatedRecognitionMetadata((parsed as {storyDocument?: unknown}).storyDocument),
     dsl4FirstPresentationEffectStoryPath((parsed as {storyDocument?: unknown}).storyDocument) !==
       null,
-    dsl4StoryUsesTextInterpolation((parsed as {storyDocument?: unknown}).storyDocument),
+    dsl4RequiredTextInterpolationRuntimeCapability(
+      (parsed as {storyDocument?: unknown}).storyDocument,
+    ),
   );
   const readBack = extractDsl4BlockSourcesFromProject(prepared.authoredProject);
   const graph = await createDsl4BlockSourceGraph(readBack, sourceGraph.limits);

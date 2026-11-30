@@ -4196,6 +4196,77 @@
               }
             }
           }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "number"
+          ],
+          "description": "A number formatted in the playback language: the selected subtitle track's language, else the localization default, else en-US. Never the viewer's browser locale.",
+          "properties": {
+            "number": {
+              "$ref": "#/$defs/textInterpolationValue"
+            },
+            "fractionDigits": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20,
+              "description": "Exact number of digits after the decimal point, rounding half away from zero. Without it, up to 3 digits are shown and trailing zeros are dropped."
+            },
+            "grouping": {
+              "type": "boolean",
+              "description": "Separate thousands in the playback language's style. Off by default."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "boolean",
+            "true",
+            "false"
+          ],
+          "description": "The author's text for a true or a false value.",
+          "properties": {
+            "boolean": {
+              "$ref": "#/$defs/textInterpolationValue"
+            },
+            "true": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "false": {
+              "type": "string",
+              "maxLength": 8192
+            }
+          }
+        }
+      ]
+    },
+    "textInterpolationValue": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "variable"
+          ],
+          "properties": {
+            "variable": {
+              "$ref": "#/$defs/textInterpolationVariableName"
+            }
+          }
         }
       ]
     },
@@ -14218,6 +14289,77 @@
               "items": {
                 "$ref": "#/$defs/textInterpolationNode"
               }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "number"
+          ],
+          "description": "A number formatted in the playback language: the selected subtitle track's language, else the localization default, else en-US. Never the viewer's browser locale.",
+          "properties": {
+            "number": {
+              "$ref": "#/$defs/textInterpolationValue"
+            },
+            "fractionDigits": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20,
+              "description": "Exact number of digits after the decimal point, rounding half away from zero. Without it, up to 3 digits are shown and trailing zeros are dropped."
+            },
+            "grouping": {
+              "type": "boolean",
+              "description": "Separate thousands in the playback language's style. Off by default."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "boolean",
+            "true",
+            "false"
+          ],
+          "description": "The author's text for a true or a false value.",
+          "properties": {
+            "boolean": {
+              "$ref": "#/$defs/textInterpolationValue"
+            },
+            "true": {
+              "type": "string",
+              "maxLength": 8192
+            },
+            "false": {
+              "type": "string",
+              "maxLength": 8192
+            }
+          }
+        }
+      ]
+    },
+    "editorAction_textInterpolationValue": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "variable"
+          ],
+          "properties": {
+            "variable": {
+              "$ref": "#/$defs/textInterpolationVariableName"
             }
           }
         }

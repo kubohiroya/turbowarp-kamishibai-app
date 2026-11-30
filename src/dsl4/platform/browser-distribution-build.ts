@@ -1,7 +1,4 @@
-import {
-  dsl4StoryUsesTextInterpolation,
-  dsl4TextInterpolationRuntimeCapability,
-} from '../text-interpolation.js';
+import {dsl4RequiredTextInterpolationRuntimeCapability} from '../text-interpolation.js';
 import {strFromU8, strToU8, zipSync} from 'fflate';
 
 import {
@@ -480,14 +477,17 @@ export async function createDsl4BrowserDistributionSb3(options: {
       'Actor animation and presentation effects require a current Kamishibai playback runtime.',
     );
   }
+  const textInterpolationCapability = dsl4RequiredTextInterpolationRuntimeCapability(
+    component.storyDocument,
+  );
   if (
-    dsl4StoryUsesTextInterpolation(component.storyDocument) &&
+    textInterpolationCapability &&
     !dsl4HasRuntimeCapability(
       options.runtimeExtensionSource,
       isRecord(outputProject.extensionURLs)
         ? outputProject.extensionURLs.kubohiroyakamishibai4
         : undefined,
-      dsl4TextInterpolationRuntimeCapability,
+      textInterpolationCapability,
     )
   ) {
     fail(

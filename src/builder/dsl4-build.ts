@@ -1,7 +1,4 @@
-import {
-  dsl4StoryUsesTextInterpolation,
-  dsl4TextInterpolationRuntimeCapability,
-} from '../dsl4/text-interpolation.js';
+import {dsl4RequiredTextInterpolationRuntimeCapability} from '../dsl4/text-interpolation.js';
 import {
   dsl4FirstPresentationEffectStoryPath,
   dsl4HasPresentationEffectsRuntime,
@@ -495,11 +492,13 @@ export async function buildDsl4RuntimeComponent(options: {
     }
   }
   const needsPresentationEffects = dsl4FirstPresentationEffectStoryPath(storyDocument) !== null;
-  const needsTextInterpolation = dsl4StoryUsesTextInterpolation(storyDocument);
-  if ((needsPresentationEffects || needsTextInterpolation) && !localPreviewRuntime) {
+  const textInterpolationCapability = dsl4RequiredTextInterpolationRuntimeCapability(storyDocument);
+  if ((needsPresentationEffects || textInterpolationCapability) && !localPreviewRuntime) {
     const project = readSb3(baseSb3Bytes).project;
     const runtimeUrl = isRecord(project.extensionURLs)
-      ? project.extensionURLs.kubohiroyakamishibai4
+      ? project.extensionURLs[
+          channel === 'bundled' ? 'kubohiroyakamishibai4' : 'kubohiroyakamishibairuntime4'
+        ]
       : undefined;
     if (
       needsPresentationEffects &&
@@ -511,12 +510,8 @@ export async function buildDsl4RuntimeComponent(options: {
       );
     }
     if (
-      needsTextInterpolation &&
-      !dsl4HasRuntimeCapability(
-        runtimeExtensionSource,
-        runtimeUrl,
-        dsl4TextInterpolationRuntimeCapability,
-      )
+      textInterpolationCapability &&
+      !dsl4HasRuntimeCapability(runtimeExtensionSource, runtimeUrl, textInterpolationCapability)
     ) {
       throw new Dsl4BuildError(
         'Text interpolation requires a current Kamishibai playback runtime.',
