@@ -34,6 +34,7 @@ import type {Dsl4PlaybackSettingsContext} from '../../dist/dsl4/platform/playbac
 import {createDsl4SaveList} from '../../dist/dsl4/platform/save-list.js';
 import type {Dsl4SaveListContext, Dsl4SaveListEntry} from '../../dist/dsl4/platform/save-list.js';
 import {createDsl4SaveSlotStore, dsl4DefaultSaveSlot} from '../../dist/dsl4/save-slot-store.js';
+import {appendDsl4SceneOrderList} from '../../dist/dsl4/scene-order.js';
 import type {Dsl4PlaybackFeatures} from '../../dist/dsl4/playback-features.js';
 import type {Dsl4CameraControlsController} from '../../dist/dsl4/platform/camera-preview-controls.js';
 import {
@@ -403,6 +404,8 @@ interface RuntimeEntrySceneProgress {
   storyId: string | null;
   slot: string;
   completedSceneIds: Set<string>;
+  /** The order this viewer finished scenes in, oldest first; rewinding reaches into it. */
+  sceneOrder: string[];
 }
 
 function resolveRuntimeMount(Scratch: RuntimeEntryScratch) {
@@ -1857,21 +1860,24 @@ class KamishibaiDsl4RuntimeExtension {
     if (active?.shell === shell && active.slot === slot) return active;
     const storyId = this.currentSaveIdentity()?.storyId ?? null;
     const completedSceneIds = new Set<string>();
+    let sceneOrder: string[] = [];
     if (storyId) {
       try {
-        const ids = await this.ensureSaveSlotStore()?.getCompletedSceneIds(storyId, slot);
-        for (const id of ids ?? []) completedSceneIds.add(id);
+        const progress = await this.ensureSaveSlotStore()?.getSceneProgress(storyId, slot);
+        for (const id of progress?.completedSceneIds ?? []) completedSceneIds.add(id);
+        sceneOrder = [...(progress?.sceneOrder ?? [])];
       } catch (error) {
         kamishibaiLog.warn('completed scenes could not be read.', loggedError(error));
       }
     }
-    return {shell, storyId, slot, completedSceneIds};
+    return {shell, storyId, slot, completedSceneIds, sceneOrder};
   }
 
   recordCompletedScene(shell: RuntimeEntryAppShell, sceneId: string) {
     const progress = this.activeSceneProgress;
     if (progress?.shell !== shell) return;
     progress.completedSceneIds.add(sceneId);
+    progress.sceneOrder = appendDsl4SceneOrderList(progress.sceneOrder, sceneId);
     if (progress.storyId) {
       const {storyId, slot} = progress;
       // Keep in-memory progress even if this browser cannot write the save.
@@ -2071,9 +2077,13 @@ class KamishibaiDsl4RuntimeExtension {
     } finally {
       if (this.shell === shell && this.playbackSettings?.isOpen()) this.pauseForSettings();
     }
+    const savedOrder = (save as {runtime?: {sceneOrder?: {scenes?: unknown}}} | undefined)?.runtime
+      ?.sceneOrder?.scenes;
     await store.put(newSaveSlotId(), save, {
       thumbnail,
       ...(progress ? {completedSceneIds: [...progress.completedSceneIds]} : {}),
+      // The slot continues from the order this save holds.
+      ...(Array.isArray(savedOrder) ? {sceneOrder: savedOrder as string[]} : {}),
     });
   }
 
@@ -2833,6 +2843,12 @@ class KamishibaiDsl4RuntimeExtension {
                   },
                   complete: (sceneId: string) => this.recordCompletedScene(shell, sceneId),
                   onBlocked: () => this.playSceneAdvanceWarning(),
+                  sceneOrder: () => {
+                    const progress = this.activeSceneProgress;
+                    return progress !== null && progress.shell === shell
+                      ? [...progress.sceneOrder]
+                      : [];
+                  },
                 },
               }
             : {}),

@@ -1,4 +1,5 @@
 import {decodeDsl4SaveData, Dsl4SaveDataError, type Dsl4SaveDataV1} from './save-data.js';
+import {appendDsl4SceneOrderList, isDsl4SceneOrderList} from './scene-order.js';
 
 /** One listed save, with the stage picture taken when it was saved (null when there is none). */
 export interface Dsl4SaveSlotEntry {
@@ -11,7 +12,14 @@ export interface Dsl4SaveSlotEntry {
 export const dsl4SaveThumbnailMaxLength = 256 * 1024;
 export const dsl4DefaultSaveSlot = 'default';
 
-type StoredSceneProgress = {completedSceneIds: string[]};
+/** Scene progress per story and slot. `sceneOrder` is absent in records written before it existed. */
+type StoredSceneProgress = {completedSceneIds: string[]; sceneOrder?: string[]};
+
+/** What a slot's scene progress holds: the finished scenes, and the order they were finished in. */
+export interface Dsl4StoredSceneProgress {
+  completedSceneIds: readonly string[];
+  sceneOrder: readonly string[];
+}
 
 function validSceneId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
@@ -150,12 +158,17 @@ export function createDsl4SaveSlotStore({
     });
   }
 
+  /**
+   * Add finished scenes to a slot's progress. `order` replaces the stored order; `append` adds one
+   * finished scene to it. Without either, the stored order stays.
+   */
   function mergeCompletedSceneIds(
     store: IDBObjectStore,
     key: string,
     sceneIds: readonly string[],
     done: (value: void) => void,
     fail: (error: unknown) => void,
+    order: {replace?: readonly string[]; append?: string} = {},
   ) {
     const request = store.get(key);
     request.onsuccess = () => {
@@ -163,9 +176,16 @@ export function createDsl4SaveSlotStore({
         const progress = request.result as StoredSceneProgress | undefined;
         const previous = progress?.completedSceneIds ?? [];
         const completedSceneIds = new Set([...previous, ...sceneIds]);
-        if (completedSceneIds.size > previous.length) {
+        const previousOrder = isDsl4SceneOrderList(progress?.sceneOrder) ? progress.sceneOrder : [];
+        const sceneOrder =
+          order.replace !== undefined
+            ? [...order.replace]
+            : order.append !== undefined
+              ? appendDsl4SceneOrderList(previousOrder, order.append)
+              : previousOrder;
+        if (completedSceneIds.size > previous.length || sceneOrder !== previousOrder) {
           // Keep metadata out of the storyId index used for listing and counting checkpoints.
-          store.put({key, completedSceneIds: [...completedSceneIds]});
+          store.put({key, completedSceneIds: [...completedSceneIds], sceneOrder});
         }
         done(undefined);
       } catch (error) {
@@ -182,13 +202,21 @@ export function createDsl4SaveSlotStore({
     put(
       slot: string,
       input: unknown,
-      metadata: {thumbnail?: string | null; completedSceneIds?: readonly string[]} = {},
+      metadata: {
+        thumbnail?: string | null;
+        completedSceneIds?: readonly string[];
+        /** The order scenes were finished in up to this save; it becomes the slot's order. */
+        sceneOrder?: readonly string[];
+      } = {},
     ) {
       const save = decodeDsl4SaveData(input),
         key = identity(save.storyId, slot);
       const thumbnail = validThumbnail(metadata?.thumbnail);
       const sceneIds = [...(metadata?.completedSceneIds ?? [])];
       if (!sceneIds.every(validSceneId)) throw new TypeError('Invalid scene ID');
+      const sceneOrder = metadata?.sceneOrder;
+      if (sceneOrder !== undefined && !isDsl4SceneOrderList(sceneOrder))
+        throw new TypeError('Invalid scene order');
       return operation(() =>
         transaction<void>('readwrite', (store, result, fail) => {
           const existing = store.get(key);
@@ -207,9 +235,16 @@ export function createDsl4SaveSlotStore({
                   json: JSON.stringify(save),
                   ...(thumbnail === null ? {} : {thumbnail}),
                 });
-                if (sceneIds.length > 0) {
+                if (sceneIds.length > 0 || sceneOrder !== undefined) {
                   const progressKey = identity(save.storyId, slot, 'completedSceneIds');
-                  mergeCompletedSceneIds(store, progressKey, sceneIds, result, fail);
+                  mergeCompletedSceneIds(
+                    store,
+                    progressKey,
+                    sceneIds,
+                    result,
+                    fail,
+                    sceneOrder === undefined ? {} : {replace: sceneOrder},
+                  );
                 } else {
                   result(undefined);
                 }
@@ -233,13 +268,33 @@ export function createDsl4SaveSlotStore({
         }),
       );
     },
+    /** A slot's finished scenes and the order they were finished in. */
+    getSceneProgress(storyId: string, slot = dsl4DefaultSaveSlot) {
+      const key = identity(storyId, slot, 'completedSceneIds');
+      return operation(() =>
+        transaction<Readonly<Dsl4StoredSceneProgress>>('readonly', (store, result) => {
+          const request = store.get(key);
+          request.onsuccess = () => {
+            const progress = request.result as StoredSceneProgress | undefined;
+            result(
+              Object.freeze({
+                completedSceneIds: Object.freeze([...(progress?.completedSceneIds ?? [])]),
+                sceneOrder: Object.freeze(
+                  isDsl4SceneOrderList(progress?.sceneOrder) ? [...progress.sceneOrder] : [],
+                ),
+              }),
+            );
+          };
+        }),
+      );
+    },
     markSceneCompleted(storyId: string, sceneId: string, slot = dsl4DefaultSaveSlot) {
       const key = identity(storyId, slot, 'completedSceneIds');
       if (!validSceneId(sceneId)) throw new TypeError('Invalid scene ID');
       return operation(() =>
         transaction<void>('readwrite', (store, result, fail) => {
           if (slot === dsl4DefaultSaveSlot) {
-            mergeCompletedSceneIds(store, key, [sceneId], result, fail);
+            mergeCompletedSceneIds(store, key, [sceneId], result, fail, {append: sceneId});
             return;
           }
           const checkpoint = store.getKey(identity(storyId, slot));
@@ -247,7 +302,7 @@ export function createDsl4SaveSlotStore({
             if (checkpoint.result === undefined) {
               result(undefined);
             } else {
-              mergeCompletedSceneIds(store, key, [sceneId], result, fail);
+              mergeCompletedSceneIds(store, key, [sceneId], result, fail, {append: sceneId});
             }
           };
         }),

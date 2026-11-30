@@ -8,6 +8,8 @@ import type {Dsl4AssetPreloadLifecycle} from './asset-preload-coordinator.js';
 import {resolveDsl4ControlProfile} from './control-profile-resolver.js';
 import {createDsl4ActionQuiesceResolver} from './action-quiesce.js';
 import {createDsl4HistoryReducer} from './history-reducer.js';
+import {appendDsl4SceneOrderList, isDsl4SceneOrderList} from './scene-order.js';
+import {encodeDsl4StoryPathSegment} from './story-path.js';
 import {createDsl4KamishibaiStructuredDataSession} from './kamishibai-structured-data.js';
 import {createDsl4KeymapInputAdapter} from './keymap-input-adapter.js';
 import {createDsl4LocalizedPlayback} from './localized-playback.js';
@@ -38,6 +40,11 @@ export interface Dsl4SceneProgress {
   hasCompleted(sceneId: string): boolean;
   complete(sceneId: string): void;
   onBlocked(): void;
+  /**
+   * The order in which this viewer finished scenes before the playback starts, oldest first. The
+   * session appends what it finishes, keeps the order in saves and rewinds into it.
+   */
+  sceneOrder?(): readonly string[];
 }
 
 const forwardCommands = new Set([
@@ -332,11 +339,34 @@ export function createDsl4NavigationSession({
   let sessionDiagnostic: SessionDiagnostic | null = null;
   let controller: RuntimeController;
 
+  // The finished-scene order of this viewer (see scene-order.ts). `listRewind` is set while
+  // rewinding has gone past the oldest scene of the in-memory history into that order: `cursor` is
+  // the order entry shown, and `saved` the in-memory history to return to.
+  let sceneOrder: {scenes: string[]; historyStart: number} | null = null;
+  let listRewind: {cursor: number; saved: HistoryState} | null = null;
+  function loadSceneOrder() {
+    listRewind = null;
+    const loaded = sceneProgress?.sceneOrder?.();
+    if (!isDsl4SceneOrderList(loaded)) {
+      sceneOrder = sceneProgress?.sceneOrder ? {scenes: [], historyStart: 0} : null;
+      return;
+    }
+    sceneOrder = {scenes: [...loaded], historyStart: loaded.length};
+  }
+  function recordSceneOrder(sceneId: string) {
+    if (!sceneOrder) return;
+    const scenes = appendDsl4SceneOrderList(sceneOrder.scenes, sceneId);
+    const dropped = sceneOrder.scenes.length + 1 - scenes.length;
+    sceneOrder = {scenes, historyStart: Math.max(0, sceneOrder.historyStart - dropped)};
+  }
+
   function resetHistory() {
     saveHistory = saveHistoryReducer.initialState();
     saveHistoryError = null;
     if (historyReducer) historyState = historyReducer.initialState();
+    loadSceneOrder();
   }
+  loadSceneOrder();
 
   function handleRuntimeEvent(event: Readonly<Record<string, unknown>>) {
     if (event.type === 'scene.enter' || event.type === 'action.commit') {
@@ -390,7 +420,12 @@ export function createDsl4NavigationSession({
       onEvent: (event: RuntimeEvent) =>
         handleRuntimeEvent(event as unknown as Readonly<Record<string, unknown>>),
       ...(sceneProgress
-        ? {onSceneCompleted: (sceneId: string) => sceneProgress.complete(sceneId)}
+        ? {
+            onSceneCompleted: (sceneId: string) => {
+              recordSceneOrder(sceneId);
+              sceneProgress.complete(sceneId);
+            },
+          }
         : {}),
       ...(structuredDataIntegration
         ? {
@@ -510,6 +545,11 @@ export function createDsl4NavigationSession({
           return commandFailure(failure.code, failure.message);
         }
         historyState = result.state;
+        if (listRewind && sceneOrder) {
+          // Playing on from a scene of the order starts a new history at that entry.
+          sceneOrder = {...sceneOrder, historyStart: listRewind.cursor};
+          listRewind = null;
+        }
         void controller.resume(command);
       } else {
         if (poseNavigationPolicyEnabled && !controller.canAdvance(command)) {
@@ -545,6 +585,7 @@ export function createDsl4NavigationSession({
         'History navigation is disabled for the selected profile',
       );
     }
+    if (listRewind) return rewindInSceneOrder(command);
     const result = historyReducer.reduce(historyState, {
       type: command,
       current: historyCurrentPosition(historyState),
@@ -552,6 +593,16 @@ export function createDsl4NavigationSession({
     if (!result.ok) {
       const failure = historyFailure(result);
       return commandFailure(failure.code, failure.message);
+    }
+    if (
+      command === 'history.previousScene' &&
+      !result.changed &&
+      sceneOrder &&
+      sceneOrder.historyStart > 0
+    ) {
+      // The oldest scene of this playback is reached: go on into the scenes finished before it.
+      listRewind = {cursor: sceneOrder.historyStart, saved: historyState};
+      return rewindInSceneOrder(command);
     }
     historyState = result.state;
     if (!result.changed || !result.destination) {
@@ -561,6 +612,75 @@ export function createDsl4NavigationSession({
       actionIndex: result.destination.actionIndex,
       reason: command,
     });
+    return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
+  }
+
+  /**
+   * Move between scenes of the finished-scene order while `listRewind` is set. previousScene goes
+   * to the entry before; nextScene goes to the entry after, and back into the in-memory history
+   * past the last one. Entries whose scene is not in this story are passed over.
+   */
+  function rewindInSceneOrder(command: string) {
+    const unchanged = () =>
+      deepFreeze({ok: true, changed: false, state: snapshot(), diagnostics: []});
+    if (!listRewind || !sceneOrder || !historyReducer || !historyState) return unchanged();
+    if (command === 'history.previousAction') return unchanged();
+    const known = new Set(scenes.map(({id}) => String(id)));
+    const step = command === 'history.previousScene' ? -1 : 1;
+    let cursor = listRewind.cursor + step;
+    while (
+      cursor >= 0 &&
+      cursor < sceneOrder.historyStart &&
+      !known.has(sceneOrder.scenes[cursor]!)
+    )
+      cursor += step;
+    if (cursor < 0) {
+      // Before the oldest entry there is nothing to go to; staying on a fresh entry is a no-op.
+      if (listRewind.cursor >= sceneOrder.historyStart) listRewind = null;
+      return unchanged();
+    }
+    if (cursor >= sceneOrder.historyStart) {
+      // Back to the oldest scene of the in-memory history, at its start.
+      const saved = listRewind.saved;
+      listRewind = null;
+      const visit = saved.sceneVisits[0];
+      if (!visit) {
+        historyState = saved;
+        return unchanged();
+      }
+      historyState = deepFreeze({
+        ...saved,
+        mode: 'history',
+        sceneVisitCursor: 0,
+        actionCursor: Number(visit.firstActionHistoryIndex),
+        currentVisitId: Number(visit.visitId),
+      }) as HistoryState;
+      controller.reposition(String(visit.sceneId), {actionIndex: 0, reason: command});
+      return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
+    }
+    const sceneId = sceneOrder.scenes[cursor]!;
+    // A history of the one entry shown, paused at its start, so nextAction resumes from it as it
+    // does for a scene of the in-memory history.
+    const sequence = Math.max(0, listRewind.saved.lastSequence);
+    const entered = historyReducer.reduce(historyReducer.initialState(), {
+      type: 'scene.enter',
+      sceneId,
+      storyPath: `/scenes/${encodeDsl4StoryPathSegment(sceneId)}`,
+      sequence,
+    });
+    const paused =
+      entered.ok &&
+      historyReducer.reduce(entered.state, {
+        type: 'history.previousScene',
+        current: {sceneId, actionIndex: 0, actionPath: null, inProgress: false},
+      });
+    if (!paused || !paused.ok) {
+      const failure = historyFailure(paused || entered);
+      return commandFailure(failure.code, failure.message);
+    }
+    historyState = paused.state;
+    listRewind = {...listRewind, cursor};
+    controller.reposition(sceneId, {actionIndex: 0, reason: command});
     return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
   }
 
@@ -692,6 +812,9 @@ export function createDsl4NavigationSession({
           variables: runtime.variables as Record<string, string | number | boolean>,
           status: runtime.status,
           history: saveHistory,
+          ...(sceneOrder
+            ? {sceneOrder: {scenes: [...sceneOrder.scenes], historyStart: sceneOrder.historyStart}}
+            : {}),
         },
         presentation:
           typeof port.capturePresentationState === 'function'
@@ -738,6 +861,15 @@ export function createDsl4NavigationSession({
       saveHistory = saveHistoryReducer.restore(save.runtime.history);
       saveHistoryError = null;
       if (historyReducer) historyState = historyReducer.restore(save.runtime.history);
+      listRewind = null;
+      if (save.runtime.sceneOrder)
+        sceneOrder = {
+          scenes: [...save.runtime.sceneOrder.scenes],
+          historyStart: save.runtime.sceneOrder.historyStart,
+        };
+      else if (sceneOrder)
+        // A save made before the order was kept: the saved history alone is rewound.
+        sceneOrder = {scenes: sceneOrder.scenes, historyStart: sceneOrder.scenes.length};
       sessionDiagnostic = null;
     },
     report(error) {
