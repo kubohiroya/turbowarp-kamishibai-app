@@ -288,7 +288,8 @@ test(
       assert.equal((await evaluateRecord(client, hit)).website, true);
       await click(client, website);
       assert.equal((await evaluateRecord(client, 'globalThis.titleStacking.state')).websites, 1);
-      await click(client, 'canvas');
+      // The start button now covers the canvas center. Probe an uncovered point instead.
+      await click(client, 'canvas', {x: 0.1, y: 0.85});
       assert.equal(
         (await evaluateRecord(client, 'globalThis.titleStacking.state')).canvasClicks,
         1,
@@ -962,18 +963,21 @@ async function waitForEvaluation(
   throw new Error(`Timed out waiting for ${message}`);
 }
 
-async function centerOf(client: CdpClient, selector: string) {
+async function pointIn(client: CdpClient, selector: string, position = {x: 0.5, y: 0.5}) {
   return client.evaluate(`(() => {
     const element = document.querySelector(${JSON.stringify(selector)});
     if (!element) return null;
     element.scrollIntoView({block: 'center', inline: 'center'});
     const rect = element.getBoundingClientRect();
-    return {x: rect.left + rect.width / 2, y: rect.top + rect.height / 2};
+    return {x: rect.left + rect.width * ${position.x}, y: rect.top + rect.height * ${position.y}};
   })()`);
 }
 
-async function click(client: CdpClient, selector: string) {
-  const point = requireRecord(await centerOf(client, selector), `the center of ${selector}`);
+async function click(client: CdpClient, selector: string, position?: {x: number; y: number}) {
+  const point = requireRecord(
+    await pointIn(client, selector, position),
+    `the click point in ${selector}`,
+  );
   await client.send('Input.dispatchMouseEvent', {
     type: 'mousePressed',
     x: point.x,
@@ -2505,7 +2509,7 @@ test(
       );
 
       const statusPoint = requireRecord(
-        await centerOf(client, '#dsl4-preview-reload-status-button'),
+        await pointIn(client, '#dsl4-preview-reload-status-button'),
         'the status button center',
       );
       await client.send('Input.dispatchMouseEvent', {
@@ -2615,7 +2619,7 @@ test(
         'valid source recovery reload',
       );
       const touchPoint = requireRecord(
-        await centerOf(client, '#fixture-ready'),
+        await pointIn(client, '#fixture-ready'),
         'the fixture center',
       );
       await client.send('Input.dispatchTouchEvent', {
