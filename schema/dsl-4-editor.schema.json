@@ -3264,6 +3264,25 @@
         "pose": {
           "$ref": "#/$defs/id",
           "description": "Recognition label that selects this option. Every option also needs a key or touch, so the choice completes without a camera."
+        },
+        "variables": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "description": "Story-variable updates applied when this option is selected. They commit with the choice, so a cancelled or failed choice changes nothing.",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/setVariableAction"
+              },
+              {
+                "$ref": "#/$defs/changeVariableAction"
+              },
+              {
+                "$ref": "#/$defs/toggleVariableAction"
+              }
+            ]
+          }
         }
       }
     },
@@ -12052,6 +12071,25 @@
               "$ref": "#/$defs/storyConstantReference"
             }
           ]
+        },
+        "variables": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "description": "Story-variable updates applied when this option is selected. They commit with the choice, so a cancelled or failed choice changes nothing.",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/editorAction_setVariableAction"
+              },
+              {
+                "$ref": "#/$defs/editorAction_changeVariableAction"
+              },
+              {
+                "$ref": "#/$defs/editorAction_toggleVariableAction"
+              }
+            ]
+          }
         }
       }
     },

@@ -189,6 +189,34 @@ test('a choice parses into one action with its options', () => {
   });
 });
 
+test('an option may list variable updates, and only the core variable actions', () => {
+  const accepted = parse(
+    `        options:
+          stairs:
+            scene: upstairs
+            key: KeyA
+            variables:
+              - changeVariable: {name: courage, by: 1}
+              - toggleVariable: brave`,
+    `variables:
+  courage: 0
+  brave: false
+`,
+  );
+  assert.equal(accepted.ok, true, JSON.stringify(accepted.diagnostics));
+  const rejected = parse(`        options:
+          stairs:
+            scene: upstairs
+            key: KeyA
+            variables:
+              - StairsButton.hide: {}`);
+  assert.equal(rejected.ok, false);
+  assert.ok(
+    codes(rejected).some((code) => String(code).startsWith('K4-SCHEMA')),
+    String(codes(rejected)),
+  );
+});
+
 test('every option needs a key or touch, so a pose-only option is rejected', () => {
   const result = parse(`        options:
           stairs: {scene: upstairs, pose: raiseRight}`);
@@ -227,4 +255,94 @@ test('a choice with a pose needs the scene recognition model', () => {
   const result = parse(`        options:
           stairs: {scene: upstairs, key: KeyA, pose: raiseRight}`);
   assert.ok(codes(result).includes('K4-POSE-MODEL-001'), String(codes(result)));
+});
+
+test('only the selected option queues its variable updates, in source order', async () => {
+  const writes: unknown[] = [];
+  const waits: Wait[] = [];
+  const dispatcher = createDsl4RuntimeActionDispatcher({
+    invokePort(method, payload, context) {
+      return new Promise((resolve, reject) => {
+        waits.push({method, payload, signal: context.signal, resolve, reject});
+      });
+    },
+    writeVariable(request) {
+      writes.push(request);
+      return {accepted: true, code: ''};
+    },
+    resolveBranch: async () => 'unused',
+    resolveSpeechStyle: (_command, args) => args,
+    getRecognitionModel: () => 'Model',
+    poseSelectionRecognition: {scoreThreshold: 0.5},
+    async dispatchPose() {},
+  });
+  const result = dispatcher.dispatch(
+    {
+      command: 'choice',
+      target: null,
+      args: {
+        options: {
+          stairs: {
+            scene: 'upstairs',
+            key: 'KeyA',
+            variables: [
+              {changeVariable: {name: 'courage', by: 1}},
+              {setVariable: {name: 'path', value: 'stairs'}},
+              {toggleVariable: 'brave'},
+            ],
+          },
+          door: {scene: 'outside', key: 'KeyB', variables: [{toggleVariable: 'timid'}]},
+        },
+      },
+      handler: 'core',
+    },
+    {signal: new AbortController().signal} as ActionContext,
+  );
+  await settle();
+  assert.deepEqual(writes, []);
+  waitFor(waits, 'keyInputToChangeScene').resolve('KeyA');
+  assert.deepEqual(await result, {sceneId: 'upstairs', reason: 'choice'});
+  assert.deepEqual(writes, [
+    {operation: 'change', name: 'courage', value: 1},
+    {operation: 'set', name: 'path', value: 'stairs'},
+    {operation: 'toggle', name: 'brave'},
+  ]);
+});
+
+test('option variable updates count as references to the declared variables', async () => {
+  const {collectDsl4DefinitionReferences} = await import('../src/dsl4/definition-references.js');
+  const {dsl4TestSchema} = await import('./helpers/dsl4-test-frontend.ts');
+  const {references} = collectDsl4DefinitionReferences(
+    {
+      variables: {courage: 0, brave: false},
+      scenes: {
+        opening: [
+          {
+            choice: {
+              options: {
+                stairs: {
+                  scene: 'upstairs',
+                  key: 'KeyA',
+                  variables: [
+                    {setVariable: {name: 'courage', value: 1}},
+                    {toggleVariable: 'brave'},
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      },
+    },
+    dsl4TestSchema,
+  );
+  assert.deepEqual(
+    references
+      .filter(({namespace}) => namespace === 'variables')
+      .map(({name, path, access}) => [name, path.join('.'), access]),
+    [
+      ['courage', 'scenes.opening.0.choice.options.stairs.variables.0.setVariable.name', 'write'],
+      ['brave', 'scenes.opening.0.choice.options.stairs.variables.1.toggleVariable', 'read'],
+    ],
+  );
 });

@@ -912,26 +912,26 @@ iconへ反映します。
 
 ### 7.1 Global action
 
-| action                    | 引数                                                                 |
-| ------------------------- | -------------------------------------------------------------------- |
-| `stage`                   | backdrop ID、または`{backdrop, transition?, stableId?}`              |
-| `bgm`                     | sound ID、または`{sound, transition?, restart?, volume?, stableId?}` |
-| `stopBgm`                 | 引数なし（`stopBgm:`）、fade-out 秒数、または`{seconds?, stableId?}` |
-| `setBgmVolume`            | 0〜100、または`{volume, seconds?, stableId?}`                        |
-| `sound`                   | sound ID、または`{sound, stableId?}`                                 |
-| `wait`                    | 秒数、または`{seconds, stableId?}`                                   |
-| `debugger`                | 引数なし（`debugger:`）                                              |
-| `broadcastMessageAndWait` | message名、または`{message, saveSafe?, stableId?}`                   |
-| `transition`              | `{effect, seconds, stableId?}`                                       |
-| `goto`                    | scene ID、または`{scene, stableId?}`                                 |
-| `branch`                  | branch ID、または`{branch, stableId?}`                               |
-| `setVariable`             | `{name, value}`                                                      |
-| `changeVariable`          | `{name, by}`                                                         |
-| `toggleVariable`          | variable ID、または`{name}`                                          |
-| `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                          |
-| `touchInputToChangeScene` | actor IDからscene IDへのmapping                                      |
-| `poseInputToChangeScene`  | pose IDからscene IDへのmapping                                       |
-| `choice`                  | `{options, stableId?}`。optionごとに`{scene, key?, touch?, pose?}`   |
+| action                    | 引数                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------ |
+| `stage`                   | backdrop ID、または`{backdrop, transition?, stableId?}`                        |
+| `bgm`                     | sound ID、または`{sound, transition?, restart?, volume?, stableId?}`           |
+| `stopBgm`                 | 引数なし（`stopBgm:`）、fade-out 秒数、または`{seconds?, stableId?}`           |
+| `setBgmVolume`            | 0〜100、または`{volume, seconds?, stableId?}`                                  |
+| `sound`                   | sound ID、または`{sound, stableId?}`                                           |
+| `wait`                    | 秒数、または`{seconds, stableId?}`                                             |
+| `debugger`                | 引数なし（`debugger:`）                                                        |
+| `broadcastMessageAndWait` | message名、または`{message, saveSafe?, stableId?}`                             |
+| `transition`              | `{effect, seconds, stableId?}`                                                 |
+| `goto`                    | scene ID、または`{scene, stableId?}`                                           |
+| `branch`                  | branch ID、または`{branch, stableId?}`                                         |
+| `setVariable`             | `{name, value}`                                                                |
+| `changeVariable`          | `{name, by}`                                                                   |
+| `toggleVariable`          | variable ID、または`{name}`                                                    |
+| `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                                    |
+| `touchInputToChangeScene` | actor IDからscene IDへのmapping                                                |
+| `poseInputToChangeScene`  | pose IDからscene IDへのmapping                                                 |
+| `choice`                  | `{options, stableId?}`。optionごとに`{scene, key?, touch?, pose?, variables?}` |
 
 `transition`は見た目の効果だけを実行し、scene遷移を暗黙に行いません。scene移動には別の`goto`、
 `branch`または入力actionを使います。
@@ -1264,7 +1264,24 @@ schemaで拒否します。
   navigation keymapとの衝突検査（`K4-KEY-001`）の対象です。`pose`を使うsceneには
   `recognitionModel`が要ります。
 - 選択肢の文言は`setText`（多言語では`labelId`）で表示します。`choice`自体は文字を描きません。
-- option単位の変数更新とtimeoutはまだありません。選択後の場面の先頭で`setVariable`を使います。
+- optionの`variables`には、選ばれたときに行う変数更新を`setVariable`・`changeVariable`・
+  `toggleVariable`の並びで書きます（最大16件）。書き込みは選ばれたoptionの分だけ、書いた順に
+  `choice`の完了と同時にcommitします。`choice`が取り消し・中断・失敗した場合は何も変わりません。
+  未宣言の変数や型の合わない書き込みは`K4-VARIABLE-WRITE-*`で`choice`ごと失敗します。
+
+```yaml
+- choice:
+    options:
+      stairs:
+        scene: upstairs
+        key: KeyA
+        variables:
+          - changeVariable: {name: courage, by: 1}
+          - setVariable: {name: path, value: stairs}
+      door: {scene: outside, key: KeyB}
+```
+
+- timeoutはまだありません。
 
 ```yaml
 - keyInputToChangeScene:
