@@ -149,10 +149,12 @@ export function createDsl4RuntimeActionDispatcher(options: {
    * and return the scene of the option whose input arrived first. The losing waits are aborted
    * before this returns, so a late pose result cannot commit a second selection. Every option has a
    * key or touch, so a pose wait that fails (no camera, model error) is dropped while the others
-   * keep waiting.
+   * keep waiting. A timeout is one more wait that selects its option when the seconds pass first, so
+   * the option's scene and variable updates apply as if it had been chosen.
    */
   async function dispatchChoice(
     options: Record<string, Record<string, unknown>>,
+    timeout: Record<string, unknown> | undefined,
     context: Dsl4ActionDispatchContext,
   ): Promise<string> {
     const owners = {
@@ -227,6 +229,16 @@ export function createDsl4RuntimeActionDispatcher(options: {
               branchContext,
             ),
           );
+        },
+      });
+    }
+    if (timeout && typeof timeout.option === 'string' && Object.hasOwn(options, timeout.option)) {
+      const timeoutOption = timeout.option;
+      branches.push({
+        optional: false,
+        run: async () => {
+          await invokePort('wait', {seconds: Number(timeout.seconds)}, branchContext);
+          return timeoutOption;
         },
       });
     }
@@ -360,6 +372,7 @@ export function createDsl4RuntimeActionDispatcher(options: {
       return {
         sceneId: await dispatchChoice(
           args.options as Record<string, Record<string, unknown>>,
+          isRecord(args.timeout) ? args.timeout : undefined,
           context,
         ),
         reason: 'choice',

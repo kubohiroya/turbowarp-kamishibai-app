@@ -931,7 +931,7 @@ iconへ反映します。
 | `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                                    |
 | `touchInputToChangeScene` | actor IDからscene IDへのmapping                                                |
 | `poseInputToChangeScene`  | pose IDからscene IDへのmapping                                                 |
-| `choice`                  | `{options, stableId?}`。optionごとに`{scene, key?, touch?, pose?, label?, variables?}`。`label`は`{text\|labelId, style, actor?}` |
+| `choice`                  | `{options, timeout?, stableId?}`。optionごとに`{scene, key?, touch?, pose?, label?, variables?}`。`label`は`{text\|labelId, style, actor?}`。`timeout`は`{seconds, option}` |
 
 `transition`は見た目の効果だけを実行し、scene遷移を暗黙に行いません。scene移動には別の`goto`、
 `branch`または入力actionを使います。
@@ -1299,7 +1299,22 @@ schemaで拒否します。
       door: {scene: outside, key: KeyB}
 ```
 
-- timeoutはまだありません。
+`timeout`を書くと、`seconds`秒のあいだどの入力も届かなかったときに`option`のoptionを選びます。
+選ばれ方は入力で選んだ場合と同じで、そのoptionの`scene`へ移り、`variables`もcommitします。
+
+```yaml
+- choice:
+    options:
+      stairs: {scene: upstairs, key: KeyA}
+      door: {scene: outside, key: KeyB}
+    timeout: {seconds: 10, option: door}
+```
+
+- 待ち時間は既存の`wait`と同じportで計ります。入力が先に届けば時計は止まり、時計が先に終われば
+  入力の待機を止めます。成立するのは常に一件だけです。
+- `choice`を取り消し・中断した場合は時計も止まり、どのoptionも選ばれません。
+- `seconds`は0より大きい数です。`option`が同じ`choice`の`options`にない名前なら`K4-CHOICE-002`で
+  拒否します。
 
 optionの`label`は`setText`と同じ形（`text`または`labelId`と`style`）で、`choice`が待ち始める前に
 optionの順に描きます。描く先は`label.actor`、省略するとそのoptionの`touch`の登場人物です。
@@ -1416,6 +1431,7 @@ JSON Schemaは型、必須項目、未知key、actionの引数形を検証しま
 | `K4-STABLE-ID-001`       | `stableId`が文書内で重複                       |
 | `K4-KEY-001`             | navigation keymapと作品内key inputが衝突       |
 | `K4-CHOICE-001`          | `choice`の複数optionが同じ入力を使う           |
+| `K4-CHOICE-002`          | `choice`の`timeout.option`がoptionsにない      |
 | `K4-CHOICE-003`          | `choice`のoptionの`label`を描く登場人物がない  |
 | `K4-COMMAND-UNSUPPORTED` | Action Registryにないcustom action             |
 

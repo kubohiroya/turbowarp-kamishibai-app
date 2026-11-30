@@ -1261,7 +1261,7 @@ scenes:
   );
 });
 
-test('a choice draws its option labels with setText before it waits', async () => {
+test('a choice draws its option labels with setText before waiting for input or timing out', async () => {
   const storyDocument = parseStory(`
 kamishibai: '4.0'
 assets:
@@ -1289,6 +1289,7 @@ scenes:
             touch: DoorButton
             label: {text: 扉を開ける, style: ChoiceLabel}
           wait: {scene: outside, key: KeyC}
+        timeout: {seconds: 5, option: door}
   upstairs: []
   outside: []
 `);
@@ -1301,10 +1302,14 @@ scenes:
       },
       keyInputToChangeScene(payload: PortPayload) {
         calls.push(['key', payload.codes]);
-        return Promise.resolve('KeyA');
+        return new Promise(() => {});
       },
       touchInputToChangeScene() {
         return new Promise(() => {});
+      },
+      wait(payload: PortPayload) {
+        calls.push(['wait', payload.seconds]);
+        return Promise.resolve();
       },
     },
   });
@@ -1322,13 +1327,14 @@ scenes:
       {target: 'DoorButton', text: [{type: 'text', text: '扉を開ける'}], style: 'ChoiceLabel'},
     ],
     ['key', ['KeyA', 'KeyB', 'KeyC']],
+    ['wait', 5],
   ]);
   assert.deepEqual(
     traceOf(controller)
       .filter(({type}) => type === 'scene.enter')
       .map(({sceneId}) => sceneId)
       .slice(0, 2),
-    ['opening', 'upstairs'],
+    ['opening', 'outside'],
   );
 });
 

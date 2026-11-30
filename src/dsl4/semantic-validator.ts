@@ -584,6 +584,19 @@ export function validateDsl4Semantics(
             }
           }
         }
+        const timeout = (value as Record<string, unknown>).timeout as
+          Record<string, unknown> | undefined;
+        if (
+          timeout &&
+          typeof timeout.option === 'string' &&
+          !Object.hasOwn(options, timeout.option)
+        ) {
+          issues.push({
+            code: 'K4-CHOICE-002',
+            path: `${actionPath}.timeout.option`,
+            message: `Choice timeout selects an option the choice does not have: ${diagnosticValue(timeout.option)}`,
+          });
+        }
       } else if (key.includes('.')) {
         const separator = key.lastIndexOf('.');
         const actor = key.slice(0, separator);

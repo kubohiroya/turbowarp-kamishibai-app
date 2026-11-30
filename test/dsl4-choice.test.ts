@@ -144,6 +144,99 @@ test('an input value no option owns is rejected', async () => {
   await assert.rejects(result, (error) => thrown(error).code === 'K4-RUNTIME-RESULT-001');
 });
 
+function runWithTimeout(
+  dispatcher: ReturnType<typeof choiceHarness>['dispatcher'],
+  signal: AbortSignal,
+) {
+  return dispatcher.dispatch(
+    {
+      command: 'choice',
+      target: null,
+      args: {options, timeout: {seconds: 10, option: 'door'}},
+      handler: 'core',
+    },
+    {signal} as ActionContext,
+  );
+}
+
+test('a timeout waits alongside the inputs and selects its option when the seconds pass first', async () => {
+  const {dispatcher, waits} = choiceHarness();
+  const result = runWithTimeout(dispatcher, new AbortController().signal);
+  await settle();
+  assert.deepEqual(waitFor(waits, 'wait').payload, {seconds: 10});
+  waitFor(waits, 'wait').resolve(undefined);
+  assert.deepEqual(await result, {sceneId: 'outside', reason: 'choice'});
+  // The input waits stop listening once the timeout has decided.
+  assert.deepEqual(
+    waits.map(({method, signal}) => [method, signal.aborted]),
+    [
+      ['keyInputToChangeScene', true],
+      ['touchInputToChangeScene', true],
+      ['poseInputToChangeScene', true],
+      ['wait', true],
+    ],
+  );
+});
+
+test('an input before the timeout wins and stops the timer', async () => {
+  const {dispatcher, waits} = choiceHarness();
+  const result = runWithTimeout(dispatcher, new AbortController().signal);
+  await settle();
+  waitFor(waits, 'touchInputToChangeScene').resolve('StairsButton');
+  assert.deepEqual(await result, {sceneId: 'upstairs', reason: 'choice'});
+  assert.equal(waitFor(waits, 'wait').signal.aborted, true);
+});
+
+test('cancelling a choice with a timeout stops the timer without selecting', async () => {
+  const {dispatcher, waits} = choiceHarness();
+  const action = new AbortController();
+  const result = runWithTimeout(dispatcher, action.signal);
+  await settle();
+  action.abort();
+  await assert.rejects(result, (error) => thrown(error).name === 'AbortError');
+  assert.equal(waitFor(waits, 'wait').signal.aborted, true);
+});
+
+test('the timeout option queues its variable updates as if it had been chosen', async () => {
+  const writes: unknown[] = [];
+  const waits: Wait[] = [];
+  const dispatcher = createDsl4RuntimeActionDispatcher({
+    invokePort(method, payload, context) {
+      return new Promise((resolve, reject) => {
+        waits.push({method, payload, signal: context.signal, resolve, reject});
+      });
+    },
+    writeVariable(request) {
+      writes.push(request);
+      return {accepted: true, code: ''};
+    },
+    resolveBranch: async () => 'unused',
+    resolveSpeechStyle: (_command, args) => args,
+    getRecognitionModel: () => 'Model',
+    poseSelectionRecognition: {scoreThreshold: 0.5},
+    async dispatchPose() {},
+  });
+  const result = dispatcher.dispatch(
+    {
+      command: 'choice',
+      target: null,
+      args: {
+        options: {
+          stairs: {scene: 'upstairs', key: 'KeyA', variables: [{toggleVariable: 'brave'}]},
+          wait: {scene: 'outside', key: 'KeyB', variables: [{toggleVariable: 'timid'}]},
+        },
+        timeout: {seconds: 3, option: 'wait'},
+      },
+      handler: 'core',
+    },
+    {signal: new AbortController().signal} as ActionContext,
+  );
+  await settle();
+  waitFor(waits, 'wait').resolve(undefined);
+  assert.deepEqual(await result, {sceneId: 'outside', reason: 'choice'});
+  assert.deepEqual(writes, [{operation: 'toggle', name: 'timid'}]);
+});
+
 function parse(choice: string, extra = '') {
   return dsl4TestSourceFrontend.parse(
     `kamishibai: '4.0'
@@ -236,6 +329,35 @@ test('two options may not share an input, and scenes and actors must exist', () 
   const unknown = parse(`        options:
           stairs: {scene: nowhere, touch: Ghost}`);
   assert.equal(codes(unknown).filter((code) => code === 'K4-REF-001').length, 2);
+});
+
+test('a timeout parses with its seconds and option, and must name an option of the choice', () => {
+  const accepted = parse(`        options:
+          stairs: {scene: upstairs, key: KeyA}
+          door: {scene: outside, key: KeyB}
+        timeout: {seconds: 10, option: door}`);
+  assert.equal(accepted.ok, true, JSON.stringify(accepted.diagnostics));
+  const story = accepted.storyDocument as {scenes: {actions: {args: unknown}[]}[]};
+  assert.deepEqual((story.scenes[0]?.actions[0]?.args as {timeout: unknown}).timeout, {
+    seconds: 10,
+    option: 'door',
+  });
+
+  const unknownOption = parse(`        options:
+          stairs: {scene: upstairs, key: KeyA}
+        timeout: {seconds: 10, option: door}`);
+  assert.ok(codes(unknownOption).includes('K4-CHOICE-002'), String(codes(unknownOption)));
+
+  for (const timeout of ['{seconds: 0, option: stairs}', '{option: stairs}', '{seconds: 5}']) {
+    const rejected = parse(`        options:
+          stairs: {scene: upstairs, key: KeyA}
+        timeout: ${timeout}`);
+    assert.equal(rejected.ok, false, timeout);
+    assert.ok(
+      codes(rejected).some((code) => String(code).startsWith('K4-SCHEMA')),
+      `${timeout}: ${String(codes(rejected))}`,
+    );
+  }
 });
 
 test('an option label draws on its actor or touch actor with a defined text style', () => {

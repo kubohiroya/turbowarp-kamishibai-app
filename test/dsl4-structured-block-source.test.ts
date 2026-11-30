@@ -513,7 +513,12 @@ test('round-trips all 36 core actions using their own opcodes, including scalar/
     {touchInputToChangeScene: {Hero: 'ending'}},
     {poseInputToChangeScene: {routes: {Pose: 'ending'}, stableId: 'poseRoute'}},
     {imageInputToChangeScene: {Label: 'ending'}},
-    {choice: {options: {left: {scene: 'ending', key: 'KeyA', touch: 'Hero', pose: 'Pose'}}}},
+    {
+      choice: {
+        options: {left: {scene: 'ending', key: 'KeyA', touch: 'Hero', pose: 'Pose'}},
+        timeout: {seconds: 5, option: 'left'},
+      },
+    },
     {
       'Hero.show': {
         skin: 'Skin',
