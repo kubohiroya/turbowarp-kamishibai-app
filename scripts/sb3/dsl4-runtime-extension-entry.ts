@@ -1768,6 +1768,11 @@ class KamishibaiDsl4RuntimeExtension {
         mount: resolveRuntimeMount(this.Scratch),
         preferences: this.playbackPreferences,
         onClose: (context) => this.closePlaybackSettings(context),
+        onReturnToTitle: () =>
+          this.enqueue(
+            () => this.restart({previousLocalization: this.playbackFeatures().localization}),
+            'return-to-title',
+          ),
         canOpenCamera: () => this.runtimeDockCameraButton() !== null,
         onOpenCamera: () => this.runtimeDockCameraButton()?.click(),
         onOpenRecognition: () => this.ensureComputeSettings()?.show(this.titleLocale),
