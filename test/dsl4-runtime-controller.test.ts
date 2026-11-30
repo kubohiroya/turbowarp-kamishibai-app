@@ -1261,6 +1261,74 @@ scenes:
   );
 });
 
+test('a choice draws its option labels with setText before it waits', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+assets:
+  StairsIdle: costume:StairsButton
+  StairsText: costume:StairsLabel
+  DoorIdle: costume:DoorButton
+actors:
+  StairsButton: StairsIdle
+  StairsLabel: StairsText
+  DoorButton: DoorIdle
+textStyles:
+  ChoiceLabel: {}
+scenes:
+  opening:
+    - choice:
+        options:
+          stairs:
+            scene: upstairs
+            key: KeyA
+            touch: StairsButton
+            label: {actor: StairsLabel, text: 階段をのぼる, style: ChoiceLabel}
+          door:
+            scene: outside
+            key: KeyB
+            touch: DoorButton
+            label: {text: 扉を開ける, style: ChoiceLabel}
+          wait: {scene: outside, key: KeyC}
+  upstairs: []
+  outside: []
+`);
+  const calls: unknown[] = [];
+  const controller = createDsl4RuntimeController({
+    storyDocument,
+    port: {
+      setText(payload: PortPayload) {
+        calls.push(['setText', payload]);
+      },
+      keyInputToChangeScene(payload: PortPayload) {
+        calls.push(['key', payload.codes]);
+        return Promise.resolve('KeyA');
+      },
+      touchInputToChangeScene() {
+        return new Promise(() => {});
+      },
+    },
+  });
+
+  await controller.start();
+
+  assert.equal(controller.getState().status, 'finished');
+  assert.deepEqual(calls, [
+    [
+      'setText',
+      {target: 'StairsLabel', text: [{type: 'text', text: '階段をのぼる'}], style: 'ChoiceLabel'},
+    ],
+    ['setText', {target: 'DoorButton', text: [{type: 'text', text: '扉を開ける'}], style: 'ChoiceLabel'}],
+    ['key', ['KeyA', 'KeyB', 'KeyC']],
+  ]);
+  assert.deepEqual(
+    traceOf(controller)
+      .filter(({type}) => type === 'scene.enter')
+      .map(({sceneId}) => sceneId)
+      .slice(0, 2),
+    ['opening', 'upstairs'],
+  );
+});
+
 test('a cancelled choice commits none of its option variables', async () => {
   const storyDocument = parseStory(`
 kamishibai: '4.0'

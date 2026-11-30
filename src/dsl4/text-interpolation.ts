@@ -120,11 +120,19 @@ export function dsl4StoryUsesTextInterpolation(story: unknown) {
           (action: unknown) =>
             record(action) &&
             action.handler !== 'custom' &&
-            (action.command === 'say' ||
+            record(action.args) &&
+            (((action.command === 'say' ||
               action.command === 'think' ||
               action.command === 'setText') &&
-            record(action.args) &&
-            isDsl4TextInterpolation(action.args.text),
+              isDsl4TextInterpolation(action.args.text)) ||
+              (action.command === 'choice' &&
+                record(action.args.options) &&
+                Object.values(action.args.options).some(
+                  (option) =>
+                    record(option) &&
+                    record(option.label) &&
+                    isDsl4TextInterpolation(option.label.text),
+                ))),
         ),
     )
   );

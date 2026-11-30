@@ -312,10 +312,11 @@ export function compileDsl4NarrativeSource(
       // Dialogue/caption interpolation has its own allowlist. A scoped narrative ref must not
       // turn into a literal inside it before the ordinary-action schema has validated it.
       const owner = at.at(-2);
+      const choiceLabel = owner === 'label' && at.at(-4) === 'options' && at.at(-5) === 'choice';
       if (
         at.at(-1) === 'text' &&
         typeof owner === 'string' &&
-        /\.(?:say|think|setText)$/u.test(owner) &&
+        (/\.(?:say|think|setText)$/u.test(owner) || choiceLabel) &&
         isDsl4TextInterpolation(value)
       )
         return value;

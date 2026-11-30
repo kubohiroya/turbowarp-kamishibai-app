@@ -673,6 +673,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-CHOICE-003$/u,
+    title: ['選択肢の文言を描く登場人物がいません', 'A choice label has no actor to draw on'],
+    explanation: [
+      '選択肢（choice）の項目に label がありますが、label.actor も touch もないため、文言を描く登場人物が決まりません。',
+      'An option of a choice has a label, but neither label.actor nor touch names an actor to draw it on.',
+    ],
+    recovery: [
+      'label.actor に文字を描く登場人物を指定するか、その項目に touch を指定してください。',
+      'Name the actor to draw on in label.actor, or give the option a touch actor.',
+    ],
+  },
+  {
     when: /^K4-KEYMAP-/u,
     title: ['操作の割り当てを確認してください', 'Check the control profile'],
     explanation: [

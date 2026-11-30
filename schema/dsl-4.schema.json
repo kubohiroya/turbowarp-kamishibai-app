@@ -2445,6 +2445,31 @@
         }
       ]
     },
+    "choiceLabel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["style"],
+      "description": "Text the choice draws before it waits, as setText would: on actor, or on the option's touch actor when actor is omitted. Write text, or labelId for a localized label.",
+      "oneOf": [
+        {"required": ["text"], "properties": {"text": {}}},
+        {"required": ["labelId"], "properties": {"labelId": {}}}
+      ],
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/bodyText"
+        },
+        "labelId": {
+          "$ref": "#/$defs/localizedLineId"
+        },
+        "style": {
+          "$ref": "#/$defs/styleId"
+        },
+        "actor": {
+          "$ref": "#/$defs/actorId",
+          "description": "Actor to draw the label on, such as a text actor layered over the button. Defaults to the option's touch actor."
+        }
+      }
+    },
     "choiceOption": {
       "type": "object",
       "additionalProperties": false,
@@ -2478,6 +2503,9 @@
         "pose": {
           "$ref": "#/$defs/id",
           "description": "Recognition label that selects this option. Every option also needs a key or touch, so the choice completes without a camera."
+        },
+        "label": {
+          "$ref": "#/$defs/choiceLabel"
         },
         "variables": {
           "type": "array",

@@ -42,6 +42,26 @@ export function collectDsl4LocalizedSayLines(story: unknown) {
 
   for (const [sceneId, scene] of Object.entries(story.scenes)) {
     const byId = new Map<string, SourcePath>();
+    function collectLabel(args: Record<string, unknown>, path: SourcePath) {
+      const {labelId} = args;
+      const labelPath = [...path, 'labelId'];
+      if (typeof labelId !== 'string' || !isDsl4LocalizedLineId(labelId)) {
+        issues.push({
+          code: 'K4-LOCALIZATION-LABEL-ID',
+          message: 'setText.labelId must be a literal DSL identifier',
+          path: labelPath,
+        });
+        return;
+      }
+      if (Object.hasOwn(args, 'text')) {
+        issues.push({
+          code: 'K4-LOCALIZATION-LABEL-TEXT',
+          message: `Localized label ${lineLabel(sceneId, labelId)} cannot also declare setText.text`,
+          path: labelPath,
+        });
+      }
+      labels.push({sceneId, labelId, path: labelPath});
+    }
     function walk(actions: unknown, at: SourcePath) {
       if (!Array.isArray(actions)) return;
       for (const [index, action] of actions.entries()) {
@@ -58,24 +78,13 @@ export function collectDsl4LocalizedSayLines(story: unknown) {
         } else if (command === 'repeat' || command === 'forEach') {
           walk(args.do, [...path, 'do']);
         } else if (command.endsWith('.setText') && Object.hasOwn(args, 'labelId')) {
-          const {labelId} = args;
-          const labelPath = [...path, 'labelId'];
-          if (typeof labelId !== 'string' || !isDsl4LocalizedLineId(labelId)) {
-            issues.push({
-              code: 'K4-LOCALIZATION-LABEL-ID',
-              message: 'setText.labelId must be a literal DSL identifier',
-              path: labelPath,
-            });
-            continue;
+          collectLabel(args, path);
+        } else if (command === 'choice' && isRecord(args.options)) {
+          // A choice draws each option label as setText would, so a labelId is a localized label too.
+          for (const [optionId, option] of Object.entries(args.options)) {
+            if (isRecord(option) && isRecord(option.label) && Object.hasOwn(option.label, 'labelId'))
+              collectLabel(option.label, [...path, 'options', optionId, 'label']);
           }
-          if (Object.hasOwn(args, 'text')) {
-            issues.push({
-              code: 'K4-LOCALIZATION-LABEL-TEXT',
-              message: `Localized label ${lineLabel(sceneId, labelId)} cannot also declare setText.text`,
-              path: labelPath,
-            });
-          }
-          labels.push({sceneId, labelId, path: labelPath});
         } else if (command.endsWith('.say') && Object.hasOwn(args, 'lineId')) {
           const {lineId} = args;
           const linePath = [...path, 'lineId'];

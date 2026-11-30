@@ -931,7 +931,7 @@ iconへ反映します。
 | `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                                    |
 | `touchInputToChangeScene` | actor IDからscene IDへのmapping                                                |
 | `poseInputToChangeScene`  | pose IDからscene IDへのmapping                                                 |
-| `choice`                  | `{options, stableId?}`。optionごとに`{scene, key?, touch?, pose?, variables?}` |
+| `choice`                  | `{options, stableId?}`。optionごとに`{scene, key?, touch?, pose?, label?, variables?}`。`label`は`{text\|labelId, style, actor?}` |
 
 `transition`は見た目の効果だけを実行し、scene遷移を暗黙に行いません。scene移動には別の`goto`、
 `branch`または入力actionを使います。
@@ -1263,7 +1263,7 @@ schemaで拒否します。
 - 二つのoptionが同じキー・actor・pose labelを使うと`K4-CHOICE-001`で拒否します。`key`は
   navigation keymapとの衝突検査（`K4-KEY-001`）の対象です。`pose`を使うsceneには
   `recognitionModel`が要ります。
-- 選択肢の文言は`setText`（多言語では`labelId`）で表示します。`choice`自体は文字を描きません。
+- 選択肢の文言は、optionの`label`に書くと`choice`自体が描きます。`setText`で別に描くこともできます。
 - optionの`variables`には、選ばれたときに行う変数更新を`setVariable`・`changeVariable`・
   `toggleVariable`の並びで書きます（最大16件）。書き込みは選ばれたoptionの分だけ、書いた順に
   `choice`の完了と同時にcommitします。`choice`が取り消し・中断・失敗した場合は何も変わりません。
@@ -1282,6 +1282,33 @@ schemaで拒否します。
 ```
 
 - timeoutはまだありません。
+
+optionの`label`は`setText`と同じ形（`text`または`labelId`と`style`）で、`choice`が待ち始める前に
+optionの順に描きます。描く先は`label.actor`、省略するとそのoptionの`touch`の登場人物です。
+ボタンの絵の上に文字用の登場人物を重ねる場合は、`actor`にその登場人物を指定します。
+
+```yaml
+- choice:
+    options:
+      stairs:
+        scene: upstairs
+        key: KeyA
+        touch: StairsButton
+        label: {actor: StairsLabel, labelId: takeStairs, style: ChoiceLabel}
+      door:
+        scene: outside
+        key: KeyB
+        touch: DoorButton
+        label: {text: 扉を開ける, style: ChoiceLabel}
+```
+
+- 文言は実際に`setText`として描くので、`labelId`の多言語解決、言語切り替え時の描き直し、
+  `text`の変数埋め込み（`interpolate`）は`setText`と同じに働きます。`labelId`は`setText.labelId`と
+  同じく各言語のtrackに要ります。
+- `label.actor`も`touch`もないoptionは`K4-CHOICE-003`で拒否します。`style`は`textStyles`に、
+  `actor`は`actors`にある名前でなければなりません。
+- 描いた文言は`setText`と同じく`choice`の後も残ります。セーブは`setText`と同じく文字の状態を
+  保存できるhostでのみ取れます。
 
 ```yaml
 - keyInputToChangeScene:
@@ -1371,6 +1398,7 @@ JSON Schemaは型、必須項目、未知key、actionの引数形を検証しま
 | `K4-STABLE-ID-001`       | `stableId`が文書内で重複                       |
 | `K4-KEY-001`             | navigation keymapと作品内key inputが衝突       |
 | `K4-CHOICE-001`          | `choice`の複数optionが同じ入力を使う           |
+| `K4-CHOICE-003`          | `choice`のoptionの`label`を描く登場人物がない  |
 | `K4-COMMAND-UNSUPPORTED` | Action Registryにないcustom action             |
 
 入力byte数、YAML node数、nesting深度、scalar長、scene数、sceneごとのaction数、asset数、診断数には

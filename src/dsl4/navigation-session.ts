@@ -140,6 +140,17 @@ function leavesUncapturedState(action: Readonly<Record<string, unknown>>) {
       steps.some((step) => (step as {sound?: unknown} | null)?.sound !== undefined)
     );
   }
+  // A choice with option labels draws them with setText, which a save does not capture.
+  if (command === 'choice') {
+    const options = (action.args as {options?: unknown} | undefined)?.options;
+    return (
+      typeof options === 'object' &&
+      options !== null &&
+      Object.values(options).some(
+        (option) => (option as {label?: unknown} | null)?.label !== undefined,
+      )
+    );
+  }
   return dsl4UncapturedEffectCommands.has(command);
 }
 

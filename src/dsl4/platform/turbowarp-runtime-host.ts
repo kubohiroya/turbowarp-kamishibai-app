@@ -537,6 +537,12 @@ function validateStoryCapabilities(
               );
             }
           }
+          if (isRecord(option.label) && typeof port.setText !== 'function') {
+            throw hostError(
+              'K4-HOST-PORT-MISSING',
+              'Runtime port method is required by the DSL 4.0 story: setText (choice label)',
+            );
+          }
         }
         continue;
       }
