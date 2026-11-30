@@ -82,7 +82,11 @@ export function collectDsl4LocalizedSayLines(story: unknown) {
         } else if (command === 'choice' && isRecord(args.options)) {
           // A choice draws each option label as setText would, so a labelId is a localized label too.
           for (const [optionId, option] of Object.entries(args.options)) {
-            if (isRecord(option) && isRecord(option.label) && Object.hasOwn(option.label, 'labelId'))
+            if (
+              isRecord(option) &&
+              isRecord(option.label) &&
+              Object.hasOwn(option.label, 'labelId')
+            )
               collectLabel(option.label, [...path, 'options', optionId, 'label']);
           }
         } else if (command.endsWith('.say') && Object.hasOwn(args, 'lineId')) {

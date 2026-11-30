@@ -1317,7 +1317,10 @@ scenes:
       'setText',
       {target: 'StairsLabel', text: [{type: 'text', text: '階段をのぼる'}], style: 'ChoiceLabel'},
     ],
-    ['setText', {target: 'DoorButton', text: [{type: 'text', text: '扉を開ける'}], style: 'ChoiceLabel'}],
+    [
+      'setText',
+      {target: 'DoorButton', text: [{type: 'text', text: '扉を開ける'}], style: 'ChoiceLabel'},
+    ],
     ['key', ['KeyA', 'KeyB', 'KeyC']],
   ]);
   assert.deepEqual(

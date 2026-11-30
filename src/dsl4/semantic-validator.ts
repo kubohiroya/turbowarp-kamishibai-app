@@ -547,7 +547,13 @@ export function validateDsl4Semantics(
           const label = option.label as Record<string, unknown> | undefined;
           if (label) {
             if (typeof label.actor === 'string')
-              addReferenceIssue(issues, actors, label.actor, undefined, `${optionPath}.label.actor`);
+              addReferenceIssue(
+                issues,
+                actors,
+                label.actor,
+                undefined,
+                `${optionPath}.label.actor`,
+              );
             else if (typeof option.touch !== 'string') {
               issues.push({
                 code: 'K4-CHOICE-003',
@@ -555,7 +561,13 @@ export function validateDsl4Semantics(
                 message: `Choice option ${optionId} has a label but no actor or touch actor to draw it on`,
               });
             }
-            addReferenceIssue(issues, textStyles, label.style, undefined, `${optionPath}.label.style`);
+            addReferenceIssue(
+              issues,
+              textStyles,
+              label.style,
+              undefined,
+              `${optionPath}.label.style`,
+            );
             if (isDsl4TextInterpolation(label.text)) {
               try {
                 const declared = (story.variables ?? {}) as Record<string, unknown>;

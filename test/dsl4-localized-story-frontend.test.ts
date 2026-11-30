@@ -176,10 +176,10 @@ test('a choice option label with labelId is a localized label like setText.label
     await load(track.replace('    followShore: 水辺へ進む', '    unused: 未参照')),
     {...graphOptions, sourceId: 'main'},
   );
-  assert.deepEqual(
-    missing.diagnostics.map(({code}) => code).sort(),
-    ['K4-LOCALIZATION-LABEL-MISSING', 'K4-LOCALIZATION-LABEL-UNKNOWN'],
-  );
+  assert.deepEqual(missing.diagnostics.map(({code}) => code).sort(), [
+    'K4-LOCALIZATION-LABEL-MISSING',
+    'K4-LOCALIZATION-LABEL-UNKNOWN',
+  ]);
 });
 
 test('reports localized choice labels with track and common-script locations', async () => {
