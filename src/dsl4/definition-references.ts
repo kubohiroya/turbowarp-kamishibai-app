@@ -265,6 +265,24 @@ export function collectDsl4DefinitionReferences(story: Record<string, unknown>, 
               [...at, command, ...(command === 'toggleVariable' ? [] : ['name'])],
               command === 'setVariable' ? 'write' : 'read',
             );
+          if (command === 'choice')
+            for (const [optionId, option] of Object.entries(definitionRecord(args.options))) {
+              const updates = definitionRecord(option).variables;
+              if (!Array.isArray(updates)) continue;
+              updates.forEach((update, index) => {
+                for (const [write, writeArgs] of Object.entries(definitionRecord(update))) {
+                  if (!['setVariable', 'changeVariable', 'toggleVariable'].includes(write))
+                    continue;
+                  const updateAt = [...at, command, 'options', optionId, 'variables', index, write];
+                  add(
+                    'variables',
+                    write === 'toggleVariable' ? writeArgs : definitionRecord(writeArgs).name,
+                    write === 'toggleVariable' ? updateAt : [...updateAt, 'name'],
+                    write === 'setVariable' ? 'write' : 'read',
+                  );
+                }
+              });
+            }
           if (command === 'branch')
             add('branches', typeof value === 'string' ? value : args.branch, [...at, command]);
           if (command === 'broadcastMessageAndWait')
