@@ -9,7 +9,7 @@ import {parse} from 'yaml';
 import {downloadCatalog} from '../scripts/download-catalog.ts';
 import {createDsl4ReleaseSourceFiles} from '../scripts/sb3/dsl4-downloadable-release.ts';
 import {dsl4CoreActionManifest} from '../src/dsl4/core-action-manifest.js';
-import {dsl4RuntimeBlockIconURI} from '../src/dsl4/runtime-icon.js';
+import {createDsl4RuntimeBannerURI} from '../src/dsl4/runtime-icon.js';
 import {dsl4TurboWarpCoreActionBlockSpecs} from '../src/dsl4/platform/turbowarp-core-action-block.js';
 import {
   requireArray,
@@ -182,7 +182,7 @@ test('ships the Standard artifact as one compact static extension bundle', async
         package: appPackage.name,
         repository: 'https://github.com/kubohiroya/turbowarp-kamishibai-app',
         docsURL: appPackage.homepage,
-        banner: dsl4RuntimeBlockIconURI,
+        banner: createDsl4RuntimeBannerURI(),
       },
     },
   ]);

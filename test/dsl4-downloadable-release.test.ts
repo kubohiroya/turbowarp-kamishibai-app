@@ -35,7 +35,7 @@ import {
 } from '../src/dsl4/index.js';
 import {dsl4StandardProductionFeatureFlags} from '../src/dsl4/feature-flags.js';
 import {dsl4RuntimeProvenance} from '../src/dsl4/runtime-provenance.js';
-import {dsl4RuntimeBlockIconURI} from '../src/dsl4/runtime-icon.js';
+import {createDsl4RuntimeBannerURI, dsl4RuntimeBlockIconURI} from '../src/dsl4/runtime-icon.js';
 import {
   buildDsl4BrowserSelectedStoryProject,
   collectDsl4BrowserDroppedFiles,
@@ -748,7 +748,7 @@ test('keeps the Bubble reveal entry and provenance aligned through sb3-toolchain
     package: appPackage.name,
     repository: 'https://github.com/kubohiroya/turbowarp-kamishibai-app',
     docsURL: appPackage.homepage,
-    banner: dsl4RuntimeBlockIconURI,
+    banner: createDsl4RuntimeBannerURI(),
   };
   assert.deepEqual(manifest.extensionBundles, [
     {
@@ -773,6 +773,7 @@ test('keeps the Bubble reveal entry and provenance aligned through sb3-toolchain
   ]);
   const header = extensionSource.split('// Bundled extensions:')[0];
   assert.ok(header, 'The embedded security header must precede component notices.');
+  assert.notEqual(expectedMetadata.banner, dsl4RuntimeBlockIconURI);
   for (const [label, value] of Object.entries({
     Version: appPackage.version,
     By: appPackage.author.name,
@@ -780,7 +781,7 @@ test('keeps the Bubble reveal entry and provenance aligned through sb3-toolchain
     Package: appPackage.name,
     Repository: expectedMetadata.repository,
     'Docs URL': appPackage.homepage,
-    Banner: dsl4RuntimeBlockIconURI,
+    Banner: expectedMetadata.banner,
     'Description[ja]': expectedMetadata.descriptions.ja,
     Unsandboxed: 'required',
     License: 'See the bundled extension notices below.',

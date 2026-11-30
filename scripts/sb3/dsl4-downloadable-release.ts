@@ -28,7 +28,7 @@ import {
   dsl4RuntimeProvenance,
   formatDsl4RuntimeExtensionHeader,
 } from '../../dist/dsl4/runtime-provenance.js';
-import {dsl4RuntimeBlockIconURI} from '../../dist/dsl4/runtime-icon.js';
+import {createDsl4RuntimeBannerURI} from '../../dist/dsl4/runtime-icon.js';
 import {removeDsl4EmbeddedYamlHats} from '../../dist/dsl4/embedded-yaml-hat.js';
 import {dsl4RuntimePaletteGroups} from '../../dist/dsl4/block-palette-i18n.js';
 
@@ -52,7 +52,7 @@ const bundleMetadata: ExtensionBundleMetadata = {
   package: packageMetadata.name,
   repository: packageMetadata.repository.url.replace(/^git\+/u, '').replace(/\.git$/u, ''),
   docsURL: packageMetadata.homepage,
-  banner: dsl4RuntimeBlockIconURI,
+  banner: createDsl4RuntimeBannerURI(),
 };
 const officialWebsiteFaviconPath = path.join(
   projectRoot,
