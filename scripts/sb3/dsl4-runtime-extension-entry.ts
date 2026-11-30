@@ -87,6 +87,7 @@ import {
   dsl4TextFormattingRuntimeCapability,
   dsl4TextInterpolationRuntimeCapability,
 } from '../../dist/dsl4/text-interpolation.js';
+import {dsl4VariableExpressionRuntimeCapability} from '../../dist/dsl4/core-action-block-codec.js';
 import {
   dsl4AuthoringBlockName,
   dsl4AuthoringBlockNames,
@@ -724,6 +725,8 @@ class KamishibaiDsl4RuntimeExtension {
   readonly presentationEffectsCapability = dsl4PresentationEffectsRuntimeCapability;
   readonly textInterpolationCapability = dsl4TextInterpolationRuntimeCapability;
   readonly textFormattingCapability = dsl4TextFormattingRuntimeCapability;
+  /** The setVariable block reads its "expression" type. */
+  readonly variableExpressionCapability = dsl4VariableExpressionRuntimeCapability;
   /** Writers check this marker before giving the declarations the runtime's own opcodes. */
   readonly unifiedDeclarationsCapability = dsl4UnifiedDeclarationsRuntimeCapability;
   /** Whether the palette offers the "use this part" block; it follows the loaded project. */

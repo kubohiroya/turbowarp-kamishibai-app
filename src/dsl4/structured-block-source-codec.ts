@@ -771,8 +771,19 @@ export function createDsl4StructuredBlockSourceDeclaration({
         !['playUntilDone', 'play', 'loop', 'resume'].includes(String(args.operation))
       ) {
         inputs[name] = '';
-      } else if (name === 'TYPE') inputs[name] = typeof args.value;
-      else if (name === 'SPEC') {
+      } else if (name === 'TYPE')
+        inputs[name] =
+          command === 'setVariable' && typeof args.expression === 'string'
+            ? 'expression'
+            : typeof args.value;
+      else if (
+        command === 'setVariable' &&
+        name === 'VALUE' &&
+        typeof args.expression === 'string'
+      ) {
+        inputs[name] = args.expression;
+        delete extras.expression;
+      } else if (name === 'SPEC') {
         inputs[name] = json(value);
         for (const key of Object.keys(extras)) delete extras[key];
       } else if (name === 'TEXT' && isDsl4TextInterpolation(args.text)) {

@@ -14,6 +14,7 @@ import {authorDsl4BlockSourceSb3} from '../src/builder/dsl4-block-source-author.
 import {exportDsl4BlockSourcesToYaml} from '../src/builder/dsl4-block-source-export.js';
 import {serializeDsl4CanonicalDocument} from '../src/builder/dsl4-validate.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../src/dsl4/presentation-effects-gate.js';
+import {dsl4VariableExpressionRuntimeCapability} from '../src/dsl4/core-action-block-codec.js';
 import {
   dsl4TextFormattingRuntimeCapability,
   dsl4TextInterpolationRuntimeCapability,
@@ -262,6 +263,36 @@ test('round-trips formatted story text as blocks and rejects an older runtime', 
   const project = authored(original, matching);
   assert.deepEqual(parse(extracted(project)), parse(original));
   assert.equal(comparable(extracted(project)), comparable(original));
+});
+
+test('round-trips setVariable expressions on the block and refuses a runtime that cannot read them', () => {
+  const original = source.replace(
+    '      - wait: 1',
+    `      - setVariable: {name: score, expression: score * 2 + 1}
+      - setVariable: {name: score, value: 3}
+      - wait: 1`,
+  );
+  assert.throws(() => authored(original, dsl4TextInterpolationRuntimeCapability), {
+    code: 'K4-VARIABLE-EXPRESSION-RUNTIME-001',
+  });
+  const project = authored(original, dsl4VariableExpressionRuntimeCapability);
+  assert.equal(comparable(extracted(project)), comparable(original));
+  // The expression sits in VALUE with the "expression" type, not in an extra JSON setting.
+  const types = Object.values(project.targets[0]!.blocks)
+    .filter((block) => String(block.opcode).endsWith('setVariable'))
+    .map((block) => {
+      const menu = project.targets[0]!.blocks[(block.inputs.TYPE as unknown[])[1] as string]!;
+      return [
+        (Object.values(menu.fields)[0] as unknown[])[0],
+        ((block.inputs.VALUE as unknown[])[1] as unknown[])[1],
+      ];
+    });
+  assert.deepEqual(types, [
+    ['expression', 'score * 2 + 1'],
+    ['number', '3'],
+  ]);
+  // A story without expressions keeps working with a runtime that lacks the marker.
+  assert.doesNotThrow(() => authored(source, dsl4TextInterpolationRuntimeCapability));
 });
 
 test('keeps legacy animate and presentationEffect on the custom actor block', () => {

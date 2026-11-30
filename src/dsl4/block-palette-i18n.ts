@@ -599,7 +599,12 @@ export const dsl4RuntimeTranslations: Dsl4BlockTranslations = Object.freeze({
         leftRight: '左右のみ',
         none: '回転しない',
       },
-      dsl4VariableValueType: {string: '文字列', number: '数値', boolean: '真偽値'},
+      dsl4VariableValueType: {
+        string: '文字列',
+        number: '数値',
+        boolean: '真偽値',
+        expression: '式',
+      },
     },
   },
 });
