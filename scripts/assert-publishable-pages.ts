@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {assertReleaseCommitOnMain, remoteSha, type Run} from './assert-current-release.ts';
+import {assertReleaseCommitOnMain, remoteTagCommit, type Run} from './assert-current-release.ts';
 
 const versionPattern = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
 
@@ -55,7 +55,7 @@ export function assertPublishablePages({
   assert.match(version, versionPattern, `The tag ${tag} does not name a release version.`);
   assert(repository?.includes('/'), 'A repository is required.');
 
-  const sha = remoteSha(git, `refs/tags/${tag}^{}`);
+  const sha = remoteTagCommit(git, tag);
   assert(sha && /^[a-f0-9]{40}$/u.test(sha), `The tag ${tag} does not name a commit.`);
   assert.equal(git(['rev-parse', 'HEAD']).trim(), sha, `The checkout is not ${tag}.`);
 
