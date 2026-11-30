@@ -125,7 +125,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyaruntimeexpression',
       name: 'Runtime Expression',
       package: '@kubohiroya/turbowarp-runtime-expression',
-      version: '0.12.0',
+      version: '0.13.0',
       artifact: 'dist/runtime-expression.js',
       sourcePath: path.join(
         path.dirname(
