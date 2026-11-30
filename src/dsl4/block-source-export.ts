@@ -41,6 +41,11 @@ interface Dsl4BlockSourceSet {
 export interface Dsl4BlockSourceExportGraph {
   readonly entryPath: string;
   readonly nodes: readonly {readonly sourcePath: unknown; readonly canonicalSource: unknown}[];
+  /** Sources reachable only through OFF include sections (see createDsl4SourceGraph). */
+  readonly retainedNodes?: readonly {
+    readonly sourcePath: unknown;
+    readonly canonicalSource: unknown;
+  }[];
 }
 
 function fail(code: string, message: string, details: {sourcePath?: string} = {}): never {
@@ -226,7 +231,10 @@ export function planDsl4BlockSourceExport({
   const packageName = `${rootName}${dsl4BlockSourceExportPackageSuffix}`;
   const entryPath = sourceGraph.entryPath;
 
-  const reachable = new Set(sourceGraph.nodes.map((node) => String(node.sourcePath)));
+  // Modules kept only by an OFF "use this part" around their include are exported too, so the
+  // section can be turned on again from the exported files.
+  const nodes = [...sourceGraph.nodes, ...(sourceGraph.retainedNodes ?? [])];
+  const reachable = new Set(nodes.map((node) => String(node.sourcePath)));
   const unreferenced = Object.keys(blockSourceSet.sources)
     .filter((sourcePath) => !reachable.has(sourcePath))
     .sort();
@@ -240,7 +248,7 @@ export function planDsl4BlockSourceExport({
 
   const files: {sourcePath: string; filename: string; text: string; byteLength: number}[] = [];
   const moduleFilenames: string[] = [];
-  for (const node of sourceGraph.nodes) {
+  for (const node of nodes) {
     const sourcePath = String(node.sourcePath);
     const isEntry = sourcePath === entryPath;
     const filename = isEntry ? entryFilename : sourcePath;

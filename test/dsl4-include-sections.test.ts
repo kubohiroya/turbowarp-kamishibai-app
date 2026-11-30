@@ -257,3 +257,19 @@ test('authors an OFF section and its document into an SB3 that turns it on later
     'haru',
   ]);
 });
+
+test('exports the documents an OFF section keeps along with the composed ones', async () => {
+  const {planDsl4BlockSourceExport} = await import('../src/dsl4/block-source-export.js');
+  const files = sources(false);
+  const graph = await graphOf(files);
+  const plan = planDsl4BlockSourceExport({
+    blockSourceSet: {entryPath: 'main.k4.yml', sources: files},
+    sourceGraph: {
+      entryPath: graph.entryPath,
+      nodes: graph.nodes as {sourcePath: string; canonicalSource: string}[],
+      retainedNodes: graph.retainedNodes ?? [],
+    },
+    name: 'story',
+  });
+  assert(plan.files.some(({filename}) => filename === 'ryoshi.k4.yml'));
+});
