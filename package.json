@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-kamishibai-app",
-  "version": "4.0.48",
+  "version": "4.0.49",
   "private": false,
   "type": "module",
   "description": "TurboWarp-Kamishibai — an AI-powered interactive storytelling system built on the TurboWarp ecosystem, using Teachable Machine recognition as story input",
@@ -238,12 +238,12 @@
   "license": "MPL-2.0",
   "dependencies": {
     "@kubohiroya/turbowarp-app-shell": "^0.6.1",
-    "@kubohiroya/turbowarp-asset-cache": "^0.10.0",
+    "@kubohiroya/turbowarp-asset-cache": "^0.10.1",
     "@kubohiroya/turbowarp-async-input": "^0.15.0",
     "@kubohiroya/turbowarp-bubble": "^0.22.2",
-    "@kubohiroya/turbowarp-camera-source": "^0.25.0",
-    "@kubohiroya/turbowarp-document-data": "0.8.0",
-    "@kubohiroya/turbowarp-document-source": "0.4.0",
+    "@kubohiroya/turbowarp-camera-source": "^0.25.1",
+    "@kubohiroya/turbowarp-document-data": "0.8.2",
+    "@kubohiroya/turbowarp-document-source": "0.4.1",
     "@kubohiroya/turbowarp-extension-loader": "0.13.0",
     "@kubohiroya/turbowarp-extension-manifest": "^0.6.0",
     "@kubohiroya/turbowarp-kvs": "^0.7.0",
@@ -272,12 +272,12 @@
     "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@kubohiroya/sb3-toolchain": "^0.28.1",
+    "@kubohiroya/sb3-toolchain": "^0.31.1",
     "@kubohiroya/turbowarp-kamishibai-site-navigation": "^0.4.0",
-    "@kubohiroya/vite-plugin-turbowarp-extension": "^0.11.0",
+    "@kubohiroya/vite-plugin-turbowarp-extension": "^0.12.0",
     "@turbowarp/packager": "3.14.0",
     "@turbowarp/sbdl": "7.0.0",
-    "@types/node": "^26.6.4",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "eslint": "^10.12.0",
     "fake-indexeddb": "6.2.8",
@@ -287,11 +287,11 @@
     "prettier": "^3.9.9",
     "scratch-parser": "6.0.1",
     "scratch-render-fonts": "github:kubohiroya/scratch-render-fonts#7b6768fc6dfef6b343a06f992587b74807043961",
-    "terser": "^5.51.2",
+    "terser": "^5.51.4",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.71.1",
+    "typescript-eslint": "^8.74.0",
     "typescript7": "npm:typescript@7.0.2",
-    "vitest": "^5.0.3"
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=24.0.0"
