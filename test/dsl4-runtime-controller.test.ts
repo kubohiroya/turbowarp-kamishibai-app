@@ -1272,6 +1272,7 @@ actors:
   StairsButton: StairsIdle
   StairsLabel: StairsText
   DoorButton: DoorIdle
+variables: {steps: 1234.5}
 textStyles:
   ChoiceLabel: {}
 scenes:
@@ -1282,7 +1283,10 @@ scenes:
             scene: upstairs
             key: KeyA
             touch: StairsButton
-            label: {actor: StairsLabel, text: 階段をのぼる, style: ChoiceLabel}
+            label:
+              actor: StairsLabel
+              text: {interpolate: {join: ['Steps: ', {number: {variable: steps}, grouping: true}]}}
+              style: ChoiceLabel
           door:
             scene: outside
             key: KeyB
@@ -1304,7 +1308,8 @@ scenes:
         calls.push(['key', payload.codes]);
         return new Promise(() => {});
       },
-      touchInputToChangeScene() {
+      touchInputToChangeScene(_payload: PortPayload, context: ActionContext) {
+        calls.push(['touch labels', context.localizedLabelActors]);
         return new Promise(() => {});
       },
       wait(payload: PortPayload) {
@@ -1320,13 +1325,14 @@ scenes:
   assert.deepEqual(calls, [
     [
       'setText',
-      {target: 'StairsLabel', text: [{type: 'text', text: '階段をのぼる'}], style: 'ChoiceLabel'},
+      {target: 'StairsLabel', text: [{type: 'text', text: 'Steps: 1,234.5'}], style: 'ChoiceLabel'},
     ],
     [
       'setText',
       {target: 'DoorButton', text: [{type: 'text', text: '扉を開ける'}], style: 'ChoiceLabel'},
     ],
     ['key', ['KeyA', 'KeyB', 'KeyC']],
+    ['touch labels', ['StairsLabel', 'DoorButton']],
     ['wait', 5],
   ]);
   assert.deepEqual(

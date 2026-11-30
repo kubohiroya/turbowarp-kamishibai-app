@@ -19,6 +19,10 @@ import {createDsl4RuntimeArtifactDescriptor} from '../src/dsl4/runtime-artifact-
 import {loadDsl4RuntimeComponent} from '../src/dsl4/runtime-artifact-loader.js';
 import {createDsl4EmbeddedSourceDescriptor} from '../src/dsl4/source-descriptor.js';
 import {
+  dsl4TextFormattingRuntimeCapability,
+  dsl4TextInterpolationRuntimeCapability,
+} from '../src/dsl4/text-interpolation.js';
+import {
   createFakeDocument,
   findByAttribute,
   requireFakeElement,
@@ -74,10 +78,10 @@ scenes:
       - wait: 0
 `;
 
-async function runtimeComponent() {
-  const parsed = frontend.parse(source, {sourceId: 'main'});
+async function runtimeComponent(storySource = source, assets: unknown[] = []) {
+  const parsed = frontend.parse(storySource, {sourceId: 'main'});
   assert.equal(parsed.ok, true, JSON.stringify(parsed.diagnostics));
-  const sourceDescriptor = await createDsl4EmbeddedSourceDescriptor(source, {
+  const sourceDescriptor = await createDsl4EmbeddedSourceDescriptor(storySource, {
     sourceId: 'main',
     displayName: 'browser-demo.kamishibai.yaml',
     maxSourceBytes,
@@ -93,9 +97,9 @@ async function runtimeComponent() {
   const assetBundle = await createDsl4EmbeddedAssetBundle(
     parsed.storyDocument,
     {
-      manifest: {formatVersion: 1, assets: []},
+      manifest: {formatVersion: 1, assets},
       getFile(assetId: string, filePath: string): Uint8Array {
-        throw new Error(`The empty bundle has no ${assetId}/${filePath}`);
+        throw new Error(`The test bundle has no file ${assetId}/${filePath}`);
       },
     },
     {maxFiles: maxAssetFiles, maxTotalBytes: maxTotalAssetBytes, subtleCrypto: webcrypto.subtle},
@@ -186,6 +190,45 @@ test('builds and verifies a standalone story SB3 without mutating the open proje
     subtleCrypto: webcrypto.subtle,
   });
   okResult(verified, 'the verified distribution');
+});
+
+test('browser distribution requires a runtime that supports formatted interpolation', async () => {
+  const formattedSource = source
+    .replace('scenes:', 'assets: {Idle: costume:Hero}\nactors: {Hero: Idle}\nscenes:')
+    .replace('- wait: 0', '- Hero.say: {text: {interpolate: {number: 1234}}, seconds: 1}');
+  const component = await runtimeComponent(formattedSource, [
+    {
+      id: 'Idle',
+      kind: 'costume',
+      loading: 'eager',
+      target: 'Hero',
+      source: {type: 'project', name: 'Idle'},
+    },
+  ]);
+  const header =
+    '// Name: Kamishibai DSL 4.0 Runtime\n// ID: kubohiroyakamishibai4\n' +
+    dsl4TextInterpolationRuntimeCapability;
+  const project = {
+    ...menuProject(),
+    extensionURLs: {
+      kubohiroyakamishibai4:
+        'data:text/javascript;base64,' + Buffer.from(header).toString('base64'),
+    },
+  };
+  const build = (runtimeExtensionSource: string) =>
+    createDsl4BrowserDistributionSb3({
+      projectFiles: {'project.json': strToU8(JSON.stringify(project))},
+      runtimeComponent: component,
+      runtimeExtensionSource,
+      sourceFrontend: frontend,
+      maxSourceBytes,
+      maxAssetFiles,
+      maxTotalAssetBytes,
+      subtleCrypto: webcrypto.subtle,
+    });
+  await assert.rejects(build(header), {code: 'K4-TEXT-INTERPOLATION-RUNTIME-001'});
+  const exported = await build(header + '\n' + dsl4TextFormattingRuntimeCapability);
+  assert.equal(exported.filename, 'browser-demo.sb3');
 });
 
 test('installs the given playback runtime in place of the runtime the open project carries', async () => {

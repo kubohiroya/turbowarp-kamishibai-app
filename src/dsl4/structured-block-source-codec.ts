@@ -1,4 +1,5 @@
 import {
+  dsl4TextInterpolationFormats,
   dsl4TextInterpolationLimits,
   evaluateDsl4TextInterpolation,
   isDsl4TextInterpolation,
@@ -749,6 +750,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
     const extras = {...args};
     const inputs: Record<string, unknown> = {};
     let textFormat = 'plain';
+    const formattedText = dsl4TextInterpolationFormats(args.text);
     for (const argument of spec.arguments) {
       const name = argument.name;
       const field = argumentFields[name] ?? '';
@@ -773,8 +775,10 @@ export function createDsl4StructuredBlockSourceDeclaration({
       else if (name === 'SPEC') {
         inputs[name] = json(value);
         for (const key of Object.keys(extras)) delete extras[key];
-      } else if (name === 'TEXT' && isDsl4TextInterpolation(args.text)) inputs[name] = '';
-      else if (jsonInputs.has(name)) inputs[name] = json(args[field]);
+      } else if (name === 'TEXT' && isDsl4TextInterpolation(args.text)) {
+        inputs[name] = formattedText ? json(args.text) : '';
+        if (formattedText) textFormat = 'json';
+      } else if (jsonInputs.has(name)) inputs[name] = json(args[field]);
       else if (
         command === 'setText' &&
         name === 'TEXT' &&
@@ -791,7 +795,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
     for (const [name] of references)
       inputs[name] = spec.arguments.find((argument) => argument.name === name)?.defaultValue ?? '';
     const id = add(`${runtimePrefix}${blockCommand}`, inputs);
-    if (Object.hasOwn(inputs, 'TEXT') && isDsl4TextInterpolation(args.text)) {
+    if (!formattedText && Object.hasOwn(inputs, 'TEXT') && isDsl4TextInterpolation(args.text)) {
       evaluateDsl4TextInterpolation(
         args.text,
         () => '',
@@ -1541,13 +1545,19 @@ export function readDsl4StructuredBlockSource(
       value.text = textInterpolation;
     }
     const optional = optionalInputs[command] ?? {};
-    if (jsonText && command !== 'setText') fail('JSON text encoding applies only to setText');
+    if (jsonText && !['say', 'think', 'setText'].includes(command))
+      fail('JSON text encoding applies only to story text actions');
     if (isRecord(value)) {
       for (const [name, field] of Object.entries(optional)) {
         if (String(args[name]).trim() === '' && !Object.hasOwn(references, name))
           delete value[field];
       }
-      if (command === 'setText' && jsonText) value.text = parseJson(args.TEXT);
+      if (jsonText) {
+        const decoded = parseJson(args.TEXT);
+        if (command !== 'setText' && !dsl4TextInterpolationFormats(decoded))
+          fail('JSON speech text must contain formatted interpolation', ids.get(block));
+        value.text = decoded;
+      }
     } else if (jsonText) fail('JSON text encoding applies only to setText');
     const reserved = new Set(
       spec.arguments.map(({name}) => argumentFields[name]).filter((field) => field !== undefined),
