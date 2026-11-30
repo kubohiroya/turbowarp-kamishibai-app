@@ -61,6 +61,11 @@ export function createDsl4RuntimeActionDispatcher(options: {
    * the background from scene entry, so this returns at once unless it is still loading.
    */
   prepareRecognitionModel?: (context: Dsl4ActionDispatchContext) => unknown | Promise<unknown>;
+  /**
+   * Evaluate the expression of a `setVariable` against the variables the action started with. Only
+   * stories that write a variable from an expression need it.
+   */
+  evaluateValue?: (expression: string, context: Dsl4ActionDispatchContext) => unknown;
 }) {
   if (!isRecord(options))
     throw new TypeError('Runtime action dispatcher options must be an object');
@@ -78,19 +83,33 @@ export function createDsl4RuntimeActionDispatcher(options: {
     throw new TypeError('poseSelectionRecognition must be an object');
   }
   const poseSelectionRecognition = cloneValue(options.poseSelectionRecognition);
+  const evaluateValue =
+    options.evaluateValue === undefined
+      ? undefined
+      : requireFunction(options.evaluateValue, 'evaluateValue');
 
   /**
    * Queue one story-variable update for the running action. The runtime commits it only when the
    * action completes, so a cancelled, skipped or failed action changes nothing.
    */
-  function queueVariableAction(
+  async function queueVariableAction(
     command: 'setVariable' | 'changeVariable' | 'toggleVariable',
     name: string,
     args: Record<string, unknown>,
+    context: Dsl4ActionDispatchContext,
   ) {
+    let value = args.value;
+    if (command === 'setVariable' && typeof args.expression === 'string') {
+      if (!evaluateValue) {
+        const error = new Error('Runtime expression evaluator is not available');
+        Object.defineProperty(error, 'code', {value: 'K4-RUNTIME-PORT-001'});
+        throw error;
+      }
+      value = await evaluateValue(args.expression, context);
+    }
     const request =
       command === 'setVariable'
-        ? {operation: 'set' as const, name, value: args.value}
+        ? {operation: 'set' as const, name, value}
         : command === 'changeVariable'
           ? {operation: 'change' as const, name, value: args.by}
           : {operation: 'toggle' as const, name};
@@ -106,16 +125,20 @@ export function createDsl4RuntimeActionDispatcher(options: {
   }
 
   /** Queue the variable updates a selected choice option lists, in source order. */
-  function queueOptionVariables(option: Record<string, unknown> | undefined) {
+  async function queueOptionVariables(
+    option: Record<string, unknown> | undefined,
+    context: Dsl4ActionDispatchContext,
+  ) {
     const updates = option?.variables;
     if (!Array.isArray(updates)) return;
     for (const update of updates) {
       if (!isRecord(update)) continue;
       for (const [command, value] of Object.entries(update)) {
-        if (command === 'toggleVariable') queueVariableAction(command, String(value), {});
+        if (command === 'toggleVariable')
+          await queueVariableAction(command, String(value), {}, context);
         else if (command === 'setVariable' || command === 'changeVariable') {
           const args = isRecord(value) ? value : {};
-          queueVariableAction(command, String(args.name), args);
+          await queueVariableAction(command, String(args.name), args, context);
         }
       }
     }
@@ -230,7 +253,7 @@ export function createDsl4RuntimeActionDispatcher(options: {
             );
         }
       });
-      queueOptionVariables(options[optionId]);
+      await queueOptionVariables(options[optionId], context);
       return String(options[optionId]?.scene ?? '');
     } finally {
       race.abort();
@@ -343,7 +366,7 @@ export function createDsl4RuntimeActionDispatcher(options: {
       };
     }
     if (command === 'setVariable' || command === 'changeVariable' || command === 'toggleVariable') {
-      queueVariableAction(command, String(args.name), args);
+      await queueVariableAction(command, String(args.name), args, context);
       return null;
     }
     if (command === 'pose') {

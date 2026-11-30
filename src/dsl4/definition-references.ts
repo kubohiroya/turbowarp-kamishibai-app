@@ -258,6 +258,8 @@ export function collectDsl4DefinitionReferences(story: Record<string, unknown>, 
                 reason: '独自命令は定義を外部から利用する可能性があります',
               });
           }
+          if (command === 'setVariable' && typeof args.expression === 'string')
+            condition(args.expression, [...at, command, 'expression']);
           if (['setVariable', 'changeVariable', 'toggleVariable'].includes(command))
             add(
               'variables',
@@ -274,6 +276,9 @@ export function collectDsl4DefinitionReferences(story: Record<string, unknown>, 
                   if (!['setVariable', 'changeVariable', 'toggleVariable'].includes(write))
                     continue;
                   const updateAt = [...at, command, 'options', optionId, 'variables', index, write];
+                  const expression = definitionRecord(writeArgs).expression;
+                  if (write === 'setVariable' && typeof expression === 'string')
+                    condition(expression, [...updateAt, 'expression']);
                   add(
                     'variables',
                     write === 'toggleVariable' ? writeArgs : definitionRecord(writeArgs).name,

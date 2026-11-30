@@ -93,6 +93,12 @@ export type RuntimeEnvironment = {
   port: Dsl4RuntimePort;
   assetLifecycle?: RuntimeAssetLifecycle;
   evaluateCondition?: RuntimeConditionEvaluator;
+  /** Evaluates `setVariable` expressions with the same grammar as conditions. */
+  evaluateValue?: (
+    expression: string,
+    variables: Readonly<Record<string, string | number | boolean>>,
+    context: Record<string, unknown>,
+  ) => unknown;
   inputArbitration?: RuntimeInputArbitration;
   dispose: (reason?: string) => unknown | Promise<unknown>;
   hasPendingCleanup?: () => boolean;
@@ -389,6 +395,12 @@ export async function createDsl4RuntimeStartup(
         'runtime environment evaluateCondition must be a function',
       );
     }
+    if (candidate.evaluateValue !== undefined && typeof candidate.evaluateValue !== 'function') {
+      await rejectInvalidRuntimeEnvironment(
+        candidate,
+        'runtime environment evaluateValue must be a function',
+      );
+    }
     if (
       candidate.inputArbitration !== undefined &&
       (!isRecord(candidate.inputArbitration) ||
@@ -449,6 +461,9 @@ export async function createDsl4RuntimeStartup(
       ...(resolvedEvaluateCondition === undefined
         ? {}
         : {evaluateCondition: resolvedEvaluateCondition}),
+      ...(runtimeEnvironment?.evaluateValue === undefined
+        ? {}
+        : {evaluateValue: runtimeEnvironment.evaluateValue}),
       ...(options.onEvent === undefined ? {} : {onEvent: options.onEvent}),
       ...(options.onInputError === undefined ? {} : {onInputError: options.onInputError}),
       poseNavigationPolicyEnabled: featureFlags.dsl4PoseFeedbackModes,

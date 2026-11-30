@@ -166,6 +166,7 @@ export function createDsl4NavigationSession({
   assetLifecycle,
   createAssetLifecycle,
   evaluateCondition,
+  evaluateValue,
   onEvent,
   onInputError,
   structuredDataIntegrationEnabled = false,
@@ -203,6 +204,11 @@ export function createDsl4NavigationSession({
     variables: Readonly<Record<string, string | number | boolean>>,
     context: Readonly<Record<string, unknown>>,
   ) => boolean | Promise<boolean>;
+  evaluateValue?: (
+    expression: string,
+    variables: Readonly<Record<string, string | number | boolean>>,
+    context: Readonly<Record<string, unknown>>,
+  ) => unknown;
   onEvent?: (event: Readonly<Record<string, unknown>>) => void;
   onInputError?:
     ((error: unknown, context: Readonly<{command: string; code: string}>) => unknown) | undefined;
@@ -427,6 +433,15 @@ export function createDsl4NavigationSession({
               variables: Readonly<Record<string, string | number | boolean>>,
               context: ActionContext,
             ) => boolean | Promise<boolean>,
+          }),
+      ...(evaluateValue === undefined
+        ? {}
+        : {
+            evaluateValue: evaluateValue as unknown as (
+              expression: string,
+              variables: Readonly<Record<string, string | number | boolean>>,
+              context: ActionContext,
+            ) => unknown,
           }),
       onEvent: (event: RuntimeEvent) =>
         handleRuntimeEvent(event as unknown as Readonly<Record<string, unknown>>),

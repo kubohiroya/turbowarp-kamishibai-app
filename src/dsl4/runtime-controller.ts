@@ -214,6 +214,7 @@ export function createDsl4RuntimeController({
   localizedPlayback,
   assetLifecycle,
   evaluateCondition,
+  evaluateValue,
   onEvent,
   onSceneCompleted,
   structuredDataIntegration,
@@ -241,6 +242,12 @@ export function createDsl4RuntimeController({
     variables: Readonly<Record<string, string | number | boolean>>,
     context: ActionContext,
   ) => boolean | Promise<boolean>;
+  /** Evaluate a `setVariable` expression to the value it assigns, with the condition grammar. */
+  evaluateValue?: (
+    expression: string,
+    variables: Readonly<Record<string, string | number | boolean>>,
+    context: ActionContext,
+  ) => unknown;
   onEvent?: (event: RuntimeEvent) => void;
   onSceneCompleted?: (sceneId: string) => void;
   structuredDataIntegration?: StructuredDataIntegration;
@@ -1486,6 +1493,20 @@ export function createDsl4RuntimeController({
     poseSelectionRecognition,
     dispatchPose,
     writeVariable: queueVariableWrite,
+    ...(typeof evaluateValue === 'function'
+      ? {
+          async evaluateValue(expression: string, context: ActionContext) {
+            try {
+              return await evaluateValue(expression, context.variables, context);
+            } catch (error) {
+              throw mapDsl4RuntimeExpressionError(error, {
+                storyPath: `${context.actionPath}/expression`,
+                sourcePath: `${context.actionPath}.expression`,
+              });
+            }
+          },
+        }
+      : {}),
     prepareRecognitionModel: (context: ActionContext) =>
       waitForRecognitionModel(context) ?? undefined,
   });
