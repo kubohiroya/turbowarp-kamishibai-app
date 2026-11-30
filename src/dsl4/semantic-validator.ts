@@ -546,8 +546,7 @@ export function validateDsl4Semantics(
           if (typeof option.pose === 'string') usesPoseRecognition = true;
         }
         const timeout = (value as Record<string, unknown>).timeout as
-          | Record<string, unknown>
-          | undefined;
+          Record<string, unknown> | undefined;
         if (
           timeout &&
           typeof timeout.option === 'string' &&
