@@ -673,6 +673,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-CHOICE-002$/u,
+    title: ['時間切れで選ぶ項目がありません', 'The choice timeout names no option'],
+    explanation: [
+      '選択肢（choice）の timeout.option に、その選択肢の options にない名前が書かれています。',
+      'The timeout.option of a choice names an option that the choice does not have.',
+    ],
+    recovery: [
+      'timeout.option を、同じ選択肢の options にある名前に直してください。',
+      'Change timeout.option to the name of one of the options of the same choice.',
+    ],
+  },
+  {
     when: /^K4-KEYMAP-/u,
     title: ['操作の割り当てを確認してください', 'Check the control profile'],
     explanation: [

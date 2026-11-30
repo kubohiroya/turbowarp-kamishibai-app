@@ -569,6 +569,16 @@ function validateStoryCapabilities(
             }
           }
         }
+        if (
+          isRecord(action.args) &&
+          action.args.timeout !== undefined &&
+          typeof port.wait !== 'function'
+        ) {
+          throw hostError(
+            'K4-HOST-PORT-MISSING',
+            'Runtime port method is required by the DSL 4.0 story: wait (choice timeout)',
+          );
+        }
         continue;
       }
       if (typeof port[action.command] !== 'function') {
