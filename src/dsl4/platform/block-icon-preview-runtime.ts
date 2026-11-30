@@ -193,6 +193,7 @@ export function createDsl4BlockIconPreviewSession(options: {
   signal: AbortSignal;
   assetLifecycle?: Parameters<typeof createDsl4NavigationSession>[0]['assetLifecycle'];
   evaluateCondition?: Parameters<typeof createDsl4NavigationSession>[0]['evaluateCondition'];
+  evaluateValue?: Parameters<typeof createDsl4NavigationSession>[0]['evaluateValue'];
   onEvent?: (event: Readonly<ValueRecord>) => void;
   afterPaint?: () => Promise<void>;
   waitForSpeechRendered?: () => Promise<void>;
@@ -307,6 +308,7 @@ export function createDsl4BlockIconPreviewSession(options: {
     // A controller stop freezes the current frame; the preview lifetime owns its assets.
     ...(retainedLifecycle ? {assetLifecycle: retainedLifecycle} : {}),
     ...(options.evaluateCondition ? {evaluateCondition: options.evaluateCondition} : {}),
+    ...(options.evaluateValue ? {evaluateValue: options.evaluateValue} : {}),
     debugExecution: {
       getState: () => ({paused: completing}),
       beforeAction(action) {
@@ -761,6 +763,9 @@ export function createDsl4BlockIconPreviewRuntime(options: {
           port: environment.port,
           assetLifecycle: environment.assetLifecycle,
           evaluateCondition: environment.evaluateCondition,
+          ...(environment.evaluateValue === undefined
+            ? {}
+            : {evaluateValue: environment.evaluateValue}),
           afterPaint,
           ...(mode === 'still' ? {waitForSpeechRendered: () => speechRendered.promise} : {}),
           onEvent(event) {

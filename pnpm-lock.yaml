@@ -24,7 +24,7 @@ importers:
         version: 0.15.0
       '@kubohiroya/turbowarp-bubble':
         specifier: ^0.22.2
-        version: 0.22.2(@kubohiroya/turbowarp-asset-cache@0.10.1(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.12.0)
+        version: 0.22.2(@kubohiroya/turbowarp-asset-cache@0.10.1(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.13.0)
       '@kubohiroya/turbowarp-camera-source':
         specifier: ^0.25.1
         version: 0.25.1
@@ -56,8 +56,8 @@ importers:
         specifier: ^0.6.0
         version: 0.6.0
       '@kubohiroya/turbowarp-runtime-expression':
-        specifier: ^0.12.0
-        version: 0.12.0
+        specifier: ^0.13.0
+        version: 0.13.0
       '@kubohiroya/turbowarp-sb3-save-format':
         specifier: 0.5.3
         version: 0.5.3
@@ -551,8 +551,8 @@ packages:
     resolution: {integrity: sha512-J3S+rpBPtj6lKQeeucmifpSJT7pczK9WZYLyXKwVyLunp61TnnZNOfwsWOAWQGqkzssgWr4QwpUe71iWvRIgoA==}
     engines: {node: '>=24'}
 
-  '@kubohiroya/turbowarp-runtime-expression@0.12.0':
-    resolution: {integrity: sha512-N24O3zlIR8V3LKo7ku5ALzjhcHs2olXcvIjOYE3r5hC7jjKkODuJ5xfNchMMKyG55+W6GQehSTlW6KOFFNO5Ug==}
+  '@kubohiroya/turbowarp-runtime-expression@0.13.0':
+    resolution: {integrity: sha512-l7gmZxVEzkMl1MxzI445y6/5MsWNx7IREUlMs/tpfK1lnyYaPRoh1UOU14SRunYLAD3DP5SUA93K+fvZt15SgQ==}
     engines: {node: '>=24'}
 
   '@kubohiroya/turbowarp-sb3-save-format@0.5.3':
@@ -4038,14 +4038,14 @@ snapshots:
 
   '@kubohiroya/turbowarp-async-input@0.15.0': {}
 
-  '@kubohiroya/turbowarp-bubble@0.22.2(@kubohiroya/turbowarp-asset-cache@0.10.1(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.12.0)':
+  '@kubohiroya/turbowarp-bubble@0.22.2(@kubohiroya/turbowarp-asset-cache@0.10.1(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.13.0)':
     dependencies:
       '@cto.af/linebreak': 4.0.3
       '@kubohiroya/turbowarp-svg-text': 0.17.1
     optionalDependencies:
       '@kubohiroya/turbowarp-asset-cache': 0.10.1(@kubohiroya/turbowarp-named-data@0.9.0)
       '@kubohiroya/turbowarp-async-input': 0.15.0
-      '@kubohiroya/turbowarp-runtime-expression': 0.12.0
+      '@kubohiroya/turbowarp-runtime-expression': 0.13.0
 
   '@kubohiroya/turbowarp-camera-source@0.25.1': {}
 
@@ -4086,7 +4086,7 @@ snapshots:
 
   '@kubohiroya/turbowarp-runtime-adapter@0.6.0': {}
 
-  '@kubohiroya/turbowarp-runtime-expression@0.12.0': {}
+  '@kubohiroya/turbowarp-runtime-expression@0.13.0': {}
 
   '@kubohiroya/turbowarp-sb3-save-format@0.5.3':
     dependencies:
