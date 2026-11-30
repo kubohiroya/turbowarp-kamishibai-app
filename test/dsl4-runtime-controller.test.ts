@@ -1344,6 +1344,62 @@ scenes:
   );
 });
 
+test('a choice draws its option labels before KeyA selects upstairs', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+assets:
+  StairsText: costume:StairsLabel
+  DoorText: costume:DoorLabel
+actors:
+  StairsLabel: StairsText
+  DoorLabel: DoorText
+textStyles:
+  ChoiceLabel: {}
+scenes:
+  opening:
+    - choice:
+        options:
+          stairs:
+            scene: upstairs
+            key: KeyA
+            label: {actor: StairsLabel, text: 階段をのぼる, style: ChoiceLabel}
+          door:
+            scene: outside
+            key: KeyB
+            label: {actor: DoorLabel, text: 扉を開ける, style: ChoiceLabel}
+  outside: []
+  upstairs: []
+`);
+  const calls: unknown[] = [];
+  const controller = createDsl4RuntimeController({
+    storyDocument,
+    port: {
+      setText({target, text}: PortPayload) {
+        calls.push(['setText', target, text]);
+      },
+      async keyInputToChangeScene({codes}: PortPayload) {
+        calls.push(['key', codes]);
+        return 'KeyA';
+      },
+    },
+  });
+
+  await controller.start();
+
+  assert.equal(controller.getState().status, 'finished');
+  assert.deepEqual(calls, [
+    ['setText', 'StairsLabel', [{type: 'text', text: '階段をのぼる'}]],
+    ['setText', 'DoorLabel', [{type: 'text', text: '扉を開ける'}]],
+    ['key', ['KeyA', 'KeyB']],
+  ]);
+  assert.deepEqual(
+    traceOf(controller)
+      .filter(({type}) => type === 'scene.enter')
+      .map(({sceneId}) => sceneId),
+    ['opening', 'upstairs'],
+  );
+});
+
 test('a cancelled choice commits none of its option variables', async () => {
   const storyDocument = parseStory(`
 kamishibai: '4.0'
