@@ -42,6 +42,8 @@ export interface Dsl4BlockViewWorkspace {
   dispose?(): void;
 }
 export interface Dsl4BlockViewBlockly {
+  readonly Blocks?: {defaultToolbox?: string | null};
+  mainWorkspace: Dsl4BlockViewWorkspace | null;
   inject(
     container: HTMLElement,
     options: Readonly<Record<string, unknown>>,
@@ -179,6 +181,7 @@ export function mountDsl4BlockArgumentView({
   container.appendChild(root);
 
   let disposed = false;
+  let main: Dsl4BlockViewWorkspace | null = null;
   let workspace: Dsl4BlockViewWorkspace | undefined;
   let view: Dsl4BlockViewBlock | undefined;
   let fields = new Map<string, Dsl4BlockViewArgumentField>();
@@ -226,16 +229,26 @@ export function mountDsl4BlockArgumentView({
   };
 
   try {
-    const main = blockly.getMainWorkspace();
+    main = blockly.getMainWorkspace();
     const source = main?.getBlockById(snapshot.blockId) ?? null;
     if (!source) throw new Error('編集するブロックが見つかりません。');
-    workspace = blockly.inject(surface, {
-      readOnly: false,
-      scrollbars: true,
-      trashcan: false,
-      zoom: {startScale: 0.675, controls: false, wheel: false},
-      ...injectOptions,
-    });
+    const blocks = blockly.Blocks;
+    const defaultToolbox = blocks?.defaultToolbox;
+    if (blocks && defaultToolbox) blocks.defaultToolbox = null;
+    try {
+      workspace = blockly.inject(surface, {
+        readOnly: false,
+        scrollbars: true,
+        sounds: false,
+        trashcan: false,
+        zoom: {startScale: 0.675, controls: false, wheel: false},
+        ...injectOptions,
+      });
+    } finally {
+      if (blocks && defaultToolbox) blocks.defaultToolbox = defaultToolbox;
+      // Injection changes Blockly's main workspace without a user focus change.
+      blockly.mainWorkspace = main;
+    }
     const dom = dsl4BlockViewTrimStructure(blockly.Xml.blockToDom(source, true));
     view = blockly.Xml.domToBlock(dom, workspace);
     view.setMovable?.(false);
@@ -259,6 +272,8 @@ export function mountDsl4BlockArgumentView({
     unsubscribe();
     if (workspace) {
       workspace.removeChangeListener(changed);
+      // Editing an argument can give this pane focus, but it must not outlive the dialog.
+      if (blockly.getMainWorkspace() === workspace) blockly.mainWorkspace = main;
       workspace.dispose?.();
     }
     root.remove();

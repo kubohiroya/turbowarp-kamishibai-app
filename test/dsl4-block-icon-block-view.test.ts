@@ -223,13 +223,21 @@ function createBlockly(view: FakeBlock, source: FakeBlock = view) {
     addChangeListener: () => {},
     removeChangeListener: () => {},
   };
+  const defaultToolbox = '<xml><category name="Motion"/></xml>';
+  const injections: {
+    options: Readonly<Record<string, unknown>>;
+    toolbox: string | null | undefined;
+  }[] = [];
   const blockly: Dsl4BlockViewBlockly = {
+    Blocks: {defaultToolbox},
+    mainWorkspace: main,
     inject: (container, options) => {
       injected = container as unknown as FakeElement;
-      Object.assign(blockly, {options});
+      injections.push({options, toolbox: blockly.Blocks?.defaultToolbox});
+      blockly.mainWorkspace = workspace;
       return workspace;
     },
-    getMainWorkspace: () => main,
+    getMainWorkspace: () => blockly.mainWorkspace,
     Xml: {
       blockToDom: (block) => {
         const document = injected?.ownerDocument ?? createFakeDocument();
@@ -242,6 +250,10 @@ function createBlockly(view: FakeBlock, source: FakeBlock = view) {
   };
   return {
     blockly,
+    main,
+    workspace,
+    defaultToolbox,
+    injections,
     emit(event: Dsl4BlockViewChange) {
       for (const listener of [...listeners]) listener(event);
     },
@@ -317,6 +329,41 @@ test('an argument the form owns is put back and explained instead of written', (
   assert.equal(statusText(requireView(container, 'show-1')), 'この引数はフォームで編集します。');
   assert.equal(view.inputList[2]!.connection!.targetBlock()!.getField('NUM')!.getValue(), '10');
   dispose();
+});
+
+test('the argument pane leaves the Editor workspace available when opening and closing', () => {
+  const document = createFakeDocument();
+  const container = document.createElement('div');
+  const host = createBlockly(new FakeBlock('copy', []), showActorBlock());
+  const session = createContext({}, {});
+  const open = () =>
+    mountDsl4BlockArgumentView({
+      container: container as unknown as HTMLElement,
+      context: session.context,
+      snapshot,
+      blockly: host.blockly,
+    });
+
+  const dispose = open();
+  assert.equal(host.injections[0]?.options.readOnly, false);
+  assert.equal(host.injections[0]?.options.sounds, false);
+  assert.equal(host.injections[0]?.toolbox, null);
+  assert.equal(host.blockly.Blocks?.defaultToolbox, host.defaultToolbox);
+  assert.equal(host.blockly.getMainWorkspace(), host.main);
+
+  // A click in the workspace can give the argument pane focus before the dialog closes.
+  host.blockly.mainWorkspace = host.workspace;
+  dispose();
+  assert.equal(host.blockly.getMainWorkspace(), host.main);
+  assert.equal(host.isDisposed(), true);
+
+  const disposeReopened = open();
+  assert.equal(host.injections.length, 2);
+  assert.equal(statusText(requireView(container, 'show-1')), '');
+  const anotherWorkspace = {...host.main};
+  host.blockly.mainWorkspace = anotherWorkspace;
+  disposeReopened();
+  assert.equal(host.blockly.getMainWorkspace(), anotherWorkspace);
 });
 
 test('a block the Editor no longer holds reports why nothing is shown', () => {

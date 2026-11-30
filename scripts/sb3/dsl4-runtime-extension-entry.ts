@@ -873,6 +873,7 @@ class KamishibaiDsl4RuntimeExtension {
         assetEnabled: assetIconPreviewsEnabledAtStartup,
         sceneActionEnabled: blockIconPreviewsEnabledAtStartup,
         sourceFrontend: this.frontend,
+        localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
         schema,
         runtimeVersion: extensionVersion,
         resolveTMPoseRuntime: resolveBundledTMRuntime,

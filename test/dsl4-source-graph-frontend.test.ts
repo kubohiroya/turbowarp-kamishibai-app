@@ -7,6 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {createDsl4SourceFrontend} from '../src/dsl4/source-frontend.js';
 import {createDsl4SourceGraph} from '../src/dsl4/source-graph.js';
 import {createDsl4SourceGraphFrontend} from '../src/dsl4/source-graph-frontend.js';
+import {dsl4TestProductionSourceFrontend} from './helpers/dsl4-test-frontend.ts';
 import {requireDefined, requireRecord} from './helpers/require-value.ts';
 
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -124,6 +125,52 @@ scenes:
   assert.doesNotMatch(result.canonicalSource, /^include:/mu);
   assert.match(result.canonicalSource, /chapters\/chapter1\/image\/background\.svg/u);
   assert.equal(Object.isFrozen(storyDocument(result).sourceOrigins), true);
+});
+
+test('projects expanded action ranges without scanning the source map for each action', async () => {
+  const sourceId = 'chapter.k4.yml';
+  const graph = await sourceGraph({
+    'story.kamishibai.yaml': "include: chapter.k4.yml\nkamishibai: '4.0'\n",
+    [sourceId]: `scenes:
+  'chapter~/draft':
+    - wait: 0
+    - repeat:
+        times: 9
+        do:
+          - wait: 1
+    - wait: 2
+`,
+  });
+  let fullMapScans = 0;
+  const frontend = createDsl4SourceGraphFrontend({
+    parse(source, options) {
+      const result = dsl4TestProductionSourceFrontend.parse(source, options);
+      if (!result.ok) return result;
+      const document = requireRecord(result.storyDocument, 'the story document');
+      const sourceMap = new Proxy(requireRecord(document.sourceMap, 'the source map'), {
+        ownKeys(target) {
+          fullMapScans += 1;
+          return Reflect.ownKeys(target);
+        },
+      });
+      return {...result, storyDocument: {...document, sourceMap}};
+    },
+  });
+  const result = frontend.parse(graph, enabledOptions);
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  const story = storyDocument(result);
+  for (const [index, line] of [
+    [1, 4],
+    [11, 7],
+    [20, 8],
+  ] as const) {
+    const action = `/scenes/chapter~0~1draft/actions/${index}`;
+    const argument = `${action}/args/seconds`;
+    assert.equal(story.sourceOrigins[argument]?.sourceId, sourceId);
+    assert.equal(story.sourceMap[argument]?.start.line, line);
+    assert.deepEqual(story.scenes[0]?.actions[index]?.sourceRange, story.sourceMap[action]);
+  }
+  assert.equal(fullMapScans, 1);
 });
 
 test('projects semantic diagnostics to the included source and original range', async () => {

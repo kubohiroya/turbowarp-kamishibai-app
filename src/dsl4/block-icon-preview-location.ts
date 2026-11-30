@@ -6,14 +6,19 @@ import {readReference} from '@kubohiroya/turbowarp-document-source';
 import {readDocumentViewMetadata} from '@kubohiroya/turbowarp-document-data/view-metadata';
 import {createYamlBlockOpcodes} from '@kubohiroya/turbowarp-yaml-json/yaml-blocks';
 import {kamishibaiDocumentOwner} from './embedded-yaml-document-owner.js';
-import {extractEmbeddedYamlDocumentSources} from './embedded-yaml-migration.js';
+import {
+  readKamishibaiGraphPreviewSources,
+  translateKamishibaiGraphPreviewTrackReferences,
+} from './embedded-yaml-graph-views.js';
 import {readKamishibaiDocumentViewSource} from './embedded-yaml-project-views.js';
+import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
 import {stripSchemaLineCommentBlocks} from './embedded-yaml-schema-comments.js';
 import {
   createEmbeddedYamlSourceGraphRecord,
   readEmbeddedYamlSourceGraphRecord,
   sourceGraphDocumentId,
   composeGraphComponent,
+  validateGraphComponentProjection,
 } from './embedded-yaml-source-graph.js';
 import {createDsl4StructuredBlockSourceDeclaration} from './structured-block-source-codec.js';
 import {
@@ -111,12 +116,25 @@ export function createDsl4BlockIconPreviewProject(
   return copy;
 }
 
+async function yieldPreviewTurn(signal: AbortSignal | undefined) {
+  if (!signal) return;
+  signal.throwIfAborted();
+  // Give a click, dismissal or replacement draft a turn before more preview work.
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  signal.throwIfAborted();
+}
+
 /** Reflect named document views only into an owned preview copy, retaining live block IDs for navigation. */
 export async function projectDsl4NamedBlockIconPreview(
   project: RecordValue,
   frontend: Dsl4SourceFrontend,
   limits: {maxSourceBytes: number; maxAssetFiles: number; maxTotalAssetBytes: number},
+  {
+    signal,
+    localizedStoryEnabled = false,
+  }: {signal?: AbortSignal; localizedStoryEnabled?: boolean} = {},
 ) {
+  await yieldPreviewTurn(signal);
   const candidate = structuredClone(project);
   const selected = kamishibaiDocumentOwner(candidate);
   if (!selected || !record(selected.owner.source) || typeof selected.owner.source.text !== 'string')
@@ -147,15 +165,18 @@ export async function projectDsl4NamedBlockIconPreview(
       },
     ]),
   );
-  const active = paths.filter(
-    (path) =>
-      readDocumentViewMetadata(selected.owner, references.get(path)!)?.activeKind ===
-      'schema-blocks',
+  const active = new Set(
+    paths.filter(
+      (path) =>
+        readDocumentViewMetadata(selected.owner, references.get(path)!)?.activeKind ===
+        'schema-blocks',
+    ),
   );
-  if (!active.length) return null;
+  if (!active.size) return null;
   try {
+    if (graph) validateKamishibaiEmbeddedYamlRoot(candidate, {allowLegacySingle: false});
     const sources = graph
-      ? (await extractEmbeddedYamlDocumentSources(candidate, frontend)).sources
+      ? readKamishibaiGraphPreviewSources(candidate, references.get(entryPath)!)
       : {
           [entryPath]: readKamishibaiDocumentViewSource(
             candidate,
@@ -163,11 +184,22 @@ export async function projectDsl4NamedBlockIconPreview(
             frontend,
           ),
         };
+    await yieldPreviewTurn(signal);
     const prepared = structuredClone(candidate);
     const owner = kamishibaiDocumentOwner(prepared)!.owner;
     if (graph) {
-      const next = await createEmbeddedYamlSourceGraphRecord({entryPath, sources});
-      Object.assign(owner, await composeGraphComponent(owner, next, frontend, {project: prepared}));
+      const changed = paths.some((path) => sources[path] !== graph.files[path]!.source);
+      if (changed) {
+        const options = {project: prepared, localizedStoryEnabled};
+        await validateGraphComponentProjection(owner, frontend, options);
+        await yieldPreviewTurn(signal);
+        const next = await createEmbeddedYamlSourceGraphRecord(
+          {entryPath, sources},
+          {localizedStoryEnabled},
+        );
+        signal?.throwIfAborted();
+        Object.assign(owner, await composeGraphComponent(owner, next, frontend, options));
+      }
     } else {
       const previous = owner.source as RecordValue;
       const source = await createDsl4EmbeddedSourceDescriptor(sources[entryPath]!, {
@@ -190,6 +222,9 @@ export async function projectDsl4NamedBlockIconPreview(
         artifact: (artifact as unknown as {artifact: unknown}).artifact,
       });
     }
+    await yieldPreviewTurn(signal);
+    if (graph && localizedStoryEnabled && active.has(entryPath))
+      translateKamishibaiGraphPreviewTrackReferences(candidate, references.get(entryPath)!);
     const stage = targets.find((target) => target.isStage === true && record(target.blocks));
     if (!stage || !record(stage.blocks)) failure('SchemaプレビューにはStageが必要です。');
     const rootPaths = new Map<string, string>();
@@ -200,7 +235,7 @@ export async function projectDsl4NamedBlockIconPreview(
     const label = (path: string) => (path === entryPath ? '' : path);
     for (const path of paths) {
       const reference = references.get(path)!;
-      if (active.includes(path)) {
+      if (active.has(path)) {
         for (const target of targets) {
           if (!record(target.blocks)) continue;
           const blocks = target.blocks;
@@ -300,6 +335,7 @@ export async function projectDsl4NamedBlockIconPreview(
       },
     };
   } catch (cause) {
+    signal?.throwIfAborted();
     throw Object.assign(
       new Error(
         `文書ブロックの下書きをプレビューへ変換できません: ${cause instanceof Error ? cause.message : String(cause)}`,
