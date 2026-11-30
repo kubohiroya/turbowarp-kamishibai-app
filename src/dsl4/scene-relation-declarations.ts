@@ -40,9 +40,28 @@ export const dsl4SceneRoutesOperations: readonly string[] = Object.freeze([
   'poseInputToChangeScene',
   'imageInputToChangeScene',
 ]);
+/**
+ * The choice options name a scene per option, as `{"next": {"scene": "ending", "key": "Space"}}` or
+ * `{"options": {...}}`; the `scene` of each option is one reference.
+ */
+export const dsl4SceneChoiceRelationReference = Object.freeze({
+  references: Object.freeze([
+    Object.freeze({
+      channel: dsl4SceneRelationChannel,
+      argument: 'OPTIONS',
+      json: Object.freeze({
+        objectPaths: Object.freeze([Object.freeze(['options']), Object.freeze([])]),
+        valuePath: Object.freeze(['scene']),
+      }),
+    }),
+  ]),
+});
+/** Block operations whose OPTIONS argument maps each option to the scene it moves to. */
+export const dsl4SceneChoiceOperations: readonly string[] = Object.freeze(['choice']);
 /** The relation declaration for one block operation, if it moves to scenes. */
 export function dsl4SceneRelationFor(operation: string) {
   if (dsl4SceneReferenceOperations.includes(operation)) return dsl4SceneRelationReference;
   if (dsl4SceneRoutesOperations.includes(operation)) return dsl4SceneRoutesRelationReference;
+  if (dsl4SceneChoiceOperations.includes(operation)) return dsl4SceneChoiceRelationReference;
   return undefined;
 }
