@@ -35,6 +35,7 @@ import {
 import {createDsl4PreviewProtocolSession} from '../../dist/dsl4/preview-protocol.js';
 import {loadDsl4RuntimeComponent} from '../../dist/dsl4/runtime-artifact-loader.js';
 import {appShellLocales} from './app-shell-locales.ts';
+import {dsl4TitleScreenRuntimeCapability} from '../../dist/dsl4/story-document.js';
 
 type AuthoringRuntimeMount = Readonly<{
   addEventListener?: unknown;
@@ -663,10 +664,16 @@ export function installDsl4RuntimeAuthoringProfile(
         let runtimeExtensionSource: string | undefined;
         if (playbackRuntime) {
           try {
-            runtimeExtensionSource = await fetchDsl4PlaybackRuntime(playbackRuntime, {
+            const source = await fetchDsl4PlaybackRuntime(playbackRuntime, {
               fetch: globalThis.fetch?.bind(globalThis),
               subtleCrypto: globalThis.crypto?.subtle,
             });
+            if (
+              runtimeComponent.storyDocument.titleScreen === undefined ||
+              source.includes(dsl4TitleScreenRuntimeCapability)
+            ) {
+              runtimeExtensionSource = source;
+            }
           } catch (error) {
             log.warn(
               'distribution-build keeps the authoring runtime: the playback runtime is unavailable.',

@@ -45,6 +45,7 @@ async function sourceGraph(sources: Record<string, string>) {
  */
 interface ComposedStoryDocument {
   metadata: {sourceId: string};
+  titleScreen?: unknown;
   bubbleStyles: Record<string, unknown>;
   scenes: {id: string; actions: {sourceRange: unknown}[]}[];
   assets: Record<string, {file: string}>;
@@ -65,6 +66,10 @@ test('composes fragments in root-first discovery order and preserves per-source 
     'story.kamishibai.yaml': `
 include: chapters/chapter1/scenario.kamishibai.yml
 kamishibai: '4.0'
+titleScreen:
+  title: 海の向こうの約束
+  subtitle: 夏の物語
+  author: 海野 なぎさ
 assets:
   HeroSkin: costume:Hero
 actors:
@@ -95,6 +100,11 @@ scenes:
   const result = graphFrontend.parse(graph, {...enabledOptions, sourceId: 'main'});
   assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
   assert.equal(storyDocument(result).metadata.sourceId, 'main');
+  assert.deepEqual(storyDocument(result).titleScreen, {
+    title: '海の向こうの約束',
+    subtitle: '夏の物語',
+    author: '海野 なぎさ',
+  });
   assert.deepEqual(storyDocument(result).bubbleStyles, {
     novel: {characterIntervalSeconds: 0.1},
   });

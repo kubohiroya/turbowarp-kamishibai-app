@@ -102,15 +102,33 @@ test('splits the title into a prominent start action and a quieter website actio
   const website = requireByAttribute(root, 'data-dsl4-title-action', 'website');
   const startCss = requireString(start.style.cssText, 'the start button cssText');
   const websiteCss = requireString(website.style.cssText, 'the website button cssText');
-  assert.match(startCss, /width:40%;height:20%/u);
+  assert.match(startCss, /width:37%;height:16%/u);
   assert.match(startCss, /background:#007d66/u);
-  assert.match(websiteCss, /width:32%;height:13\.3333%/u);
+  assert.match(websiteCss, /width:31%;height:7%/u);
   assert.match(websiteCss, /background:#c6eadf/u);
   assert.equal(start.textContent, 'Start Kamishibai');
 
   controls.show('ja');
   assert.equal(start.textContent, '紙芝居を始める');
   assert.equal(start.getAttribute('aria-label'), '紙芝居を始める');
+  const title = requireByAttribute(root, 'data-dsl4-title-field', 'title');
+  const subtitle = requireByAttribute(root, 'data-dsl4-title-field', 'subtitle');
+  const author = requireByAttribute(root, 'data-dsl4-title-field', 'author');
+  assert.equal(title.style.display, 'none');
+  controls.setStoryTitleScreen({
+    title: '浦島太郎',
+    subtitle: '竜宮城の物語',
+    author: '海野 なぎさ',
+  });
+  assert.equal(title.textContent, '浦島太郎');
+  assert.equal(subtitle.textContent, '竜宮城の物語');
+  assert.equal(author.textContent, '作　海野 なぎさ');
+  controls.show('en');
+  assert.equal(author.textContent, 'By 海野 なぎさ');
+  controls.setStoryTitleScreen({title: '海の向こうから聞こえてきた忘れられない夏の約束'});
+  assert.match(requireString(title.style.fontSize, 'fitted title size'), /^min\(3\.\d+cqw/u);
+  assert.equal(subtitle.style.display, 'none');
+  assert.equal(author.style.display, 'none');
   start.click();
   website.click();
   assert.deepEqual(calls, ['close', 'website']);

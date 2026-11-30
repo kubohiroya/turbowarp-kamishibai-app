@@ -53,6 +53,27 @@ function packagedRuntimeComponent(project: unknown) {
   return isRecord(fromBundle) ? fromBundle : isRecord(direct) ? direct : null;
 }
 
+function parsePackagedStory(frontend: Dsl4SourceFrontend, project: unknown) {
+  const component = packagedRuntimeComponent(project);
+  const source = component && isRecord(component.source) ? component.source : null;
+  const text = source?.text;
+  if (typeof text !== 'string' || text.length === 0) return undefined;
+  const parsed = frontend.parse(text, {project});
+  return parsed.ok ? parsed.storyDocument : undefined;
+}
+
+/** Read the display text while the project is ready, before playback validates and opens it. */
+export function readDsl4PackagedTitleScreen(frontend: Dsl4SourceFrontend, project: unknown) {
+  try {
+    const compiled = packagedRuntimeComponent(project)?.compiled;
+    if (isRecord(compiled) && isRecord(compiled.story)) return compiled.story.titleScreen;
+    const story = parsePackagedStory(frontend, project);
+    return isRecord(story) ? story.titleScreen : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Whether this title should offer the camera, read from the packaged story itself.
  *
@@ -65,12 +86,7 @@ function packagedRuntimeComponent(project: unknown) {
  */
 export function packagedStoryUsesPoseRecognition(frontend: Dsl4SourceFrontend, project: unknown) {
   try {
-    const component = packagedRuntimeComponent(project);
-    const source = component && isRecord(component.source) ? component.source : null;
-    const text = source?.text;
-    if (typeof text !== 'string' || text.length === 0) return false;
-    const parsed = frontend.parse(text, {project});
-    return parsed.ok && storyUsesPoseRecognition(parsed.storyDocument);
+    return storyUsesPoseRecognition(parsePackagedStory(frontend, project));
   } catch {
     return false;
   }

@@ -7,6 +7,7 @@
   "required": ["kamishibai", "scenes"],
   "properties": {
     "kamishibai": {"const": "4.0"},
+    "titleScreen": {"$ref": "#/$defs/titleScreen"},
     "viewport": {"$ref": "#/$defs/viewport"},
     "assets": {"$ref": "#/$defs/assets"},
     "actors": {"$ref": "#/$defs/actors"},
@@ -26,6 +27,15 @@
     "scenes": {"$ref": "#/$defs/scenes"}
   },
   "$defs": {
+    "titleScreen": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {"type": "string"},
+        "subtitle": {"type": "string"},
+        "author": {"type": "string"}
+      }
+    },
     "viewport": {
       "type": "object",
       "additionalProperties": false,

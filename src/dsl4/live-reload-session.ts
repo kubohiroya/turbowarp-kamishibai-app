@@ -881,6 +881,7 @@ export function createDsl4LiveReloadSession({
     queueVariableWrite,
     getRuntimeVariableSnapshot,
     getPlaybackFeatures: () => current?.session.getPlaybackFeatures?.(),
+    getTitleScreen: () => current?.storyDocument.titleScreen,
     rejectActionInvocation,
     dispose,
     hasPendingCleanup: () =>

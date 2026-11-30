@@ -1007,7 +1007,8 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   const title = costumeOf(stage, 'Title');
   assert(title, 'The release Stage must contain a Title backdrop.');
   const titleSvg = strFromU8(entryOf(archive, title.md5ext));
-  assert.match(titleSvg, />TurboWarp Kamishibai</u);
+  assert.match(titleSvg, /font-size="15"[^>]*>TurboWarp Kamishibai</u);
+  assert.match(titleSvg, /y="342"[^>]*>Version /u);
   assert.doesNotMatch(titleSvg, /Kamishibai DSL 4\.0/u);
   const localizedTitle = costumeOf(stage, 'TitleRuntime');
   const localizedTitleSvg = strFromU8(entryOf(archive, localizedTitle.md5ext));
@@ -1016,11 +1017,11 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   // The affiliation and the author share one footer line at the bottom of the title.
   assert.match(
     localizedTitleSvg,
-    /y="336"[^>]*>千葉商科大学　総合政策学部 　久保 裕也 &lt;hiroya@cuc\.ac\.jp&gt;<\/text>/u,
+    /y="322"[^>]*>千葉商科大学　総合政策学部 　久保 裕也 &lt;hiroya@cuc\.ac\.jp&gt;<\/text>/u,
   );
   assert.match(
     titleSvg,
-    /y="336"[^>]*>Faculty of Policy Planning and Management, Chiba University of Commerce · Hiroya Kubo &lt;hiroya@cuc\.ac\.jp&gt;<\/text>/u,
+    /y="322"[^>]*>Faculty of Policy Planning and Management, Chiba University of Commerce · Hiroya Kubo &lt;hiroya@cuc\.ac\.jp&gt;<\/text>/u,
   );
   assert.doesNotMatch(localizedTitleSvg, />千葉商科大学<\/text>\s*<text[^>]*>総合政策学部</u);
   assert.doesNotMatch(localizedTitleSvg, /\{\{/u);
@@ -1826,6 +1827,7 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'textStyle',
       'variable',
       'constant',
+      'titleScreen',
       'cover',
       'loading',
       'recognition',
@@ -2324,6 +2326,10 @@ async function buildBlockStoryRelease() {
     baseBytes: result.archive,
     sourceFrontend: frontend,
     sourceText: `kamishibai: '4.0'
+titleScreen:
+  title: 海の向こうの約束
+  subtitle: 夏の物語
+  author: 海野 なぎさ
 controls:
   keymaps:
     production:
@@ -2408,6 +2414,22 @@ test('starts the embedded block story from the initial title without pressing th
     }
     vm.runtime.renderer = fakeRenderer();
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'ready');
+    const title = requireByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-field', 'title');
+    const titleDeadline = Date.now() + 5_000;
+    while (!title.textContent && Date.now() < titleDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(title.textContent, '海の向こうの約束');
+    assert.equal(
+      requireByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-field', 'subtitle')
+        .textContent,
+      '夏の物語',
+    );
+    assert.match(
+      requireByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-field', 'author')
+        .textContent ?? '',
+      /海野 なぎさ/u,
+    );
     await extensionReporter(vm, 'closeTitle');
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
     const menu = requireFirst(
@@ -3046,7 +3068,7 @@ test('localizes the Stage title using the host language ahead of the browser lan
     );
     assert.equal(website.getAttribute('aria-label'), '公式Webサイトを開く');
     assert.equal(
-      requireString(website.style.cssText, 'its inline style').includes('top:30.5556%'),
+      requireString(website.style.cssText, 'its inline style').includes('top:45%'),
       true,
     );
     const start = requireFirst(
@@ -3063,7 +3085,7 @@ test('localizes the Stage title using the host language ahead of the browser lan
     );
     assert.match(
       requireString(websiteIcon.style.cssText, 'its inline style'),
-      /width:5\.8333cqw;height:5\.8333cqw/u,
+      /width:3\.5cqw;height:3\.5cqw/u,
     );
     assert.match(
       requireString(websiteLabel.style.cssText, 'its inline style'),

@@ -12,6 +12,9 @@
     "kamishibai": {
       "const": "4.0"
     },
+    "titleScreen": {
+      "$ref": "#/$defs/titleScreen"
+    },
     "viewport": {
       "$ref": "#/$defs/viewport"
     },
@@ -65,6 +68,21 @@
     }
   },
   "$defs": {
+    "titleScreen": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        }
+      }
+    },
     "viewport": {
       "type": "object",
       "additionalProperties": false,
@@ -4998,6 +5016,51 @@
       },
       "additionalProperties": {
         "$ref": "#/$defs/scene"
+      }
+    },
+    "editorAction_titleScreen": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "subtitle": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "author": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        }
       }
     },
     "editorAction_viewport": {

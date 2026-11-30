@@ -2186,6 +2186,10 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
     getPlaybackFeatures() {
       return session.getPlaybackFeatures?.() ?? dsl4NoPlaybackFeatures;
     },
+    getTitleScreen() {
+      const story = successfulStartup.runtimeComponent.storyDocument;
+      return isRecord(story) ? story.titleScreen : undefined;
+    },
     getState() {
       return session.getState();
     },

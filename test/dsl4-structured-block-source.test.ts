@@ -453,6 +453,7 @@ test('retains meaning for the comprehensive production fixture', async () => {
 test('round-trips dedicated declarations and remaining metadata in both runtime forms', () => {
   const original = {
     kamishibai: '4.0',
+    titleScreen: {title: '海の向こうの約束', subtitle: '夏の物語', author: '海野 なぎさ'},
     assets: {
       'Urashima-walk-1': {kind: 'costume', target: 'Urashima', name: 'walk-1'},
       Beach: 'backdrop',
@@ -888,8 +889,8 @@ test('ships editor definitions for scenes and option substacks without relying o
     },
   });
   assert.equal(info?.id, dsl4BlockAuthoringExtensionId);
-  assert.equal(editors.length, 14);
-  assert.equal(editors.filter(({argument}) => argument === 'VALUE').length, 9);
+  assert.equal(editors.length, 15);
+  assert.equal(editors.filter(({argument}) => argument === 'VALUE').length, 10);
   assert.equal(editors.filter(({argument}) => argument === 'PROPERTIES').length, 1);
   assert.equal(editors.filter(({argument}) => argument === 'STEPS').length, 1);
   assert.equal(editors.filter(({argument}) => argument === 'SPEC').length, 3);
@@ -914,6 +915,7 @@ test('ships editor definitions for scenes and option substacks without relying o
     'actor',
     'textStyle',
     'variable',
+    'titleScreen',
     'cover',
     'loading',
     'recognition',
@@ -924,7 +926,7 @@ test('ships editor definitions for scenes and option substacks without relying o
     assert.ok(definition);
     assert.equal(definition.blockType, 'command');
     assert.notEqual(definition.hideFromPalette, true);
-    const named = !['cover', 'loading', 'recognition'].includes(opcode);
+    const named = !['titleScreen', 'cover', 'loading', 'recognition'].includes(opcode);
     assert.equal(definition.text, `${opcode}${named ? ' [NAME]' : ''} = JSON [VALUE]`);
     assert.equal(Object.hasOwn(definition.arguments!, 'NAME'), named);
     assert.doesNotThrow(() => JSON.parse(definition.arguments!.VALUE!.defaultValue));

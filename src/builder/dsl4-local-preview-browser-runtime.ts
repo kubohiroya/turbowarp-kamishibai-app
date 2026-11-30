@@ -501,6 +501,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             applicationScreen = 'title';
             applicationMenu?.hide();
             activeStage.showApplicationTitle(applicationLocale);
+            titleControls?.setStoryTitleScreen(bridge?.getTitleScreen());
             titleControls?.show(applicationLocale);
           },
           onSettings() {
