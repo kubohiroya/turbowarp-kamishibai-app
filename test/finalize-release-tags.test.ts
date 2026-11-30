@@ -106,13 +106,22 @@ function releaseCheckout({
   onMain = true,
   changed = [] as string[],
   calls = [] as string[][],
+  lightweight = false,
 } = {}) {
   return (args: string[]) => {
     calls.push(args);
     const [command] = args;
     if (command === 'ls-remote') {
-      const ref = args[2]!;
-      return `${ref.startsWith('refs/tags/') ? tagSha : mainSha}\t${ref}\n`;
+      // An annotated tag is listed as its tag object and, peeled, as the commit it names; a
+      // lightweight tag only as the commit.
+      return args
+        .slice(2)
+        .map((ref) => {
+          if (!ref.startsWith('refs/tags/')) return `${mainSha}\t${ref}\n`;
+          if (ref.endsWith('^{}')) return lightweight ? '' : `${tagSha}\t${ref}\n`;
+          return `${lightweight ? tagSha : 'f'.repeat(40)}\t${ref}\n`;
+        })
+        .join('');
     }
     if (command === 'rev-parse')
       return args[1] === '--is-shallow-repository' ? 'true\n' : `${mainSha}\n`;
@@ -160,6 +169,26 @@ test('rejects a main that advanced by publication relevant changes', () => {
         }),
       }),
     /publication relevant changes: src\/dsl4\/runtime-provenance\.ts/u,
+  );
+});
+
+test('accepts a lightweight tag, as a release published from the web creates', () => {
+  assert.equal(
+    assertCurrentRelease({
+      sha,
+      tag: `v${version}`,
+      git: releaseCheckout({mainSha: sha, lightweight: true}),
+    }),
+    sha,
+  );
+  assert.throws(
+    () =>
+      assertCurrentRelease({
+        sha,
+        tag: `v${version}`,
+        git: releaseCheckout({tagSha: head, mainSha: sha, lightweight: true}),
+      }),
+    /tag advanced/u,
   );
 });
 

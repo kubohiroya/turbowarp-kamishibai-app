@@ -23,6 +23,26 @@ export function remoteSha(git: Run, ref: string) {
 }
 
 /**
+ * The commit a remote release tag names. An annotated tag (`git tag -a`) is listed with its peeled
+ * commit under `refs/tags/<tag>^{}`; a lightweight tag, such as the one GitHub creates when a
+ * release is published from the web with a new tag, is listed only under `refs/tags/<tag>` and
+ * already names the commit.
+ */
+export function remoteTagCommit(git: Run, tag: string) {
+  const ref = `refs/tags/${tag}`;
+  const rows = git(['ls-remote', 'origin', ref, `${ref}^{}`])
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((row) => row.split(/\s+/u) as [string, string]);
+  const peeled = rows.filter(([, name]) => name === `${ref}^{}`);
+  const direct = rows.filter(([, name]) => name === ref);
+  assert.equal(direct.length, 1, 'The release tag is missing or ambiguous.');
+  assert(peeled.length <= 1, 'The release tag is ambiguous.');
+  return (peeled[0] ?? direct[0])![0];
+}
+
+/**
  * The release checkout is shallow and holds the tag alone; deepen it just enough to compare the
  * release commit with main, and report the tip it actually brought in.
  */
@@ -68,7 +88,7 @@ export function assertCurrentRelease({
 }: {sha?: string; tag?: string; git?: Run} = {}) {
   assert(sha && /^[a-f0-9]{40}$/u.test(sha), 'A release commit is required.');
   assert(tag && /^v[0-9A-Za-z.-]+$/u.test(tag), 'A release tag is required.');
-  assert.equal(remoteSha(git, `refs/tags/${tag}^{}`), sha, 'The release tag advanced.');
+  assert.equal(remoteTagCommit(git, tag), sha, 'The release tag advanced.');
   const head = assertReleaseCommitOnMain({sha, git});
   if (head === sha) return sha;
   const changed = git(['diff', '--name-only', '-z', sha, head]).split('\0').filter(Boolean);
