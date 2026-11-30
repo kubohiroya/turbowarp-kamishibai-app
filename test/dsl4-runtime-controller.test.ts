@@ -1212,6 +1212,122 @@ scenes:
   );
 });
 
+test('commits only the selected choice option variables, with the choice', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+variables:
+  courage: 0
+  path: none
+  brave: false
+scenes:
+  opening:
+    - choice:
+        options:
+          forest:
+            scene: forest
+            key: KeyA
+            variables:
+              - changeVariable: {name: courage, by: 2}
+              - setVariable: {name: path, value: forest}
+              - toggleVariable: brave
+          home:
+            scene: home
+            key: KeyB
+            variables:
+              - setVariable: {name: path, value: home}
+  forest: []
+  home: []
+`);
+  const controller = createDsl4RuntimeController({
+    storyDocument,
+    port: {keyInputToChangeScene: async () => 'KeyA'},
+  });
+
+  await controller.start();
+
+  assert.equal(controller.getState().status, 'finished');
+  const {courage, path, brave} = requireRecord(
+    controller.getState().variables,
+    'the runtime variables',
+  );
+  // The home option's write was never queued.
+  assert.deepEqual({courage, path, brave}, {courage: 2, path: 'forest', brave: true});
+  assert.deepEqual(
+    traceOf(controller)
+      .filter(({type}) => type === 'scene.enter')
+      .map(({sceneId}) => sceneId)
+      .slice(0, 2),
+    ['opening', 'forest'],
+  );
+});
+
+test('a cancelled choice commits none of its option variables', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+variables:
+  courage: 0
+scenes:
+  opening:
+    - choice:
+        options:
+          forest:
+            scene: forest
+            key: KeyA
+            variables:
+              - changeVariable: {name: courage, by: 2}
+  forest: []
+`);
+  const selection = deferred<string>();
+  let waiting = false;
+  const controller = createDsl4RuntimeController({
+    storyDocument,
+    port: {
+      keyInputToChangeScene() {
+        waiting = true;
+        return selection.promise;
+      },
+    },
+  });
+
+  const run = controller.start();
+  await waitFor(() => waiting, 'the choice did not start waiting');
+  controller.stop('test-cancel');
+  selection.resolve('KeyA');
+  await run;
+
+  assert.equal(controller.getState().status, 'stopped');
+  assert.equal(requireRecord(controller.getState().variables, 'the runtime variables').courage, 0);
+});
+
+test('a choice option that writes an undeclared variable fails the choice', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+variables:
+  courage: 0
+scenes:
+  opening:
+    - choice:
+        options:
+          forest:
+            scene: forest
+            key: KeyA
+            variables:
+              - changeVariable: {name: courage, by: 2}
+              - toggleVariable: missing
+  forest: []
+`);
+  const controller = createDsl4RuntimeController({
+    storyDocument,
+    port: {keyInputToChangeScene: async () => 'KeyA'},
+  });
+
+  await controller.start();
+
+  assert.equal(controller.getState().status, 'failed');
+  assert.equal(diagnosticOf(controller.getState()).code, 'K4-VARIABLE-WRITE-UNKNOWN');
+  assert.equal(requireRecord(controller.getState().variables, 'the runtime variables').courage, 0);
+});
+
 test('fails the action when a core action writes an undeclared story variable', async () => {
   const storyDocument = parseStory(`
 kamishibai: '4.0'

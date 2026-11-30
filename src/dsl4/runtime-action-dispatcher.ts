@@ -80,10 +80,53 @@ export function createDsl4RuntimeActionDispatcher(options: {
   const poseSelectionRecognition = cloneValue(options.poseSelectionRecognition);
 
   /**
-   * Race the key, touch and pose waits a choice names and return the scene of the option whose input
-   * arrived first. The losing waits are aborted before this returns, so a late pose result cannot
-   * commit a second selection. Every option has a key or touch, so a pose wait that fails (no camera,
-   * model error) is dropped while the others keep waiting.
+   * Queue one story-variable update for the running action. The runtime commits it only when the
+   * action completes, so a cancelled, skipped or failed action changes nothing.
+   */
+  function queueVariableAction(
+    command: 'setVariable' | 'changeVariable' | 'toggleVariable',
+    name: string,
+    args: Record<string, unknown>,
+  ) {
+    const request =
+      command === 'setVariable'
+        ? {operation: 'set' as const, name, value: args.value}
+        : command === 'changeVariable'
+          ? {operation: 'change' as const, name, value: args.by}
+          : {operation: 'toggle' as const, name};
+    const result = writeVariable(request);
+    if (!isRecord(result) || result.accepted !== true) {
+      const code = isRecord(result) && typeof result.code === 'string' ? result.code : '';
+      const error = new Error(
+        `DSL 4.0 story variable write was rejected: ${command} ${name}${code ? ` (${code})` : ''}`,
+      );
+      Object.defineProperty(error, 'code', {value: code || 'K4-VARIABLE-WRITE-INPUT'});
+      throw error;
+    }
+  }
+
+  /** Queue the variable updates a selected choice option lists, in source order. */
+  function queueOptionVariables(option: Record<string, unknown> | undefined) {
+    const updates = option?.variables;
+    if (!Array.isArray(updates)) return;
+    for (const update of updates) {
+      if (!isRecord(update)) continue;
+      for (const [command, value] of Object.entries(update)) {
+        if (command === 'toggleVariable') queueVariableAction(command, String(value), {});
+        else if (command === 'setVariable' || command === 'changeVariable') {
+          const args = isRecord(value) ? value : {};
+          queueVariableAction(command, String(args.name), args);
+        }
+      }
+    }
+  }
+
+  /**
+   * Race the key, touch and pose waits a choice names, queue the selected option's variable updates
+   * and return the scene of the option whose input arrived first. The losing waits are aborted
+   * before this returns, so a late pose result cannot commit a second selection. Every option has a
+   * key or touch, so a pose wait that fails (no camera, model error) is dropped while the others
+   * keep waiting.
    */
   async function dispatchChoice(
     options: Record<string, Record<string, unknown>>,
@@ -187,6 +230,7 @@ export function createDsl4RuntimeActionDispatcher(options: {
             );
         }
       });
+      queueOptionVariables(options[optionId]);
       return String(options[optionId]?.scene ?? '');
     } finally {
       race.abort();
@@ -299,23 +343,7 @@ export function createDsl4RuntimeActionDispatcher(options: {
       };
     }
     if (command === 'setVariable' || command === 'changeVariable' || command === 'toggleVariable') {
-      const request =
-        command === 'setVariable'
-          ? {operation: 'set' as const, name: String(args.name), value: args.value}
-          : command === 'changeVariable'
-            ? {operation: 'change' as const, name: String(args.name), value: args.by}
-            : {operation: 'toggle' as const, name: String(args.name)};
-      const result = writeVariable(request);
-      if (!isRecord(result) || result.accepted !== true) {
-        const code = isRecord(result) && typeof result.code === 'string' ? result.code : '';
-        const error = new Error(
-          `DSL 4.0 story variable write was rejected: ${command} ${request.name}${
-            code ? ` (${code})` : ''
-          }`,
-        );
-        Object.defineProperty(error, 'code', {value: code || 'K4-VARIABLE-WRITE-INPUT'});
-        throw error;
-      }
+      queueVariableAction(command, String(args.name), args);
       return null;
     }
     if (command === 'pose') {
