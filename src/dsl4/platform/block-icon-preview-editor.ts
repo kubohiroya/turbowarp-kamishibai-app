@@ -985,6 +985,7 @@ export function installDsl4BlockIconPreviews({
   assetEnabled = true,
   sceneActionEnabled = true,
   sourceFrontend,
+  localizedStoryEnabled = false,
   runtimeVersion,
   tmPoseRuntime,
   resolveTMPoseRuntime,
@@ -995,6 +996,7 @@ export function installDsl4BlockIconPreviews({
   assetEnabled?: boolean;
   sceneActionEnabled?: boolean;
   sourceFrontend: Dsl4SourceFrontend;
+  localizedStoryEnabled?: boolean;
   schema?: Readonly<Record<string, unknown>>;
   runtimeVersion?: string;
   tmPoseRuntime?: unknown;
@@ -1003,6 +1005,7 @@ export function installDsl4BlockIconPreviews({
   createRuntime?: (options: {
     vm: unknown;
     sourceFrontend: Dsl4SourceFrontend;
+    localizedStoryEnabled?: boolean;
     runtimeVersion?: string;
     tmPoseRuntime?: unknown;
     resolveTMPoseRuntime?: () => unknown;
@@ -1019,6 +1022,7 @@ export function installDsl4BlockIconPreviews({
   const runtime = createRuntime({
     vm: Scratch.vm,
     sourceFrontend,
+    localizedStoryEnabled,
     ...(runtimeVersion === undefined ? {} : {runtimeVersion}),
     ...(tmPoseRuntime === undefined ? {} : {tmPoseRuntime}),
     ...(resolveTMPoseRuntime === undefined ? {} : {resolveTMPoseRuntime}),

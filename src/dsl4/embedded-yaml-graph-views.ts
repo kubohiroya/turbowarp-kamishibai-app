@@ -235,6 +235,7 @@ function translateTrackReferences(
   graph: ReturnType<typeof readEmbeddedYamlSourceGraphRecord>,
   reference: SourceDocumentReference,
   direction: 'to-blocks' | 'to-source',
+  roots?: readonly Root[],
 ) {
   const entry = parsed(graph.files[graph.entryPath]!.source);
   const localization = record(entry.localization) ? entry.localization : {};
@@ -251,9 +252,17 @@ function translateTrackReferences(
       path,
     ]),
   );
-  for (const target of targets(project)) {
-    const blocks = target.blocks as ObjectRecord;
-    for (const block of Object.values(blocks)) {
+  const inputs = roots
+    ? roots.map((root) => {
+        const blocks = root.target.blocks as ObjectRecord;
+        return {blocks, trackCandidates: Object.keys(subtree(root)).map((id) => blocks[id])};
+      })
+    : targets(project).map((target) => {
+        const blocks = target.blocks as ObjectRecord;
+        return {blocks, trackCandidates: Object.values(blocks)};
+      });
+  for (const {blocks, trackCandidates} of inputs) {
+    for (const block of trackCandidates) {
       if (!record(block) || dsl4AuthoringBlockName(block.opcode) !== 'localizationTrack') continue;
       if (!record(block.inputs) || !record(block.fields))
         fail('VIEW_TRACK_REFERENCE', 'A language reference has invalid arguments.');
@@ -289,6 +298,20 @@ function translateTrackReferences(
       }
     }
   }
+}
+
+/** Turn connected entry selectors into literals on the temporary block-location graph. */
+export function translateKamishibaiGraphPreviewTrackReferences(
+  project: ObjectRecord,
+  entryReference: SourceDocumentReference,
+) {
+  const {graph, form} = selectedOwner(project, entryReference);
+  const known = roles(form);
+  const roots = [
+    root(project, entryReference, known.story),
+    root(project, entryReference, known.config),
+  ].filter((view) => view !== null);
+  translateTrackReferences(project, graph, entryReference, 'to-source', roots);
 }
 function descriptorFor(
   project: ObjectRecord,
@@ -468,21 +491,25 @@ interface CommentReadDetails {
   rootIds?: string[];
   comments?: ObservedSchemaLineComment[];
 }
+interface EditedGraphDocument {
+  reference: SourceDocumentReference;
+  details?: CommentReadDetails;
+}
+
 function readGraphValues(
   project: ObjectRecord,
   reference: SourceDocumentReference,
-  edited?: ObjectRecord,
-  details?: CommentReadDetails,
+  documents: readonly EditedGraphDocument[] = [],
 ) {
   const selected = selectedOwner(project, reference),
     descriptor = descriptorFor(project, reference),
     temporary = rawDeclarations(project, reference),
     known = roles(selected.form);
-  if (edited) {
-    edited = cloneKamishibaiDocumentProject(edited);
-    const editedStory = root(edited, reference, known.story);
+  const edited = documents.length ? cloneKamishibaiDocumentProject(project) : project;
+  for (const {reference: editedReference, details} of documents) {
+    const editedStory = root(edited, editedReference, known.story);
     if (!editedStory) fail('VIEW_ROOT_MISSING', 'The module root is missing.');
-    const editedConfig = root(edited, reference, known.config);
+    const editedConfig = root(edited, editedReference, known.config);
     const rootIds = [editedStory.id, ...(editedConfig ? [editedConfig.id] : [])];
     const lineOpcode = createYamlBlockOpcodes(
       known.story.slice(0, -'embeddedYaml'.length),
@@ -502,12 +529,15 @@ function readGraphValues(
       details.rootIds = rootIds;
       details.comments = comments;
     }
-    const oldStory = root(temporary, reference, known.story)!;
-    removeBody(temporary, reference, selected.form, true);
-    delete (oldStory.target.blocks as ObjectRecord)[oldStory.id];
-    for (const opcode of [known.story, known.config]) {
-      const r = root(edited, reference, opcode);
-      if (r) Object.assign(oldStory.target.blocks as ObjectRecord, subtree(r));
+    const oldStory = root(temporary, editedReference, known.story)!;
+    removeBody(temporary, editedReference, selected.form, true);
+    const temporaryBlocks = oldStory.target.blocks as ObjectRecord;
+    delete temporaryBlocks[oldStory.id];
+    for (const r of [editedStory, ...(editedConfig ? [editedConfig] : [])]) {
+      const blocks = subtree(r);
+      if (Object.keys(blocks).some((id) => Object.hasOwn(temporaryBlocks, id)))
+        fail('VIEW_GRAPH_INVALID', 'Document view block IDs conflict.');
+      Object.assign(temporaryBlocks, blocks);
     }
   }
   translateTrackReferences(temporary, selected.graph, reference, 'to-source');
@@ -554,10 +584,13 @@ function readGraphValues(
     else delete value.kamishibai;
     values[path] = value;
   }
-  if (details)
+  for (const {reference: editedReference, details} of documents) {
+    if (!details) continue;
+    const path = sourceGraphDocumentPath(selected.graph, editedReference.documentId);
     details.locations = extracted.blockLocations
-      .filter((location) => paths.get(location.sourcePath) === selected.path)
+      .filter((location) => paths.get(location.sourcePath) === path)
       .map((location) => ({path: location.path, blockId: location.blockId}));
+  }
   return values;
 }
 interface LocalizedLineKey {
@@ -665,6 +698,50 @@ interface Options {
     relatedSources?: Readonly<Record<string, string>>,
   ) => Promise<{project: ObjectRecord; component: ObjectRecord}>;
 }
+
+function validateViewDescriptor(
+  selected: Pick<ReturnType<typeof selectedOwner>, 'file' | 'form'>,
+  reference: SourceDocumentReference,
+  kind: 'yaml-blocks' | 'schema-blocks',
+  descriptor: unknown,
+) {
+  if (
+    !record(descriptor) ||
+    descriptor.baseSourceRevision !== selected.file.integrity ||
+    !record(descriptor.reference) ||
+    key(descriptor.reference as unknown as SourceDocumentReference) !== key(reference)
+  )
+    fail('PROJECT_CONFLICT', 'This document source changed after its module view was created.');
+  if (
+    kind === 'schema-blocks' &&
+    (descriptor.kind !== 'graph-schema-blocks' || descriptor.form !== selected.form)
+  )
+    fail('VIEW_DESCRIPTOR_INVALID', 'The script view descriptor does not match this graph.');
+  return descriptor;
+}
+
+function reflectSchemaDocumentSource(
+  source: string,
+  descriptor: ObjectRecord,
+  before: ObjectRecord | undefined,
+  after: ObjectRecord | undefined,
+  details: CommentReadDetails,
+) {
+  const patch = (text: string) => patchKamishibaiSourceValue(text, before, after);
+  return descriptor.lineComments || details.comments?.length
+    ? reconcileSchemaLineComments({
+        source,
+        descriptor: descriptor.lineComments as SchemaLineCommentDescriptor | undefined,
+        observed: details.comments!,
+        blocks: details.blocks!,
+        rootIds: details.rootIds!,
+        locations: details.locations!,
+        semanticValue: after,
+        patch,
+      })
+    : patch(source);
+}
+
 function readGraphDocumentView(project: ObjectRecord, reference: SourceDocumentReference) {
   const selected = selectedOwner(project, reference),
     state = readDocumentViewMetadata(selected.owner, reference),
@@ -673,14 +750,7 @@ function readGraphDocumentView(project: ObjectRecord, reference: SourceDocumentR
   if (!state || (kind !== 'yaml-blocks' && kind !== 'schema-blocks'))
     fail('VIEW_INACTIVE', 'This module does not have a known active block representation.');
   let source = selected.file.source;
-  const descriptor = state.descriptors[kind];
-  if (
-    !record(descriptor) ||
-    descriptor.baseSourceRevision !== selected.file.integrity ||
-    !record(descriptor.reference) ||
-    key(descriptor.reference as unknown as SourceDocumentReference) !== key(reference)
-  )
-    fail('PROJECT_CONFLICT', 'This document source changed after its module view was created.');
+  const descriptor = validateViewDescriptor(selected, reference, kind, state.descriptors[kind]);
   if (kind === 'yaml-blocks') {
     if (descriptor.rootOpcode !== known.story)
       fail('VIEW_DESCRIPTOR_INVALID', 'The YAML view uses a different root declaration.');
@@ -694,26 +764,16 @@ function readGraphDocumentView(project: ObjectRecord, reference: SourceDocumentR
       sourceRevision: selected.file.integrity,
     }).source;
   } else {
-    if (descriptor.kind !== 'graph-schema-blocks' || descriptor.form !== selected.form)
-      fail('VIEW_DESCRIPTOR_INVALID', 'The script view descriptor does not match this graph.');
     const before = readGraphValues(project, reference),
       details: CommentReadDetails = {};
-    const after = readGraphValues(project, reference, project, details);
-    const patch = (text: string) =>
-      patchKamishibaiSourceValue(text, before[selected.path], after[selected.path]);
-    source =
-      descriptor.lineComments || details.comments?.length
-        ? reconcileSchemaLineComments({
-            source,
-            descriptor: descriptor.lineComments as SchemaLineCommentDescriptor | undefined,
-            observed: details.comments!,
-            blocks: details.blocks!,
-            rootIds: details.rootIds!,
-            locations: details.locations!,
-            semanticValue: after[selected.path],
-            patch,
-          })
-        : patch(source);
+    const after = readGraphValues(project, reference, [{reference, details}]);
+    source = reflectSchemaDocumentSource(
+      source,
+      descriptor,
+      before[selected.path],
+      after[selected.path],
+      details,
+    );
     return {source, values: after, previousValues: before};
   }
   return {source};
@@ -725,6 +785,65 @@ export function readKamishibaiGraphDocumentViewSource(
 ): string {
   return readGraphDocumentView(project, reference).source;
 }
+
+/** Read all live views together for an isolated preview. No view is committed or removed. */
+export function readKamishibaiGraphPreviewSources(
+  project: ObjectRecord,
+  entryReference: SourceDocumentReference,
+) {
+  const {owner, form, graph} = selectedOwner(project, entryReference);
+  const documents: (EditedGraphDocument & {
+    path: string;
+    descriptor: ObjectRecord;
+    details: CommentReadDetails;
+  })[] = [];
+  const sources: Record<string, string> = {};
+  for (const [path, file] of Object.entries(graph.files)) {
+    const reference = {
+      providerId: entryReference.providerId,
+      documentId: sourceGraphDocumentId(graph, path),
+    };
+    const state = readDocumentViewMetadata(owner, reference);
+    sources[path] = file.source;
+    if (!state || state.activeKind === 'source') continue;
+    if (state.activeKind === 'yaml-blocks') {
+      sources[path] = readKamishibaiGraphDocumentViewSource(project, reference);
+      continue;
+    }
+    if (state.activeKind !== 'schema-blocks')
+      fail('VIEW_INACTIVE', 'This module does not have a known active block representation.');
+    const descriptor = validateViewDescriptor(
+      {file, form},
+      reference,
+      state.activeKind,
+      state.descriptors[state.activeKind],
+    );
+    documents.push({path, reference, descriptor, details: {}});
+  }
+  if (!documents.length) return sources;
+
+  const before = readGraphValues(project, entryReference);
+  const after = readGraphValues(project, entryReference, documents);
+  for (const {path, descriptor, details} of documents)
+    sources[path] = reflectSchemaDocumentSource(
+      sources[path]!,
+      descriptor,
+      before[path],
+      after[path],
+      details,
+    );
+  const moves = documents.flatMap(({path}) => localizedLineMoves(before[path], after[path]));
+  if (moves.length) {
+    for (const [path, source] of Object.entries(sources)) {
+      const value = parsed(source);
+      if (!record(value.lines)) continue;
+      const moved = moveLocalizedTranslations(value, moves);
+      if (!same(value, moved)) sources[path] = patchKamishibaiSourceValue(source, value, moved);
+    }
+  }
+  return sources;
+}
+
 /** Module raw files stay canonical; every candidate owns a caller-created project copy. */
 export async function buildKamishibaiGraphDocumentViewCandidate(
   input: KamishibaiGraphDocumentViewInput,
@@ -853,10 +972,10 @@ export async function buildKamishibaiGraphDocumentViewCandidate(
         }
         Object.assign(stage.blocks as ObjectRecord, blocks);
       }
-      if (!same(baseline, readGraphValues(project, reference, project)))
+      if (!same(baseline, readGraphValues(project, reference, [{reference}])))
         fail('VIEW_NOT_EQUIVALENT', 'The module script view changed the source graph meaning.');
       const details: CommentReadDetails = {};
-      const value = readGraphValues(project, reference, project, details)[selected.path];
+      const value = readGraphValues(project, reference, [{reference, details}])[selected.path];
       const documentRoot = root(project, reference, known.story)!;
       const lineOpcode = createYamlBlockOpcodes(
         known.story.slice(0, -'embeddedYaml'.length),

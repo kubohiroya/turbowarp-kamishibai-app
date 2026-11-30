@@ -40,6 +40,7 @@ import {yamlBlockIconURI} from '@kubohiroya/turbowarp-yaml-json/yaml-blocks';
 import {parse} from 'yaml';
 import {assertKamishibaiDocumentSourceReady} from '../src/dsl4/embedded-yaml-view-state.js';
 import {convertDsl4ProjectToCompiledProfile} from '../src/dsl4/compiled-project.js';
+import {projectDsl4NamedBlockIconPreview} from '../src/dsl4/block-icon-preview-location.js';
 interface Block extends Record<string, unknown> {
   opcode: string;
   next: string | null;
@@ -909,6 +910,49 @@ describe('invalidation sections in scene module views', () => {
     expect(groups[0]!.fields.ENABLED![0]).toBe('off');
     expect(raws(rebuilt.project)['main.k4.yml']).toBe(input['main.k4.yml']);
   });
+});
+
+it('maps live localized blocks to their preview while reflecting track edits and renamed line IDs', async () => {
+  const sources = {
+    'main.k4.yml': [
+      "kamishibai: '4.0'",
+      'assets: {NarratorSkin: "costume:Narrator", ArrivalVoice: sound}',
+      'controls: {keymaps: {production: {Space: navigation.nextAction}}}',
+      'actors: {Narrator: NarratorSkin}',
+      'localization: {default: en, tracks: {en: ./tracks/en.k4.yml}}',
+      'scenes: {opening: [{Narrator.say: {lineId: arrival, waitFor: advance}}]}',
+      '',
+    ].join('\n'),
+    'tracks/en.k4.yml':
+      'lines: {opening: {arrival: {subtitle: Hello, voiceAsset: ArrivalVoice}}}\n',
+  };
+  const {project, options} = await fixture(sources, true);
+  const entry = await run(project, options, 'schema-blocks', 'from-source', 'file:main.k4.yml');
+  const active = (
+    await run(entry.project, options, 'schema-blocks', 'from-source', 'file:tracks/en.k4.yml')
+  ).project;
+  const blocks = Object.entries(active.targets[0].blocks);
+  const speech = blocks.find(([, block]) => block.opcode.endsWith('__sayLine'))!;
+  const line = blocks.find(([, block]) => block.opcode.endsWith('__localizedLine'))!;
+  setLiteral(speech[1], 'LINE', 'welcome');
+  setLiteral(line[1], 'SUBTITLE', 'Edited subtitle');
+  const original = structuredClone(active);
+  const preview = await projectDsl4NamedBlockIconPreview(
+    active,
+    options.frontend,
+    {maxSourceBytes: 1024 * 1024, maxAssetFiles: 64, maxTotalAssetBytes: 64 * 1024 * 1024},
+    {localizedStoryEnabled: true},
+  );
+  expect(preview?.blockSources.blockLocations).toContainEqual(
+    expect.objectContaining({
+      blockId: speech[0],
+      sourcePath: 'main.k4.yml',
+    }),
+  );
+  expect(parse(preview!.blockSources.sources['tracks/en.k4.yml']!).lines.opening).toEqual({
+    welcome: {subtitle: 'Edited subtitle', voiceAsset: 'ArrivalVoice'},
+  });
+  expect(active).toEqual(original);
 });
 
 it('edits split language documents and round-trips their scene-local line IDs through SB3 and YAML', async () => {
