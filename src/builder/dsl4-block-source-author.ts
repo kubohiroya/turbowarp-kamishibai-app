@@ -3,7 +3,11 @@ import {
   isDsl4ConfigBlockSourceHat,
   isDsl4LabeledBlockSourceHat,
 } from '../dsl4/block-source-shared.js';
-import {dsl4RequiredTextInterpolationRuntimeCapability} from '../dsl4/text-interpolation.js';
+import {
+  dsl4RequiredTextInterpolationRuntimeCapability,
+  dsl4TextFormattingBlocksRuntimeCapability,
+  dsl4TextFormattingRuntimeCapability,
+} from '../dsl4/text-interpolation.js';
 import {
   dsl4FirstPresentationEffectStoryPath,
   dsl4HasPresentationEffectsRuntime,
@@ -197,6 +201,16 @@ function writeAuthoredProject(
   ) {
     fail(
       'Text interpolation requires a current Kamishibai authoring runtime.',
+      'K4-TEXT-INTERPOLATION-RUNTIME-001',
+    );
+  }
+  // Formatted text is written with the number and true/false reporters, which a runtime must define.
+  if (
+    textInterpolationCapability === dsl4TextFormattingRuntimeCapability &&
+    !dsl4HasRuntimeCapability(undefined, runtimeUrl, dsl4TextFormattingBlocksRuntimeCapability)
+  ) {
+    fail(
+      'Formatted numbers and true/false text in blocks require a current Kamishibai authoring runtime.',
       'K4-TEXT-INTERPOLATION-RUNTIME-001',
     );
   }

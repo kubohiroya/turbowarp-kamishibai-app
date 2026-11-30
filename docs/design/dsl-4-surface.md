@@ -1519,4 +1519,6 @@ DSL 4.0 の `say`、`think`、`setText` の本文と `choice` の各optionの `l
 
 選択肢ラベルは `OPTIONS` の JSON に含めます。以前の版で書式付き本文をアクション設定の JSON テキストと
 して保存したブロック台本も、そのまま読み込めます。書式付き台本の出力先には
-`text-interpolation-format-v1` に対応したランタイムが必要です。
+`text-interpolation-format-v1` に対応したランタイムが必要です。ブロック台本へ書き出すときは、
+これらのレポーターを持つ `text-interpolation-format-blocks-v1` も必要です（4.0.53 は書式を扱えますが
+レポーターを持たないため、書き出しを `K4-TEXT-INTERPOLATION-RUNTIME-001` で止めます）。

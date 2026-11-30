@@ -15,6 +15,7 @@ import {exportDsl4BlockSourcesToYaml} from '../src/builder/dsl4-block-source-exp
 import {serializeDsl4CanonicalDocument} from '../src/builder/dsl4-validate.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../src/dsl4/presentation-effects-gate.js';
 import {
+  dsl4TextFormattingBlocksRuntimeCapability,
   dsl4TextFormattingRuntimeCapability,
   dsl4TextInterpolationRuntimeCapability,
 } from '../src/dsl4/text-interpolation.js';
@@ -255,9 +256,19 @@ test('round-trips formatted story text as blocks and rejects an older runtime', 
   assert.throws(() => authored(original, dsl4TextInterpolationRuntimeCapability), {
     code: 'K4-TEXT-INTERPOLATION-RUNTIME-001',
   });
+  // 4.0.53 formats text but has no number or true/false reporters to write it with.
+  assert.throws(
+    () =>
+      authored(
+        original,
+        [dsl4TextInterpolationRuntimeCapability, dsl4TextFormattingRuntimeCapability].join('\n'),
+      ),
+    {code: 'K4-TEXT-INTERPOLATION-RUNTIME-001', message: /Formatted numbers and true\/false text/u},
+  );
   const matching = [
     dsl4TextInterpolationRuntimeCapability,
     dsl4TextFormattingRuntimeCapability,
+    dsl4TextFormattingBlocksRuntimeCapability,
   ].join('\n');
   const project = authored(original, matching);
   assert.deepEqual(parse(extracted(project)), parse(original));
@@ -310,6 +321,7 @@ test('composes number and true/false reporters with joins, variables and constan
   const runtime = [
     dsl4TextInterpolationRuntimeCapability,
     dsl4TextFormattingRuntimeCapability,
+    dsl4TextFormattingBlocksRuntimeCapability,
   ].join('\n');
   const project = authored(original, runtime);
   assert.equal(comparable(extracted(project)), comparable(original));

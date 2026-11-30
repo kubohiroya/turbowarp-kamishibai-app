@@ -84,6 +84,7 @@ import {
 } from '../../dist/dsl4/platform/session-backing-diagnostic.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../../dist/dsl4/presentation-effects-gate.js';
 import {
+  dsl4TextFormattingBlocksRuntimeCapability,
   dsl4TextFormattingRuntimeCapability,
   dsl4TextInterpolationRuntimeCapability,
 } from '../../dist/dsl4/text-interpolation.js';
@@ -157,7 +158,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.52';
+const extensionVersion = '4.0.53';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -724,6 +725,8 @@ class KamishibaiDsl4RuntimeExtension {
   readonly presentationEffectsCapability = dsl4PresentationEffectsRuntimeCapability;
   readonly textInterpolationCapability = dsl4TextInterpolationRuntimeCapability;
   readonly textFormattingCapability = dsl4TextFormattingRuntimeCapability;
+  /** The number and true/false text reporters are defined. */
+  readonly textFormattingBlocksCapability = dsl4TextFormattingBlocksRuntimeCapability;
   /** Writers check this marker before giving the declarations the runtime's own opcodes. */
   readonly unifiedDeclarationsCapability = dsl4UnifiedDeclarationsRuntimeCapability;
   /** Whether the palette offers the "use this part" block; it follows the loaded project. */
