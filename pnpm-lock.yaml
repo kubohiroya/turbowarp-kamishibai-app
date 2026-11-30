@@ -18,13 +18,13 @@ importers:
         version: 0.6.1
       '@kubohiroya/turbowarp-asset-cache':
         specifier: ^0.10.0
-        version: 0.10.0(@kubohiroya/turbowarp-named-data@0.9.0)
+        version: 0.10.1(@kubohiroya/turbowarp-named-data@0.9.0)
       '@kubohiroya/turbowarp-async-input':
         specifier: ^0.15.0
         version: 0.15.0
       '@kubohiroya/turbowarp-bubble':
         specifier: ^0.22.2
-        version: 0.22.2(@kubohiroya/turbowarp-asset-cache@0.10.0(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.12.0)
+        version: 0.22.2(@kubohiroya/turbowarp-asset-cache@0.10.1(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.12.0)
       '@kubohiroya/turbowarp-camera-source':
         specifier: ^0.25.0
         version: 0.25.0
@@ -460,8 +460,8 @@ packages:
     resolution: {integrity: sha512-IHJWp9QGjQfGyS/et3YFQgsKwaHqEEFMPJw/yXY6mmcaLiscPdfI9BF1uFEeVzjuQU1aq7EiiaGu2UBDEWoFvQ==}
     engines: {node: '>=24'}
 
-  '@kubohiroya/turbowarp-asset-cache@0.10.0':
-    resolution: {integrity: sha512-eKIat2ipZRy0DpKoHqijELipjA7M6RCRWGrEphzAS/FDz65x69DC6geQLKYn0ZikGvVO7pmxQDSK4bncNCJk9Q==}
+  '@kubohiroya/turbowarp-asset-cache@0.10.1':
+    resolution: {integrity: sha512-6dUjlJNoHJDsHSGC4om/qBQClu29AXLlUSvler13vtE97MyN+C0HYppUEPzgkHz5i9HcSkUbjlh9QyN/X9NlMA==}
     engines: {node: '>=24'}
     peerDependencies:
       '@kubohiroya/turbowarp-named-data': ^0.9.0
@@ -4018,18 +4018,18 @@ snapshots:
 
   '@kubohiroya/turbowarp-app-shell@0.6.1': {}
 
-  '@kubohiroya/turbowarp-asset-cache@0.10.0(@kubohiroya/turbowarp-named-data@0.9.0)':
+  '@kubohiroya/turbowarp-asset-cache@0.10.1(@kubohiroya/turbowarp-named-data@0.9.0)':
     dependencies:
       '@kubohiroya/turbowarp-named-data': 0.9.0
 
   '@kubohiroya/turbowarp-async-input@0.15.0': {}
 
-  '@kubohiroya/turbowarp-bubble@0.22.2(@kubohiroya/turbowarp-asset-cache@0.10.0(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.12.0)':
+  '@kubohiroya/turbowarp-bubble@0.22.2(@kubohiroya/turbowarp-asset-cache@0.10.1(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.12.0)':
     dependencies:
       '@cto.af/linebreak': 4.0.3
       '@kubohiroya/turbowarp-svg-text': 0.17.1
     optionalDependencies:
-      '@kubohiroya/turbowarp-asset-cache': 0.10.0(@kubohiroya/turbowarp-named-data@0.9.0)
+      '@kubohiroya/turbowarp-asset-cache': 0.10.1(@kubohiroya/turbowarp-named-data@0.9.0)
       '@kubohiroya/turbowarp-async-input': 0.15.0
       '@kubohiroya/turbowarp-runtime-expression': 0.12.0
 
