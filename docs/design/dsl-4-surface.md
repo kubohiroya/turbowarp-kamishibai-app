@@ -925,7 +925,7 @@ iconへ反映します。
 | `transition`              | `{effect, seconds, stableId?}`                                                 |
 | `goto`                    | scene ID、または`{scene, stableId?}`                                           |
 | `branch`                  | branch ID、または`{branch, stableId?}`                                         |
-| `setVariable`             | `{name, value}`                                                                |
+| `setVariable`             | `{name, value}`または`{name, expression}`                                      |
 | `changeVariable`          | `{name, by}`                                                                   |
 | `toggleVariable`          | variable ID、または`{name}`                                                    |
 | `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                                    |
@@ -967,7 +967,25 @@ voice levelでのloopを渡す手段がありません。`ended`で作り直す�
 `name`は宣言済みの変数名でなければならず、未宣言なら`K4-VARIABLE-WRITE-UNKNOWN`でactionが失敗します。
 `setVariable`の`value`は宣言時の型と一致するstring／number／booleanのリテラルで、型が違えば
 `K4-VARIABLE-WRITE-TYPE`になります。`changeVariable`はnumber変数だけを受け付け、`by`の有限数を加算します。
-`toggleVariable`はboolean変数だけを受け付け、現在値を反転します。代入式は4.0では受理せず、値はリテラルだけです。
+`toggleVariable`はboolean変数だけを受け付け、現在値を反転します。
+
+`setVariable`は`value`の代わりに`expression`で値を式から求められます（どちらか一方だけを書きます）。
+
+```yaml
+- setVariable: {name: score, expression: score + 1}
+- setVariable: {name: greeting, expression: '"こんにちは、" + name'}
+- setVariable: {name: cleared, expression: score >= 10 && ready}
+```
+
+- 式は`branches`の条件式と同じRuntime Expressionの文法・上限で評価します（`+ - * / %`、比較、`&& || !`、
+  括弧。`dsl4ExpressionRuntimeState`が有効なら`runtime.*`の実行時の値も）。新しい評価器は作らず、関数呼び出しや任意のJavaScriptは書けません。
+- 式が読む変数の値は、そのactionが始まった時点のものです。同じactionの中で先に積んだ更新は見えません
+  （choiceのoptionの`variables`で複数並べた場合も同じです）。前のactionの更新は確定済みなので見えます。
+- 結果は文字列・有限の数・真偽値のどれかで、宣言時の型と一致しなければ`K4-VARIABLE-WRITE-TYPE`、
+  `null`や0除算などの値にならない結果、未定義の変数はRuntime Expressionの診断（`K4-EXPRESSION-*`）で
+  actionが失敗し、何も書き込みません。
+- 構文は台本を読み込む時点で`K4-EXPRESSION-SYNTAX-001`として検査します。
+- 値の式を評価できない実行環境では、式を使う台本は起動時に`K4-HOST-EXPRESSION-VALUE-MISSING`で止まります。
 
 更新はactionが成功したときにだけ確定します。同じaction内で複数の更新を積んだ場合は受理順に適用し、action が
 cancel、skip、失敗、restoreで終わった場合は積んだ更新をすべて破棄します。したがって`branch`の条件式は、

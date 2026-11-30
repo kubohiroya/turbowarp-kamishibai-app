@@ -255,6 +255,9 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
           : undefined,
         assetLifecycle: environment.assetLifecycle,
         evaluateCondition: environment.evaluateCondition,
+        ...(environment.evaluateValue === undefined
+          ? {}
+          : {evaluateValue: environment.evaluateValue}),
         onEvent(event) {
           try {
             runtimeLifecycleObserver?.(event);

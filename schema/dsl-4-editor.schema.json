@@ -4402,8 +4402,25 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "name",
-        "value"
+        "name"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {}
+          }
+        },
+        {
+          "required": [
+            "expression"
+          ],
+          "properties": {
+            "expression": {}
+          }
+        }
       ],
       "properties": {
         "name": {
@@ -4411,6 +4428,12 @@
         },
         "value": {
           "$ref": "#/$defs/variableValue"
+        },
+        "expression": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "description": "Runtime expression whose value is assigned, such as `score + 1`. It uses the branch condition grammar and reads the variables as they were when the action started; the result must have the variable's type."
         }
       }
     },
@@ -14519,8 +14542,25 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "name",
-        "value"
+        "name"
+      ],
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {}
+          }
+        },
+        {
+          "required": [
+            "expression"
+          ],
+          "properties": {
+            "expression": {}
+          }
+        }
       ],
       "properties": {
         "name": {
@@ -14540,6 +14580,22 @@
           "anyOf": [
             {
               "$ref": "#/$defs/editorAction_variableValue"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "expression": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "Runtime expression whose value is assigned, such as `score + 1`. It uses the branch condition grammar and reads the variables as they were when the action started; the result must have the variable's type."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"

@@ -215,6 +215,21 @@ export function createDsl4RuntimeStateExpressionComposition(input: unknown) {
     );
   }
   if (typeof input.enabled !== 'boolean') throw new TypeError('enabled must be boolean');
+  const valueEvaluator = (input.composition as {evaluateValue?: unknown}).evaluateValue as
+    ((...parameters: unknown[]) => unknown) | undefined;
+  const withRuntimeValues = (
+    variables: Readonly<Record<string, string | number | boolean>>,
+    runtimeSnapshot: unknown,
+  ) => {
+    const snapshot = isRecord(runtimeSnapshot) ? runtimeSnapshot : {};
+    const runtimeValues = isRecord(snapshot.runtime) ? snapshot.runtime : {};
+    return {
+      ...variables,
+      ...Object.fromEntries(
+        dsl4RuntimeExpressionKeys.map((key) => [syntheticVariableName(key), runtimeValues[key]]),
+      ),
+    };
+  };
 
   return Object.freeze({
     validateConditionSyntax(expression: string) {
@@ -240,16 +255,28 @@ export function createDsl4RuntimeStateExpressionComposition(input: unknown) {
       runtimeSnapshot: unknown = {},
     ) {
       if (!input.enabled) return composition.evaluateCondition(expression, variables);
-      const snapshot = isRecord(runtimeSnapshot) ? runtimeSnapshot : {};
-      const runtimeValues = isRecord(snapshot.runtime) ? snapshot.runtime : {};
-      const syntheticValues = Object.fromEntries(
-        dsl4RuntimeExpressionKeys.map((key) => [syntheticVariableName(key), runtimeValues[key]]),
+      return composition.evaluateCondition(
+        lowerDsl4RuntimeExpression(expression),
+        withRuntimeValues(variables, runtimeSnapshot),
       );
-      return composition.evaluateCondition(lowerDsl4RuntimeExpression(expression), {
-        ...variables,
-        ...syntheticValues,
-      });
     },
+    // Present only when the composition can evaluate values, so callers can tell it is missing.
+    ...(typeof valueEvaluator === 'function'
+      ? {
+          evaluateValue(
+            expression: string,
+            variables: Readonly<Record<string, string | number | boolean>>,
+            runtimeSnapshot: unknown = {},
+          ) {
+            if (!input.enabled) return valueEvaluator.call(composition, expression, variables);
+            return valueEvaluator.call(
+              composition,
+              lowerDsl4RuntimeExpression(expression),
+              withRuntimeValues(variables, runtimeSnapshot),
+            );
+          },
+        }
+      : {}),
     releaseAll() {
       return composition.releaseAll();
     },
