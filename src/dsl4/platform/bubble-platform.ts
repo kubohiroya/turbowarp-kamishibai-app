@@ -1,5 +1,9 @@
 import {guardDsl4CompositionCreation} from '../creation-cleanup.js';
-import {createTurboWarpBubbleComposition} from '@kubohiroya/turbowarp-bubble/turbowarp-adapter';
+import {
+  createAssetManagerSvgOverlayImageCapability,
+  createTurboWarpBubbleComposition,
+  type AssetManagerDOMImageCapability,
+} from '@kubohiroya/turbowarp-bubble/turbowarp-adapter';
 import {bubbleStyleNameForStyleIds, composeBubbleStyles} from '../bubble-style.js';
 import type {Dsl4CompositionMethod, Dsl4ForwardedFactory} from './composition-contract.js';
 
@@ -63,8 +67,20 @@ export function createDsl4BubblePlatform(options: {
   if (typeof createComposition !== 'function') {
     throw new TypeError('Bubble platform createComposition must be a function');
   }
+  // The App uses the Asset Cache composition directly, not the registered extension wrapper.
+  const cache = options.assetManager;
+  const svgOverlayImageCapability =
+    isRecord(cache) &&
+    typeof cache.resolveDOMImageResource === 'function' &&
+    typeof cache.isRegistered === 'function' &&
+    typeof cache.getMimeType === 'function'
+      ? createAssetManagerSvgOverlayImageCapability(
+          cache as unknown as AssetManagerDOMImageCapability,
+        )
+      : undefined;
   const composition = createComposition(options.runtime, {
     imageResolver: options.assetManager,
+    ...(svgOverlayImageCapability === undefined ? {} : {svgOverlayImageCapability}),
     audio: options.assetManager,
     textCapability: options.textCapability,
     // Bubble prefers its SVG overlay and refuses to start on a host without one. Speech is the
