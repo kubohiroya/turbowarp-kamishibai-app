@@ -220,12 +220,18 @@ describe('script relation declarations', () => {
       argument: 'ROUTES',
       json: {objectPaths: [['routes'], []]},
     };
+    const options = {
+      channel: 'kubohiroya.kamishibai4.scene',
+      argument: 'OPTIONS',
+      json: {objectPaths: [['options'], []], valuePath: ['scene']},
+    };
     expect(declared(runtimeBlocks())).toEqual([
       ['goto', {references: [scene]}],
       ['keyInputToChangeScene', {references: [routes]}],
       ['touchInputToChangeScene', {references: [routes]}],
       ['poseInputToChangeScene', {references: [routes]}],
       ['imageInputToChangeScene', {references: [routes]}],
+      ['choice', {references: [options]}],
     ]);
     const info = createDsl4BlockAuthoringInfo({
       sourceSections: true,
