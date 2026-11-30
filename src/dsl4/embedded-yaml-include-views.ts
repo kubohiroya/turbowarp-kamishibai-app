@@ -3,6 +3,7 @@ import {
   isDsl4IncludeBlocks,
   isDsl4LabeledBlockSourceHat,
 } from './block-source-shared.js';
+import {dsl4IncludePaths, readDsl4IncludeEntries} from './source-include-entries.js';
 import {parse} from 'yaml';
 import {yamlBlockIconURI} from '@kubohiroya/turbowarp-yaml-json/yaml-blocks';
 import {
@@ -275,11 +276,13 @@ function checkDepth(
   const graph = new Map<string, string[]>();
   for (const [path, source] of Object.entries(extracted.sources)) {
     const value = parse(source) as unknown;
-    const include = record(value) ? value.include : undefined;
-    const paths = typeof include === 'string' ? [include] : Array.isArray(include) ? include : [];
-    if (paths.some((p) => typeof p !== 'string'))
-      fail('VIEW_INCLUDE_UNKNOWN', 'The extracted include graph is invalid.');
-    graph.set(path, paths as string[]);
+    const entries = readDsl4IncludeEntries(record(value) ? value : {});
+    if (!entries) fail('VIEW_INCLUDE_UNKNOWN', 'The extracted include graph is invalid.');
+    // OFF sections count too: turning one on must not create a cycle or exceed the depth limit.
+    graph.set(
+      path,
+      dsl4IncludePaths(entries).map(({path: target}) => target),
+    );
   }
   const visiting = new Set<string>(),
     heights = new Map<string, number>();

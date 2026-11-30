@@ -5,6 +5,12 @@ import type {Dsl4LocalizedLabels, Dsl4LocalizedLine} from './localized-story.js'
 import {canonicalizeDsl4Source} from './source-canonicalizer.js';
 import {dsl4SourceFilenameSuffixes, hasDsl4SourceFilenameSuffix} from './source-filename.js';
 import {deepFreeze, sourceRangeForNode} from './story-document.js';
+import {
+  Dsl4IncludeEntriesError,
+  placeDsl4IncludeSections,
+  readDsl4IncludeSectionDeclaration,
+} from './source-include-entries.js';
+import type {Dsl4IncludeEntry, Dsl4IncludeSectionDeclaration} from './source-include-entries.js';
 import type {SourceRange} from './story-document.js';
 import {encodeDsl4StoryPathSegment} from './story-path.js';
 
@@ -311,17 +317,102 @@ function inspectIncludes(
   const includeNode = document.get('include', true);
   const includeItems =
     includeNode === undefined ? [] : isSeq(includeNode) ? includeNode.items : [includeNode];
+  const invalid = (node: unknown, message: string): never =>
+    fail('K4-INCLUDE-001', message, {
+      sourceId: sourcePath,
+      sourcePath,
+      range: sourceRangeForNode(node ?? includeNode, lineCounter),
+    });
+  const plain: {specifier: string; node: unknown}[] = [];
   for (const node of includeItems) {
-    if (!isScalar(node) || typeof node.value !== 'string' || node.value.length === 0) {
-      fail('K4-INCLUDE-001', 'include must be a source path or a sequence of source paths', {
-        sourceId: sourcePath,
-        sourcePath,
-        range: sourceRangeForNode(node ?? includeNode, lineCounter),
+    if (!isScalar(node) || typeof node.value !== 'string' || node.value.length === 0)
+      invalid(node, 'include must be a source path or a sequence of source paths');
+    plain.push({specifier: (node as {value: string}).value, node});
+  }
+  // A top-level invalidate is the YAML form of "use this part" around includeBlocks.
+  const sectionNode = document.get('invalidate', true);
+  const sections: {declaration: Dsl4IncludeSectionDeclaration; nodes: unknown[]}[] = [];
+  if (sectionNode !== undefined) {
+    if (!isSeq(sectionNode) || sectionNode.items.length === 0)
+      invalid(sectionNode, 'Top-level invalidate must be a non-empty sequence');
+    for (const item of (sectionNode as {items: unknown[]}).items) {
+      let declaration: Dsl4IncludeSectionDeclaration;
+      try {
+        declaration = readDsl4IncludeSectionDeclaration(
+          isMap(item) ? item.toJS(document, {maxAliasCount: 0}) : item,
+        );
+      } catch (error) {
+        if (!(error instanceof Dsl4IncludeEntriesError)) throw error;
+        return invalid(item, error.message);
+      }
+      const pathsNode = (item as {getIn(path: unknown[], keep: true): unknown}).getIn(
+        ['then', 'include'],
+        true,
+      );
+      sections.push({
+        declaration,
+        nodes: isSeq(pathsNode) ? pathsNode.items : [pathsNode],
       });
     }
-    includes.push(resolveSourceEdge(sourcePath, node.value, sourceRangeForNode(node, lineCounter)));
   }
+  let placed;
+  try {
+    placed = placeDsl4IncludeSections(
+      plain.map(({specifier}) => specifier),
+      sections.map(({declaration}) => declaration),
+    );
+  } catch (error) {
+    if (!(error instanceof Dsl4IncludeEntriesError)) throw error;
+    return invalid(sectionNode, error.message);
+  }
+  const sectionAt = new Map(placed.sectionOrder.map((entry, written) => [entry, written]));
+  let plainIndex = 0;
+  placed.entries.forEach((entry, index) => {
+    if (typeof entry === 'string') {
+      const {node} = plain[plainIndex++]!;
+      includes.push(resolveSourceEdge(sourcePath, entry, sourceRangeForNode(node, lineCounter)));
+      return;
+    }
+    const {nodes} = sections[sectionAt.get(index)!]!;
+    entry.paths.forEach((path, sectionIndex) => {
+      includes.push({
+        ...resolveSourceEdge(
+          sourcePath,
+          path,
+          sourceRangeForNode(nodes[sectionIndex] ?? sectionNode, lineCounter),
+        ),
+        section: {entry: index, index: sectionIndex, enabled: entry.condition},
+      });
+    });
+  });
   return deepFreeze(includes);
+}
+
+/** Group a source's include edges back into include entries, by resolved path. */
+export function dsl4IncludeEntriesFromEdges(
+  edges: readonly Dsl4SourceGraphEdge[],
+): Dsl4IncludeEntry[] {
+  const entries: Dsl4IncludeEntry[] = [];
+  let section: {entry: number; condition: boolean; paths: string[]} | undefined;
+  for (const edge of edges) {
+    if (!edge.section) {
+      section = undefined;
+      entries.push(edge.path);
+    } else if (section?.entry === edge.section.entry) {
+      section.paths.push(edge.path);
+    } else {
+      section = {entry: edge.section.entry, condition: edge.section.enabled, paths: [edge.path]};
+      entries.push(section);
+    }
+  }
+  return entries.map((entry) =>
+    typeof entry === 'string' ? entry : {condition: entry.condition, paths: entry.paths},
+  );
+}
+
+/** Whether an include edge is composed: a plain path, or a path in an ON section. */
+export function isDsl4SourceGraphEdgeEnabled(edge: Dsl4SourceGraphEdge) {
+  return edge.section?.enabled !== false;
 }
 
 function resolveSourceEdge(sourcePath: string, specifier: string, range: SourceRange) {
@@ -642,6 +733,12 @@ export interface Dsl4SourceGraphEdge {
   readonly path: string;
   readonly sourceId: string;
   readonly range: SourceRange;
+  /**
+   * Present when the path is listed in a top-level `invalidate` section. An OFF section's file
+   * is read and kept (see `retainedNodes`), but it is not composed. `entry` is the position in the
+   * composition order after placing sections by `after`.
+   */
+  readonly section?: {readonly entry: number; readonly index: number; readonly enabled: boolean};
 }
 
 export interface Dsl4LocalizedLineOrigin {
@@ -689,6 +786,7 @@ function orderSources(
   entry: string,
   getNode: (path: string) => Dsl4SourceGraphNode | undefined,
   parent?: string,
+  edgeFilter: (edge: Dsl4SourceGraphEdge) => boolean = isDsl4SourceGraphEdgeEnabled,
 ) {
   const visitState = new Map<string, 'visiting' | 'visited'>();
   const stack: string[] = [];
@@ -712,7 +810,7 @@ function orderSources(
     stack.push(sourcePath);
     let depth = 0;
     for (const edge of getNode(sourcePath)?.includes ?? [])
-      depth = Math.max(depth, 1 + visit(edge.path));
+      if (edgeFilter(edge)) depth = Math.max(depth, 1 + visit(edge.path));
     stack.pop();
     visitState.set(sourcePath, 'visited');
     depths.set(sourcePath, depth);
@@ -864,7 +962,16 @@ export async function createDsl4SourceGraph(
     return source;
   }
 
-  async function discoverSources(startPath: string, trackReference?: TrackReference) {
+  /**
+   * Load every source reachable from `startPath` in breadth-first order. The story follows OFF
+   * include sections too, so their files are validated and kept for editing; localized tracks do
+   * not.
+   */
+  async function discoverSources(
+    startPath: string,
+    trackReference?: TrackReference,
+    followDisabled = false,
+  ) {
     const scheduled = new Set([startPath]);
     const queue = [{path: startPath, referencedFrom: trackReference}];
     for (const {path, referencedFrom} of queue) {
@@ -874,6 +981,7 @@ export async function createDsl4SourceGraph(
         validatedTrackSources.add(path);
       }
       for (const edge of source.node.includes) {
+        if (!followDisabled && !isDsl4SourceGraphEdgeEnabled(edge)) continue;
         if (scheduled.has(edge.path)) continue;
         scheduled.add(edge.path);
         queue.push({
@@ -904,10 +1012,16 @@ export async function createDsl4SourceGraph(
     entry,
     localizedStoryEnabled,
   );
-  const discoveryOrder = await discoverSources(entry);
+  const retainedDiscoveryOrder = await discoverSources(entry, undefined, true);
   const getNode = (path: string) => loadedSources.get(path)?.node;
+  // Turning a section on must not create a cycle or exceed the depth limit, so check both with
+  // every edge; the composed order and depth follow the composed edges only.
+  validateDepth(orderSources(entry, getNode, undefined, () => true).includeDepth);
   const {includeDepth, order} = orderSources(entry, getNode);
   validateDepth(includeDepth);
+  const discoveryOrder = composedDiscoveryOrder(entry, getNode);
+  const composedPaths = new Set(discoveryOrder);
+  const retainedPaths = retainedDiscoveryOrder.filter((path) => !composedPaths.has(path));
 
   const discovered = new Map(
     discoveryOrder.map((sourcePath) => {
@@ -992,6 +1106,9 @@ export async function createDsl4SourceGraph(
   }
 
   const nodes = order.map((sourcePath) => discovered.get(sourcePath));
+  // Sources reachable only through OFF include sections. They are parsed but not composed, and
+  // their declarations do not enter the index; writers keep them so the section can be turned on.
+  const retainedNodes = retainedPaths.map((sourcePath) => loadedSources.get(sourcePath)!.node);
   return deepFreeze({
     formatVersion: 1,
     entryPath: entry,
@@ -1005,5 +1122,23 @@ export async function createDsl4SourceGraph(
     assetFiles: nodes.flatMap((node) => node?.assetFiles ?? []),
     limits,
     ...(localization === undefined ? {} : {localization}),
+    ...(retainedNodes.length ? {retainedNodes} : {}),
   });
+}
+
+/** The breadth-first order of the sources composed from `entry`, as discovery visits them. */
+function composedDiscoveryOrder(
+  entry: string,
+  getNode: (path: string) => Dsl4SourceGraphNode | undefined,
+) {
+  const scheduled = new Set([entry]);
+  const queue = [entry];
+  for (const path of queue) {
+    for (const edge of getNode(path)?.includes ?? []) {
+      if (!isDsl4SourceGraphEdgeEnabled(edge) || scheduled.has(edge.path)) continue;
+      scheduled.add(edge.path);
+      queue.push(edge.path);
+    }
+  }
+  return queue;
 }

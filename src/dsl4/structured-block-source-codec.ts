@@ -8,6 +8,12 @@ import {isDsl4ActorCoreSourceAction, isDsl4ReservedCustomActionName} from './act
 import {dsl4BlockAuthoringIconSvg} from './authoring-icon.js';
 import {dsl4AuthoringPaletteGroups, withDsl4PaletteGroups} from './block-palette-i18n.js';
 import {parse, stringify} from 'yaml';
+import {
+  Dsl4IncludeEntriesError,
+  dsl4IncludePaths,
+  writeDsl4IncludeEntries,
+} from './source-include-entries.js';
+import type {Dsl4IncludeEntry} from './source-include-entries.js';
 import {collectDsl4LocalizedSayLines} from './localized-story-validation.js';
 import {dsl4EmbeddedYamlDocumentRelationReference} from './embedded-yaml-identity.js';
 import {dsl4SceneRelationTarget} from './scene-relation-declarations.js';
@@ -536,7 +542,8 @@ export function createDsl4StructuredBlockSourceDeclaration({
   form: Dsl4BlockOpcodeForm;
   hatId: string;
   label?: string;
-  includeLabels?: readonly string[];
+  /** Include targets by document label; a section becomes "use this part" around them. */
+  includeLabels?: readonly Dsl4IncludeEntry[];
   idPrefix?: string;
   sectionState?: Dsl4SectionAuthoringState | undefined;
   version?: unknown;
@@ -552,7 +559,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
       idPrefix,
       label,
       source,
-      includeLabels,
+      dsl4IncludePaths(includeLabels).map(({path}) => path),
     ) as Record<string, Block>;
     if (declarations === 'unified') formDsl4AuthoringBlocks(restored, form);
     return restored;
@@ -882,14 +889,30 @@ export function createDsl4StructuredBlockSourceDeclaration({
       previous = id;
     }
   }
-  for (const includeLabel of includeLabels) {
-    const id = add(dsl4IncludeBlocksOpcode, {LABEL: includeLabel});
-    connect(previous, id);
-    previous = id;
+  for (const includeEntry of includeLabels) {
+    if (typeof includeEntry === 'string') {
+      const id = add(dsl4IncludeBlocksOpcode, {LABEL: includeEntry});
+      connect(previous, id);
+      previous = id;
+      continue;
+    }
+    if (version !== '4.0' || !includeEntry.paths.length)
+      fail('An include section requires a 4.0 declaration and at least one document');
+    const section = add(`${prefix}useSection`);
+    blocks[section]!.fields = {ENABLED: [includeEntry.condition ? 'on' : 'off', null]};
+    connect(previous, section);
+    previous = section;
+    let previousInclude = section;
+    for (const label of includeEntry.paths) {
+      const id = add(dsl4IncludeBlocksOpcode, {LABEL: label});
+      connect(previousInclude, id, previousInclude === section);
+      previousInclude = id;
+    }
   }
   for (const [key, value] of Object.entries(source)) {
     if (key === 'scenes' || key === 'kamishibai') continue;
-    if (key === 'include') fail('Includes must be represented by includeBlocks');
+    if (key === 'include' || key === 'invalidate')
+      fail('Includes must be represented by includeBlocks');
     if (key === 'localization' && isRecord(value) && isRecord(value.tracks)) {
       const settings = add(`${prefix}localizationSettings`, {DEFAULT: value.default});
       appendDeclaration(settings, key);
@@ -1034,6 +1057,7 @@ export function readDsl4StructuredBlockSource(
   const scenes: Record<string, unknown> = {};
   const paths: string[][] = [];
   let hasIncludeBlocks = false;
+  const includeEntries: {entry: Dsl4IncludeEntry; blockId: string; childIds: string[]}[] = [];
   let hasSections = false;
   const activeBlockIds = new Set<string>([hatId]);
   if (isDsl4LabeledBlockSourceHat((blocks[hatId] as Block).opcode) && entry) {
@@ -1520,6 +1544,60 @@ export function readDsl4StructuredBlockSource(
         : '';
     return {[`${target}${command}`]: value};
   }
+  /** Reserve the include position in the source; `writeIncludes` fills it once all are read. */
+  function startIncludes(id: string) {
+    if (!resolveInclude) fail('includeBlocks requires a project label resolver', id);
+    if (!hasIncludeBlocks) {
+      if (Object.hasOwn(source, 'include') || Object.hasOwn(source, 'invalidate'))
+        fail('Conflicting include declarations', id);
+      source.include = [];
+      paths.push(['include'], ['invalidate']);
+      hasIncludeBlocks = true;
+    }
+  }
+  /** Write the read entries as `include` and the top-level `invalidate`, in the reserved place. */
+  function writeIncludes() {
+    if (!hasIncludeBlocks) return;
+    let written;
+    try {
+      written = writeDsl4IncludeEntries(includeEntries.map(({entry}) => entry));
+    } catch (error) {
+      if (!(error instanceof Dsl4IncludeEntriesError)) throw error;
+      fail(error.message, includeEntries[0]?.blockId);
+    }
+    const ordered = Object.entries(source).flatMap(([key, value]): [string, unknown][] =>
+      key === 'include'
+        ? [
+            ...(written.include ? [['include', written.include] as [string, unknown]] : []),
+            ...(written.invalidate
+              ? [['invalidate', written.invalidate] as [string, unknown]]
+              : []),
+          ]
+        : [[key, value]],
+    );
+    for (const key of Object.keys(source)) delete source[key];
+    Object.assign(source, Object.fromEntries(ordered));
+    let plain = 0;
+    let section = 0;
+    for (const {entry, blockId, childIds} of includeEntries) {
+      if (typeof entry === 'string') {
+        onSourceLocation?.(['include', plain++], blockId);
+        continue;
+      }
+      onSourceLocation?.(['invalidate', section], blockId);
+      childIds.forEach((child, index) =>
+        onSourceLocation?.(['invalidate', section, 'then', 'include', index], child),
+      );
+      section++;
+    }
+  }
+  /** Whether a section's direct children start with includeBlocks; a mixed section is rejected. */
+  function sectionHoldsIncludes(block: Block): boolean {
+    const first = substack(block);
+    return (
+      first !== null && isDsl4IncludeBlocks(String((blocks[first] as Block | undefined)?.opcode))
+    );
+  }
   function sectionEnabled(block: Block, legacyState = true): boolean {
     if (legacyState) hasSections = true;
     const field = block.fields?.ENABLED;
@@ -1648,20 +1726,38 @@ export function readDsl4StructuredBlockSource(
         ))
           fail('kamishibaiConfig accepts configuration definitions only', id);
       }
-      if (block.opcode === `${prefix}useSection`) {
+      if (block.opcode === `${prefix}useSection` && sectionHoldsIncludes(block)) {
+        // "Use this part" around includeBlocks is kept in the YAML as an invalidate section of
+        // include, so turning it off keeps the documents and turning it on composes them again.
+        if (depth) fail('includeBlocks must stay outside nested sections', id);
+        if (config) fail('kamishibaiConfig accepts configuration definitions only', id);
+        const selected = sectionEnabled(block, false);
+        startIncludes(id);
+        const sectionPaths: string[] = [];
+        const childIds: string[] = [];
+        let childParent = id;
+        for (let child = substack(block); child !== null;) {
+          const childBlock = readBlock(child, childParent);
+          if (!isDsl4IncludeBlocks(childBlock.opcode))
+            fail('A section around includeBlocks may contain only includeBlocks', child);
+          if (enabled && selected) activeBlockIds.add(child);
+          sectionPaths.push(resolveInclude!(child));
+          childIds.push(child);
+          childParent = child;
+          child = childBlock.next;
+        }
+        includeEntries.push({
+          entry: {condition: selected, paths: sectionPaths},
+          blockId: id,
+          childIds,
+        });
+      } else if (block.opcode === `${prefix}useSection`) {
         const selected = sectionEnabled(block);
         declarations(substack(block), id, enabled && selected, depth + 1, config);
       } else if (isDsl4IncludeBlocks(block.opcode)) {
         if (depth) fail('includeBlocks must stay outside definition sections', id);
-        if (!resolveInclude) fail('includeBlocks requires a project label resolver', id);
-        if (!hasIncludeBlocks) {
-          if (Object.hasOwn(source, 'include')) fail('Conflicting include declarations', id);
-          source.include = [];
-          paths.push(['include']);
-          hasIncludeBlocks = true;
-        }
-        (source.include as string[]).push(resolveInclude(id));
-        onSourceLocation?.(['include', (source.include as string[]).length - 1], id);
+        startIncludes(id);
+        includeEntries.push({entry: resolveInclude!(id), blockId: id, childIds: []});
       } else if (block.opcode === `${prefix}localizationSettings`) {
         const entries = readLocalizedBranch(block, id, 'localizationTrack', 'LOCALE', (track) =>
           String(input(track, 'DOCUMENT')),
@@ -1792,6 +1888,7 @@ export function readDsl4StructuredBlockSource(
     declarations(configHat.next as string | null, configHatId, true, 0, true);
   }
   declarations((blocks[hatId] as Block).next, hatId, true);
+  writeIncludes();
   if (Object.keys(scenes).length) source.scenes = scenes;
   function visitLocation(value: unknown, path: (string | number)[]) {
     if (value === null || typeof value !== 'object') return;

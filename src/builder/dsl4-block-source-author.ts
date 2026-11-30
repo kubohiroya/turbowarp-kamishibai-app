@@ -38,7 +38,9 @@ import {
 import {createDsl4SourceGraphFrontend} from '../dsl4/source-graph-frontend.js';
 import {createDsl4BlockSourceGraph} from '../dsl4/block-source-export.js';
 import {dsl4StandardProductionFeatureFlags} from '../dsl4/feature-flags.js';
+import {dsl4IncludeEntriesFromEdges} from '../dsl4/source-graph.js';
 import type {createDsl4SourceGraph} from '../dsl4/source-graph.js';
+import type {Dsl4IncludeEntry} from '../dsl4/source-include-entries.js';
 import {serializeDsl4CanonicalDocument} from './dsl4-validate.js';
 
 import {fixedZipTimestamp} from './constants.js';
@@ -103,7 +105,7 @@ interface AuthoringModule {
   sectionState?: Dsl4SectionAuthoringState | undefined;
   source: Record<string, unknown>;
   label: string;
-  includeLabels: readonly string[];
+  includeLabels: readonly Dsl4IncludeEntry[];
 }
 
 /** Remove retired declarations from an embedded base extension's public registration. */
@@ -359,7 +361,7 @@ export function authorDsl4BlockSourceSb3({
   narrativeRuntimeSource?: string;
 }) {
   const canonicalSource = canonicalizeDsl4Source(sourceText);
-  if (/^include:/mu.test(canonicalSource)) {
+  if (/^(?:include|invalidate):/mu.test(canonicalSource)) {
     fail(
       'A story with includes requires authorDsl4BlockSourceGraphSb3 or the author-block-dsl CLI',
       'K4-BLOCK-AUTHOR-INCLUDE-001',
@@ -435,11 +437,21 @@ export async function authorDsl4BlockSourceGraphSb3({
   };
   const parsed = graphFrontend.parse(sourceGraph, parseOptions);
   if (!parsed.ok) return {ok: false as const, diagnostics: parsed.diagnostics};
-  const modules = sourceGraph.discoveryOrder.map((sourcePath): AuthoringModule => {
-    const node = sourceGraph.nodes.find((candidate) => candidate?.sourcePath === sourcePath)!;
+  // Sources kept only by OFF include sections are written too, so turning a section on in the
+  // editor finds its documents.
+  const retainedNodes = sourceGraph.retainedNodes ?? [];
+  const sourcePaths = [
+    ...sourceGraph.discoveryOrder,
+    ...retainedNodes.map((node) => node.sourcePath),
+  ];
+  const modules = sourcePaths.map((sourcePath): AuthoringModule => {
+    const node = [...sourceGraph.nodes, ...retainedNodes].find(
+      (candidate) => candidate?.sourcePath === sourcePath,
+    )!;
     const sectionState = readDsl4SectionAuthoringState(node.canonicalSource);
     const source = parse(node.canonicalSource) as Record<string, unknown>;
     delete source.include;
+    delete source.invalidate;
     // All authored modules live at the virtual root. Keep file references rooted at the same
     // project directory rather than changing their meaning when nested modules are exported.
     for (const asset of sourceGraph.assetFiles) {
@@ -457,7 +469,7 @@ export async function authorDsl4BlockSourceGraphSb3({
       source,
       sectionState,
       label: sourcePath === sourceGraph.entryPath ? '' : sourcePath,
-      includeLabels: node.includes.map((edge) => edge.path),
+      includeLabels: dsl4IncludeEntriesFromEdges(node.includes),
     };
   });
   const prepared = writeAuthoredProject(

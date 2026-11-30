@@ -9,7 +9,8 @@ import {isMap, parseAllDocuments} from 'yaml';
  * the diagnostic for it.
  */
 export function dsl4SourceDeclaresIncludes(source: string): boolean {
-  return dsl4SourceDeclares(source, 'include');
+  // A top-level invalidate only ever holds includes ("use this part" around includeBlocks).
+  return dsl4SourceDeclares(source, 'include') || dsl4SourceDeclares(source, 'invalidate');
 }
 
 export function dsl4SourceDeclaresLocalization(source: string): boolean {
