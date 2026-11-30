@@ -439,6 +439,63 @@ function validateStoryResourceLimits(
   return diagnostics;
 }
 
+function sourcePathOf(segments: readonly (string | number)[]) {
+  const parts = segments.map((segment) =>
+    typeof segment === 'number'
+      ? `[${segment}]`
+      : /^[A-Za-z_][A-Za-z0-9_]*$/u.test(segment)
+        ? `.${segment}`
+        : `[${JSON.stringify(segment)}]`,
+  );
+  return '$' + parts.join('');
+}
+
+/** Every `setVariable` expression in the authored scenes, with its YAML path, before normalization. */
+function collectSetVariableExpressions(story: Record<string, unknown>) {
+  const found: {segments: (string | number)[]; expression: string}[] = [];
+  const setVariable = (value: unknown, at: (string | number)[]) => {
+    if (isRecord(value) && typeof value.expression === 'string')
+      found.push({segments: [...at, 'expression'], expression: value.expression});
+  };
+  const walk = (actions: unknown, at: (string | number)[]) => {
+    if (!Array.isArray(actions)) return;
+    actions.forEach((action, index) => {
+      if (!isRecord(action)) return;
+      for (const [command, value] of Object.entries(action)) {
+        const path = [...at, index, command];
+        if (command === 'setVariable') setVariable(value, path);
+        if (!isRecord(value)) continue;
+        if (command === 'if' || command === 'invalidate') {
+          walk(value.then, [...path, 'then']);
+          walk(value.else, [...path, 'else']);
+        } else if (command === 'repeat' || command === 'forEach') walk(value.do, [...path, 'do']);
+        else if (command === 'choice' && isRecord(value.options)) {
+          for (const [optionId, option] of Object.entries(value.options)) {
+            if (!isRecord(option) || !Array.isArray(option.variables)) continue;
+            option.variables.forEach((update, updateIndex) => {
+              if (isRecord(update))
+                setVariable(update.setVariable, [
+                  ...path,
+                  'options',
+                  optionId,
+                  'variables',
+                  updateIndex,
+                  'setVariable',
+                ]);
+            });
+          }
+        }
+      }
+    });
+  };
+  const scenes = isRecord(story.scenes) ? story.scenes : {};
+  for (const [sceneId, scene] of Object.entries(scenes)) {
+    if (Array.isArray(scene)) walk(scene, ['scenes', sceneId]);
+    else if (isRecord(scene)) walk(scene.actions, ['scenes', sceneId, 'actions']);
+  }
+  return found;
+}
+
 function validateBranchExpressions(
   story: Record<string, unknown>,
   document: YamlDocumentView,
@@ -447,14 +504,35 @@ function validateBranchExpressions(
   createRuntimeExpressionComposition: (() => unknown) | null,
 ) {
   const branches = isRecord(story.branches) ? story.branches : {};
-  const conditions = Object.entries(branches).flatMap(([branchId, value]) =>
+  const conditions: {
+    segments: (string | number)[];
+    path: string;
+    expression: string;
+    storyPath?: string;
+    kind: 'Condition' | 'Expression';
+  }[] = Object.entries(branches).flatMap(([branchId, value]) =>
     Array.isArray(value)
       ? value.flatMap((rule, index) =>
           isRecord(rule) && typeof rule.if === 'string'
-            ? [{branchId, index, expression: rule.if}]
+            ? [
+                {
+                  segments: ['branches', branchId, index, 'if'],
+                  path: `$.branches[${JSON.stringify(branchId)}][${index}].if`,
+                  expression: rule.if,
+                  storyPath: `/branches/${encodeDsl4StoryPathSegment(branchId)}/${index}/if`,
+                  kind: 'Condition' as const,
+                },
+              ]
             : [],
         )
       : [],
+  );
+  conditions.push(
+    ...collectSetVariableExpressions(story).map((entry) => ({
+      ...entry,
+      path: sourcePathOf(entry.segments),
+      kind: 'Expression' as const,
+    })),
   );
   if (conditions.length === 0) return [];
   if (typeof createRuntimeExpressionComposition !== 'function') return [];
@@ -472,7 +550,7 @@ function validateBranchExpressions(
         'Runtime Expression composition must provide validateConditionSyntax and releaseAll',
       );
     }
-    for (const {branchId, index, expression} of conditions) {
+    for (const {segments, path, expression, storyPath, kind} of conditions) {
       const result = composition.validateConditionSyntax(expression);
       if (isRecord(result) && result.ok === true) continue;
       const position =
@@ -483,13 +561,13 @@ function validateBranchExpressions(
         diagnostic({
           code: unknownRuntimeKey ? 'K4-EXPRESSION-RUNTIME-UNKNOWN' : 'K4-EXPRESSION-SYNTAX-001',
           message: unknownRuntimeKey
-            ? `Condition uses an unknown runtime key at expression offset ${position}`
-            : `Condition syntax is invalid at expression offset ${position}`,
+            ? `${kind} uses an unknown runtime key at expression offset ${position}`
+            : `${kind} syntax is invalid at expression offset ${position}`,
           sourceId,
-          path: `$.branches[${JSON.stringify(branchId)}][${index}].if`,
-          node: document.getIn(['branches', branchId, index, 'if'], true),
+          path,
+          node: document.getIn(segments, true),
           lineCounter,
-          storyPath: `/branches/${encodeDsl4StoryPathSegment(branchId)}/${index}/if`,
+          ...(storyPath === undefined ? {} : {storyPath}),
         }),
       );
     }

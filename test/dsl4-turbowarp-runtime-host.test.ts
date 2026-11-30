@@ -4465,6 +4465,32 @@ scenes:
   );
 });
 
+test('refuses a story that assigns an expression when the composition cannot evaluate values', async () => {
+  const project = await packagedProject(`
+kamishibai: '4.0'
+variables: {score: 1}
+controls:
+  keymaps:
+    production:
+      Space: navigation.nextAction
+scenes:
+  opening:
+    - setVariable: {name: score, expression: score + 1}
+    - wait: 0
+`);
+  await assert.rejects(
+    createDsl4TurboWarpRuntimeHost(
+      enabledOptions(project, platformFixture([]), {
+        createRuntimeExpressionComposition: () => ({
+          evaluateCondition: () => true,
+          releaseAll() {},
+        }),
+      }),
+    ),
+    (error) => thrown(error).code === 'K4-HOST-EXPRESSION-VALUE-MISSING',
+  );
+});
+
 test('fails closed for missing story input and injected built-in collisions, then cleans up', async () => {
   const inputStory = `
 kamishibai: '4.0'

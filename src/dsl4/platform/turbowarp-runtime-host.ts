@@ -87,6 +87,12 @@ export type RuntimeConditionEvaluator = (
   context: Record<string, unknown>,
 ) => boolean | Promise<boolean>;
 
+export type RuntimeValueEvaluator = (
+  expression: string,
+  variables: Readonly<Record<string, string | number | boolean>>,
+  context: Record<string, unknown>,
+) => unknown;
+
 type Dsl4ResolvedFeatureFlags = ReturnType<typeof resolveDsl4FeatureFlags>;
 type CameraPreviewControlsOptions = Parameters<typeof createDsl4CameraPreviewControls>[0];
 type AssetManagerCompositionFactory = NonNullable<
@@ -501,16 +507,41 @@ function addPortMethods(
   }
 }
 
+/** Whether an action, or a choice option it holds, assigns a variable from an expression. */
+function assignsExpression(action: Record<string, unknown>) {
+  const args = isRecord(action.args) ? action.args : {};
+  if (action.command === 'setVariable') return typeof args.expression === 'string';
+  if (action.command !== 'choice' || !isRecord(args.options)) return false;
+  return Object.values(args.options).some(
+    (option) =>
+      isRecord(option) &&
+      Array.isArray(option.variables) &&
+      option.variables.some(
+        (update) =>
+          isRecord(update) &&
+          isRecord(update.setVariable) &&
+          typeof update.setVariable.expression === 'string',
+      ),
+  );
+}
+
 function validateStoryCapabilities(
   storyDocument: Readonly<Record<string, unknown>>,
   port: Readonly<Record<string, Dsl4RuntimePortOperation | undefined>>,
   evaluateCondition: unknown,
+  evaluateValue: unknown,
 ) {
   const scenes = Array.isArray(storyDocument.scenes) ? storyDocument.scenes : [];
   for (const scene of scenes) {
     if (!isRecord(scene) || !Array.isArray(scene.actions)) continue;
     for (const action of scene.actions) {
       if (!isRecord(action) || typeof action.command !== 'string') continue;
+      if (typeof evaluateValue !== 'function' && assignsExpression(action)) {
+        throw hostError(
+          'K4-HOST-EXPRESSION-VALUE-MISSING',
+          'A value expression evaluator is required by the DSL 4.0 story: setVariable expression',
+        );
+      }
       if (action.command === 'branch' && typeof evaluateCondition !== 'function') {
         throw hostError(
           'K4-HOST-CONDITION-MISSING',
@@ -1044,6 +1075,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     hostPort = validateHostPort(hostPortCandidate);
 
     let evaluateCondition: RuntimeConditionEvaluator | undefined = options.evaluateCondition;
+    let evaluateValue: RuntimeValueEvaluator | undefined;
     if (evaluateCondition === undefined) {
       const createRuntimeExpression =
         options.createRuntimeExpressionComposition ?? createDefaultRuntimeExpressionComposition;
@@ -1067,7 +1099,10 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         : baseComposition;
       runtimeExpressionComposition = composition;
       const expressionSnapshots = new WeakMap();
-      evaluateCondition = (expression, variables, context) => {
+      const snapshotFor = (
+        variables: Readonly<Record<string, string | number | boolean>>,
+        context: unknown,
+      ) => {
         let runtimeSnapshot = isRecord(context) ? expressionSnapshots.get(context) : undefined;
         if (runtimeSnapshot === undefined) {
           runtimeSnapshot = createDsl4RuntimeVariableSnapshot(
@@ -1083,9 +1118,19 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
           );
           if (isRecord(context)) expressionSnapshots.set(context, runtimeSnapshot);
         }
-        return composition.evaluateCondition(expression, variables, runtimeSnapshot) as
-          boolean | Promise<boolean>;
+        return runtimeSnapshot;
       };
+      evaluateCondition = (expression, variables, context) =>
+        composition.evaluateCondition(expression, variables, snapshotFor(variables, context)) as
+          boolean | Promise<boolean>;
+      // Older compositions have no evaluateValue; a story that assigns an expression then fails
+      // its capability check instead of starting.
+      const valueComposition = composition as {evaluateValue?: unknown};
+      if (typeof valueComposition.evaluateValue === 'function') {
+        const evaluate = valueComposition.evaluateValue as (...parameters: unknown[]) => unknown;
+        evaluateValue = (expression, variables, context) =>
+          evaluate.call(composition, expression, variables, snapshotFor(variables, context));
+      }
     }
 
     const port: Record<string, Dsl4RuntimePortOperation | undefined> = {};
@@ -1378,7 +1423,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       if (typeof schedule !== 'function') throw new TypeError('waitSchedule must be a function');
       addPortMethods(port, createWaitPort(schedule), ['wait'], 'wait action port');
     }
-    validateStoryCapabilities(component.storyDocument, port, evaluateCondition);
+    validateStoryCapabilities(component.storyDocument, port, evaluateCondition, evaluateValue);
     Object.freeze(port);
 
     const activeAssetSession = assetSession;
@@ -1663,6 +1708,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       port,
       assetLifecycle,
       evaluateCondition,
+      ...(evaluateValue === undefined ? {} : {evaluateValue}),
       inputArbitration,
       getPoseState() {
         return latestPoseState;
