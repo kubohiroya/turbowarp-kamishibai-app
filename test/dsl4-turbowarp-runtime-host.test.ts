@@ -4465,6 +4465,72 @@ scenes:
   );
 });
 
+test('assigns variables from expressions with the default Runtime Expression composition', async () => {
+  const project = await packagedProject(`
+kamishibai: '4.0'
+variables: {score: 1, title: none, cleared: false}
+controls:
+  keymaps:
+    production:
+      Space: navigation.nextAction
+scenes:
+  opening:
+    - setVariable: {name: score, expression: (score + 2) * 3}
+    - setVariable: {name: title, expression: '"score " + score'}
+    - setVariable: {name: cleared, expression: score >= 9}
+`);
+  // With the runtime-state flag the composition is wrapped by the runtime-state adapter.
+  for (const dsl4ExpressionRuntimeState of [false, true]) {
+    const result = await createDsl4TurboWarpRuntimeHost(
+      enabledOptions(project, platformFixture([]), {
+        featureFlags: {
+          dsl4Runtime: true,
+          dsl4TurboWarpStateSurface: true,
+          dsl4ExpressionRuntimeState,
+        },
+      }),
+    );
+    assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+    assert.equal(reported(await hostOf(result).start(), 'runtime state').status, 'finished');
+    const {score, title, cleared} = reported(
+      reported(hostOf(result).getRuntimeVariableSnapshot(), 'the variable snapshot').storyVariables,
+      'the story variables',
+    );
+    assert.deepEqual(
+      {score, title, cleared},
+      {score: 9, title: 'score 9', cleared: true},
+      `dsl4ExpressionRuntimeState: ${dsl4ExpressionRuntimeState}`,
+    );
+    await hostOf(result).dispose('expression-test');
+  }
+});
+
+test('refuses a story that assigns an expression when the composition cannot evaluate values', async () => {
+  const project = await packagedProject(`
+kamishibai: '4.0'
+variables: {score: 1}
+controls:
+  keymaps:
+    production:
+      Space: navigation.nextAction
+scenes:
+  opening:
+    - setVariable: {name: score, expression: score + 1}
+    - wait: 0
+`);
+  await assert.rejects(
+    createDsl4TurboWarpRuntimeHost(
+      enabledOptions(project, platformFixture([]), {
+        createRuntimeExpressionComposition: () => ({
+          evaluateCondition: () => true,
+          releaseAll() {},
+        }),
+      }),
+    ),
+    (error) => thrown(error).code === 'K4-HOST-EXPRESSION-VALUE-MISSING',
+  );
+});
+
 test('fails closed for missing story input and injected built-in collisions, then cleans up', async () => {
   const inputStory = `
 kamishibai: '4.0'

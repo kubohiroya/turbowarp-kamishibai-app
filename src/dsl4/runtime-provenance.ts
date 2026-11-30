@@ -65,7 +65,7 @@ export const dsl4RuntimeProvenance = Object.freeze([
   {
     title: 'Runtime Expression',
     source: '@kubohiroya/turbowarp-runtime-expression',
-    version: '0.12.0',
+    version: '0.13.0',
     copyright: 'Hiroya Kubo',
     license: 'MPL-2.0',
   },
