@@ -86,6 +86,7 @@ export interface RuntimeEvent {
 export interface ActionContext {
   signal: AbortSignal;
   actionSignal?: AbortSignal;
+  /** Text actors the input port can look through when picking a touch target. */
   localizedLabelActors?: readonly string[];
   generation: number;
   sceneId: string;
@@ -1667,7 +1668,11 @@ export function createDsl4RuntimeController({
               options,
             );
           }
-          return dispatch(unlabelled, context, options);
+          return dispatch(
+            unlabelled,
+            {...context, localizedLabelActors: labelled.map(({target}) => target)},
+            options,
+          );
         })();
       }
     }
@@ -1675,12 +1680,13 @@ export function createDsl4RuntimeController({
       action.handler !== 'custom' &&
       (action.command === 'touchInputToChangeScene' || action.command === 'choice')
     ) {
-      const labelActors = [...visibleLabels]
-        .filter(([, label]) => label.sceneId === context.sceneId)
-        .map(([actorId]) => actorId);
+      const labelActors = new Set(context.localizedLabelActors);
+      for (const [actorId, label] of visibleLabels) {
+        if (label.sceneId === context.sceneId) labelActors.add(actorId);
+      }
       return runtimeActionDispatcher.dispatch(
         action,
-        labelActors.length ? {...context, localizedLabelActors: labelActors} : context,
+        labelActors.size ? {...context, localizedLabelActors: [...labelActors]} : context,
         options,
       );
     }

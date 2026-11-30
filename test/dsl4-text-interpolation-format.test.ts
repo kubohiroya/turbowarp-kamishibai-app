@@ -51,6 +51,7 @@ test('without a playback language numbers use the fixed fallback, never the host
   assert.equal(formatDsl4TextNumber(1234.5, {grouping: true}), '1,234.5');
   // An unusable locale tag falls back instead of failing the text.
   assert.equal(formatDsl4TextNumber(1234.5, {locale: 'not a locale!', grouping: true}), '1,234.5');
+  assert.equal(formatDsl4TextNumber(1234.5, {locale: 'zxx', grouping: true}), '1,234.5');
 });
 
 test('a boolean node shows the author text for each value', () => {
@@ -83,22 +84,22 @@ test('number and boolean nodes reject the wrong value type and malformed nodes',
   rejects({number: {variable: 'missing'}}, /Unknown story variable/u);
 });
 
-test('a shape-only check accepts any value where a number or boolean is read', () => {
-  assert.equal(
-    evaluateDsl4TextInterpolation(
-      {
-        interpolate: {
-          join: [
-            {number: {variable: 'score'}},
-            {boolean: {variable: 'name'}, true: 'a', false: 'b'},
-          ],
-        },
-      },
-      () => '',
-      undefined,
-      {shapeOnly: true},
-    ),
-    '',
+test('source validation checks declared types and counts only the literal budget', () => {
+  const value = {
+    interpolate: {
+      join: ['x'.repeat(8192), {variable: 'name'}],
+    },
+  };
+  assert.doesNotThrow(() =>
+    evaluateDsl4TextInterpolation(value, read, undefined, {sourceValidation: true}),
+  );
+  assert.throws(() => evaluateDsl4TextInterpolation(value, read), /exceeds its text limit/u);
+  assert.throws(
+    () =>
+      evaluateDsl4TextInterpolation({interpolate: {number: {variable: 'name'}}}, read, undefined, {
+        sourceValidation: true,
+      }),
+    /requires a finite number/u,
   );
 });
 

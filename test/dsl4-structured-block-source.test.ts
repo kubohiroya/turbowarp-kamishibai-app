@@ -14,7 +14,10 @@ import {authorDsl4BlockSourceSb3} from '../src/builder/dsl4-block-source-author.
 import {exportDsl4BlockSourcesToYaml} from '../src/builder/dsl4-block-source-export.js';
 import {serializeDsl4CanonicalDocument} from '../src/builder/dsl4-validate.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../src/dsl4/presentation-effects-gate.js';
-import {dsl4TextInterpolationRuntimeCapability} from '../src/dsl4/text-interpolation.js';
+import {
+  dsl4TextFormattingRuntimeCapability,
+  dsl4TextInterpolationRuntimeCapability,
+} from '../src/dsl4/text-interpolation.js';
 import {
   dsl4TurboWarpCoreActionBlockSpecs,
   createDsl4TurboWarpCoreActionBlockSurface,
@@ -234,15 +237,31 @@ test('rejects an old runner before writing a block script with dialogue interpol
       if (input[0] === 1) assert.equal(typeof (input[1] as unknown[])[1], 'string');
 });
 
-test('refuses to turn formatted numbers and booleans into blocks until blocks can show them', () => {
-  const original = source.replace(
-    'text: こんにちは, seconds: 1',
-    'text: {interpolate: {number: {variable: score}, grouping: true}}, seconds: 1',
-  );
-  assert.throws(
-    () => authored(original, dsl4TextInterpolationRuntimeCapability + '\n'),
-    /not available as blocks yet/u,
-  );
+test('round-trips formatted story text as blocks and rejects an older runtime', () => {
+  const original = source
+    .replace(
+      '      - wait: 1',
+      `      - Hero.say:
+          text: {interpolate: {number: {variable: score}, grouping: true}}
+          seconds: 1
+      - Hero.think:
+          text: {interpolate: {boolean: true, true: 'Yes', false: 'No'}}
+          seconds: 1
+      - Hero.setText:
+          text: {interpolate: {number: 1234, grouping: true}}
+          style: body`,
+    )
+    .replace('scenes:\n', 'textStyles: {body: {}}\nscenes:\n');
+  assert.throws(() => authored(original, dsl4TextInterpolationRuntimeCapability), {
+    code: 'K4-TEXT-INTERPOLATION-RUNTIME-001',
+  });
+  const matching = [
+    dsl4TextInterpolationRuntimeCapability,
+    dsl4TextFormattingRuntimeCapability,
+  ].join('\n');
+  const project = authored(original, matching);
+  assert.deepEqual(parse(extracted(project)), parse(original));
+  assert.equal(comparable(extracted(project)), comparable(original));
 });
 
 test('keeps legacy animate and presentationEffect on the custom actor block', () => {

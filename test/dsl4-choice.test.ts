@@ -515,8 +515,12 @@ test('option variable updates count as references to the declared variables', as
   );
 });
 
-test('an interpolated option label marks the story as using text interpolation', async () => {
-  const {dsl4StoryUsesTextInterpolation} = await import('../src/dsl4/text-interpolation.js');
+test('option labels require the runtime capability for their text expression', async () => {
+  const {
+    dsl4RequiredTextInterpolationRuntimeCapability,
+    dsl4TextFormattingRuntimeCapability,
+    dsl4TextInterpolationRuntimeCapability,
+  } = await import('../src/dsl4/text-interpolation.js');
   const choice = (text: unknown) => ({
     scenes: [
       {
@@ -530,6 +534,13 @@ test('an interpolated option label marks the story as using text interpolation',
       },
     ],
   });
-  assert.equal(dsl4StoryUsesTextInterpolation(choice({interpolate: {variable: 'score'}})), true);
-  assert.equal(dsl4StoryUsesTextInterpolation(choice('plain')), false);
+  assert.equal(
+    dsl4RequiredTextInterpolationRuntimeCapability(choice({interpolate: {variable: 'score'}})),
+    dsl4TextInterpolationRuntimeCapability,
+  );
+  assert.equal(
+    dsl4RequiredTextInterpolationRuntimeCapability(choice({interpolate: {number: 1234}})),
+    dsl4TextFormattingRuntimeCapability,
+  );
+  assert.equal(dsl4RequiredTextInterpolationRuntimeCapability(choice('plain')), undefined);
 });

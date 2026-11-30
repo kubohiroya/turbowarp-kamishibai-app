@@ -32,7 +32,7 @@ export function formatDsl4TextNumber(
     locale = dsl4TextInterpolationFallbackLocale,
     fractionDigits,
     grouping = false,
-  }: {locale?: string; fractionDigits?: number; grouping?: boolean} = {},
+  }: {locale?: string | undefined; fractionDigits?: number | undefined; grouping?: boolean} = {},
 ) {
   let resolved = locale;
   try {
@@ -43,10 +43,8 @@ export function formatDsl4TextNumber(
   const key = `${resolved}\u0000${fractionDigits ?? ''}\u0000${grouping}`;
   let format = numberFormats.get(key);
   if (!format) {
-    format = new Intl.NumberFormat(resolved, {
+    format = new Intl.NumberFormat([resolved, dsl4TextInterpolationFallbackLocale], {
       useGrouping: grouping,
-      // A negative zero, or a value that rounds to zero, reads as 0 rather than -0.
-      signDisplay: 'negative',
       ...(fractionDigits === undefined
         ? {}
         : {minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits}),
@@ -54,7 +52,11 @@ export function formatDsl4TextNumber(
     if (numberFormats.size >= 64) numberFormats.clear();
     numberFormats.set(key, format);
   }
-  return format.format(value);
+  const text = format.format(value);
+  // Use the locale's own zero representation and support browsers without signDisplay: 'negative'.
+  return (value < 0 || Object.is(value, -0)) && text === format.format(-0)
+    ? format.format(0)
+    : text;
 }
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -83,12 +85,12 @@ export function evaluateDsl4TextInterpolation(
   readConstant?: (name: string) => unknown,
   {
     locale,
-    shapeOnly = false,
+    sourceValidation = false,
   }: {
     /** The playback language numbers are formatted in. */
     locale?: string | undefined;
-    /** Check the expression's shape only, accepting any value where a number or boolean is read. */
-    shapeOnly?: boolean;
+    /** Check declared types and the literal text budget before any variables are evaluated. */
+    sourceValidation?: boolean;
   } = {},
 ): string {
   if (
@@ -122,27 +124,33 @@ export function evaluateDsl4TextInterpolation(
     return name;
   }
 
-  /** The raw value a number or boolean node formats. */
-  function scalar(node: unknown, depth: number): unknown {
+  function readReference(name: unknown, kind: 'variable' | 'constant'): unknown {
+    const checkedName = checkName(name, kind);
+    const read = kind === 'variable' ? readVariable : readConstant;
+    if (!read)
+      throw dsl4TextInterpolationError(
+        `Story constant ${checkedName} must be replaced before playback`,
+      );
+    const value = read(checkedName);
+    if (value === undefined)
+      throw dsl4TextInterpolationError(
+        `Unknown story ${kind} in text interpolation: ${checkedName}`,
+      );
+    return value;
+  }
+
+  function countNode(depth: number) {
     if (depth > dsl4TextInterpolationLimits.depth || ++nodes > dsl4TextInterpolationLimits.nodes) {
       throw dsl4TextInterpolationError('Text interpolation is too deeply nested or too large');
     }
+  }
+
+  function scalar(node: unknown, depth: number): unknown {
+    countNode(depth);
     if (typeof node === 'number' || typeof node === 'boolean') return node;
-    if (record(node) && Object.keys(node).length === 1 && Object.hasOwn(node, 'variable')) {
-      const name = checkName(node.variable, 'variable');
-      const read = readVariable(name);
-      if (read === undefined)
-        throw dsl4TextInterpolationError(`Unknown story variable in text interpolation: ${name}`);
-      return read;
-    }
-    if (record(node) && Object.keys(node).length === 1 && Object.hasOwn(node, 'constant')) {
-      const name = checkName(node.constant, 'constant');
-      if (!readConstant)
-        throw dsl4TextInterpolationError(`Story constant ${name} must be replaced before playback`);
-      const read = readConstant(name);
-      if (read === undefined)
-        throw dsl4TextInterpolationError(`Unknown story constant in text interpolation: ${name}`);
-      return read;
+    if (record(node) && Object.keys(node).length === 1) {
+      if (Object.hasOwn(node, 'variable')) return readReference(node.variable, 'variable');
+      if (Object.hasOwn(node, 'constant')) return readReference(node.constant, 'constant');
     }
     throw dsl4TextInterpolationError('Expected a number, a boolean, a variable or a constant');
   }
@@ -165,15 +173,12 @@ export function evaluateDsl4TextInterpolation(
     if (grouping !== undefined && typeof grouping !== 'boolean')
       throw dsl4TextInterpolationError('grouping must be true or false');
     const value = scalar(node.number, depth + 1);
-    if (shapeOnly) return '';
     if (typeof value !== 'number' || !Number.isFinite(value))
       throw dsl4TextInterpolationError('A number node requires a finite number');
+    if (sourceValidation && record(node.number) && Object.hasOwn(node.number, 'variable'))
+      return '';
     return spend(
-      formatDsl4TextNumber(value, {
-        ...(locale === undefined ? {} : {locale}),
-        ...(fractionDigits === undefined ? {} : {fractionDigits}),
-        grouping: grouping === true,
-      }),
+      formatDsl4TextNumber(value, {locale, fractionDigits, grouping: grouping === true}),
     );
   }
 
@@ -186,74 +191,36 @@ export function evaluateDsl4TextInterpolation(
         'The true and false texts of a boolean node must be strings',
       );
     const value = scalar(node.boolean, depth + 1);
-    if (shapeOnly) return '';
     if (typeof value !== 'boolean')
       throw dsl4TextInterpolationError('A boolean node requires a true or false value');
+    if (sourceValidation && record(node.boolean) && Object.hasOwn(node.boolean, 'variable'))
+      return spend(node.true.length > node.false.length ? node.true : node.false);
     return spend(value ? node.true : node.false);
   }
 
   function visit(node: unknown, depth: number): string {
-    if (depth > dsl4TextInterpolationLimits.depth || ++nodes > dsl4TextInterpolationLimits.nodes) {
-      throw dsl4TextInterpolationError('Text interpolation is too deeply nested or too large');
-    }
+    countNode(depth);
     let leaf: unknown = node;
     if (record(node)) {
       if (Object.hasOwn(node, 'number')) return formatNumber(node, depth);
       if (Object.hasOwn(node, 'boolean')) return formatBoolean(node, depth);
-      if (Object.keys(node).length !== 1) {
+      if (Object.keys(node).length !== 1)
         throw dsl4TextInterpolationError('Expected a variable or a two-part join');
-      }
-      if (Object.hasOwn(node, 'join') && Array.isArray(node.join) && node.join.length === 2) {
+      if (Object.hasOwn(node, 'join') && Array.isArray(node.join) && node.join.length === 2)
         return visit(node.join[0], depth + 1) + visit(node.join[1], depth + 1);
-      }
       if (Object.hasOwn(node, 'constant')) {
-        if (
-          typeof node.constant !== 'string' ||
-          !/^[\p{L}_][\p{L}\p{N}_-]*$/u.test(node.constant) ||
-          node.constant !== node.constant.normalize('NFC')
-        )
-          throw dsl4TextInterpolationError('Invalid story constant name in text interpolation');
-        if (!readConstant)
-          throw dsl4TextInterpolationError(
-            `Story constant ${node.constant} must be replaced before playback`,
-          );
-        const constant = readConstant(node.constant);
-        if (constant === undefined)
-          throw dsl4TextInterpolationError(
-            `Unknown story constant in text interpolation: ${node.constant}`,
-          );
-        const text = typeof constant === 'boolean' ? String(constant) : constant;
-        if (typeof text !== 'string' && (typeof text !== 'number' || !Number.isFinite(text)))
-          throw dsl4TextInterpolationError('Text interpolation requires strings or finite numbers');
-        remaining -= String(text).length;
-        if (remaining < 0)
-          throw dsl4TextInterpolationError('Text interpolation exceeds its text limit');
-        return String(text);
+        leaf = readReference(node.constant, 'constant');
+      } else {
+        if (!Object.hasOwn(node, 'variable'))
+          throw dsl4TextInterpolationError('Invalid story variable name in text interpolation');
+        leaf = readReference(node.variable, 'variable');
+        if (sourceValidation) return '';
       }
-      if (
-        !Object.hasOwn(node, 'variable') ||
-        typeof node.variable !== 'string' ||
-        !/^[\p{L}_][\p{L}\p{N}_-]*$/u.test(node.variable) ||
-        node.variable !== node.variable.normalize('NFC')
-      ) {
-        throw dsl4TextInterpolationError('Invalid story variable name in text interpolation');
-      }
-      leaf = readVariable(node.variable);
-      if (leaf === undefined) {
-        throw dsl4TextInterpolationError(
-          `Unknown story variable in text interpolation: ${node.variable}`,
-        );
-      }
-      if (typeof leaf === 'boolean') leaf = leaf ? 'true' : 'false';
+      if (typeof leaf === 'boolean') leaf = String(leaf);
     }
-    if (typeof leaf !== 'string' && (typeof leaf !== 'number' || !Number.isFinite(leaf))) {
+    if (typeof leaf !== 'string' && (typeof leaf !== 'number' || !Number.isFinite(leaf)))
       throw dsl4TextInterpolationError('Text interpolation requires strings or finite numbers');
-    }
-    const result = String(leaf);
-    remaining -= result.length;
-    if (remaining < 0)
-      throw dsl4TextInterpolationError('Text interpolation exceeds its text limit');
-    return result;
+    return spend(String(leaf));
   }
 
   return visit(value.interpolate, 0);
@@ -272,32 +239,33 @@ export function dsl4TextInterpolationFormats(value: unknown): boolean {
 export const dsl4TextInterpolationRuntimeCapability =
   '// Kamishibai capabilities: text-interpolation-v1';
 
-export function dsl4StoryUsesTextInterpolation(story: unknown) {
-  return (
-    record(story) &&
-    Array.isArray(story.scenes) &&
-    story.scenes.some(
-      (scene: unknown) =>
-        record(scene) &&
-        Array.isArray(scene.actions) &&
-        scene.actions.some(
-          (action: unknown) =>
-            record(action) &&
-            action.handler !== 'custom' &&
-            record(action.args) &&
-            (((action.command === 'say' ||
-              action.command === 'think' ||
-              action.command === 'setText') &&
-              isDsl4TextInterpolation(action.args.text)) ||
-              (action.command === 'choice' &&
-                record(action.args.options) &&
-                Object.values(action.args.options).some(
-                  (option) =>
-                    record(option) &&
-                    record(option.label) &&
-                    isDsl4TextInterpolation(option.label.text),
-                ))),
-        ),
-    )
-  );
+export const dsl4TextFormattingRuntimeCapability =
+  '// Kamishibai capabilities: text-interpolation-format-v1';
+
+export function dsl4RequiredTextInterpolationRuntimeCapability(story: unknown) {
+  if (!record(story) || !Array.isArray(story.scenes)) return undefined;
+
+  let required: string | undefined;
+  for (const scene of story.scenes) {
+    if (!record(scene) || !Array.isArray(scene.actions)) continue;
+    for (const action of scene.actions) {
+      if (!record(action) || action.handler === 'custom' || !record(action.args)) continue;
+
+      let texts: unknown[];
+      if (['say', 'think', 'setText'].includes(String(action.command))) {
+        texts = [action.args.text];
+      } else if (action.command === 'choice' && record(action.args.options)) {
+        texts = Object.values(action.args.options).map((option) =>
+          record(option) && record(option.label) ? option.label.text : undefined,
+        );
+      } else {
+        continue;
+      }
+      for (const text of texts) {
+        if (dsl4TextInterpolationFormats(text)) return dsl4TextFormattingRuntimeCapability;
+        if (isDsl4TextInterpolation(text)) required = dsl4TextInterpolationRuntimeCapability;
+      }
+    }
+  }
+  return required;
 }

@@ -18,7 +18,7 @@ function drawableId(target: unknown) {
     : undefined;
 }
 
-/** Resolve choice input through the existing hit shapes underneath localized text actors. */
+/** Resolve choice input through the existing hit shapes underneath choice labels. */
 export function createDsl4TurboWarpChoicePointer({
   renderer: candidate,
   targets,

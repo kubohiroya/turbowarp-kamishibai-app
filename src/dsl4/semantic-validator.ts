@@ -571,8 +571,11 @@ export function validateDsl4Semantics(
             if (isDsl4TextInterpolation(label.text)) {
               try {
                 const declared = (story.variables ?? {}) as Record<string, unknown>;
-                evaluateDsl4TextInterpolation(label.text, (name) =>
-                  Object.hasOwn(declared, name) ? declared[name] : undefined,
+                evaluateDsl4TextInterpolation(
+                  label.text,
+                  (name) => (Object.hasOwn(declared, name) ? declared[name] : undefined),
+                  undefined,
+                  {sourceValidation: true},
                 );
               } catch (error) {
                 issues.push({
@@ -610,8 +613,11 @@ export function validateDsl4Semantics(
             const declared = (story.variables ?? {}) as Record<string, unknown>;
             // Source validation checks references and the literal part of the size budget. Values
             // are resolved and checked against the same budget only when this action is entered.
-            evaluateDsl4TextInterpolation(text, (name) =>
-              Object.hasOwn(declared, name) ? declared[name] : undefined,
+            evaluateDsl4TextInterpolation(
+              text,
+              (name) => (Object.hasOwn(declared, name) ? declared[name] : undefined),
+              undefined,
+              {sourceValidation: true},
             );
           } catch (error) {
             issues.push({
