@@ -9,6 +9,10 @@ import {
   dsl4TextFormattingRuntimeCapability,
 } from '../dsl4/text-interpolation.js';
 import {
+  dsl4StoryAssignsExpression,
+  dsl4VariableExpressionRuntimeCapability,
+} from '../dsl4/core-action-block-codec.js';
+import {
   dsl4FirstPresentationEffectStoryPath,
   dsl4HasPresentationEffectsRuntime,
   dsl4HasRuntimeCapability,
@@ -131,6 +135,7 @@ function writeAuthoredProject(
   invalidatedRecognition = false,
   presentationEffects = false,
   textInterpolationCapability?: string,
+  variableExpressions = false,
 ) {
   const archive = unzipSync(baseBytes);
   const projectEntry = archive['project.json'];
@@ -212,6 +217,15 @@ function writeAuthoredProject(
     fail(
       'Formatted numbers and true/false text in blocks require a current Kamishibai authoring runtime.',
       'K4-TEXT-INTERPOLATION-RUNTIME-001',
+    );
+  }
+  if (
+    variableExpressions &&
+    !dsl4HasRuntimeCapability(undefined, runtimeUrl, dsl4VariableExpressionRuntimeCapability)
+  ) {
+    fail(
+      'Setting a variable from an expression requires a current Kamishibai authoring runtime.',
+      'K4-VARIABLE-EXPRESSION-RUNTIME-001',
     );
   }
   if (
@@ -401,6 +415,7 @@ export function authorDsl4BlockSourceSb3({
     dsl4RequiredTextInterpolationRuntimeCapability(
       (parsed as {storyDocument?: unknown}).storyDocument,
     ),
+    dsl4StoryAssignsExpression((parsed as {storyDocument?: unknown}).storyDocument),
   );
   const readBack = extractDsl4BlockSourcesFromProject(prepared.authoredProject);
   const reparsed = sourceFrontend.parse(readBack.sources[readBack.entryPath] ?? '', {
@@ -496,6 +511,7 @@ export async function authorDsl4BlockSourceGraphSb3({
     dsl4RequiredTextInterpolationRuntimeCapability(
       (parsed as {storyDocument?: unknown}).storyDocument,
     ),
+    dsl4StoryAssignsExpression((parsed as {storyDocument?: unknown}).storyDocument),
   );
   const readBack = extractDsl4BlockSourcesFromProject(prepared.authoredProject);
   const graph = await createDsl4BlockSourceGraph(readBack, sourceGraph.limits);

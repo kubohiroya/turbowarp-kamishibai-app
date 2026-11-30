@@ -145,6 +145,16 @@ test('new motion and effect blocks keep the declared values and bound JSON input
   assert.deepEqual(palette.menus.dsl4PresentationEffectScope.items, ['stage', 'presentation']);
 });
 
+test('an expression-type setVariable block needs a non-empty expression of at most 4096 characters', () => {
+  const adapter = createDsl4TurboWarpCoreActionBlockAdapter(schema);
+  for (const VALUE of ['', '   ', 'x'.repeat(4097)])
+    assert.throws(
+      () => adapter.createAction('setVariable', {NAME: 'score', VALUE, TYPE: 'expression'}),
+      (error) => thrown(error).code === 'K4-BLOCK-ACTION-001',
+      `${VALUE.length} characters`,
+    );
+});
+
 test('normalizes block inputs through their manifest Schema definitions', () => {
   const adapter = createDsl4TurboWarpCoreActionBlockAdapter(schema);
   // TurboWarp hands a block input through as either the typed field value or its string form, and
@@ -263,6 +273,13 @@ test('normalizes block inputs through their manifest Schema definitions', () => 
       {id: 'movie', operation: 'setPlaybackRate', rate: 1.5},
     ],
     ['wait', {SECONDS: '1.5'}, null, {seconds: 1.5}],
+    ['setVariable', {NAME: 'score', VALUE: '3', TYPE: 'number'}, null, {name: 'score', value: 3}],
+    [
+      'setVariable',
+      {NAME: 'score', VALUE: 'score * 2 + 1', TYPE: 'expression'},
+      null,
+      {name: 'score', expression: 'score * 2 + 1'},
+    ],
     ['debugger', {}, null, {}],
     ['broadcastMessageAndWait', {MESSAGE: 'receiver'}, null, {message: 'receiver'}],
     ['transition', {EFFECT: 'fadeOut', SECONDS: 0.5}, null, {effect: 'fadeOut', seconds: 0.5}],
@@ -346,7 +363,7 @@ test('normalizes block inputs through their manifest Schema definitions', () => 
     ],
   ];
 
-  assert.equal(cases.length, 38);
+  assert.equal(cases.length, 40);
   for (const [command, input, target, args] of cases) {
     assert.deepEqual(adapter.createAction(command, input), {
       target,

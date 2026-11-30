@@ -130,7 +130,7 @@ export function createDsl4TurboWarpCoreActionBlockSurface(
       },
       dsl4VariableValueType: {
         acceptReporters: true,
-        items: ['string', 'number', 'boolean'],
+        items: ['string', 'number', 'boolean', 'expression'],
       },
     },
   });
