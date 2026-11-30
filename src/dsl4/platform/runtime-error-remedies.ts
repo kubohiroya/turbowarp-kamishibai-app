@@ -800,6 +800,21 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-TITLE-SCREEN-RUNTIME-001$/u,
+    title: [
+      '起動画面の作品情報に未対応です',
+      'This runtime does not support story title information',
+    ],
+    explanation: [
+      '書き出し先のランタイムは、起動画面の作品タイトル・サブタイトル・作者名を読み込めません。',
+      'The selected runtime cannot read the work title, subtitle, or author for the startup screen.',
+    ],
+    recovery: [
+      '対応する紙芝居ランタイムを含む SB3 を使うか、台本から titleScreen（起動画面の作品情報）を外して書き出してください。',
+      'Use an SB3 with a compatible Kamishibai runtime, or remove titleScreen from the script and export again.',
+    ],
+  },
+  {
     when: /^K4-TEXT-INTERPOLATION-RUNTIME-001$/u,
     title: ['台詞・字幕の式に未対応です', 'This runtime does not support expressions in text'],
     explanation: [

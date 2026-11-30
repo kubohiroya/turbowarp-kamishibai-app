@@ -1827,6 +1827,7 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'textStyle',
       'variable',
       'constant',
+      'titleScreen',
       'cover',
       'loading',
       'recognition',
