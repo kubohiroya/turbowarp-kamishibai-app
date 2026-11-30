@@ -148,9 +148,9 @@ test('named schema-view draft is projected into a preview source without changin
   assert.deepEqual(project, before);
 });
 
-test('named include graph preserves module identity and previews edits in an included scene', async () => {
+test('named include graph previews edits from multiple documents with one rebuilt projection', async () => {
   const entry = createDsl4StructuredBlockSourceDeclaration({
-    source: {...source, scenes: {opening: [{stage: 'Beach'}]}},
+    source: {...source, scenes: {opening: [{stage: 'Beach'}, {wait: 1}]}},
     form: 'runtime',
     hatId: 'entry',
     idPrefix: 'entry-',
@@ -169,11 +169,35 @@ test('named include graph preserves module identity and previews edits in an inc
     {targets: [{id: 'stage', name: 'Stage', isStage: true, blocks: {...entry, ...part}}]},
     {part: 'parts/ending.k4.yml'},
   );
-  const selectedEntry = Object.entries(part).find(([, b]) => b.opcode.endsWith('_moveTo'))!;
-  const selected = {targetId: 'stage', blockId: selectedEntry[0], opcode: selectedEntry[1].opcode};
+  const reference = (blocks: typeof entry, command: string) => {
+    const block = Object.entries(blocks).find(([, b]) => b.opcode.endsWith(`_${command}`))!;
+    return {targetId: 'stage', blockId: block[0], opcode: block[1].opcode};
+  };
+  const selected = reference(part, 'moveTo');
   const before = structuredClone(project);
-  const draft = createDsl4BlockIconPreviewProject(project, selected, {Y: 65});
-  const named = await projectDsl4NamedBlockIconPreview(draft, productionFrontend, limits);
+  let parses = 0;
+  const countingFrontend: typeof productionFrontend = {
+    ...productionFrontend,
+    parse(...args) {
+      parses++;
+      return productionFrontend.parse(...args);
+    },
+  };
+  assert.ok(await projectDsl4NamedBlockIconPreview(project, countingFrontend, limits));
+  assert.equal(parses, 0, 'unchanged views reuse the saved projection');
+  const pending = createDsl4BlockIconPreviewProject(project, reference(entry, 'wait'), {
+    SECONDS: 3,
+  });
+  const draft = createDsl4BlockIconPreviewProject(pending, selected, {Y: 65});
+  const discarded = new AbortController();
+  const superseded = projectDsl4NamedBlockIconPreview(draft, countingFrontend, limits, {
+    signal: discarded.signal,
+  });
+  discarded.abort();
+  await assert.rejects(superseded, {name: 'AbortError'});
+  assert.equal(parses, 0, 'a superseded preview stops before composition');
+  const named = await projectDsl4NamedBlockIconPreview(draft, countingFrontend, limits);
+  assert.equal(parses, 2, 'validate the saved projection once and compose all draft sources once');
   assert.ok(named);
   assert.ok(named.blockSources.sources['parts/ending.k4.yml']);
   const loaded = await loadDsl4RuntimeComponent(named.project, productionFrontend, limits);
@@ -183,12 +207,9 @@ test('named include graph preserves module identity and previews edits in an inc
     resolveDsl4BlockIconPreviewLocation(draft, selected, document, undefined, named.blockSources),
     {sceneId: 'ending', actionPath: '/scenes/ending/actions/0'},
   );
-  assert.equal(
-    (document.scenes as {id: string; actions: {args: Record<string, unknown>}[]}[]).find(
-      (s) => s.id === 'ending',
-    )!.actions[0]!.args.y,
-    65,
-  );
+  const scenes = document.scenes as {id: string; actions: {args: Record<string, unknown>}[]}[];
+  assert.equal(scenes.find((s) => s.id === 'ending')!.actions[0]!.args.y, 65);
+  assert.equal(scenes.find((s) => s.id === 'opening')!.actions[1]!.args.seconds, 3);
   assert.deepEqual(project, before);
 });
 
@@ -325,6 +346,32 @@ test('motion preview reconstructs prior presentation quickly and returns during 
       log.map(([name]) => name),
       ['stage', 'show', 'moveTo'],
     );
+  } finally {
+    await preview.dispose();
+  }
+});
+
+test('an isolated preview can start a scene containing actor animation', async () => {
+  const document = await story(
+    fixture({...source, scenes: {opening: [{'Hero.animate': {to: {x: 12}, seconds: 0}}]}}).project,
+  );
+  const animation = deferred<Readonly<Record<string, unknown>>>();
+  const preview = createDsl4BlockIconPreviewSession({
+    storyDocument: document,
+    sceneId: 'opening',
+    actionPath: '/scenes/opening/actions/0',
+    mode: 'action',
+    signal: new AbortController().signal,
+    presentationEffectsEnabled: true,
+    port: {
+      animate(args: Readonly<Record<string, unknown>>) {
+        animation.resolve(args);
+      },
+    },
+  });
+  try {
+    await withDeadline(preview.start(), 'animated scene preview', 2000);
+    assert.deepEqual((await animation.promise).to, {x: 12});
   } finally {
     await preview.dispose();
   }

@@ -187,6 +187,8 @@ export function createDsl4BlockIconPreviewSession(options: {
   actionPath: string | null;
   mode: Dsl4BlockIconPreviewMode;
   controlProfile?: string;
+  presentationEffectsEnabled?: boolean;
+  localizedStoryEnabled?: boolean;
   port: Dsl4RuntimePort;
   signal: AbortSignal;
   assetLifecycle?: Parameters<typeof createDsl4NavigationSession>[0]['assetLifecycle'];
@@ -330,6 +332,8 @@ export function createDsl4BlockIconPreviewSession(options: {
     broadcastMessageAndWaitEnabled: true,
     crossfadeTransitionsEnabled: true,
     narrativeControlEnabled: true,
+    presentationEffectsEnabled: options.presentationEffectsEnabled ?? false,
+    localizedStoryEnabled: options.localizedStoryEnabled ?? false,
     onEvent(event) {
       options.onEvent?.(event);
       if (event.type === 'scene.enter' && event.sceneId === options.sceneId) {
@@ -413,6 +417,7 @@ export function createDsl4BlockIconPreviewSession(options: {
 export function createDsl4BlockIconPreviewRuntime(options: {
   vm: unknown;
   sourceFrontend: Dsl4SourceFrontend;
+  localizedStoryEnabled?: boolean;
   runtimeVersion?: string;
   tmPoseRuntime?: unknown;
   resolveTMPoseRuntime?: () => unknown;
@@ -425,6 +430,7 @@ export function createDsl4BlockIconPreviewRuntime(options: {
     maxAssetFiles: options.limits?.maxAssetFiles ?? 64,
     maxTotalAssetBytes: options.limits?.maxTotalAssetBytes ?? 64 * 1024 * 1024,
   };
+  const localizedStoryEnabled = options.localizedStoryEnabled ?? false;
   return Object.freeze({
     async open(request: {
       mount: HTMLElement;
@@ -515,7 +521,9 @@ export function createDsl4BlockIconPreviewRuntime(options: {
           project,
           options.sourceFrontend,
           limits,
+          {signal, localizedStoryEnabled},
         );
+        check(signal);
         const prepared =
           named?.project ??
           (await prepareDsl4EmbeddedBlockStoryProject(project, options.sourceFrontend, limits));
@@ -531,9 +539,14 @@ export function createDsl4BlockIconPreviewRuntime(options: {
         const result = binary
           ? await loadDsl4BinaryEntryRuntimeComponent(prepared, options.sourceFrontend, {
               ...limits,
+              localizedStoryEnabled,
               maxAssetFileBytes: limits.maxTotalAssetBytes,
             })
-          : await loadDsl4RuntimeComponent(prepared, options.sourceFrontend, limits);
+          : await loadDsl4RuntimeComponent(prepared, options.sourceFrontend, {
+              ...limits,
+              localizedStoryEnabled,
+            });
+        check(signal);
         if (!result.ok)
           throw failure(String(result.diagnostics[0]?.message ?? '台本の検証に失敗しました。'));
         let component = result as unknown as ValueRecord & {
@@ -630,6 +643,7 @@ export function createDsl4BlockIconPreviewRuntime(options: {
         }
         const flags = resolveDsl4FeatureFlags({
           ...dsl4StandardProductionFeatureFlags,
+          dsl4LocalizedStory: localizedStoryEnabled,
           dsl4PoseFeedbackModes: false,
           dsl4CameraPreviewControls: false,
           dsl4PosePreviewMirroring: false,
@@ -742,6 +756,8 @@ export function createDsl4BlockIconPreviewRuntime(options: {
           ...location,
           mode,
           signal,
+          presentationEffectsEnabled: flags.dsl4PresentationEffects,
+          localizedStoryEnabled,
           port: environment.port,
           assetLifecycle: environment.assetLifecycle,
           evaluateCondition: environment.evaluateCondition,

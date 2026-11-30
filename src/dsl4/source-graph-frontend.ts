@@ -233,6 +233,7 @@ interface Dsl4ComposedStoryDocument extends Readonly<Record<string, unknown>> {
 }
 
 interface Dsl4ComposedScene extends Readonly<Record<string, unknown>> {
+  readonly id: string;
   readonly actions: readonly Dsl4ComposedAction[];
 }
 
@@ -441,7 +442,8 @@ function projectStoryOrigins(
   storyDocument: Dsl4ComposedStoryDocument,
   artifactSourceId: string,
 ) {
-  const knownOrigins: Record<string, {sourceId: string; range: unknown}> = {};
+  type StoryOrigin = {sourceId: string; range: unknown};
+  const knownOrigins: Record<string, StoryOrigin> = {};
   for (const sourcePath of graph.discoveryOrder) {
     const parsed = parsedNodes.get(sourcePath);
     // Every discovery path was parsed into this map before composition began.
@@ -465,12 +467,17 @@ function projectStoryOrigins(
   }
 
   const rootOrigin = knownOrigins['/'];
+  const actionOrigins = new Map<string, StoryOrigin & {order: number}>();
   if ((storyDocument.metadata as Record<string, unknown> | undefined)?.narrativeControl === true) {
+    const sceneSources = new Map<string, string>();
+    for (const declaration of graph.declarations) {
+      if (declaration.namespace === 'scenes' && !sceneSources.has(declaration.name))
+        sceneSources.set(declaration.name, declaration.sourcePath);
+    }
+    let order = 0;
     for (const scene of storyDocument.scenes) {
-      const declaration = graph.declarations.find(
-        (entry) => entry.namespace === 'scenes' && entry.name === scene.id,
-      );
-      const parsed = parsedNodes.get(declaration?.sourcePath ?? graph.entryPath);
+      const sourceId = sceneSources.get(scene.id) ?? graph.entryPath;
+      const parsed = parsedNodes.get(sourceId);
       if (!parsed) continue;
       for (const action of scene.actions) {
         const narrative = (action as unknown as Record<string, unknown>).narrative as
@@ -480,10 +487,7 @@ function projectStoryOrigins(
           parsed.document.getIn(narrative.path, true),
           parsed.lineCounter,
         );
-        for (const path of Object.keys(storyDocument.sourceMap as Record<string, unknown>)) {
-          if (path === action.id || path.startsWith(`${action.id}/`))
-            knownOrigins[path] = {sourceId: declaration?.sourcePath ?? graph.entryPath, range};
-        }
+        actionOrigins.set(action.id, {sourceId, range, order: order++});
       }
     }
   }
@@ -492,7 +496,20 @@ function projectStoryOrigins(
   for (const [storyPath, generatedRange] of Object.entries(
     storyDocument.sourceMap as Record<string, unknown>,
   )) {
-    const origin = knownOrigins[storyPath] ?? rootOrigin;
+    let origin = knownOrigins[storyPath] ?? rootOrigin;
+    let latestOrder = -1;
+    // Check exact path segments and preserve traversal order when action prefixes overlap.
+    for (
+      let end = storyPath.length;
+      actionOrigins.size > 0 && end > 0;
+      end = storyPath.lastIndexOf('/', end - 1)
+    ) {
+      const actionOrigin = actionOrigins.get(storyPath.slice(0, end));
+      if (actionOrigin && actionOrigin.order > latestOrder) {
+        origin = actionOrigin;
+        latestOrder = actionOrigin.order;
+      }
+    }
     sourceMap[storyPath] = origin?.range ?? generatedRange;
     sourceOrigins[storyPath] = {
       sourceId: origin?.sourceId ?? graph.entryPath,
