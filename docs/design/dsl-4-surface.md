@@ -986,6 +986,9 @@ voice levelでのloopを渡す手段がありません。`ended`で作り直す�
   actionが失敗し、何も書き込みません。
 - 構文は台本を読み込む時点で`K4-EXPRESSION-SYNTAX-001`として検査します。
 - 値の式を評価できない実行環境では、式を使う台本は起動時に`K4-HOST-EXPRESSION-VALUE-MISSING`で止まります。
+- ブロック台本では「台本の変数 [NAME] を [VALUE] にする 型 [TYPE]」の型に「式」を選び、`VALUE`に式を書きます。
+  式を使うブロック台本の書き出し先には`variable-expression-v1`に対応したランタイムが必要で、対応していない
+  ランタイムへは`K4-VARIABLE-EXPRESSION-RUNTIME-001`で書き出しを止めます。
 
 更新はactionが成功したときにだけ確定します。同じaction内で複数の更新を積んだ場合は受理順に適用し、action が
 cancel、skip、失敗、restoreで終わった場合は積んだ更新をすべて破棄します。したがって`branch`の条件式は、

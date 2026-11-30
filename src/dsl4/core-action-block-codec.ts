@@ -1,6 +1,43 @@
 import {coerceScalarBlockValue} from '@kubohiroya/turbowarp-runtime-adapter';
 import {dsl4VideoControlValueFields} from './video-source.js';
 
+/**
+ * The runtime capability for the "expression" type of the setVariable block. Runtimes from 4.0.52
+ * run `setVariable` expressions written in YAML, but only runtimes with this marker read the block's
+ * "expression" type, so a block script that assigns an expression needs it.
+ */
+export const dsl4VariableExpressionRuntimeCapability =
+  '// Kamishibai capabilities: variable-expression-v1';
+
+/** Whether a StoryDocument assigns a variable from an expression, directly or in a choice option. */
+export function dsl4StoryAssignsExpression(story: unknown): boolean {
+  const isObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+  const assigns = (update: unknown) =>
+    isObject(update) &&
+    isObject(update.setVariable) &&
+    typeof update.setVariable.expression === 'string';
+  if (!isObject(story) || !Array.isArray(story.scenes)) return false;
+  return story.scenes.some(
+    (scene) =>
+      isObject(scene) &&
+      Array.isArray(scene.actions) &&
+      scene.actions.some((action) => {
+        if (!isObject(action) || action.handler === 'custom' || !isObject(action.args))
+          return false;
+        if (action.command === 'setVariable') return typeof action.args.expression === 'string';
+        return (
+          action.command === 'choice' &&
+          isObject(action.args.options) &&
+          Object.values(action.args.options).some(
+            (option) =>
+              isObject(option) && Array.isArray(option.variables) && option.variables.some(assigns),
+          )
+        );
+      }),
+  );
+}
+
 export const defaultJsonLimits = Object.freeze({
   maxCharacters: 16_384,
   maxDepth: 32,
@@ -425,6 +462,15 @@ export function sourceValueForBlock(
     case 'branch':
       return String(args.BRANCH);
     case 'setVariable': {
+      if (String(args.TYPE ?? '') === 'expression') {
+        const expression = String(args.VALUE ?? '');
+        if (expression.trim() === '' || expression.length > 4096)
+          throw blockError(
+            'K4-BLOCK-ACTION-001',
+            'TurboWarp action setVariable VALUE must be an expression of 1 to 4096 characters',
+          );
+        return {name: String(args.NAME), expression};
+      }
       const coerced = coerceScalarBlockValue(args.VALUE, String(args.TYPE ?? ''), {
         errorCodePrefix: 'K4',
       });
