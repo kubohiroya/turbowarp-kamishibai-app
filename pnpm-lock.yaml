@@ -29,8 +29,8 @@ importers:
         specifier: ^0.25.0
         version: 0.25.0
       '@kubohiroya/turbowarp-document-data':
-        specifier: 0.8.0
-        version: 0.8.0(@kubohiroya/turbowarp-named-data@0.9.0)(supports-color@7.2.0)
+        specifier: 0.8.2
+        version: 0.8.2(@kubohiroya/turbowarp-named-data@0.9.0)(supports-color@7.2.0)
       '@kubohiroya/turbowarp-document-source':
         specifier: 0.4.0
         version: 0.4.0
@@ -497,14 +497,18 @@ packages:
     resolution: {integrity: sha512-9AxxDQRcnUw6KcPNd3m7F9d9L9LqDIOGj2So3MqnTDIZYueDluYun9SbWH3BYNrCrxe8QNKAEKOBDibdz85eFg==}
     engines: {node: '>=24'}
 
-  '@kubohiroya/turbowarp-document-data@0.8.0':
-    resolution: {integrity: sha512-gU7aBBNn4ufmqkOIB9k08d7DkPXUhFZ7qUunOt42xKSrKSjjZa0efpiZCSb0s/TuTKzkNHSdO14DysMCHX6c4w==}
+  '@kubohiroya/turbowarp-document-data@0.8.2':
+    resolution: {integrity: sha512-90AZ+0go/PeJVJ5YwkdzwChrQyJeoTAsgeUWOueuidGAQhdSdLAB3xQZuZKkoyP3Cy5CM1B7k3SoAaCAs0S9Fg==}
     engines: {node: '>=24'}
     peerDependencies:
       '@kubohiroya/turbowarp-named-data': 0.9.0
 
   '@kubohiroya/turbowarp-document-source@0.4.0':
     resolution: {integrity: sha512-rHcgB6YLMPsXTp39wrEkZboRtYMfjCeJ4qcOSJu5Ns2PblUxHPXcOGnMdV9SM/cCKRSg/7FlJg3XsXlNKH27aQ==}
+    engines: {node: '>=22'}
+
+  '@kubohiroya/turbowarp-document-source@0.4.1':
+    resolution: {integrity: sha512-j8j8EVwJOLMVZ6ngRunNlDEGwifcGcSUiDLGffGrYrigVHF7zQr6hYTtmz4JyB3sno4SiLIdXnXREJ4FkHl8mw==}
     engines: {node: '>=22'}
 
   '@kubohiroya/turbowarp-extension-loader@0.13.0':
@@ -570,6 +574,10 @@ packages:
 
   '@kubohiroya/turbowarp-yaml-json@0.12.0':
     resolution: {integrity: sha512-b6P738qftuibtV61fPQBr2abjtlfIlKSlKyIPHnKotT8ZAimTspuaxkM1NFoiBBivI0EHMsrkh2p+/LU5UVeow==}
+    engines: {node: '>=24'}
+
+  '@kubohiroya/turbowarp-yaml-json@0.12.2':
+    resolution: {integrity: sha512-NImTfIYgA/KZpc/PCkz3uz7cb3NVGinO8W8Z/8SE+kLp9/v8tUIyhPx2rhfIN2pHk1U7jIi30ecGFnZP/uUbuA==}
     engines: {node: '>=24'}
 
   '@kubohiroya/vite-plugin-turbowarp-extension@0.11.0':
@@ -4035,11 +4043,11 @@ snapshots:
 
   '@kubohiroya/turbowarp-camera-source@0.25.0': {}
 
-  '@kubohiroya/turbowarp-document-data@0.8.0(@kubohiroya/turbowarp-named-data@0.9.0)(supports-color@7.2.0)':
+  '@kubohiroya/turbowarp-document-data@0.8.2(@kubohiroya/turbowarp-named-data@0.9.0)(supports-color@7.2.0)':
     dependencies:
-      '@kubohiroya/turbowarp-document-source': 0.4.0
+      '@kubohiroya/turbowarp-document-source': 0.4.1
       '@kubohiroya/turbowarp-named-data': 0.9.0
-      '@kubohiroya/turbowarp-yaml-json': 0.12.0
+      '@kubohiroya/turbowarp-yaml-json': 0.12.2
       mdast-util-from-markdown: 2.1.0(supports-color@7.2.0)
       mdast-util-to-markdown: 2.2.1
       parse5: 8.0.1
@@ -4047,6 +4055,8 @@ snapshots:
       - supports-color
 
   '@kubohiroya/turbowarp-document-source@0.4.0': {}
+
+  '@kubohiroya/turbowarp-document-source@0.4.1': {}
 
   '@kubohiroya/turbowarp-extension-loader@0.13.0': {}
 
@@ -4082,6 +4092,13 @@ snapshots:
   '@kubohiroya/turbowarp-yaml-json@0.12.0':
     dependencies:
       '@kubohiroya/turbowarp-document-source': 0.4.0
+      ajv: 8.20.0
+      jsonc-parser: 3.3.1
+      yaml: 2.9.1
+
+  '@kubohiroya/turbowarp-yaml-json@0.12.2':
+    dependencies:
+      '@kubohiroya/turbowarp-document-source': 0.4.1
       ajv: 8.20.0
       jsonc-parser: 3.3.1
       yaml: 2.9.1
