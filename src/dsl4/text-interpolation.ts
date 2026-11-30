@@ -4,6 +4,8 @@ export type Dsl4TextExpression =
   | string
   | number
   | {readonly variable: string}
+  /** A story constant; source conversion replaces it by its value before playback. */
+  | {readonly constant: string}
   | {readonly join: readonly [Dsl4TextExpression, Dsl4TextExpression]};
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -22,6 +24,11 @@ export function dsl4TextInterpolationError(message: string) {
 export function evaluateDsl4TextInterpolation(
   value: unknown,
   readVariable: (name: string) => unknown,
+  /**
+   * Reads a story constant. Source conversion replaces constants before playback, so a reader is
+   * passed only by authoring code that checks an expression's shape.
+   */
+  readConstant?: (name: string) => unknown,
 ): string {
   if (
     !isDsl4TextInterpolation(value) ||
@@ -44,6 +51,30 @@ export function evaluateDsl4TextInterpolation(
       }
       if (Object.hasOwn(node, 'join') && Array.isArray(node.join) && node.join.length === 2) {
         return visit(node.join[0], depth + 1) + visit(node.join[1], depth + 1);
+      }
+      if (Object.hasOwn(node, 'constant')) {
+        if (
+          typeof node.constant !== 'string' ||
+          !/^[\p{L}_][\p{L}\p{N}_-]*$/u.test(node.constant) ||
+          node.constant !== node.constant.normalize('NFC')
+        )
+          throw dsl4TextInterpolationError('Invalid story constant name in text interpolation');
+        if (!readConstant)
+          throw dsl4TextInterpolationError(
+            `Story constant ${node.constant} must be replaced before playback`,
+          );
+        const constant = readConstant(node.constant);
+        if (constant === undefined)
+          throw dsl4TextInterpolationError(
+            `Unknown story constant in text interpolation: ${node.constant}`,
+          );
+        const text = typeof constant === 'boolean' ? String(constant) : constant;
+        if (typeof text !== 'string' && (typeof text !== 'number' || !Number.isFinite(text)))
+          throw dsl4TextInterpolationError('Text interpolation requires strings or finite numbers');
+        remaining -= String(text).length;
+        if (remaining < 0)
+          throw dsl4TextInterpolationError('Text interpolation exceeds its text limit');
+        return String(text);
       }
       if (
         !Object.hasOwn(node, 'variable') ||

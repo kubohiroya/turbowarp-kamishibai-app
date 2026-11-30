@@ -42,6 +42,20 @@
         }
       }
     },
+    "constant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["constant"],
+      "properties": {
+        "constant": {
+          "type": "string",
+          "pattern": "^[\\p{L}_][\\p{L}\\p{N}_-]*$",
+          "not": {
+            "enum": ["__proto__", "constructor", "prototype"]
+          }
+        }
+      }
+    },
     "variable": {
       "type": "object",
       "additionalProperties": false,
@@ -76,6 +90,9 @@
         },
         {
           "$ref": "#/$defs/variable"
+        },
+        {
+          "$ref": "#/$defs/constant"
         }
       ]
     },
@@ -93,6 +110,9 @@
         },
         {
           "$ref": "#/$defs/variable"
+        },
+        {
+          "$ref": "#/$defs/constant"
         },
         {
           "type": "object",
@@ -320,7 +340,14 @@
       "required": ["condition", "then"],
       "properties": {
         "condition": {
-          "type": "boolean"
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/constant"
+            }
+          ]
         },
         "then": {
           "$ref": "#/$defs/actions"

@@ -54,6 +54,13 @@ export function createDsl4NarrativeBlockDefinitions(enabled: boolean) {
     },
     {
       ...common,
+      opcode: 'narrativeConstant',
+      blockType: 'reporter',
+      text: 'story constant [NAME]',
+      arguments: {NAME: argument('useScene')},
+    },
+    {
+      ...common,
       opcode: 'narrativeCompare',
       blockType: 'reporter',
       text: '[LEFT] [OP] [RIGHT]',
@@ -89,6 +96,7 @@ export const dsl4NarrativeBlockInputs: Readonly<Record<string, readonly string[]
   narrativeForEach: ['ITEMS', 'AS', 'SUBSTACK'],
   narrativeReference: ['SCOPE', 'COLUMN'],
   narrativeVariable: ['NAME'],
+  narrativeConstant: ['NAME'],
   narrativeCompare: ['LEFT', 'OP', 'RIGHT'],
   narrativeLogic: ['LEFT', 'OP', 'RIGHT'],
   narrativeNot: ['VALUE'],

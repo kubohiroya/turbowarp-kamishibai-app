@@ -8,6 +8,7 @@ import {isDsl4ActorCoreSourceAction, isDsl4ReservedCustomActionName} from './act
 import {dsl4BlockAuthoringIconSvg} from './authoring-icon.js';
 import {dsl4AuthoringPaletteGroups, withDsl4PaletteGroups} from './block-palette-i18n.js';
 import {parse, stringify} from 'yaml';
+import {isDsl4ConstantReference} from './story-constants.js';
 import {
   Dsl4IncludeEntriesError,
   dsl4IncludePaths,
@@ -69,6 +70,16 @@ export const dsl4ConfigDefinitionKeys = new Set([
 export const dsl4IncludeBlocksOpcode = `${dsl4BlockAuthoringExtensionId}_includeBlocks`;
 export const dsl4BlockAuthoringDefaultFeatureFlags = Object.freeze({sourceSections: false});
 const prefix = `${dsl4BlockAuthoringExtensionId}_`;
+/** The "use this part" menu value of a story constant: `constant:<name>`. */
+export const dsl4SectionConstantPrefix = 'constant:';
+/** The "use this part" menu value of an `invalidate` condition. */
+export function dsl4SectionMenuValue(condition: boolean | {constant: string}): string {
+  return typeof condition === 'boolean'
+    ? condition
+      ? 'on'
+      : 'off'
+    : `${dsl4SectionConstantPrefix}${condition.constant}`;
+}
 const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
 type DefinitionSpec = {
   opcode: string;
@@ -87,6 +98,7 @@ const definitionSpecs: readonly DefinitionSpec[] = [
   {opcode: 'actor', path: ['actors'], defaultName: 'Actor', defaultValue: '"ActorIdle"'},
   {opcode: 'textStyle', path: ['textStyles'], defaultName: 'title', defaultValue: '{"size":24}'},
   {opcode: 'variable', path: ['variables'], defaultName: 'score', defaultValue: '0'},
+  {opcode: 'constant', path: ['constants'], defaultName: 'useScene', defaultValue: 'true'},
   {opcode: 'cover', path: ['cover'], defaultValue: '{"backdrop":"Backdrop"}'},
   {
     opcode: 'loading',
@@ -605,13 +617,15 @@ export function createDsl4StructuredBlockSourceDeclaration({
       if (
         version !== '4.0' ||
         !isRecord(value) ||
-        typeof value.condition !== 'boolean' ||
+        !(typeof value.condition === 'boolean' || isDsl4ConstantReference(value.condition)) ||
         !Array.isArray(value.then) ||
         Object.keys(value).some((key) => !['condition', 'then'].includes(key))
       )
-        fail('Invalidation requires a static boolean condition and an action sequence');
+        fail(
+          'Invalidation requires a static boolean or story constant condition and an action sequence',
+        );
       const id = add(`${prefix}useSection`);
-      blocks[id]!.fields = {ENABLED: [value.condition ? 'on' : 'off', null]};
+      blocks[id]!.fields = {ENABLED: [dsl4SectionMenuValue(value.condition), null]};
       let previous = id;
       for (const child of value.then) {
         if (!isRecord(child)) fail('Invalidation body action must be a mapping');
@@ -778,7 +792,11 @@ export function createDsl4StructuredBlockSourceDeclaration({
       inputs[name] = spec.arguments.find((argument) => argument.name === name)?.defaultValue ?? '';
     const id = add(`${runtimePrefix}${blockCommand}`, inputs);
     if (Object.hasOwn(inputs, 'TEXT') && isDsl4TextInterpolation(args.text)) {
-      evaluateDsl4TextInterpolation(args.text, () => '');
+      evaluateDsl4TextInterpolation(
+        args.text,
+        () => '',
+        () => '',
+      );
       attachText(id, 'TEXT', args.text.interpolate as Dsl4TextExpression);
     }
     for (const [name, reference] of references) attachNode(id, name, reference);
@@ -809,7 +827,9 @@ export function createDsl4StructuredBlockSourceDeclaration({
     const child =
       'variable' in expression
         ? add(`${prefix}narrativeVariable`, {NAME: expression.variable})
-        : add('operator_join');
+        : 'constant' in expression
+          ? add(`${prefix}narrativeConstant`, {NAME: expression.constant})
+          : add('operator_join');
     blocks[child]!.parent = parent;
     blocks[parent]!.inputs[name] = [3, child, [10, '']];
     if ('join' in expression) {
@@ -826,6 +846,8 @@ export function createDsl4StructuredBlockSourceDeclaration({
       child = add(`${prefix}narrativeReference`, {SCOPE: scope, COLUMN: column});
     } else if (typeof value.variable === 'string')
       child = add(`${prefix}narrativeVariable`, {NAME: value.variable});
+    else if (Object.keys(value).length === 1 && typeof value.constant === 'string')
+      child = add(`${prefix}narrativeConstant`, {NAME: value.constant});
     else if (isRecord(value.compare)) {
       child = add(`${prefix}narrativeCompare`, {
         LEFT: json(value.compare.left),
@@ -899,7 +921,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
     if (version !== '4.0' || !includeEntry.paths.length)
       fail('An include section requires a 4.0 declaration and at least one document');
     const section = add(`${prefix}useSection`);
-    blocks[section]!.fields = {ENABLED: [includeEntry.condition ? 'on' : 'off', null]};
+    blocks[section]!.fields = {ENABLED: [dsl4SectionMenuValue(includeEntry.condition), null]};
     connect(previous, section);
     previous = section;
     let previousInclude = section;
@@ -1107,6 +1129,7 @@ export function readDsl4StructuredBlockSource(
             String(candidateId),
           );
         if (opcode === 'narrativeVariable') return {variable: String(input(reporter, 'NAME'))};
+        if (opcode === 'narrativeConstant') return {constant: String(input(reporter, 'NAME'))};
         if (opcode === 'narrativeCompare')
           return {
             compare: {
@@ -1249,13 +1272,21 @@ export function readDsl4StructuredBlockSource(
       ) {
         return {join: [read(node, 'STRING1', depth + 1), read(node, 'STRING2', depth + 1)]};
       }
-      if (node.opcode === `${prefix}narrativeVariable`) {
+      if (
+        node.opcode === `${prefix}narrativeVariable` ||
+        node.opcode === `${prefix}narrativeConstant`
+      ) {
         const name = node.inputs.NAME;
+        const constant = node.opcode === `${prefix}narrativeConstant`;
         if (!Array.isArray(name) || name.length !== 2 || name[0] !== 1)
-          fail('The story variable name must be a literal', candidate);
-        return {variable: String(staticLiteral(name[1], candidate, true))};
+          fail(`The story ${constant ? 'constant' : 'variable'} name must be a literal`, candidate);
+        const value = String(staticLiteral(name[1], candidate, true));
+        return constant ? {constant: value} : {variable: value};
       }
-      return fail('Only operator_join and narrativeVariable may connect to story text', candidate);
+      return fail(
+        'Only operator_join, narrativeVariable and narrativeConstant may connect to story text',
+        candidate,
+      );
     }
     if (raw[0] === 1 && raw.length === 2) {
       const shadow = raw[1];
@@ -1272,7 +1303,11 @@ export function readDsl4StructuredBlockSource(
       fail('Only literal or allowed reporter inputs are supported for story text', ownerId);
     const expression = {interpolate: read(owner, 'TEXT', 0)};
     try {
-      evaluateDsl4TextInterpolation(expression, () => '');
+      evaluateDsl4TextInterpolation(
+        expression,
+        () => '',
+        () => '',
+      );
     } catch (error) {
       fail((error as Error).message, ids.get(owner));
     }
@@ -1603,8 +1638,29 @@ export function readDsl4StructuredBlockSource(
     const field = block.fields?.ENABLED;
     const enabled = Array.isArray(field) && field.length === 2 ? field[0] : undefined;
     if (enabled !== 'on' && enabled !== 'off')
-      fail('Section mode must be a static on/off choice', ids.get(block));
+      fail(
+        typeof enabled === 'string' && enabled.startsWith(dsl4SectionConstantPrefix)
+          ? 'A story constant can switch only actions and includes, not definitions'
+          : 'Section mode must be a static on/off choice',
+        ids.get(block),
+      );
     return enabled === 'on';
+  }
+  /**
+   * The condition of a section that the YAML keeps as `invalidate`: on, off, or a story constant
+   * (`constant:<name>` in the menu). A constant section counts as active for the block view; its
+   * value is known only once the story is composed.
+   */
+  function sectionCondition(block: Block): boolean | {constant: string} {
+    const field = block.fields?.ENABLED;
+    const value = Array.isArray(field) && field.length === 2 ? field[0] : undefined;
+    if (typeof value === 'string' && value.startsWith(dsl4SectionConstantPrefix)) {
+      const name = value.slice(dsl4SectionConstantPrefix.length);
+      if (!/^[\p{L}_][\p{L}\p{N}_-]*$/u.test(name) || forbiddenKeys.has(name))
+        fail('Invalid story constant name in a section', ids.get(block));
+      return {constant: name};
+    }
+    return sectionEnabled(block, false);
   }
   function actionChain(
     start: string | null,
@@ -1619,10 +1675,10 @@ export function readDsl4StructuredBlockSource(
       const block = readBlock(id, parent);
       if (enabled) activeBlockIds.add(id);
       if (block.opcode === `${prefix}useSection`) {
-        const selected = sectionEnabled(block, false);
+        const condition = sectionCondition(block);
         const value = {
           invalidate: {
-            condition: selected,
+            condition,
             then: actionChain(substack(block), id, enabled, depth + 1),
           },
         };
@@ -1731,7 +1787,8 @@ export function readDsl4StructuredBlockSource(
         // include, so turning it off keeps the documents and turning it on composes them again.
         if (depth) fail('includeBlocks must stay outside nested sections', id);
         if (config) fail('kamishibaiConfig accepts configuration definitions only', id);
-        const selected = sectionEnabled(block, false);
+        const condition = sectionCondition(block);
+        const selected = condition !== false;
         startIncludes(id);
         const sectionPaths: string[] = [];
         const childIds: string[] = [];
@@ -1747,7 +1804,7 @@ export function readDsl4StructuredBlockSource(
           child = childBlock.next;
         }
         includeEntries.push({
-          entry: {condition: selected, paths: sectionPaths},
+          entry: {condition, paths: sectionPaths},
           blockId: id,
           childIds,
         });
@@ -1835,12 +1892,15 @@ export function readDsl4StructuredBlockSource(
           path.push(name);
         }
         const value = parseJson(input(block, 'VALUE'), id);
-        if (definition.opcode === 'variable') {
+        if (definition.opcode === 'variable' || definition.opcode === 'constant') {
           if (
             !['string', 'number', 'boolean'].includes(typeof value) ||
             (typeof value === 'number' && !Number.isFinite(value))
           )
-            fail('Variable definition must contain a finite number, boolean or string', id);
+            fail(
+              `${definition.opcode === 'variable' ? 'Variable' : 'Constant'} definition must contain a finite number, boolean or string`,
+              id,
+            );
         } else if (definition.opcode === 'actor') {
           if (typeof value !== 'string' || !value.length)
             fail('Actor definition must contain an asset ID string', id);

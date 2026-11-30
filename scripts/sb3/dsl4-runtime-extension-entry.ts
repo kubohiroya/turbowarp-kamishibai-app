@@ -93,7 +93,9 @@ import {
   createDsl4BlockAuthoringInfo,
   createDsl4LocalizedBlockMenus,
   dsl4LocalizedNoVoice,
+  dsl4SectionConstantPrefix,
 } from '../../dist/dsl4/structured-block-source-codec.js';
+import {collectDsl4BooleanConstantsFromTargets} from '../../dist/dsl4/story-constant-blocks.js';
 import {installDsl4RuntimeDeclarationEditors} from '../../dist/builder/dsl4-runtime-declaration-editors.js';
 import {copyDsl4LocalizedPlaybackSelection} from '../../dist/dsl4/localized-playback.js';
 import {readDsl4BrowserPreferredLanguages} from '../../dist/dsl4/platform/browser-language-preferences.js';
@@ -1046,6 +1048,8 @@ class KamishibaiDsl4RuntimeExtension {
               localizedVoiceAssets: {acceptReporters: false, items: 'localizedVoiceAssetsMenu'},
             }
           : {}),
+        // "Use this part": on, off, and each boolean story constant declared in the project.
+        sectionEnabled: {acceptReporters: false, items: 'sectionEnabledMenu'},
         embeddedYamlVersions: createEmbeddedYamlRootVersionMenu(['4.0']),
         embeddedYamlDocuments: {acceptReporters: false, items: 'embeddedYamlDocumentsMenu'},
         embeddedYamlIncludeDocuments: {
@@ -1097,6 +1101,21 @@ class KamishibaiDsl4RuntimeExtension {
       this.localizedMenus = createDsl4LocalizedBlockMenus(source);
     }
     return this.localizedMenus;
+  }
+
+  sectionEnabledMenu() {
+    const ja = this.titleLocale === 'ja';
+    return [
+      {text: ja ? '✅ オン' : '✅ on', value: 'on'},
+      {text: ja ? '🚫 オフ' : '🚫 off', value: 'off'},
+      ...Object.keys(
+        collectDsl4BooleanConstantsFromTargets(
+          (this.turboWarpHost.runtime as {targets?: unknown}).targets,
+        ),
+      )
+        .sort()
+        .map((name) => ({text: `📌 ${name}`, value: `${dsl4SectionConstantPrefix}${name}`})),
+    ];
   }
 
   localizedScenesMenu() {

@@ -18,10 +18,15 @@
  *         - ryoshi.k4.yml
  * ```
  *
+ * The condition may name a boolean story constant (`{constant: name}`) declared in the same source;
+ * the Source Graph reads its value before deciding what to compose.
+ *
  * Inside this module the two keys are one ordered list of entries: a plain path, or a section.
  */
+export type Dsl4IncludeCondition = boolean | {readonly constant: string};
+
 export interface Dsl4IncludeSection {
-  readonly condition: boolean;
+  readonly condition: Dsl4IncludeCondition;
   readonly paths: readonly string[];
 }
 
@@ -74,14 +79,28 @@ export function readDsl4IncludeSectionDeclaration(value: unknown): Dsl4IncludeSe
   for (const key of Object.keys(value))
     if (!['condition', 'after', 'then'].includes(key))
       fail(`Unknown key ${key} in an invalidate item; use condition, after and then`);
-  if (typeof value.condition !== 'boolean')
-    fail('An invalidate item needs a static boolean condition');
+  const condition = value.condition;
+  if (
+    typeof condition !== 'boolean' &&
+    !(
+      typeof condition === 'object' &&
+      condition !== null &&
+      !Array.isArray(condition) &&
+      Object.keys(condition).length === 1 &&
+      typeof (condition as Record<string, unknown>).constant === 'string' &&
+      /^[\p{L}_][\p{L}\p{N}_-]*$/u.test((condition as {constant: string}).constant)
+    )
+  )
+    fail('An invalidate item needs a static boolean or story constant condition');
   if (value.after !== undefined && !isPath(value.after))
     fail('invalidate after must be a source path listed in include');
   if (!isRecord(value.then) || Object.keys(value.then).some((key) => key !== 'include'))
     fail('A top-level invalidate item may contain only include in then');
   return {
-    condition: value.condition,
+    condition:
+      typeof condition === 'boolean'
+        ? condition
+        : {constant: (condition as {constant: string}).constant},
     paths: readPaths(value.then.include, 'invalidate then.include'),
     ...(value.after === undefined ? {} : {after: value.after}),
   };
@@ -136,14 +155,23 @@ export function readDsl4IncludeEntries(source: unknown): Dsl4IncludeEntry[] | nu
   }
 }
 
-/** Every path the entries list, in order, OFF sections included. */
-export function dsl4IncludePaths(entries: readonly Dsl4IncludeEntry[]): Dsl4IncludePath[] {
+/**
+ * Every path the entries list, in order, OFF sections included. `constantValue` reads the value of
+ * a constant condition; without it, a constant section counts as enabled.
+ */
+export function dsl4IncludePaths(
+  entries: readonly Dsl4IncludeEntry[],
+  constantValue: (name: string) => boolean = () => true,
+): Dsl4IncludePath[] {
   return entries.flatMap((entry, index): Dsl4IncludePath[] =>
     typeof entry === 'string'
       ? [{path: entry, enabled: true, entry: index}]
       : entry.paths.map((path, sectionIndex) => ({
           path,
-          enabled: entry.condition,
+          enabled:
+            typeof entry.condition === 'boolean'
+              ? entry.condition
+              : constantValue(entry.condition.constant),
           entry: index,
           sectionIndex,
         })),
@@ -175,7 +203,10 @@ export function writeDsl4IncludeEntries(entries: readonly Dsl4IncludeEntry[]): {
     if (previous === undefined && lastPlain > index)
       fail('A "use this part" around includes cannot come before every plain include');
     invalidate.push({
-      condition: entry.condition,
+      condition:
+        typeof entry.condition === 'boolean'
+          ? entry.condition
+          : {constant: entry.condition.constant},
       ...(previous === undefined || index > lastPlain ? {} : {after: previous}),
       then: {include: [...entry.paths]},
     });

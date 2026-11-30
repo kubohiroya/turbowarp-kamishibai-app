@@ -21,6 +21,7 @@ const namedDeclarationNamespaces = new Set([
   'textStyles',
   'bubbleStyles',
   'variables',
+  'constants',
   'branches',
   'scenes',
 ]);

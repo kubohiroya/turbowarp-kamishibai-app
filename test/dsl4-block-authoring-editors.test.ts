@@ -17,14 +17,16 @@ const Ajv = require('ajv');
 const Ajv2020 = require('ajv/dist/2020.js');
 const definitions = createDsl4BlockAuthoringEditorDefinitions(dsl4BlockAuthoringExtensionId);
 
-test('projects the canonical schema into eight self-contained draft-07 VALUE editors', () => {
+test('projects the canonical schema into nine self-contained draft-07 VALUE editors', () => {
   const valueEditors = definitions.filter(({argument}) => argument === 'VALUE');
-  assert.equal(valueEditors.length, 8);
+  assert.equal(valueEditors.length, 9);
   const roots = [
     'asset',
     'keymap',
     'assetId',
     'textStyle',
+    'variableValue',
+    // A story constant takes the same scalar values as a variable.
     'variableValue',
     'cover',
     'loadingScreen',
@@ -53,6 +55,7 @@ test('projects the canonical schema into eight self-contained draft-07 VALUE edi
     ['HeroIdle', '', {}, null],
     [{size: 24, color: '#ffffff'}, {size: -1}, {unknown: 1}, null],
     [0, 1.5, false, '', 'Hero', null, [], {}, Infinity],
+    [true, false, 2, 'name', null, [], {}],
     [{backdrop: 'Beach'}, {backdrop: 'Beach', bgm: 'Music'}, {}, {backdrop: 1}],
     [{backdrop: 'Beach', costumes: ['Loading']}, {backdrop: 'Beach', costumes: []}, {}],
     [{}, {preview: {mirroring: 'mirrored'}}, {preview: {mirroring: 'invalid'}}, {unknown: 1}],
@@ -316,10 +319,10 @@ test('registers and releases definition, scene, pose, animate, say and think for
       },
     },
   });
-  assert.equal(recorded.length, 13);
+  assert.equal(recorded.length, 14);
   assert.deepEqual(JSON.parse(JSON.stringify(recorded)), expected);
   extension!.dispose();
-  assert.equal(removed, 13);
+  assert.equal(removed, 14);
 });
 
 test('a core-action form registration failure releases the preceding definition and scene forms', () => {
@@ -348,7 +351,7 @@ test('a core-action form registration failure releases the preceding definition 
           blockEditors: {
             apiVersion: 1,
             registerSchema() {
-              if (++calls === 10) throw new Error('core-action form unavailable');
+              if (++calls === 11) throw new Error('core-action form unavailable');
               return () => {
                 removed++;
               };
@@ -359,8 +362,8 @@ test('a core-action form registration failure releases the preceding definition 
     },
   );
   assert.ok(extensionRegistered);
-  assert.equal(calls, 10);
-  assert.equal(removed, 9);
+  assert.equal(calls, 11);
+  assert.equal(removed, 10);
   assert.equal(warnings, 1);
 });
 
@@ -410,10 +413,10 @@ test('registers forms only with a compatible GUI API and releases registrations 
       },
     },
   });
-  assert.equal(recorded.length, 9);
+  assert.equal(recorded.length, 10);
   extension!.dispose();
   extension!.dispose();
-  assert.equal(removed, 9);
+  assert.equal(removed, 10);
 });
 
 test('registration failure removes partial forms and preserves ordinary blocks', () => {

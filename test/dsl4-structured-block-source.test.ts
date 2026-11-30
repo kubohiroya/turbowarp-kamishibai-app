@@ -740,8 +740,8 @@ test('ships editor definitions for scenes and option substacks without relying o
     },
   });
   assert.equal(info?.id, dsl4BlockAuthoringExtensionId);
-  assert.equal(editors.length, 13);
-  assert.equal(editors.filter(({argument}) => argument === 'VALUE').length, 8);
+  assert.equal(editors.length, 14);
+  assert.equal(editors.filter(({argument}) => argument === 'VALUE').length, 9);
   assert.equal(editors.filter(({argument}) => argument === 'PROPERTIES').length, 1);
   assert.equal(editors.filter(({argument}) => argument === 'STEPS').length, 1);
   assert.equal(editors.filter(({argument}) => argument === 'SPEC').length, 3);
@@ -1458,7 +1458,10 @@ test('round-trips authored dialogue and caption with native join and story-varia
 
   const bad = structuredClone(project);
   bad.targets[0]!.blocks[firstJoin[0]]!.opcode = 'operator_random';
-  assert.throws(() => extracted(bad), /Only operator_join and narrativeVariable/);
+  assert.throws(
+    () => extracted(bad),
+    /Only operator_join, narrativeVariable and narrativeConstant/,
+  );
 
   const cyclic = structuredClone(project);
   cyclic.targets[0]!.blocks[secondJoinId]!.inputs.STRING1 = [2, firstJoin[0]];

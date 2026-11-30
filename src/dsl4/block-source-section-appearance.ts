@@ -116,13 +116,56 @@ export async function installDsl4SectionAppearance(
       workspace?.addChangeListener(changed);
     }
     if (!workspace) return;
-    const off = workspace.getAllBlocks(false).filter(
-      (block) =>
-        // Self-contained: the retired extension and the runtime both spell this block.
-        /^(?:kubohiroyakamishibaiauthoring4_|kubohiroyakamishibairuntime4_|kubohiroyakamishibai4_kubohiroyakamishibairuntime4__)useSection$/u.test(
+    // A section switched by a story constant is off while that constant's definition is false.
+    // Self-contained: read the definitions from the VM's own block containers.
+    const constants = new Map<string, boolean>();
+    const targets = (vm as {runtime?: {targets?: unknown}}).runtime?.targets;
+    for (const target of Array.isArray(targets) ? targets : []) {
+      const container = (target as {blocks?: {_blocks?: unknown}})?.blocks?._blocks as
+        | Record<
+            string,
+            {
+              opcode?: unknown;
+              inputs?: Record<string, {block?: unknown}>;
+              fields?: Record<string, {value?: unknown}>;
+            }
+          >
+        | undefined;
+      if (!container) continue;
+      const text = (block: (typeof container)[string], name: string) => {
+        const id = block.inputs?.[name]?.block;
+        const value = typeof id === 'string' ? container[id]?.fields?.TEXT?.value : undefined;
+        return typeof value === 'string' ? value : undefined;
+      };
+      for (const block of Object.values(container)) {
+        if (
+          typeof block?.opcode !== 'string' ||
+          !/^(?:kubohiroyakamishibaiauthoring4_|kubohiroyakamishibairuntime4_|kubohiroyakamishibai4_kubohiroyakamishibairuntime4__)constant$/u.test(
+            block.opcode,
+          )
+        )
+          continue;
+        const name = text(block, 'NAME');
+        const value = text(block, 'VALUE');
+        if (name && (value === 'true' || value === 'false')) constants.set(name, value === 'true');
+      }
+    }
+    const off = workspace.getAllBlocks(false).filter((block) => {
+      // Self-contained: the retired extension and the runtime both spell this block.
+      if (
+        !/^(?:kubohiroyakamishibaiauthoring4_|kubohiroyakamishibairuntime4_|kubohiroyakamishibai4_kubohiroyakamishibairuntime4__)useSection$/u.test(
           block.type,
-        ) && block.getFieldValue('ENABLED') === 'off',
-    );
+        )
+      )
+        return false;
+      const mode = block.getFieldValue('ENABLED');
+      if (mode === 'off') return true;
+      return (
+        typeof mode === 'string' &&
+        mode.startsWith('constant:') &&
+        constants.get(mode.slice('constant:'.length)) === false
+      );
+    });
     const nextMuted = new Set<SectionVisualBlock>();
     const nextRegions = new Set<SectionVisualBlock>();
     for (const section of off) {

@@ -166,7 +166,7 @@ export const dsl4AuthoringPaletteGroups: readonly Dsl4PaletteGroup[] = Object.fr
       glyph: 'M12 4a4 4 0 1 1 0 8a4 4 0 1 1 0-8M4 21c0-5 3.5-7 8-7s8 2 8 7',
     },
     name: {en: 'Assets and\nactors', ja: '素材と\n登場人物'},
-    opcodes: ['asset', 'actor', 'control', 'textStyle', 'variable'],
+    opcodes: ['asset', 'actor', 'control', 'textStyle', 'variable', 'constant'],
   },
   {
     id: 'settings',
@@ -198,6 +198,7 @@ export const dsl4AuthoringPaletteGroups: readonly Dsl4PaletteGroup[] = Object.fr
     opcodes: [
       'narrativeReference',
       'narrativeVariable',
+      'narrativeConstant',
       'narrativeCompare',
       'narrativeLogic',
       'narrativeLogicList',
@@ -226,6 +227,7 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       actor: '登場人物 [NAME] = JSON [VALUE]',
       textStyle: '文字の書式 [NAME] = JSON [VALUE]',
       variable: '変数 [NAME] = JSON [VALUE]',
+      constant: '定数 [NAME] = JSON [VALUE]',
       cover: '表紙 = JSON [VALUE]',
       loading: '読み込み画面 = JSON [VALUE]',
       recognition: '認識 = JSON [VALUE]',
@@ -249,6 +251,7 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       narrativeForEach: '一覧 [ITEMS] を順番に それぞれ [AS] について',
       narrativeReference: '[SCOPE] の [COLUMN]',
       narrativeVariable: '台本の変数 [NAME]',
+      narrativeConstant: '台本の定数 [NAME]',
       narrativeLogicList: '[OP] 条件の一覧 [VALUES]',
       narrativeNot: '[VALUE] ではない',
       customAction:
@@ -332,6 +335,7 @@ export const dsl4RuntimePaletteGroups: readonly Dsl4PaletteGroup[] = Object.free
       'control',
       'textStyle',
       'variable',
+      'constant',
       'cover',
       'loading',
       'recognition',
@@ -402,6 +406,7 @@ export const dsl4RuntimePaletteGroups: readonly Dsl4PaletteGroup[] = Object.free
       'narrativeForEach',
       'narrativeReference',
       'narrativeVariable',
+      'narrativeConstant',
       'narrativeCompare',
       'narrativeLogic',
       'narrativeLogicList',

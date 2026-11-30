@@ -10,7 +10,12 @@ import {
   placeDsl4IncludeSections,
   readDsl4IncludeSectionDeclaration,
 } from './source-include-entries.js';
-import type {Dsl4IncludeEntry, Dsl4IncludeSectionDeclaration} from './source-include-entries.js';
+import type {
+  Dsl4IncludeEntry,
+  Dsl4IncludeSection,
+  Dsl4IncludeSectionDeclaration,
+} from './source-include-entries.js';
+import {Dsl4StoryConstantError, readDsl4StoryConstants} from './story-constants.js';
 import type {SourceRange} from './story-document.js';
 import {encodeDsl4StoryPathSegment} from './story-path.js';
 
@@ -20,6 +25,7 @@ const namedDeclarationNamespaces = Object.freeze([
   'textStyles',
   'bubbleStyles',
   'variables',
+  'constants',
   'branches',
   'scenes',
 ]);
@@ -365,6 +371,26 @@ function inspectIncludes(
     if (!(error instanceof Dsl4IncludeEntriesError)) throw error;
     return invalid(sectionNode, error.message);
   }
+  // A constant condition reads the value this source declares in its own `constants`.
+  let constants: Readonly<Record<string, unknown>> | undefined;
+  const conditionOf = (condition: Dsl4IncludeSection['condition']): boolean => {
+    if (typeof condition === 'boolean') return condition;
+    try {
+      constants ??= readDsl4StoryConstants(document.toJS({maxAliasCount: 0}));
+    } catch (error) {
+      if (!(error instanceof Dsl4StoryConstantError)) throw error;
+      return invalid(document.get('constants', true), error.message);
+    }
+    const value = constants[condition.constant];
+    if (typeof value !== 'boolean')
+      invalid(
+        sectionNode,
+        value === undefined
+          ? `invalidate condition names a constant this source does not declare: ${condition.constant}`
+          : `Story constant ${condition.constant} must be a boolean to switch includes`,
+      );
+    return value as boolean;
+  };
   const sectionAt = new Map(placed.sectionOrder.map((entry, written) => [entry, written]));
   let plainIndex = 0;
   placed.entries.forEach((entry, index) => {
@@ -381,7 +407,12 @@ function inspectIncludes(
           path,
           sourceRangeForNode(nodes[sectionIndex] ?? sectionNode, lineCounter),
         ),
-        section: {entry: index, index: sectionIndex, enabled: entry.condition},
+        section: {
+          entry: index,
+          index: sectionIndex,
+          enabled: conditionOf(entry.condition),
+          ...(typeof entry.condition === 'boolean' ? {} : {constant: entry.condition.constant}),
+        },
       });
     });
   });
@@ -393,7 +424,8 @@ export function dsl4IncludeEntriesFromEdges(
   edges: readonly Dsl4SourceGraphEdge[],
 ): Dsl4IncludeEntry[] {
   const entries: Dsl4IncludeEntry[] = [];
-  let section: {entry: number; condition: boolean; paths: string[]} | undefined;
+  let section:
+    {entry: number; condition: Dsl4IncludeSection['condition']; paths: string[]} | undefined;
   for (const edge of edges) {
     if (!edge.section) {
       section = undefined;
@@ -401,7 +433,14 @@ export function dsl4IncludeEntriesFromEdges(
     } else if (section?.entry === edge.section.entry) {
       section.paths.push(edge.path);
     } else {
-      section = {entry: edge.section.entry, condition: edge.section.enabled, paths: [edge.path]};
+      section = {
+        entry: edge.section.entry,
+        condition:
+          edge.section.constant === undefined
+            ? edge.section.enabled
+            : {constant: edge.section.constant},
+        paths: [edge.path],
+      };
       entries.push(section);
     }
   }
@@ -738,7 +777,13 @@ export interface Dsl4SourceGraphEdge {
    * is read and kept (see `retainedNodes`), but it is not composed. `entry` is the position in the
    * composition order after placing sections by `after`.
    */
-  readonly section?: {readonly entry: number; readonly index: number; readonly enabled: boolean};
+  readonly section?: {
+    readonly entry: number;
+    readonly index: number;
+    readonly enabled: boolean;
+    /** The story constant the section's condition names, if any. */
+    readonly constant?: string;
+  };
 }
 
 export interface Dsl4LocalizedLineOrigin {
