@@ -1,0 +1,20 @@
+{
+  "version": "4.0.53",
+  "extension": "kubohiroyakamishibai4",
+  "runtimes": [
+    {
+      "file": "kamishibai-playback.js",
+      "profile": "playback",
+      "url": "https://kubohiroya.github.io/turbowarp-kamishibai-app/runtime/4.0.53/kamishibai-playback.js",
+      "sha256": "06075562a8e5ea94fd8a317227389d705b99fbf42bd97af80075a6bec33f8606",
+      "size": 3351030
+    },
+    {
+      "file": "kamishibai-authoring.js",
+      "profile": "authoring",
+      "url": "https://kubohiroya.github.io/turbowarp-kamishibai-app/runtime/4.0.53/kamishibai-authoring.js",
+      "sha256": "400add4b54e2fafb1776123af4e4e6ae0c6433cdc5c7ae9e0aad94c89f5bfb8c",
+      "size": 3882213
+    }
+  ]
+}
