@@ -154,7 +154,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.49';
+const extensionVersion = '4.0.50';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -308,6 +308,7 @@ interface RuntimeEntryRuntimeHost extends RuntimeEntryRuntimeInvoker {
   stop?(reason?: string): unknown;
   prepareMenu(): unknown | Promise<unknown>;
   attach(target: unknown): unknown;
+  attachStagePointer?(target: unknown): unknown;
   /** Probed: save points need a story with a verified identity. */
   getSaveIdentity?(): Readonly<{storyId: string; sourceIntegrity: string}> | null;
   captureSave?(): Promise<unknown>;
@@ -2924,6 +2925,10 @@ class KamishibaiDsl4RuntimeExtension {
       throw error;
     }
     shell.runtimeHost.attach(globalThis.document);
+    const stageCanvas = Scratch.vm.renderer?.canvas;
+    if (stageCanvas && productionFeatureFlags.dsl4SpeechAdvanceTypewriter) {
+      shell.runtimeHost.attachStagePointer?.(stageCanvas);
+    }
 
     this.shell = shell;
     this.applyKeyBindings();

@@ -801,14 +801,8 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       throw new TypeError('setLoading must be a function');
     }
     const setLoading = options.setLoading;
-    const localization = component.storyDocument.localization;
-    const hasLocalizedLabels =
-      isRecord(localization) &&
-      isRecord(localization.tracks) &&
-      Object.values(localization.tracks).some((track) => isRecord(track) && isRecord(track.labels));
+    // Stage clicks choose actors in every story; localized labels only add overlays to see through.
     const choicePointer =
-      featureFlags.dsl4LocalizedStory &&
-      hasLocalizedLabels &&
       options.actorTouchSource === undefined
         ? createDsl4TurboWarpChoicePointer({
             renderer: isRecord(options.runtime) ? options.runtime.renderer : undefined,

@@ -4311,6 +4311,83 @@ scenes:
   await hostOf(result).dispose();
 });
 
+test('chooses a touch actor from a stage click in a story without localized labels', async () => {
+  const project = await packagedProject(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      Space: navigation.nextAction
+scenes:
+  opening:
+    - touchInputToChangeScene:
+        Hero: ending
+  ending:
+    - wait: 0
+`);
+  const log: LogEntry[] = [];
+  const fixture = platformFixture(log);
+  const canvas = Object.assign(new EventTarget(), {
+    clientWidth: 480,
+    clientHeight: 360,
+    style: {cursor: 'auto'},
+    getBoundingClientRect: () => ({left: 0, top: 0, width: 480, height: 360}),
+  });
+  Object.assign(fixture.runtime, {
+    renderer: {
+      canvas,
+      getDrawableOrder: (id: number) => id,
+      pick: (x: number) => (x < 100 ? 7 : -1),
+    },
+  });
+  const events: Readonly<Record<string, unknown>>[] = [];
+  const result = await createDsl4TurboWarpRuntimeHost(
+    enabledOptions(project, fixture, {
+      createAsyncInputComposition: undefined,
+      onEvent(event: Readonly<Record<string, unknown>>) {
+        events.push(event);
+      },
+    }),
+  );
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+
+  let settled = false;
+  const run = hostOf(result)
+    .start()
+    .finally(() => {
+      settled = true;
+    });
+  const click = (clientX: number) =>
+    canvas.dispatchEvent(
+      Object.assign(new Event('pointerdown'), {
+        button: 0,
+        isPrimary: true,
+        clientX,
+        clientY: 10,
+      }),
+    );
+  for (let turn = 0; turn < 50 && !settled; turn += 1) {
+    click(300);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(settled, false, 'a click away from the actor does not choose it');
+  while (!settled) {
+    click(50);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+
+  const finished = reported(await run, 'the finished state');
+  assert.equal(finished.status, 'finished');
+  assert.equal(finished.sceneId, 'ending');
+  assert.deepEqual(
+    events
+      .filter((event) => event.type === 'scene.transition')
+      .map((event) => (event.details as {reason?: unknown}).reason),
+    ['start', 'touchInput'],
+  );
+  await hostOf(result).dispose();
+});
+
 test('shares the public runtime snapshot with runtime expressions behind independent flags', async () => {
   const project = await packagedProject(
     `
