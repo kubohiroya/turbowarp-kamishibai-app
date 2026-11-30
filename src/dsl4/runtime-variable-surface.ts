@@ -216,8 +216,7 @@ export function createDsl4RuntimeStateExpressionComposition(input: unknown) {
   }
   if (typeof input.enabled !== 'boolean') throw new TypeError('enabled must be boolean');
   const valueEvaluator = (input.composition as {evaluateValue?: unknown}).evaluateValue as
-    | ((...parameters: unknown[]) => unknown)
-    | undefined;
+    ((...parameters: unknown[]) => unknown) | undefined;
   const withRuntimeValues = (
     variables: Readonly<Record<string, string | number | boolean>>,
     runtimeSnapshot: unknown,

@@ -4493,8 +4493,7 @@ scenes:
     assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
     assert.equal(reported(await hostOf(result).start(), 'runtime state').status, 'finished');
     const {score, title, cleared} = reported(
-      reported(hostOf(result).getRuntimeVariableSnapshot(), 'the variable snapshot')
-        .storyVariables,
+      reported(hostOf(result).getRuntimeVariableSnapshot(), 'the variable snapshot').storyVariables,
       'the story variables',
     );
     assert.deepEqual(
