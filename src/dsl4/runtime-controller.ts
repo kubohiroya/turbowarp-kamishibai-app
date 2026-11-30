@@ -185,6 +185,29 @@ interface QuiesceRequest {
   cancelTimeout: () => void;
 }
 
+/**
+ * The option labels a choice draws, in option order: each one is a setText on the label's actor, or
+ * on the option's touch actor when the label names none.
+ */
+function choiceOptionLabels(args: Readonly<Record<string, unknown>>) {
+  const options = args.options;
+  if (typeof options !== 'object' || options === null) return [];
+  const labelled: {target: string; label: Record<string, unknown>}[] = [];
+  for (const option of Object.values(options as Record<string, unknown>)) {
+    if (typeof option !== 'object' || option === null) continue;
+    const {touch, label} = option as Record<string, unknown>;
+    if (typeof label !== 'object' || label === null) continue;
+    const {actor, ...args} = label as Record<string, unknown>;
+    const target = typeof actor === 'string' ? actor : touch;
+    if (typeof target !== 'string') continue;
+    // A plain label reaches the port as the typed run list a normalized setText carries.
+    if (Object.hasOwn(args, 'text') && !isDsl4TextInterpolation(args.text))
+      args.text = normalizeDsl4ContentRuns(args.text);
+    labelled.push({target, label: args});
+  }
+  return labelled;
+}
+
 export function createDsl4RuntimeController({
   storyDocument,
   port,
@@ -1526,7 +1549,7 @@ export function createDsl4RuntimeController({
     action: Readonly<Record<string, unknown>>,
     context: ActionContext,
     options?: {rehearsalSceneSkip?: boolean; sceneEntryStaging?: boolean},
-  ) {
+  ): Promise<Dsl4ActionDispatchResult> {
     if (
       action.handler !== 'custom' &&
       action.command === 'say' &&
@@ -1618,6 +1641,32 @@ export function createDsl4RuntimeController({
         ...action,
         args: Object.fromEntries(Object.entries(action.args).filter(([key]) => key !== 'saveSafe')),
       });
+    }
+    if (action.handler !== 'custom' && action.command === 'choice' && isRecord(action.args)) {
+      const labelled = choiceOptionLabels(action.args);
+      if (labelled.length) {
+        // Draw each option label as its own setText first, so localized labels, interpolation and the
+        // language-switch refresh work as they do for setText. Then wait without the labels.
+        const bareOptions = Object.fromEntries(
+          Object.entries(action.args.options as Record<string, Record<string, unknown>>).map(
+            ([optionId, option]) => [
+              optionId,
+              Object.fromEntries(Object.entries(option).filter(([key]) => key !== 'label')),
+            ],
+          ),
+        );
+        const unlabelled = deepFreeze({...action, args: {...action.args, options: bareOptions}});
+        return (async (): Promise<Dsl4ActionDispatchResult> => {
+          for (const {target, label} of labelled) {
+            await dispatch(
+              {command: 'setText', target, args: label, handler: 'core'},
+              context,
+              options,
+            );
+          }
+          return dispatch(unlabelled, context, options);
+        })();
+      }
     }
     if (
       action.handler !== 'custom' &&

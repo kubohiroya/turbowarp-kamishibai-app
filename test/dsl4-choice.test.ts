@@ -360,6 +360,52 @@ test('a timeout parses with its seconds and option, and must name an option of t
   }
 });
 
+test('an option label draws on its actor or touch actor with a defined text style', () => {
+  const styles = `textStyles:
+  ChoiceLabel: {}
+`;
+  const accepted = parse(
+    `        options:
+          stairs:
+            scene: upstairs
+            key: KeyA
+            touch: StairsButton
+            label: {text: 階段をのぼる, style: ChoiceLabel}
+          door:
+            scene: outside
+            key: KeyB
+            label: {actor: StairsButton, text: [扉を開ける], style: ChoiceLabel}`,
+    styles,
+  );
+  assert.equal(accepted.ok, true, JSON.stringify(accepted.diagnostics));
+
+  const noActor = parse(
+    `        options:
+          door: {scene: outside, key: KeyB, label: {text: 扉, style: ChoiceLabel}}`,
+    styles,
+  );
+  assert.ok(codes(noActor).includes('K4-CHOICE-003'), String(codes(noActor)));
+
+  const unknown = parse(
+    `        options:
+          door: {scene: outside, key: KeyB, label: {actor: Ghost, text: 扉, style: Missing}}`,
+    styles,
+  );
+  assert.equal(codes(unknown).filter((code) => code === 'K4-REF-001').length, 2);
+
+  for (const label of ['{text: 扉}', '{style: ChoiceLabel}']) {
+    const rejected = parse(
+      `        options:
+          door: {scene: outside, key: KeyB, touch: StairsButton, label: ${label}}`,
+      styles,
+    );
+    assert.ok(
+      codes(rejected).some((code) => String(code).startsWith('K4-SCHEMA')),
+      `${label}: ${String(codes(rejected))}`,
+    );
+  }
+});
+
 test('a choice key may not collide with a navigation key', () => {
   const result = parse(
     `        options:
@@ -467,4 +513,23 @@ test('option variable updates count as references to the declared variables', as
       ['brave', 'scenes.opening.0.choice.options.stairs.variables.1.toggleVariable', 'read'],
     ],
   );
+});
+
+test('an interpolated option label marks the story as using text interpolation', async () => {
+  const {dsl4StoryUsesTextInterpolation} = await import('../src/dsl4/text-interpolation.js');
+  const choice = (text: unknown) => ({
+    scenes: [
+      {
+        actions: [
+          {
+            command: 'choice',
+            handler: 'core',
+            args: {options: {door: {scene: 'outside', key: 'KeyB', label: {text, style: 'body'}}}},
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(dsl4StoryUsesTextInterpolation(choice({interpolate: {variable: 'score'}})), true);
+  assert.equal(dsl4StoryUsesTextInterpolation(choice('plain')), false);
 });

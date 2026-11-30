@@ -42,7 +42,8 @@ export function validateDsl4MediaRestoreSupport(
     const command = String(action.command);
     const restorable =
       action.handler !== 'custom' &&
-      (['audio', 'audioControl', 'setText', 'loop', 'pose'].includes(command) ||
+      // A choice leaves state only through its option labels, which are drawn with setText.
+      (['audio', 'audioControl', 'setText', 'loop', 'pose', 'choice'].includes(command) ||
         (options.bgm && command === 'bgm'));
     if (!restorable)
       throw new TypeError(

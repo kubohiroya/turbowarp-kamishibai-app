@@ -135,3 +135,7 @@ test('a host that captures BGM, text and loops lets a save hold them and restore
   await fresh.dispose();
   await running;
 });
+
+test('a choice is restorable by a host that captures text, since its labels are drawn with setText', () => {
+  assert.doesNotThrow(() => validateDsl4MediaRestoreSupport([{command: 'choice'}], {bgm: false}));
+});

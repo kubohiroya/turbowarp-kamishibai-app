@@ -134,6 +134,54 @@ test('opting in leaves the canonical document for an existing monolingual fixtur
   assert.equal(on.text, off.text);
 });
 
+test('a choice option label with labelId is a localized label like setText.labelId', async () => {
+  const choices = new URL('./fixtures/dsl4/localized-choices/', import.meta.url);
+  const story = (await readFile(new URL('story.k4.yml', choices), 'utf8')).replace(
+    `    - StairsLabel.setText: {labelId: takeStairs, style: ChoiceLabel}
+    - ShoreLabel.setText: {labelId: followShore, style: ChoiceLabel}
+    - touchInputToChangeScene:
+        routes: {StairsChoice: chooseStairs, ShoreChoice: chooseShore}
+`,
+    `    - choice:
+        options:
+          stairs:
+            scene: chooseStairs
+            touch: StairsChoice
+            label: {actor: StairsLabel, labelId: takeStairs, style: ChoiceLabel}
+          shore:
+            scene: chooseShore
+            touch: ShoreChoice
+            label: {actor: ShoreLabel, labelId: followShore, style: ChoiceLabel}
+`,
+  );
+  assert.match(story, /label: \{actor: StairsLabel/u);
+  const load = (trackText?: string) =>
+    createDsl4SourceGraph('story.k4.yml', {
+      localizedStoryEnabled: true,
+      readSource: (filename) =>
+        filename === 'story.k4.yml'
+          ? Promise.resolve(story)
+          : trackText !== undefined && filename === 'tracks/ja/crossroads.k4.yml'
+            ? Promise.resolve(trackText)
+            : readFile(new URL(filename, choices), 'utf8'),
+    });
+  const accepted = graphFrontend.parse(await load(), {...graphOptions, sourceId: 'main'});
+  assert.deepEqual(
+    accepted.diagnostics.map(({code}) => code),
+    [],
+  );
+
+  const track = await readFile(new URL('tracks/ja/crossroads.k4.yml', choices), 'utf8');
+  const missing = graphFrontend.parse(
+    await load(track.replace('    followShore: 水辺へ進む', '    unused: 未参照')),
+    {...graphOptions, sourceId: 'main'},
+  );
+  assert.deepEqual(missing.diagnostics.map(({code}) => code).sort(), [
+    'K4-LOCALIZATION-LABEL-MISSING',
+    'K4-LOCALIZATION-LABEL-UNKNOWN',
+  ]);
+});
+
 test('reports localized choice labels with track and common-script locations', async () => {
   const choices = new URL('./fixtures/dsl4/localized-choices/', import.meta.url);
   const sourcePath = 'tracks/ja/crossroads.k4.yml';

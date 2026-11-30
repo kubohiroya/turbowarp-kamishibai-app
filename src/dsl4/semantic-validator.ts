@@ -544,6 +544,45 @@ export function validateDsl4Semantics(
           }
           if (typeof option.key === 'string') storyInputCodes.set(option.key, `${optionPath}.key`);
           if (typeof option.pose === 'string') usesPoseRecognition = true;
+          const label = option.label as Record<string, unknown> | undefined;
+          if (label) {
+            if (typeof label.actor === 'string')
+              addReferenceIssue(
+                issues,
+                actors,
+                label.actor,
+                undefined,
+                `${optionPath}.label.actor`,
+              );
+            else if (typeof option.touch !== 'string') {
+              issues.push({
+                code: 'K4-CHOICE-003',
+                path: `${optionPath}.label`,
+                message: `Choice option ${optionId} has a label but no actor or touch actor to draw it on`,
+              });
+            }
+            addReferenceIssue(
+              issues,
+              textStyles,
+              label.style,
+              undefined,
+              `${optionPath}.label.style`,
+            );
+            if (isDsl4TextInterpolation(label.text)) {
+              try {
+                const declared = (story.variables ?? {}) as Record<string, unknown>;
+                evaluateDsl4TextInterpolation(label.text, (name) =>
+                  Object.hasOwn(declared, name) ? '' : undefined,
+                );
+              } catch (error) {
+                issues.push({
+                  code: 'K4-TEXT-INTERPOLATION-001',
+                  path: `${optionPath}.label.text`,
+                  message: (error as Error).message,
+                });
+              }
+            }
+          }
         }
         const timeout = (value as Record<string, unknown>).timeout as
           Record<string, unknown> | undefined;
