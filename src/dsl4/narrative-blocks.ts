@@ -61,6 +61,21 @@ export function createDsl4NarrativeBlockDefinitions(enabled: boolean) {
     },
     {
       ...common,
+      opcode: 'narrativeNumber',
+      blockType: 'reporter',
+      // Blank DIGITS and GROUPING leave the setting out: up to three decimals, no separators.
+      text: 'number [VALUE] decimals [DIGITS] separators [GROUPING]',
+      arguments: {VALUE: argument('0'), DIGITS: argument(''), GROUPING: argument('')},
+    },
+    {
+      ...common,
+      opcode: 'narrativeBoolean',
+      blockType: 'reporter',
+      text: '[VALUE] then [TRUE] else [FALSE]',
+      arguments: {VALUE: argument('true'), TRUE: argument('yes'), FALSE: argument('no')},
+    },
+    {
+      ...common,
       opcode: 'narrativeCompare',
       blockType: 'reporter',
       text: '[LEFT] [OP] [RIGHT]',
@@ -97,6 +112,8 @@ export const dsl4NarrativeBlockInputs: Readonly<Record<string, readonly string[]
   narrativeReference: ['SCOPE', 'COLUMN'],
   narrativeVariable: ['NAME'],
   narrativeConstant: ['NAME'],
+  narrativeNumber: ['VALUE', 'DIGITS', 'GROUPING'],
+  narrativeBoolean: ['VALUE', 'TRUE', 'FALSE'],
   narrativeCompare: ['LEFT', 'OP', 'RIGHT'],
   narrativeLogic: ['LEFT', 'OP', 'RIGHT'],
   narrativeNot: ['VALUE'],

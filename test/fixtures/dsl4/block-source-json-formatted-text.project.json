@@ -1,0 +1,534 @@
+{
+ "note": "Authored by the 4.0 codec that stored formatted say/think text as JSON text (textFormat json) before the number and true/false reporters existed.",
+ "source": "kamishibai: '4.0'\nassets:\n  Beach: backdrop\n  HeroIdle: costume:Hero\nactors:\n  Hero: HeroIdle\nvariables:\n  score: 0\nscenes:\n  opening:\n    entryTransition: {effect: cut}\n    actions:\n      - stage:\n          backdrop: Beach\n          stableId: backdropAction\n          transition: {effect: crossfade, seconds: 0.5}\n      - Hero.show: {skin: HeroIdle, x: 0, y: -20, scale: 100}\n      - Hero.moveTo: {x: 10, y: 20, seconds: 1}\n      - Hero.say: {text: こんにちは, seconds: 1}\n      - Hero.say:\n          text: {interpolate: {number: {variable: score}, grouping: true}}\n          seconds: 1\n      - Hero.think:\n          text: {interpolate: {boolean: true, true: 'Yes', false: 'No'}}\n          seconds: 1\n      - wait: 2\n      - goto: ending\n  ending:\n    - wait: 0\n",
+ "project": {
+  "targets": [
+   {
+    "name": "Stage",
+    "isStage": true,
+    "blocks": {
+     "dsl4SourceHat": {
+      "opcode": "kubohiroyakamishibaiauthoring4_kamishibai",
+      "next": "dsl4SourceBlock4",
+      "parent": null,
+      "inputs": {
+       "VERSION": [
+        1,
+        [
+         10,
+         "4.0"
+        ]
+       ],
+       "LABEL": [
+        1,
+        [
+         10,
+         ""
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": true,
+      "x": 40,
+      "y": 40
+     },
+     "dsl4SourceBlock1": {
+      "opcode": "kubohiroyakamishibaiauthoring4_kamishibaiConfig",
+      "next": "dsl4SourceBlock2",
+      "parent": null,
+      "inputs": {
+       "LABEL": [
+        1,
+        [
+         10,
+         ""
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": true,
+      "x": 940,
+      "y": 40
+     },
+     "dsl4SourceBlock2": {
+      "opcode": "kubohiroyakamishibaiauthoring4_asset",
+      "next": "dsl4SourceBlock3",
+      "parent": "dsl4SourceBlock1",
+      "inputs": {
+       "NAME": [
+        1,
+        [
+         10,
+         "Beach"
+        ]
+       ],
+       "VALUE": [
+        1,
+        [
+         10,
+         "\"backdrop\""
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock3": {
+      "opcode": "kubohiroyakamishibaiauthoring4_asset",
+      "next": "dsl4SourceBlock5",
+      "parent": "dsl4SourceBlock2",
+      "inputs": {
+       "NAME": [
+        1,
+        [
+         10,
+         "HeroIdle"
+        ]
+       ],
+       "VALUE": [
+        1,
+        [
+         10,
+         "\"costume:Hero\""
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock4": {
+      "opcode": "kubohiroyakamishibaiauthoring4_actor",
+      "next": "dsl4SourceBlock6",
+      "parent": "dsl4SourceHat",
+      "inputs": {
+       "NAME": [
+        1,
+        [
+         10,
+         "Hero"
+        ]
+       ],
+       "VALUE": [
+        1,
+        [
+         10,
+         "\"HeroIdle\""
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock5": {
+      "opcode": "kubohiroyakamishibaiauthoring4_variable",
+      "next": null,
+      "parent": "dsl4SourceBlock3",
+      "inputs": {
+       "NAME": [
+        1,
+        [
+         10,
+         "score"
+        ]
+       ],
+       "VALUE": [
+        1,
+        [
+         10,
+         "0"
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock6": {
+      "opcode": "kubohiroyakamishibaiauthoring4_scene",
+      "next": "dsl4SourceBlock18",
+      "parent": "dsl4SourceBlock4",
+      "inputs": {
+       "SCENE": [
+        1,
+        [
+         10,
+         "opening"
+        ]
+       ],
+       "PROPERTIES": [
+        1,
+        [
+         10,
+         "{\"entryTransition\":{\"effect\":\"cut\"}}"
+        ]
+       ],
+       "SUBSTACK": [
+        2,
+        "dsl4SourceBlock8"
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock7": {
+      "opcode": "kubohiroyakamishibai4_kubohiroyakamishibairuntime4__stage",
+      "next": null,
+      "parent": "dsl4SourceBlock8",
+      "inputs": {
+       "BACKDROP": [
+        1,
+        [
+         10,
+         "Beach"
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock8": {
+      "opcode": "kubohiroyakamishibaiauthoring4_actionOptions",
+      "next": "dsl4SourceBlock9",
+      "parent": "dsl4SourceBlock6",
+      "inputs": {
+       "PROPERTIES": [
+        1,
+        [
+         10,
+         "{\"arguments\":{\"stableId\":\"backdropAction\",\"transition\":{\"effect\":\"crossfade\",\"seconds\":0.5}},\"textFormat\":\"plain\"}"
+        ]
+       ],
+       "SUBSTACK": [
+        2,
+        "dsl4SourceBlock7"
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock9": {
+      "opcode": "kubohiroyakamishibai4_kubohiroyakamishibairuntime4__show",
+      "next": "dsl4SourceBlock10",
+      "parent": "dsl4SourceBlock8",
+      "inputs": {
+       "TARGET": [
+        1,
+        [
+         10,
+         "Hero"
+        ]
+       ],
+       "SKIN": [
+        1,
+        [
+         10,
+         "HeroIdle"
+        ]
+       ],
+       "X": [
+        1,
+        [
+         4,
+         "0"
+        ]
+       ],
+       "Y": [
+        1,
+        [
+         4,
+         "-20"
+        ]
+       ],
+       "SCALE": [
+        1,
+        [
+         4,
+         "100"
+        ]
+       ],
+       "ROTATION": [
+        1,
+        [
+         10,
+         ""
+        ]
+       ],
+       "DIRECTION": [
+        1,
+        [
+         10,
+         ""
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock10": {
+      "opcode": "kubohiroyakamishibai4_kubohiroyakamishibairuntime4__moveTo",
+      "next": "dsl4SourceBlock11",
+      "parent": "dsl4SourceBlock9",
+      "inputs": {
+       "TARGET": [
+        1,
+        [
+         10,
+         "Hero"
+        ]
+       ],
+       "X": [
+        1,
+        [
+         4,
+         "10"
+        ]
+       ],
+       "Y": [
+        1,
+        [
+         4,
+         "20"
+        ]
+       ],
+       "SECONDS": [
+        1,
+        [
+         4,
+         "1"
+        ]
+       ],
+       "EASING": [
+        1,
+        [
+         10,
+         ""
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock11": {
+      "opcode": "kubohiroyakamishibai4_kubohiroyakamishibairuntime4__say",
+      "next": "dsl4SourceBlock13",
+      "parent": "dsl4SourceBlock10",
+      "inputs": {
+       "TARGET": [
+        1,
+        [
+         10,
+         "Hero"
+        ]
+       ],
+       "SPEC": [
+        1,
+        [
+         10,
+         "{\"text\":\"こんにちは\",\"seconds\":1}"
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock12": {
+      "opcode": "kubohiroyakamishibai4_kubohiroyakamishibairuntime4__sayText",
+      "next": null,
+      "parent": "dsl4SourceBlock13",
+      "inputs": {
+       "TARGET": [
+        1,
+        [
+         10,
+         "Hero"
+        ]
+       ],
+       "TEXT": [
+        1,
+        [
+         10,
+         "{\"interpolate\":{\"number\":{\"variable\":\"score\"},\"grouping\":true}}"
+        ]
+       ],
+       "SECONDS": [
+        1,
+        [
+         4,
+         "1"
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock13": {
+      "opcode": "kubohiroyakamishibaiauthoring4_actionOptions",
+      "next": "dsl4SourceBlock15",
+      "parent": "dsl4SourceBlock11",
+      "inputs": {
+       "PROPERTIES": [
+        1,
+        [
+         10,
+         "{\"arguments\":{},\"textFormat\":\"json\"}"
+        ]
+       ],
+       "SUBSTACK": [
+        2,
+        "dsl4SourceBlock12"
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock14": {
+      "opcode": "kubohiroyakamishibai4_kubohiroyakamishibairuntime4__thinkText",
+      "next": null,
+      "parent": "dsl4SourceBlock15",
+      "inputs": {
+       "TARGET": [
+        1,
+        [
+         10,
+         "Hero"
+        ]
+       ],
+       "TEXT": [
+        1,
+        [
+         10,
+         "{\"interpolate\":{\"boolean\":true,\"true\":\"Yes\",\"false\":\"No\"}}"
+        ]
+       ],
+       "SECONDS": [
+        1,
+        [
+         4,
+         "1"
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock15": {
+      "opcode": "kubohiroyakamishibaiauthoring4_actionOptions",
+      "next": "dsl4SourceBlock16",
+      "parent": "dsl4SourceBlock13",
+      "inputs": {
+       "PROPERTIES": [
+        1,
+        [
+         10,
+         "{\"arguments\":{},\"textFormat\":\"json\"}"
+        ]
+       ],
+       "SUBSTACK": [
+        2,
+        "dsl4SourceBlock14"
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock16": {
+      "opcode": "kubohiroyakamishibai4_kubohiroyakamishibairuntime4__wait",
+      "next": "dsl4SourceBlock17",
+      "parent": "dsl4SourceBlock15",
+      "inputs": {
+       "SECONDS": [
+        1,
+        [
+         4,
+         "2"
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock17": {
+      "opcode": "kubohiroyakamishibai4_kubohiroyakamishibairuntime4__goto",
+      "next": null,
+      "parent": "dsl4SourceBlock16",
+      "inputs": {
+       "SCENE": [
+        1,
+        [
+         10,
+         "ending"
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock18": {
+      "opcode": "kubohiroyakamishibaiauthoring4_scene",
+      "next": null,
+      "parent": "dsl4SourceBlock6",
+      "inputs": {
+       "SCENE": [
+        1,
+        [
+         10,
+         "ending"
+        ]
+       ],
+       "PROPERTIES": [
+        1,
+        [
+         10,
+         "{}"
+        ]
+       ],
+       "SUBSTACK": [
+        2,
+        "dsl4SourceBlock19"
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     },
+     "dsl4SourceBlock19": {
+      "opcode": "kubohiroyakamishibai4_kubohiroyakamishibairuntime4__wait",
+      "next": null,
+      "parent": "dsl4SourceBlock18",
+      "inputs": {
+       "SECONDS": [
+        1,
+        [
+         4,
+         "0"
+        ]
+       ]
+      },
+      "fields": {},
+      "shadow": false,
+      "topLevel": false
+     }
+    }
+   }
+  ],
+  "extensions": [],
+  "extensionURLs": {}
+ }
+}

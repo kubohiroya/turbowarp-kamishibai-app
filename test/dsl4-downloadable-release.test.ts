@@ -1847,6 +1847,8 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'narrativeReference',
       'narrativeVariable',
       'narrativeConstant',
+      'narrativeNumber',
+      'narrativeBoolean',
       'narrativeCompare',
       'narrativeLogic',
       'narrativeLogicList',
