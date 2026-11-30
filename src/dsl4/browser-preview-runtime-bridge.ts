@@ -309,6 +309,7 @@ export function createDsl4BrowserPreviewRuntimeBridge(options: {
   return Object.freeze({
     start,
     getPlaybackFeatures: () => liveReload.getPlaybackFeatures(),
+    getTitleScreen: () => liveReload.getTitleScreen(),
     accept,
     commit,
     defer,

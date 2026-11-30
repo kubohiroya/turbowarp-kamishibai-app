@@ -43,6 +43,7 @@ interface Dsl4BrowserPreviewAsset {
 interface Dsl4BrowserPreviewStoryDocument {
   readonly kind?: unknown;
   readonly version?: unknown;
+  readonly titleScreen?: unknown;
   readonly assets?: Readonly<Record<string, Dsl4BrowserPreviewAsset>>;
 }
 

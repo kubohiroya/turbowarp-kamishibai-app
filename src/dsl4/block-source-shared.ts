@@ -43,6 +43,7 @@ export const dsl4AuthoringBlockNames: ReadonlySet<string> = new Set([
   'textStyle',
   'variable',
   'constant',
+  'titleScreen',
   'cover',
   'loading',
   'recognition',

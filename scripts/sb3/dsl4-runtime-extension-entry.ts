@@ -108,11 +108,14 @@ import {createDsl4StandardAppShell} from '../../dist/dsl4/platform/standard-app-
 import {
   hasDsl4EmbeddedBlockStory,
   prepareDsl4EmbeddedBlockStoryProject,
+  readDsl4EmbeddedBlockTitleScreen,
 } from '../../dist/dsl4/platform/embedded-block-story.js';
 import {
   createDsl4CameraProjectContext,
   packagedStoryUsesPoseRecognition,
+  readDsl4PackagedTitleScreen,
 } from '../../dist/dsl4/platform/packaged-story-camera.js';
+import {dsl4TitleScreenRuntimeCapability} from '../../dist/dsl4/story-document.js';
 import {
   createDsl4UserMediaGate,
   supportsDsl4UserMediaGate,
@@ -289,6 +292,7 @@ interface RuntimeEntryStateSnapshot {
 interface RuntimeEntryRuntimeInvoker {
   getRuntimeVariableSnapshot?(): unknown;
   getPlaybackFeatures?(): Dsl4PlaybackFeatures | undefined;
+  getTitleScreen?(): unknown;
   getState?(): unknown;
   invokeAction?(action: unknown): unknown;
   rejectActionInvocation?(error: unknown): unknown;
@@ -730,6 +734,7 @@ class KamishibaiDsl4RuntimeExtension {
   readonly textFormattingBlocksCapability = dsl4TextFormattingBlocksRuntimeCapability;
   /** The setVariable block reads its "expression" type. */
   readonly variableExpressionCapability = dsl4VariableExpressionRuntimeCapability;
+  readonly titleScreenCapability = dsl4TitleScreenRuntimeCapability;
   /** Writers check this marker before giving the declarations the runtime's own opcodes. */
   readonly unifiedDeclarationsCapability = dsl4UnifiedDeclarationsRuntimeCapability;
   /** Whether the palette offers the "use this part" block; it follows the loaded project. */
@@ -856,6 +861,7 @@ class KamishibaiDsl4RuntimeExtension {
       // The skip choice belongs to one story; a new project starts from what its story says.
       this.playbackPreferences.setSkipOverride(null);
       queueMicrotask(() => {
+        if (this.status === 'ready') void this.refreshReadyTitleScreen();
         this.computeSettings?.dispose();
         this.computeSettings = null;
         this.ensureComputeSettings();
@@ -1078,21 +1084,24 @@ class KamishibaiDsl4RuntimeExtension {
     );
   }
 
-  /** Offer "use this part" when the loaded project already has sections, and refresh if that changed. */
-  refreshSectionBlockVisibility() {
+  hasAuthoringBlock(name: string) {
     const targets = (this.turboWarpHost.runtime as {targets?: unknown}).targets;
-    const visible =
+    return (
       Array.isArray(targets) &&
       targets.some((target) => {
         const blocks = (target as {blocks?: {_blocks?: Record<string, {opcode?: unknown}>}})?.blocks
           ?._blocks;
         return (
           !!blocks &&
-          Object.values(blocks).some(
-            (block) => dsl4AuthoringBlockName(block?.opcode) === 'useSection',
-          )
+          Object.values(blocks).some((block) => dsl4AuthoringBlockName(block?.opcode) === name)
         );
-      });
+      })
+    );
+  }
+
+  /** Offer "use this part" when the loaded project already has sections, and refresh if that changed. */
+  refreshSectionBlockVisibility() {
+    const visible = this.hasAuthoringBlock('useSection');
     if (visible === this.sectionBlocksVisible) return;
     this.sectionBlocksVisible = visible;
     (
@@ -2316,10 +2325,37 @@ class KamishibaiDsl4RuntimeExtension {
     this.shell?.hideTitle();
     this.hideScratchMenu();
     this.setTargetCostume(stage, locale === 'ja' ? 'TitleRuntime' : 'Title');
-    this.ensureTitleControls()?.show(locale);
+    const titleControls = this.ensureTitleControls();
+    titleControls?.setStoryTitleScreen(
+      (this.shell?.runtimeHost ?? this.previewLiveReload)?.getTitleScreen?.(),
+    );
+    titleControls?.show(locale);
     void this.refreshTitleSaveOffer();
     this.ensureCameraPermissionGate(locale);
     this.setStageCursor('pointer');
+  }
+
+  async refreshReadyTitleScreen() {
+    const controls = this.titleControls;
+    if (!controls) return;
+    controls.setStoryTitleScreen(
+      readDsl4PackagedTitleScreen(this.frontend, this.packagedTitleProject()),
+    );
+    if (!this.hasAuthoringBlock('titleScreen')) return;
+    const stage = this.turboWarpHost.getStageTarget();
+    try {
+      const project = normalizeDsl4VmProjectSnapshot(JSON.parse(this.Scratch.vm.toJSON()));
+      const credits = await readDsl4EmbeddedBlockTitleScreen(
+        project,
+        this.frontend,
+        limits.maxSourceBytes,
+      );
+      if (this.status === 'ready' && stage === this.turboWarpHost.getStageTarget()) {
+        controls.setStoryTitleScreen(credits);
+      }
+    } catch {
+      // Playback reports source errors with their block locations when it starts.
+    }
   }
 
   /**
@@ -2394,15 +2430,7 @@ class KamishibaiDsl4RuntimeExtension {
     const document = globalThis.document;
     const mount = resolveRuntimeMount(this.Scratch);
     if (!document || !mount) return;
-    // `vm.toJSON()` carries the same story, but it serializes the whole project to get there --
-    // 28ms to write and 16ms to parse for a 20MB tutorial, on the frame the title should be
-    // appearing. The runtime keeps extension storage as an object, and the story is a few KB of
-    // it, so read that instead.
-    const extensionStorage = (this.turboWarpHost.runtime as {extensionStorage?: unknown})
-      .extensionStorage;
-    const projectContext = createDsl4CameraProjectContext(this.turboWarpHost.targets());
-    if (!packagedStoryUsesPoseRecognition(this.frontend, {...projectContext, extensionStorage}))
-      return;
+    if (!packagedStoryUsesPoseRecognition(this.frontend, this.packagedTitleProject())) return;
     const source = this.cameraControlsSource();
     if (source) {
       this.cameraControls = connectDsl4TitleCameraControls({
@@ -2436,6 +2464,12 @@ class KamishibaiDsl4RuntimeExtension {
       },
     });
     this.cameraPermissionContainer = container;
+  }
+
+  packagedTitleProject() {
+    // Read the small story component directly; serialising the VM would also copy every asset.
+    const {extensionStorage} = this.turboWarpHost.runtime as {extensionStorage?: unknown};
+    return {...createDsl4CameraProjectContext(this.turboWarpHost.targets()), extensionStorage};
   }
 
   disposeCameraPermissionGate() {

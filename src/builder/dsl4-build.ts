@@ -29,7 +29,7 @@ import {
   dsl4SourceDeclaresLocalization,
 } from '../dsl4/source-include-detection.js';
 import {createDsl4SourceGraphFrontend} from '../dsl4/source-graph-frontend.js';
-import {deepFreeze} from '../dsl4/story-document.js';
+import {deepFreeze, dsl4TitleScreenRuntimeCapability} from '../dsl4/story-document.js';
 import {
   dsl4InvalidatedRecognitionPreloadCapability,
   hasDsl4InvalidatedRecognitionMetadata,
@@ -493,7 +493,11 @@ export async function buildDsl4RuntimeComponent(options: {
   }
   const needsPresentationEffects = dsl4FirstPresentationEffectStoryPath(storyDocument) !== null;
   const textInterpolationCapability = dsl4RequiredTextInterpolationRuntimeCapability(storyDocument);
-  if ((needsPresentationEffects || textInterpolationCapability) && !localPreviewRuntime) {
+  const needsTitleScreen = storyDocument.titleScreen !== undefined;
+  if (
+    (needsPresentationEffects || textInterpolationCapability || needsTitleScreen) &&
+    !localPreviewRuntime
+  ) {
     const project = readSb3(baseSb3Bytes).project;
     const runtimeUrl = isRecord(project.extensionURLs)
       ? project.extensionURLs[
@@ -517,6 +521,19 @@ export async function buildDsl4RuntimeComponent(options: {
         'Text interpolation requires a current Kamishibai playback runtime.',
         {stage: 'dsl4-runtime-capability', code: 'K4-TEXT-INTERPOLATION-RUNTIME-001'},
       );
+    }
+    if (
+      needsTitleScreen &&
+      !dsl4HasRuntimeCapability(
+        runtimeExtensionSource,
+        runtimeUrl,
+        dsl4TitleScreenRuntimeCapability,
+      )
+    ) {
+      throw new Dsl4BuildError('Story title information requires a current Kamishibai runtime.', {
+        stage: 'dsl4-runtime-capability',
+        code: 'K4-TITLE-SCREEN-RUNTIME-001',
+      });
     }
   }
 

@@ -56,27 +56,44 @@ const titleRestartLabels = Object.freeze({en: 'Play from the beginning', ja: '�
 const titleSaveListLabels = Object.freeze({en: 'Saved games', ja: 'セーブデータ一覧'});
 
 /**
- * The start action is the title's primary call to action: large, saturated and centred in the band
- * between the version line and the licence text. The website action sits beside it, smaller and
- * on a paler green, so the two never compete for attention.
+ * The action band leaves space above for the work's title, subtitle and author, and below for
+ * the backdrop's licence and version text. The website and settings share its right column.
  */
 const titleStartButtonCss =
-  'position:absolute;left:12.5%;top:27.2222%;width:40%;height:20%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:.4167cqw solid #005f50;border-radius:2.5cqw;background:#007d66;color:#fff;box-shadow:0 .625cqw 1.6667cqw rgba(0,0,0,.25);cursor:pointer;pointer-events:auto;padding:0 2cqw;font:inherit;font-size:3.5417cqw;font-weight:bold;letter-spacing:.05em;line-height:1.15;text-align:center;white-space:nowrap;';
+  'position:absolute;left:15%;top:45%;width:37%;height:16%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:.4167cqw solid #005f50;border-radius:2.5cqw;background:#007d66;color:#fff;cursor:pointer;pointer-events:auto;padding:0 2cqw;font:inherit;font-size:3.5417cqw;font-weight:bold;letter-spacing:.05em;line-height:1.15;text-align:center;white-space:nowrap;';
 const titleWebsiteButtonCss =
-  'position:absolute;left:55.5%;top:30.5556%;width:32%;height:13.3333%;display:flex;align-items:center;justify-content:center;gap:1.25cqw;box-sizing:border-box;border:.2083cqw solid #8ccfbb;border-radius:1.6667cqw;background:#c6eadf;color:#005f50;box-shadow:none;cursor:pointer;pointer-events:auto;padding:0 1.25cqw;font:inherit;';
+  'position:absolute;left:54%;top:45%;width:31%;height:7%;display:flex;align-items:center;justify-content:center;gap:1.25cqw;box-sizing:border-box;border:.2083cqw solid #8ccfbb;border-radius:1.6667cqw;background:#c6eadf;color:#005f50;box-shadow:none;cursor:pointer;pointer-events:auto;padding:0 1.25cqw;font:inherit;';
 const titleWebsiteIconCss =
-  'display:inline-flex;flex:none;width:5.8333cqw;height:5.8333cqw;align-items:center;justify-content:center;line-height:1;font-size:3.75cqw;opacity:.8;';
+  'display:inline-flex;flex:none;width:3.5cqw;height:3.5cqw;align-items:center;justify-content:center;line-height:1;font-size:3.5cqw;opacity:.8;';
 const titleWebsiteLabelCss = 'font-size:2.0833cqw;line-height:1.15;text-align:center;';
 /** The settings action sits under the website action, as quiet as it is. */
 const titleConfigButtonCss =
-  'position:absolute;left:55.5%;top:46.6667%;width:32%;height:9.4444%;display:flex;align-items:center;justify-content:center;gap:1.25cqw;box-sizing:border-box;border:.2083cqw solid #8ccfbb;border-radius:1.6667cqw;background:#c6eadf;color:#005f50;box-shadow:none;cursor:pointer;pointer-events:auto;padding:0 1.25cqw;font:inherit;font-size:2.0833cqw;line-height:1.15;text-align:center;white-space:nowrap;';
+  'position:absolute;left:54%;top:54%;width:31%;height:7%;display:flex;align-items:center;justify-content:center;gap:1.25cqw;box-sizing:border-box;border:.2083cqw solid #8ccfbb;border-radius:1.6667cqw;background:#c6eadf;color:#005f50;box-shadow:none;cursor:pointer;pointer-events:auto;padding:0 1.25cqw;font:inherit;font-size:2.0833cqw;line-height:1.15;text-align:center;white-space:nowrap;';
 const titleConfigIconCss = 'flex:none;font-size:2.9167cqw;line-height:1;opacity:.8;';
 /**
  * The saved games action sits under the start action, as wide as it, on the paler green of the
  * secondary actions: continuing is offered, but starting stays the primary call to action.
  */
 const titleSaveListButtonCss =
-  'position:absolute;left:12.5%;top:46.6667%;width:40%;height:9.4444%;display:flex;align-items:center;justify-content:center;gap:1.25cqw;box-sizing:border-box;border:.3125cqw solid #007d66;border-radius:1.6667cqw;background:#c6eadf;color:#005f50;box-shadow:none;cursor:pointer;pointer-events:auto;padding:0 1.25cqw;font:inherit;font-size:2.7083cqw;font-weight:bold;line-height:1.15;text-align:center;white-space:nowrap;';
+  'position:absolute;left:15%;top:54%;width:37%;height:7%;display:flex;align-items:center;justify-content:center;gap:1.25cqw;box-sizing:border-box;border:.3125cqw solid #007d66;border-radius:1.6667cqw;background:#c6eadf;color:#005f50;box-shadow:none;cursor:pointer;pointer-events:auto;padding:0 1.25cqw;font:inherit;font-size:2.7083cqw;font-weight:bold;line-height:1.15;text-align:center;white-space:nowrap;';
+
+const titleCreditsCss =
+  'position:absolute;inset:20.5% 10% auto;height:22.5%;display:flex;flex-direction:column;justify-content:center;gap:min(.65cqw,.87cqh);text-align:center;color:#17463d;';
+const titleCreditLineCss =
+  'margin:0;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+
+function fitTitleLine(element: Dsl4RuntimeUiElement, text: string, maximum: number) {
+  // Estimate a conservative width in ems, allowing for wide Latin and full-width glyphs.
+  const width = Array.from(text).reduce((sum, character) => {
+    const narrowLatin = /^[\x20-\x7e]$/u.test(character) && !/[MWmw@%&]/u.test(character);
+    return sum + (narrowLatin ? 0.85 : 1);
+  }, 0);
+  element.textContent = text;
+  element.style.display = text ? '' : 'none';
+  const size = Math.min(maximum, 76 / Math.max(1, width));
+  element.style.fontSize = `min(${size}cqw, ${(maximum * 4) / 3}cqh)`;
+  return size;
+}
 
 function childElements(element: Dsl4RuntimeUiElement) {
   return Array.from(element.children ?? []);
@@ -168,6 +185,7 @@ export function createDsl4RuntimeTitleControls(options: {
 
   // Keep title actions above the canvas, below the host's later startup overlay.
   controls.element.style.zIndex = '0';
+  controls.element.style.containerType = 'size';
 
   const root = controls.element as unknown as Dsl4RuntimeUiElement;
   const website = childElements(root).find(
@@ -181,6 +199,41 @@ export function createDsl4RuntimeTitleControls(options: {
   }
 
   const createElement = document.createElement as (tag: string) => Dsl4RuntimeUiElement;
+  const credits = createElement.call(document, 'div');
+  credits.setAttribute('data-dsl4-title-credits', 'true');
+  credits.style.cssText = titleCreditsCss;
+  const workTitle = createElement.call(document, 'h1');
+  const subtitle = createElement.call(document, 'p');
+  const author = createElement.call(document, 'p');
+  workTitle.setAttribute('data-dsl4-title-field', 'title');
+  subtitle.setAttribute('data-dsl4-title-field', 'subtitle');
+  author.setAttribute('data-dsl4-title-field', 'author');
+  workTitle.style.cssText = `${titleCreditLineCss}font-weight:700;`;
+  subtitle.style.cssText = `${titleCreditLineCss}font-weight:600;`;
+  author.style.cssText = titleCreditLineCss;
+  credits.appendChild(workTitle);
+  credits.appendChild(subtitle);
+  credits.appendChild(author);
+  root.appendChild(credits);
+
+  let storyCredits: Record<string, unknown> = {};
+  const renderCredits = () => {
+    const text = (key: string) => {
+      const value = storyCredits[key];
+      return typeof value === 'string' ? value.trim() : '';
+    };
+    const authorName = text('author');
+    const titleSize = fitTitleLine(workTitle, text('title'), 7.5);
+    const creditScale = Math.max(3, titleSize);
+    fitTitleLine(subtitle, text('subtitle'), Math.min(3.6, creditScale * 0.8));
+    fitTitleLine(
+      author,
+      authorName ? `${locale === 'ja' ? '作　' : 'By '}${authorName}` : '',
+      Math.min(2.8, creditScale * 0.68),
+    );
+  };
+  renderCredits();
+
   const start = createElement.call(document, 'button');
   start.type = 'button';
   start.setAttribute('data-dsl4-title-action', 'start');
@@ -257,7 +310,7 @@ export function createDsl4RuntimeTitleControls(options: {
     start.setAttribute('data-dsl4-title-start-mode', offered ? 'restart' : 'start');
     // With the saved games offered, the start action gives up the bottom of its band so the
     // two sit in the rows of the website and settings actions, clear of the licence text.
-    start.style.height = offered ? '15.5556%' : '20%';
+    start.style.height = offered ? '7%' : '16%';
     if (saveList) {
       const text = options.locales[locale].saveList ?? titleSaveListLabels[locale];
       saveList.textContent = text;
@@ -278,9 +331,14 @@ export function createDsl4RuntimeTitleControls(options: {
     show(nextLocale?: 'en' | 'ja') {
       if (nextLocale !== undefined) locale = nextLocale === 'ja' ? 'ja' : 'en';
       renderStart();
+      renderCredits();
       return controls.show(nextLocale === undefined ? undefined : locale);
     },
     hide: () => controls.hide(),
+    setStoryTitleScreen(value: unknown) {
+      storyCredits = isRecord(value) ? value : {};
+      renderCredits();
+    },
     /** Offer the saved games, and say "from the beginning" on the start action, while true. */
     setSaveListVisible(visible: boolean) {
       if (typeof visible !== 'boolean') throw new TypeError('save list visible must be boolean');

@@ -5,6 +5,8 @@ import {encodeDsl4StoryPathSegment} from './story-path.js';
 import {normalizeDsl4AudioTransition, normalizeDsl4VisualTransition} from './transition-spec.js';
 import {resolveDsl4Viewport} from './viewport.js';
 
+export const dsl4TitleScreenRuntimeCapability = '// Kamishibai capabilities: title-screen-v1';
+
 export interface SourcePosition {
   line: number;
   column: number;
@@ -608,6 +610,7 @@ export function createStoryDocument(
       );
     }
   }
+  const titleScreen = story.titleScreen as Record<string, unknown> | undefined;
   const presentation = Object.hasOwn(story, 'presentation')
     ? (cloneValue(story.presentation) as Record<string, unknown>)
     : undefined;
@@ -635,6 +638,7 @@ export function createStoryDocument(
     }
   }
   for (const [field, value] of [
+    ['titleScreen', titleScreen],
     ['presentation', presentation],
     ['audio', audio],
   ] as Array<[string, Record<string, unknown> | undefined]>) {
@@ -716,6 +720,7 @@ export function createStoryDocument(
     kind: 'StoryDocument',
     version: '4.0',
     metadata: {sourceId},
+    ...(titleScreen === undefined ? {} : {titleScreen: cloneValue(titleScreen)}),
     ...(story.viewport === undefined ? {} : {viewport: resolveDsl4Viewport(story.viewport)}),
     assets,
     actors: cloneValue(story.actors ?? {}),

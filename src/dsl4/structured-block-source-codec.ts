@@ -61,6 +61,7 @@ const dsl4BlockAuthoringEditorIcon =
   'data:image/svg+xml,' + encodeURIComponent(dsl4BlockAuthoringIconSvg);
 export const dsl4ConfigDefinitionKeys = new Set([
   'controls',
+  'titleScreen',
   'viewport',
   'assets',
   'cover',
@@ -101,6 +102,7 @@ const definitionSpecs: readonly DefinitionSpec[] = [
   {opcode: 'textStyle', path: ['textStyles'], defaultName: 'title', defaultValue: '{"size":24}'},
   {opcode: 'variable', path: ['variables'], defaultName: 'score', defaultValue: '0'},
   {opcode: 'constant', path: ['constants'], defaultName: 'useScene', defaultValue: 'true'},
+  {opcode: 'titleScreen', path: ['titleScreen'], defaultValue: '{}'},
   {opcode: 'cover', path: ['cover'], defaultValue: '{"backdrop":"Backdrop"}'},
   {
     opcode: 'loading',

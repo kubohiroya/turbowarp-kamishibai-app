@@ -82,6 +82,34 @@ async function updateFileBundleReferences(
   ).descriptor;
 }
 
+async function parseEmbeddedBlockStory(
+  project: Record<string, unknown>,
+  sourceFrontend: Dsl4SourceFrontend,
+  maxSourceBytes: number,
+) {
+  const blockSources = extractDsl4BlockSourcesFromProject(project);
+  const graph = await createDsl4BlockSourceGraph(blockSources, {
+    maxSourceBytes,
+    maxTotalSourceBytes: maxSourceBytes,
+  });
+  const parsed = createDsl4SourceGraphFrontend(sourceFrontend).parse(graph, {
+    project,
+    featureFlags: dsl4StandardProductionFeatureFlags,
+    sourceId: blockSources.entryPath,
+    maxComposedSourceBytes: maxSourceBytes,
+  });
+  return {parsed, blockSources};
+}
+
+export async function readDsl4EmbeddedBlockTitleScreen(
+  project: Record<string, unknown>,
+  sourceFrontend: Dsl4SourceFrontend,
+  maxSourceBytes: number,
+) {
+  const {parsed} = await parseEmbeddedBlockStory(project, sourceFrontend, maxSourceBytes);
+  return parsed.ok && isRecord(parsed.storyDocument) ? parsed.storyDocument.titleScreen : undefined;
+}
+
 /** Compile the current blocks into a temporary component consumed by the existing story runtime. */
 export async function prepareDsl4EmbeddedBlockStoryProject(
   project: Record<string, unknown>,
@@ -97,17 +125,11 @@ export async function prepareDsl4EmbeddedBlockStoryProject(
   },
 ): Promise<Record<string, unknown>> {
   if (!hasDsl4EmbeddedBlockStory(project)) return project;
-  const blockSources = extractDsl4BlockSourcesFromProject(project);
-  const graph = await createDsl4BlockSourceGraph(blockSources, {
-    maxSourceBytes: options.maxSourceBytes,
-    maxTotalSourceBytes: options.maxSourceBytes,
-  });
-  const parsed = createDsl4SourceGraphFrontend(sourceFrontend).parse(graph, {
+  const {parsed, blockSources} = await parseEmbeddedBlockStory(
     project,
-    featureFlags: dsl4StandardProductionFeatureFlags,
-    sourceId: blockSources.entryPath,
-    maxComposedSourceBytes: options.maxSourceBytes,
-  });
+    sourceFrontend,
+    options.maxSourceBytes,
+  );
   if (!parsed.ok)
     throwDiagnostic(
       parsed.diagnostics.map((diagnostic) => locateDsl4BlockDiagnostic(diagnostic, blockSources)),
