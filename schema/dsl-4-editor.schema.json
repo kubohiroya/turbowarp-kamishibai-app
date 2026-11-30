@@ -3306,6 +3306,26 @@
           "additionalProperties": {
             "$ref": "#/$defs/choiceOption"
           }
+        },
+        "timeout": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "seconds",
+            "option"
+          ],
+          "description": "Select an option when no input arrives within the given seconds. The option is selected as if chosen: its scene and its variable updates apply.",
+          "properties": {
+            "seconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Seconds to wait for an input before the timeout option is selected."
+            },
+            "option": {
+              "$ref": "#/$defs/id",
+              "description": "The option of this choice that the timeout selects."
+            }
+          }
         }
       }
     },
@@ -12132,6 +12152,46 @@
           },
           "additionalProperties": {
             "$ref": "#/$defs/editorAction_choiceOption"
+          }
+        },
+        "timeout": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "seconds",
+            "option"
+          ],
+          "description": "Select an option when no input arrives within the given seconds. The option is selected as if chosen: its scene and its variable updates apply.",
+          "properties": {
+            "seconds": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "description": "Seconds to wait for an input before the timeout option is selected."
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "option": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_id",
+                  "description": "The option of this choice that the timeout selects."
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            }
           }
         }
       }
