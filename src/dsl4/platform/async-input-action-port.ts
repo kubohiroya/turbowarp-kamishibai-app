@@ -66,6 +66,8 @@ function validateSignal(value: unknown) {
 export function createDsl4AsyncInputActionPort(options: {
   composition: unknown;
   inputArbitration?: unknown;
+  /** False when the stage shows the pointer cursor itself, only over the touchable actors. */
+  touchCursor?: boolean;
   setCursor?: (
     payload: Readonly<{visible: boolean; source: string; cursor: string}>,
   ) => unknown | Promise<unknown>;
@@ -77,8 +79,12 @@ export function createDsl4AsyncInputActionPort(options: {
   if (setCursor !== undefined && typeof setCursor !== 'function') {
     throw new TypeError('setCursor must be a function');
   }
+  if (options.touchCursor !== undefined && typeof options.touchCursor !== 'boolean') {
+    throw new TypeError('touchCursor must be boolean');
+  }
   let touchCursorId = 0;
-  const publishCursor = setCursor ? createDsl4OrderedCursorNotifier(setCursor) : null;
+  const publishCursor =
+    setCursor && options.touchCursor !== false ? createDsl4OrderedCursorNotifier(setCursor) : null;
 
   function notifyTouchCursor(visible: boolean, source: string) {
     publishCursor?.(Object.freeze({visible, source, cursor: 'pointer'}));

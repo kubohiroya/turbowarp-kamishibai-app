@@ -40,35 +40,64 @@ export function createDsl4TurboWarpChoicePointer({
   const pick = renderer.pick.bind(renderer);
   const getOrder = renderer.getDrawableOrder.bind(renderer);
   let current: ChoicePointerScope | undefined;
+
+  /** The one candidate actor drawn topmost at a client point, seen through label overlays. */
+  function candidateAt(scope: ChoicePointerScope, clientX: number, clientY: number) {
+    const {actors, labelActors} = scope;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return undefined;
+    const x = ((clientX - rect.left) * canvas.clientWidth) / rect.width;
+    const y = ((clientY - rect.top) * canvas.clientHeight) / rect.height;
+    if (x < 0 || y < 0 || x >= canvas.clientWidth || y >= canvas.clientHeight) return undefined;
+    let hit = pick(x, y);
+    const layers = new Set(
+      labelActors
+        .filter((actorId) => !actors.includes(actorId))
+        .map((actorId) => drawableId(resolveActor(actorId))),
+    );
+    if (layers.has(hit)) {
+      const drawables = targets()
+        .map(drawableId)
+        .filter((id): id is number => id !== undefined && !layers.has(id) && getOrder(id) >= 0)
+        .sort((a, b) => getOrder(a) - getOrder(b));
+      hit = pick(x, y, 1, 1, drawables);
+    }
+    if (hit < 0) return undefined;
+    const matches = actors.filter((actorId) => drawableId(resolveActor(actorId)) === hit);
+    return matches.length === 1 ? matches[0] : undefined;
+  }
+
+  /** Show the pointer cursor only while it rests on an actor that the current wait accepts. */
+  function trackHover(scope: ChoicePointerScope) {
+    const style = (canvas as Partial<HTMLCanvasElement>).style;
+    if (!style) return () => {};
+    const resting = style.cursor;
+    function onPointerMove(event: PointerEvent) {
+      if (current !== scope) return;
+      style!.cursor =
+        candidateAt(scope, event.clientX, event.clientY) === undefined ? resting : 'pointer';
+    }
+    function onPointerLeave() {
+      style!.cursor = resting;
+    }
+    canvas.addEventListener('pointermove', onPointerMove);
+    canvas.addEventListener('pointerleave', onPointerLeave);
+    return () => {
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
+      style.cursor = resting;
+    };
+  }
+
   const source: ActorTouchCandidateSource = {
     subscribeActorTouchCandidate(listener) {
       function onPointerDown(event: PointerEvent) {
         if (!current || event.button !== 0 || event.isPrimary === false) return;
-        const {actors, labelActors} = current;
-        const rect = canvas.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
-        const x = ((event.clientX - rect.left) * canvas.clientWidth) / rect.width;
-        const y = ((event.clientY - rect.top) * canvas.clientHeight) / rect.height;
-        if (x < 0 || y < 0 || x >= canvas.clientWidth || y >= canvas.clientHeight) return;
-        let hit = pick(x, y);
-        const layers = new Set(
-          labelActors
-            .filter((actorId) => !actors.includes(actorId))
-            .map((actorId) => drawableId(resolveActor(actorId))),
-        );
-        if (layers.has(hit)) {
-          const drawables = targets()
-            .map(drawableId)
-            .filter((id): id is number => id !== undefined && !layers.has(id) && getOrder(id) >= 0)
-            .sort((a, b) => getOrder(a) - getOrder(b));
-          hit = pick(x, y, 1, 1, drawables);
-        }
-        if (hit < 0) return;
-        const matches = actors.filter((actorId) => drawableId(resolveActor(actorId)) === hit);
-        if (matches.length !== 1) return;
+        const actorId = candidateAt(current, event.clientX, event.clientY);
+        if (actorId === undefined) return;
         listener({
           version: 1,
-          actorId: matches[0]!,
+          actorId,
           primaryButton: true,
           topmost: true,
           actorNameUnique: true,
@@ -84,7 +113,9 @@ export function createDsl4TurboWarpChoicePointer({
     source,
     begin(scope: ChoicePointerScope) {
       current = scope;
+      const stopHover = trackHover(scope);
       return () => {
+        stopHover();
         if (current === scope) current = undefined;
       };
     },

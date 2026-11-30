@@ -1014,6 +1014,8 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     const asyncInputPort = createDsl4AsyncInputActionPort({
       composition: assetSession.asyncInputComposition,
       inputArbitration,
+      // The choice pointer shows the pointer only over touchable actors, not the whole stage.
+      ...(choicePointer ? {touchCursor: false} : {}),
       ...(options.setCursor === undefined ? {} : {setCursor: options.setCursor}),
     });
     svgTextPlatform = createDsl4SvgTextPlatform({
