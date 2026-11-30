@@ -27,7 +27,7 @@ importers:
         version: 0.22.2(@kubohiroya/turbowarp-asset-cache@0.10.0(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.12.0)
       '@kubohiroya/turbowarp-camera-source':
         specifier: ^0.25.0
-        version: 0.25.0
+        version: 0.25.1
       '@kubohiroya/turbowarp-document-data':
         specifier: 0.8.0
         version: 0.8.0(@kubohiroya/turbowarp-named-data@0.9.0)(supports-color@7.2.0)
@@ -493,8 +493,8 @@ packages:
       '@kubohiroya/turbowarp-runtime-expression':
         optional: true
 
-  '@kubohiroya/turbowarp-camera-source@0.25.0':
-    resolution: {integrity: sha512-9AxxDQRcnUw6KcPNd3m7F9d9L9LqDIOGj2So3MqnTDIZYueDluYun9SbWH3BYNrCrxe8QNKAEKOBDibdz85eFg==}
+  '@kubohiroya/turbowarp-camera-source@0.25.1':
+    resolution: {integrity: sha512-MTAWn6wyuUf+YIkMotyQUPsUUZi/ps/Tas/H3579OYfctS9tSAOqwL6yH/nGZV233Tlcr+GmQnqkqKe7nuL3/w==}
     engines: {node: '>=24'}
 
   '@kubohiroya/turbowarp-document-data@0.8.0':
@@ -4033,7 +4033,7 @@ snapshots:
       '@kubohiroya/turbowarp-async-input': 0.15.0
       '@kubohiroya/turbowarp-runtime-expression': 0.12.0
 
-  '@kubohiroya/turbowarp-camera-source@0.25.0': {}
+  '@kubohiroya/turbowarp-camera-source@0.25.1': {}
 
   '@kubohiroya/turbowarp-document-data@0.8.0(@kubohiroya/turbowarp-named-data@0.9.0)(supports-color@7.2.0)':
     dependencies:
