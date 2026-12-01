@@ -2005,15 +2005,16 @@ test(
           return {
             context: root.getAttribute('data-dsl4-settings-context'),
             pausedNote: root.querySelector('[data-dsl4-settings-paused]').hidden,
-            empty: root.querySelector('[data-dsl4-settings-empty]').hidden,
+            empty: root.querySelector('[data-dsl4-settings-empty]') !== null,
+            volumeControls: root.querySelectorAll('[data-dsl4-settings-volume]').length,
             returnToTitle: root.querySelector('[data-dsl4-settings-return-to-title]').hidden,
           };
         })()`,
       );
       assert.deepEqual(
         fromTitle,
-        {context: 'title', pausedNote: true, empty: false, returnToTitle: true},
-        'a story with only waits has no settings to offer',
+        {context: 'title', pausedNote: true, empty: false, volumeControls: 2, returnToTitle: true},
+        'a story with only waits still offers audio preferences',
       );
       await pressKey(client, escape);
       await waitForEvaluation(client, `!(${settingsOpen})`, 'settings closed with Esc');
@@ -2090,6 +2091,63 @@ test(
         ]))`,
       );
       assert.deepEqual(menu, {reload: true, about: true, settings: true});
+      await click(client, '[data-dsl4-menu-action=settings]');
+      await waitForEvaluation(client, settingsOpen, 'settings after playback finished');
+      const afterPlayback = await evaluateRecord(
+        client,
+        `(() => {
+          const root = document.querySelector('[data-dsl4-playback-settings=true]');
+          const volume = root.querySelector('[data-dsl4-settings-volume=effects]');
+          volume.value = '40';
+          volume.dispatchEvent(new Event('input', {bubbles: true}));
+          return {
+            context: root.getAttribute('data-dsl4-settings-context'),
+            audio: !root.querySelector('[data-dsl4-settings-section=audio]').hidden,
+            keys: !root.querySelector('[data-dsl4-settings-section=keys]').hidden,
+            pausedNote: root.querySelector('[data-dsl4-settings-paused]').hidden,
+            returnToTitle: root.querySelector('[data-dsl4-settings-return-to-title]').hidden,
+            closeLabelMatches: root.querySelector('[data-dsl4-settings-done]').textContent ===
+              root.querySelector('[data-dsl4-settings-close]').getAttribute('aria-label'),
+          };
+        })()`,
+      );
+      assert.deepEqual(afterPlayback, {
+        context: 'menu',
+        audio: true,
+        keys: true,
+        pausedNote: true,
+        returnToTitle: true,
+        closeLabelMatches: true,
+      });
+      await click(client, '[data-dsl4-settings-key-change="navigation.nextAction"]');
+      await pressKey(client, {key: 'j', code: 'KeyJ', windowsVirtualKeyCode: 74});
+      await waitForEvaluation(
+        client,
+        `document.querySelector('[data-dsl4-settings-key-codes="navigation.nextAction"]')?.textContent === 'J'`,
+        'key changed from the end-of-story menu',
+      );
+      await click(client, '[data-dsl4-settings-done]');
+      await waitForEvaluation(client, menuShown, 'closing settings returns to the menu');
+      await click(client, '[data-dsl4-menu-action=reload]');
+      await waitForEvaluation(
+        client,
+        `${storyStatus} === 'running' && ${actionNumber} === 2`,
+        'replaying from the menu',
+      );
+      await pressKey(client, escape);
+      await waitForEvaluation(client, settingsOpen, 'settings during replay');
+      assert.equal(
+        await client.evaluate(
+          "document.querySelector('[data-dsl4-settings-volume=effects]').value",
+        ),
+        '40',
+      );
+      assert.equal(
+        await client.evaluate(
+          `document.querySelector('[data-dsl4-settings-key-codes="navigation.nextAction"]')?.textContent`,
+        ),
+        'J',
+      );
       assert.deepEqual(client.exceptions, []);
     } finally {
       client?.close();
@@ -3877,15 +3935,20 @@ scenes:
         x: 15,
         y: -20,
       });
+      // Fast-forward commits the cancelled action and each remaining action up to the destination.
       assert.deepEqual(observed.actionCommits, [
         '/scenes/opening/actions/0',
         '/scenes/opening/actions/1',
+        '/scenes/opening/actions/2',
+        '/scenes/opening/actions/3',
         '/scenes/opening/actions/4',
         '/scenes/opening/actions/5',
+        '/scenes/opening/actions/6',
+        '/scenes/ending/actions/0',
       ]);
       const rehearsalEvents = await client.evaluate(`
         globalThis.dsl4LocalPreviewCapabilityFixture.events
-          .filter(({type}) => type === 'pose.step.skip' || type === 'action.cancel' || type === 'action.skip')
+          .filter(({type}) => ['pose.step.skip', 'pose.step.timeout', 'action.cancel', 'action.skip'].includes(type))
           .map(({type, actionPath, details}) => ({type, actionPath, reason: details.reason}))
       `);
       assert.deepEqual(rehearsalEvents, [
@@ -3900,13 +3963,18 @@ scenes:
           reason: 'rehearsal.skipAction',
         },
         {
-          type: 'action.cancel',
-          actionPath: '/scenes/opening/actions/3',
-          reason: 'rehearsal.skipScene',
+          type: 'pose.step.timeout',
+          actionPath: '/scenes/opening/actions/2',
+          reason: 'navigation',
         },
         {
-          type: 'action.skip',
-          actionPath: '/scenes/opening/actions/6',
+          type: 'pose.step.timeout',
+          actionPath: '/scenes/opening/actions/2',
+          reason: 'navigation',
+        },
+        {
+          type: 'action.cancel',
+          actionPath: '/scenes/opening/actions/3',
           reason: 'rehearsal.skipScene',
         },
         {

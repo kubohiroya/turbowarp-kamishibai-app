@@ -251,6 +251,7 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         defaultNavigationKeysEnabled: featureFlags.dsl4DefaultNavigationKeys,
         playbackNavigationBoundariesEnabled: featureFlags.dsl4PlaybackNavigationBoundaries,
         historyLimits: options.historyLimits,
+        ...(options.skipOverride === undefined ? {} : {skipOverride: options.skipOverride}),
         port: environment.port,
         debugExecution: featureFlags.dsl4Debugger
           ? (options.debugExecution as Dsl4NavigationDebugExecution)

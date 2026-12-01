@@ -456,7 +456,7 @@ test('the title offers the saved games, and says the start begins again, only wh
   assert.equal(findByAttribute(mount, 'data-dsl4-title-action', 'save-list').length, 0);
 });
 
-test('the Esc settings offer the saved games only while a savable story plays', () => {
+test('the playback and menu settings offer the saved games for a savable story', () => {
   const document = createFakeDocument();
   const mount = document.createElement('div');
   document.body.appendChild(mount);
@@ -474,11 +474,12 @@ test('the Esc settings offer the saved games only while a savable story plays', 
   const section = requireByAttribute(root, 'data-dsl4-settings-section', 'saves');
   settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'playback'});
   assert.equal(section.hidden, false);
-  assert.equal(requireByAttribute(root, 'data-dsl4-settings-empty', 'true').hidden, true);
   const open = requireByAttribute(root, 'data-dsl4-settings-open', 'save-list');
   assert.equal(open.textContent, 'セーブデータ一覧');
   open.click();
   assert.deepEqual(calls, ['save-list']);
+  settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'menu'});
+  assert.equal(section.hidden, false);
 
   settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'title'});
   assert.equal(section.hidden, true, 'the title has its own saved games action');

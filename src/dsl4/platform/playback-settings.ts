@@ -1,16 +1,16 @@
 import type {Dsl4PlaybackFeatures} from '../playback-features.js';
 import {isDsl4KeyBindingCode} from '../keymap-overrides.js';
-import type {Dsl4AudioChannel, Dsl4PlaybackPreferences} from './playback-preferences.js';
+import type {Dsl4PlaybackPreferences} from './playback-preferences.js';
 
 export type Dsl4PlaybackSettingsLocale = 'en' | 'ja';
-/** Where the screen was opened from: the title, or Esc while the story plays. */
-export type Dsl4PlaybackSettingsContext = 'title' | 'playback';
+/** The screen that opened these settings. */
+export type Dsl4PlaybackSettingsContext = 'title' | 'playback' | 'menu';
 
 const labels = {
   ja: {
     title: '設定',
     close: '閉じる',
-    done: {title: '閉じる', playback: '再生に戻る'},
+    done: {title: '閉じる', playback: '再生に戻る', menu: '閉じる'},
     returnToTitle: 'タイトルに戻る',
     paused: '再生を一時停止しています。閉じると、止めた場面から再開します。',
     languages: '作品の言語',
@@ -56,12 +56,11 @@ const labels = {
     } as Record<string, string>,
     saves: 'セーブデータ',
     saveList: 'セーブデータ一覧',
-    empty: 'この作品で変えられる設定はありません。',
   },
   en: {
     title: 'Settings',
     close: 'Close',
-    done: {title: 'Close', playback: 'Back to the story'},
+    done: {title: 'Close', playback: 'Back to the story', menu: 'Close'},
     returnToTitle: 'Back to title',
     paused: 'The story is paused. Closing resumes it from where it stopped.',
     languages: 'Story languages',
@@ -108,7 +107,6 @@ const labels = {
     } as Record<string, string>,
     saves: 'Saved games',
     saveList: 'Saved games',
-    empty: 'This story has no settings to change.',
   },
 } as const;
 
@@ -187,8 +185,8 @@ function keyLabel(code: string, names: Readonly<Record<string, string>>) {
 /**
  * The playback settings screen: one place for the settings a story can use.
  *
- * It shows only what applies to the story it is opened for (see `resolveDsl4PlaybackFeatures`),
- * except the BGM and sound effect volumes, which the screen opened by Esc always offers.
+ * BGM and sound effect preferences are always available. The other controls use the
+ * story's features and the host's available actions.
  * Sound and skip changes go to the shared preferences and apply at once; camera and Teachable
  * Machine settings open the panels that already own them. Pausing and resuming the story is the
  * caller's: this screen reports a close or a request to return to the title.
@@ -206,13 +204,12 @@ export function createDsl4PlaybackSettings(options: {
   /** Opens the Teachable Machine compute backend settings. */
   onOpenRecognition?: () => unknown;
   /**
-   * Opens the saved games over the settings. Offered only while the story plays and
-   * `canOpenSaveList` answers true, that is, when the story can be saved.
+   * Opens the saved games over the playback or menu settings when the story supports saves.
    */
   onOpenSaveList?: () => unknown;
   canOpenSaveList?: () => boolean;
   /**
-   * The playback keymap and the one in use. The Esc screen lists the available commands
+   * The playback keymap and the one in use. The playback and menu settings list commands
    * with their keys and saves reassigned keys in the viewer's preferences.
    */
   getKeymaps?: () => Readonly<{
@@ -397,9 +394,6 @@ export function createDsl4PlaybackSettings(options: {
   keysReset.setAttribute('data-dsl4-settings-keys-reset', 'true');
   keysSection.append(keysHeading, keysNote, keyRows, keysReset);
 
-  const empty = create('p');
-  empty.setAttribute('data-dsl4-settings-empty', 'true');
-
   const footer = create('footer');
   footer.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:8px;';
   const returnToTitle = create('button');
@@ -419,7 +413,6 @@ export function createDsl4PlaybackSettings(options: {
     languageSection,
     keysSection,
     recognitionSection,
-    empty,
     footer,
   );
   element.append(themeStyle, panel);
@@ -441,7 +434,7 @@ export function createDsl4PlaybackSettings(options: {
     }
     keyRows.replaceChildren();
     let keymaps: ReturnType<NonNullable<typeof options.getKeymaps>> = null;
-    if (context === 'playback') {
+    if (context !== 'title') {
       try {
         keymaps = options.getKeymaps?.() ?? null;
       } catch (error) {
@@ -541,19 +534,10 @@ export function createDsl4PlaybackSettings(options: {
     skipReset.textContent = text.skipReset;
     skipReset.hidden = snapshot.skipOverride === null;
 
-    // While the story plays, Esc is where the volume is changed, so both sliders are always there;
-    // a story that has not used a channel yet may still reach it in a later scene or broadcast.
-    const playing = context === 'playback';
-    const channels: Record<Dsl4AudioChannel, boolean> = {
-      bgm: playing || features.bgm,
-      effects: playing || features.effects,
-    };
-    audioSection.hidden = !channels.bgm && !channels.effects;
     audioHeading.textContent = text.audio;
     for (const control of channelControls) {
       const preference = snapshot[control.channel];
       const label = text.channel[control.channel];
-      control.row.hidden = !channels[control.channel];
       control.name.textContent = label;
       control.toggle.checked = preference.enabled;
       control.toggle.setAttribute('aria-label', `${label}: ${text.enabled}`);
@@ -576,7 +560,7 @@ export function createDsl4PlaybackSettings(options: {
     recognitionHeading.textContent = text.recognition;
 
     const saveListAvailable =
-      context === 'playback' &&
+      context !== 'title' &&
       options.onOpenSaveList !== undefined &&
       (options.canOpenSaveList?.() ?? true);
     savesSection.hidden = !saveListAvailable;
@@ -585,16 +569,7 @@ export function createDsl4PlaybackSettings(options: {
 
     renderKeys(text);
 
-    empty.textContent = text.empty;
-    empty.hidden = !(
-      keysSection.hidden &&
-      savesSection.hidden &&
-      progressSection.hidden &&
-      audioSection.hidden &&
-      languageSection.hidden &&
-      recognitionSection.hidden
-    );
-    returnToTitle.hidden = !playing || options.onReturnToTitle === undefined;
+    returnToTitle.hidden = context !== 'playback' || options.onReturnToTitle === undefined;
     returnToTitle.textContent = text.returnToTitle;
     done.textContent = text.done[context];
   }
@@ -776,8 +751,8 @@ export function createDsl4PlaybackSettings(options: {
       if (!isRecord(state) || !isRecord(state.features)) {
         throw new TypeError('playback settings require story features');
       }
-      if (state.context !== 'title' && state.context !== 'playback') {
-        throw new TypeError('playback settings context must be title or playback');
+      if (state.context !== 'title' && state.context !== 'playback' && state.context !== 'menu') {
+        throw new TypeError('playback settings context must be title, playback, or menu');
       }
       features = state.features;
       context = state.context;

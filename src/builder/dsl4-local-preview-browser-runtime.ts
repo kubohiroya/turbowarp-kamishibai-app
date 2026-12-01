@@ -13,6 +13,7 @@ import {
   dsl4RuntimeApplicationMenuDefaultIcons,
 } from '../dsl4/platform/runtime-application-menu.js';
 import {createDsl4RuntimeErrorIndicator} from '../dsl4/platform/runtime-error-indicator.js';
+import {createDsl4AudioMixer} from '../dsl4/platform/audio-mixer.js';
 import {createDsl4PlaybackSettings} from '../dsl4/platform/playback-settings.js';
 import {createDsl4PlaybackPreferences} from '../dsl4/platform/playback-preferences.js';
 import {dsl4NoPlaybackFeatures} from '../dsl4/playback-features.js';
@@ -37,6 +38,7 @@ type PreviewCallback = (...args: unknown[]) => unknown;
 interface RuntimeGlobalObject extends Record<string, unknown> {
   Scratch?: unknown;
   navigator?: Readonly<{language?: string; languages?: readonly string[]}>;
+  localStorage?: Storage;
   addEventListener?: Window['addEventListener'];
   removeEventListener?: Window['removeEventListener'];
   open?: (url: string, target?: string, features?: string) => unknown;
@@ -245,6 +247,8 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
   optionalFunction(options.onError, 'onError');
   optionalFunction(options.onApplicationOpen, 'onApplicationOpen');
   const featureFlags = options.featureFlags ?? {dsl4Runtime: true};
+  const playbackPreferences = createDsl4PlaybackPreferences({globalObject});
+  const audioMixer = createDsl4AudioMixer(playbackPreferences);
   let retainedProjectBytes = new Uint8Array(options.projectBytes);
 
   let status = 'idle';
@@ -327,6 +331,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
           stage = null;
         },
       },
+      () => audioMixer.dispose(),
       () => {
         restoreScratchCompatibility?.();
         restoreScratchCompatibility = null;
@@ -508,7 +513,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             playbackSettings ??= createDsl4PlaybackSettings({
               document: options.document,
               mount: presentationMount,
-              preferences: createDsl4PlaybackPreferences(),
+              preferences: playbackPreferences,
               onClose() {
                 showApplicationMenu();
                 applicationMenu?.element
@@ -521,7 +526,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             playbackSettings.show({
               features: bridge?.getPlaybackFeatures() ?? dsl4NoPlaybackFeatures,
               locale: applicationLocale,
-              context: 'title',
+              context: 'menu',
             });
           },
           onError: reportError,
@@ -563,6 +568,8 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
         );
         const presentationElements = activeStage.getPresentationElements();
         const createSession = createDsl4TurboWarpPreviewSessionFactory({
+          audioMixer,
+          skipOverride: () => playbackPreferences.getSkipOverride(),
           ...runtimeOptions,
           featureFlags,
           preferredStoryLanguages: readDsl4BrowserPreferredLanguages(globalObject.navigator),
