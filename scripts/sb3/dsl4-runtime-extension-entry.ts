@@ -42,6 +42,7 @@ import {
   connectDsl4TitleCameraControls,
   readDsl4CameraControlsSource,
 } from '../../dist/dsl4/platform/camera-controls-connection.js';
+import {connectDsl4StageCameraRotation} from '../../dist/dsl4/platform/stage-camera-rotation.js';
 import type {Dsl4PreviewStageControls} from '../../dist/builder/dsl4-preview-reload-overlay.js';
 import {
   createTurboWarpDebuggerLog,
@@ -163,7 +164,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.63';
+const extensionVersion = '4.0.64';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -632,6 +633,8 @@ const productionFeatureFlags = resolveDsl4FeatureFlags({
   dsl4LocalizedStory: DSL4_LOCALIZED_STORY,
   dsl4CompletedSceneNavigation: true,
 });
+const stageCameraRotationEnabledAtStartup =
+  globalThis.document?.documentElement?.dataset?.dsl4StageCameraRotation === 'true';
 
 declare const DSL4_APPLICATION_MENU_ICONS: Readonly<Record<string, string>>;
 declare const DSL4_OFFICIAL_WEBSITE_ICON: string;
@@ -782,6 +785,7 @@ class KamishibaiDsl4RuntimeExtension {
   cameraPermissionGate: ReturnType<typeof createDsl4UserMediaGate> | null;
   cameraPermissionContainer: {remove(): void} | null;
   cameraControls: Dsl4CameraControlsController | null;
+  stageCameraRotation: ReturnType<typeof connectDsl4StageCameraRotation> = null;
   cameraTitleGeneration = 0;
 
   constructor(Scratch: RuntimeEntryScratch) {
@@ -854,6 +858,7 @@ class KamishibaiDsl4RuntimeExtension {
       for (const dispose of [
         () => previousCameraControls?.dispose(),
         () => this.disposeCameraPermissionGate(),
+        () => this.disposeStageCameraRotation(),
       ]) {
         try {
           dispose();
@@ -2426,6 +2431,26 @@ class KamishibaiDsl4RuntimeExtension {
     return readDsl4CameraControlsSource(this.turboWarpHost.runtime);
   }
 
+  ensureStageCameraRotation() {
+    if (!stageCameraRotationEnabledAtStartup) return;
+    if (this.stageCameraRotation) {
+      this.stageCameraRotation.sync();
+    } else {
+      this.stageCameraRotation = connectDsl4StageCameraRotation({
+        runtime: this.turboWarpHost.runtime,
+        canvas: this.Scratch.vm.renderer?.canvas as HTMLCanvasElement | null | undefined,
+        onError: (error) => {
+          kamishibaiLog.warn('stage camera rotation unavailable.', loggedError(error));
+        },
+      });
+    }
+  }
+
+  disposeStageCameraRotation() {
+    this.stageCameraRotation?.dispose();
+    this.stageCameraRotation = null;
+  }
+
   retryCameraPermissionGateAfterStack() {
     const generation = this.cameraTitleGeneration;
     queueMicrotask(() => {
@@ -2484,6 +2509,7 @@ class KamishibaiDsl4RuntimeExtension {
     const mount = resolveRuntimeMount(this.Scratch);
     if (!document || !mount) return;
     if (!packagedStoryUsesPoseRecognition(this.frontend, this.packagedTitleProject())) return;
+    this.ensureStageCameraRotation();
     const source = this.cameraControlsSource();
     if (source) {
       this.cameraControls = connectDsl4TitleCameraControls({
@@ -2745,6 +2771,7 @@ class KamishibaiDsl4RuntimeExtension {
     this.shell = null;
     this.activeSceneProgress = null;
     this.binaryRuntimeSurface = null;
+    this.disposeStageCameraRotation();
     // The page asked for this camera, so the page turns it off. Camera Source leaves the tracks of
     // an adopted stream alone, which is what keeps other readers alive while the story runs.
     this.cameraControls?.dispose();
@@ -2864,6 +2891,7 @@ class KamishibaiDsl4RuntimeExtension {
     const startRuntime = async (save?: unknown, slot = dsl4DefaultSaveSlot) => {
       if (started || this.shell !== shell) return;
       started = true;
+      this.ensureStageCameraRotation();
       this.playbackShake?.requestPermission();
       this.pendingStart = null;
       shell.hideTitle();

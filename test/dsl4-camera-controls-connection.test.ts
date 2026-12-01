@@ -42,11 +42,28 @@ interface Entry {
   };
 }
 
-async function createEntry({supported = true} = {}) {
+async function createEntry({
+  supported = true,
+  stageCameraRotation,
+}: {supported?: boolean; stageCameraRotation?: boolean} = {}) {
   entrySource ??= createDsl4RuntimeExtensionSource({profile: 'playback'});
   const source = await entrySource;
   const vm = new VirtualMachine();
   const document = createFakeDocument();
+  const canvas = Object.assign(new EventTarget(), {
+    ownerDocument: document,
+    captureStream: vi.fn(),
+  });
+  let stageAngle = '90deg';
+  if (stageCameraRotation !== undefined) {
+    vm.runtime.renderer = {canvas};
+    document.defaultView = Object.assign(new EventTarget(), {
+      getComputedStyle: () => ({getPropertyValue: () => stageAngle}),
+    });
+    Object.assign(document, {
+      documentElement: {dataset: stageCameraRotation ? {dsl4StageCameraRotation: 'true'} : {}},
+    });
+  }
   const microtasks: Array<() => void> = [];
   const registrations: Entry[] = [];
   const errors: unknown[] = [];
@@ -91,9 +108,48 @@ async function createEntry({supported = true} = {}) {
     document,
     entry,
     errors,
+    rotateStage(next: string) {
+      stageAngle = next;
+      canvas.dispatchEvent(new Event('dsl4-stage-rotation-change'));
+    },
     flush: () => microtasks.splice(0).forEach((callback) => callback()),
   };
 }
+
+test('sets the camera rotation before title permission can open the shared pose camera', async () => {
+  for (const enabled of [false, true]) {
+    const fixture = await createEntry({stageCameraRotation: enabled});
+    const setCameraFrameRotation = vi.fn();
+    const register = vi.fn(() => {
+      assert.deepEqual(setCameraFrameRotation.mock.calls, enabled ? [['pose', 270]] : []);
+      return controls();
+    });
+    try {
+      fixture.vm.runtime.ext_kubohiroyacamerasource = {
+        acquireCamera: vi.fn(),
+        setCameraFrameRotation,
+        registerCameraControls: register,
+      };
+      fixture.entry.ensureCameraPermissionGate('ja');
+      assert.equal(register.mock.calls.length, 1);
+      fixture.rotateStage('-90deg');
+      await fixture.entry.stop('test');
+      fixture.rotateStage('180deg');
+      assert.deepEqual(
+        setCameraFrameRotation.mock.calls,
+        enabled
+          ? [
+              ['pose', 270],
+              ['pose', 90],
+              ['pose', null],
+            ]
+          : [],
+      );
+    } finally {
+      fixture.vm.quit();
+    }
+  }
+});
 
 test('promotes an earlier permission fallback after the later static bundle member registers', async () => {
   const fixture = await createEntry();
