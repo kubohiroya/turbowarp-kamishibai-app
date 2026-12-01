@@ -924,6 +924,16 @@ device IDはsession内のmenu mappingだけに保持し、StoryDocumentやruntim
 sessionでは#387のstory／scene effective mirroringも同時に適用し、scene入場など外部の反転変更をtarget-state
 iconへ反映します。
 
+### ステージ回転とカメラ入力
+
+ステージの表示を CSS で回転させるホストは、起動前に `<html data-dsl4-stage-camera-rotation="true">` を指定し、
+ステージの描画レイヤーとプレビューを含む要素に `--dsl4-stage-rotation` を設定します。
+その要素の実際の回転にも同じ値を使います（例 `rotate: var(--dsl4-stage-rotation)`）。
+値は `0deg`、`90deg`、`-90deg`、`180deg` など、90度単位です。アプリは撮影前に、ステージの表示と逆向きの
+補正角を `pose` カメラに渡します。ブラウザーの画面向きやサイズが変わるたびに値を読み直します。
+ホストが独自に角度を変更した場合は、描画キャンバスへ `dsl4-stage-rotation-change` イベントを送ります。
+設定の既定はOFFです。Camera Source の回転APIが使える場合に有効になります。 [アプリ #1291](https://github.com/kubohiroya/turbowarp-kamishibai-app/issues/1291) [Camera Source #115](https://github.com/kubohiroya/turbowarp-camera-source/issues/115)
+
 ## 7. Core action
 
 ### 7.1 Global action
