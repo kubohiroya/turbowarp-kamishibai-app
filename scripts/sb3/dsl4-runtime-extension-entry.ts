@@ -162,7 +162,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.56';
+const extensionVersion = '4.0.57';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -1768,6 +1768,11 @@ class KamishibaiDsl4RuntimeExtension {
         mount: resolveRuntimeMount(this.Scratch),
         preferences: this.playbackPreferences,
         onClose: (context) => this.closePlaybackSettings(context),
+        onReturnToTitle: () =>
+          this.enqueue(
+            () => this.restart({previousLocalization: this.playbackFeatures().localization}),
+            'return-to-title',
+          ),
         canOpenCamera: () => this.runtimeDockCameraButton() !== null,
         onOpenCamera: () => this.runtimeDockCameraButton()?.click(),
         onOpenRecognition: () => this.ensureComputeSettings()?.show(this.titleLocale),

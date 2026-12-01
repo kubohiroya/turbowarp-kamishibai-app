@@ -1863,7 +1863,7 @@ test(
 );
 
 test(
-  'opens playback settings from the title and with Esc, pausing and resuming the story',
+  'opens playback settings from the title and with Esc, then resumes or returns to the title',
   {timeout: 90_000},
   async () => {
     const chromeExecutable = await resolveChromeExecutable();
@@ -2006,12 +2006,13 @@ test(
             context: root.getAttribute('data-dsl4-settings-context'),
             pausedNote: root.querySelector('[data-dsl4-settings-paused]').hidden,
             empty: root.querySelector('[data-dsl4-settings-empty]').hidden,
+            returnToTitle: root.querySelector('[data-dsl4-settings-return-to-title]').hidden,
           };
         })()`,
       );
       assert.deepEqual(
         fromTitle,
-        {context: 'title', pausedNote: true, empty: false},
+        {context: 'title', pausedNote: true, empty: false, returnToTitle: true},
         'a story with only waits has no settings to offer',
       );
       await pressKey(client, escape);
@@ -2051,18 +2052,44 @@ test(
         `${storyStatus} === 'running' && ${actionNumber} === 2`,
         'the story resumed at the action it stopped in',
       );
-      // The end-of-story menu keeps its actions once the story finishes.
+      await pressKey(client, escape);
+      await waitForEvaluation(client, settingsOpen, 'settings reopened with Esc');
+      assert.equal(
+        await client.evaluate(`(() => {
+          const button = document.querySelector('[data-dsl4-settings-return-to-title]');
+          const left = button.getBoundingClientRect();
+          const right = document.querySelector('[data-dsl4-settings-done]').getBoundingClientRect();
+          const footer = button.parentElement.getBoundingClientRect();
+          return left.width > 0 && right.width > 0 && left.right < right.left &&
+            Math.abs(left.top - right.top) < 1 &&
+            Math.abs(left.left - footer.left) < 1 && Math.abs(right.right - footer.right) < 1;
+        })()`),
+        true,
+      );
+      await click(client, '[data-dsl4-settings-return-to-title]');
+      await waitForEvaluation(
+        client,
+        `${titleShown} && !(${settingsOpen})`,
+        'returned to the title',
+      );
+      await click(client, '[data-dsl4-title-action=start]');
+      await waitForEvaluation(
+        client,
+        `${storyStatus} === 'running' && ${actionNumber} === 2`,
+        'a new playback after returning to the title',
+      );
+      // The end-of-story menu still offers the actions shared by playback and authoring.
       await waitForEvaluation(client, menuShown, 'end-of-story application menu', {
         timeoutMs: 15_000,
       });
       const menu = await evaluateRecord(
         client,
-        `Object.fromEntries(['open', 'reload', 'about', 'settings'].map((action) => [
+        `Object.fromEntries(['reload', 'about', 'settings'].map((action) => [
           action,
           document.querySelector('[data-dsl4-menu-action=' + action + ']')?.hidden === false,
         ]))`,
       );
-      assert.deepEqual(menu, {open: true, reload: true, about: true, settings: true});
+      assert.deepEqual(menu, {reload: true, about: true, settings: true});
       assert.deepEqual(client.exceptions, []);
     } finally {
       client?.close();

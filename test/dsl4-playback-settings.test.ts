@@ -213,6 +213,7 @@ function mountSettings(options: {canOpenCamera?: boolean; onOpenRecognition?: bo
     mount,
     preferences,
     onClose: (context) => calls.push(`close:${context}`),
+    onReturnToTitle: () => calls.push('return-to-title'),
     onOpenCamera: () => calls.push('camera'),
     canOpenCamera: () => options.canOpenCamera ?? true,
     ...(options.onOpenRecognition === false
@@ -335,6 +336,24 @@ test('closing reports the context it was opened in, from the button, backdrop, o
   settings.dispose();
   assert.equal(document.listenerCount('keydown'), 0);
   assert.equal(findByAttribute(document.body, 'data-dsl4-playback-settings', 'true').length, 0);
+});
+
+test('returning to the title is offered during playback and closes without resuming', () => {
+  const {settings, root, calls} = mountSettings();
+  settings.show({features: allFeatures, locale: 'ja', context: 'title'});
+  const button = requireByAttribute(root, 'data-dsl4-settings-return-to-title', 'true');
+  assert.equal(button.hidden, true);
+  button.click();
+  assert.equal(settings.isOpen(), true);
+
+  settings.show({features: allFeatures, locale: 'ja', context: 'playback'});
+  assert.equal(button.hidden, false);
+  assert.equal(button.textContent, 'タイトルに戻る');
+  settings.setLocale('en');
+  assert.equal(button.textContent, 'Back to title');
+  button.click();
+  assert.equal(settings.isOpen(), false);
+  assert.deepEqual(calls, ['return-to-title']);
 });
 
 test('the title offers Config without starting the story', () => {

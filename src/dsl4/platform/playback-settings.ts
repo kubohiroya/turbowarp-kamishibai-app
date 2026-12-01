@@ -11,6 +11,7 @@ const labels = {
     title: '設定',
     close: '閉じる',
     done: {title: '閉じる', playback: '再生に戻る'},
+    returnToTitle: 'タイトルに戻る',
     paused: '再生を一時停止しています。閉じると、止めた場面から再開します。',
     languages: '作品の言語',
     language: {subtitle: '字幕', voiceAsset: '音声'},
@@ -61,6 +62,7 @@ const labels = {
     title: 'Settings',
     close: 'Close',
     done: {title: 'Close', playback: 'Back to the story'},
+    returnToTitle: 'Back to title',
     paused: 'The story is paused. Closing resumes it from where it stopped.',
     languages: 'Story languages',
     language: {subtitle: 'Subtitles', voiceAsset: 'Voice'},
@@ -128,7 +130,7 @@ export const dsl4PlaybackSettingsThemeCss = [
   `${root} button{font:inherit;min-height:30px;padding:3px 10px;border:1px solid var(--ui-black-transparent,var(--dsl4-ps-border));border-radius:6px;background:var(--ui-secondary,var(--dsl4-ps-button));color:inherit;cursor:pointer}`,
   `${root} button:hover:not(:disabled){border-color:var(--looks-secondary,var(--dsl4-ps-accent))}`,
   `${root} [data-dsl4-settings-close]{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:0;padding:0;border:0;background:transparent}`,
-  `${root} [data-dsl4-settings-done]{background:var(--dsl4-ps-accent);border-color:transparent;color:var(--dsl4-ps-on-accent);font-weight:600}`,
+  `${root} [data-dsl4-settings-done]{margin-inline-start:auto;background:var(--dsl4-ps-accent);border-color:transparent;color:var(--dsl4-ps-on-accent);font-weight:600}`,
   `${root} :is(button,input,select):focus-visible{outline:2px solid var(--looks-secondary,var(--dsl4-ps-accent));outline-offset:2px}`,
   `${root} [hidden]{display:none!important}`,
 ].join('\n');
@@ -189,13 +191,15 @@ function keyLabel(code: string, names: Readonly<Record<string, string>>) {
  * except the BGM and sound effect volumes, which the screen opened by Esc always offers.
  * Sound and skip changes go to the shared preferences and apply at once; camera and Teachable
  * Machine settings open the panels that already own them. Pausing and resuming the story is the
- * caller's: this screen only says which context it was opened in and reports when it closes.
+ * caller's: this screen reports a close or a request to return to the title.
  */
 export function createDsl4PlaybackSettings(options: {
   document: unknown;
   mount: unknown;
   preferences: Dsl4PlaybackPreferences;
   onClose: (context: Dsl4PlaybackSettingsContext) => unknown;
+  /** Ends the current playback and opens the title. Offered only during playback. */
+  onReturnToTitle?: () => unknown;
   /** Opens the camera settings; offered only while `canOpenCamera` answers true. */
   onOpenCamera?: () => unknown;
   canOpenCamera?: () => boolean;
@@ -231,6 +235,7 @@ export function createDsl4PlaybackSettings(options: {
   }
   if (typeof options.onClose !== 'function') throw new TypeError('onClose must be a function');
   for (const key of [
+    'onReturnToTitle',
     'onOpenCamera',
     'canOpenCamera',
     'onOpenRecognition',
@@ -396,11 +401,14 @@ export function createDsl4PlaybackSettings(options: {
   empty.setAttribute('data-dsl4-settings-empty', 'true');
 
   const footer = create('footer');
-  footer.style.cssText = 'display:flex;justify-content:flex-end;margin-top:8px;';
+  footer.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:8px;';
+  const returnToTitle = create('button');
+  returnToTitle.type = 'button';
+  returnToTitle.setAttribute('data-dsl4-settings-return-to-title', 'true');
   const done = create('button');
   done.type = 'button';
   done.setAttribute('data-dsl4-settings-done', 'true');
-  footer.appendChild(done);
+  footer.append(returnToTitle, done);
 
   panel.append(
     header,
@@ -586,6 +594,8 @@ export function createDsl4PlaybackSettings(options: {
       languageSection.hidden &&
       recognitionSection.hidden
     );
+    returnToTitle.hidden = !playing || options.onReturnToTitle === undefined;
+    returnToTitle.textContent = text.returnToTitle;
     done.textContent = text.done[context];
   }
 
@@ -683,6 +693,15 @@ export function createDsl4PlaybackSettings(options: {
       report(error);
     }
   };
+  listen(
+    returnToTitle,
+    'click',
+    run(() => {
+      if (!open || returnToTitle.hidden) return;
+      hide();
+      return options.onReturnToTitle?.();
+    }),
+  );
   listen(camera, 'click', run(options.onOpenCamera));
   listen(compute, 'click', run(options.onOpenRecognition));
   listen(saveList, 'click', run(options.onOpenSaveList));
