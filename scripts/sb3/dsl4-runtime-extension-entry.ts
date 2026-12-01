@@ -1619,7 +1619,7 @@ class KamishibaiDsl4RuntimeExtension {
         onSettings: () => {
           if (!this.ensurePlaybackSettings()) return;
           this.hideScratchMenu();
-          this.openPlaybackSettings('title');
+          this.openPlaybackSettings('menu');
         },
         initialLocale: this.titleLocale,
         onError: (error) => this.reportFailure(error, 'application-menu'),
@@ -1670,6 +1670,7 @@ class KamishibaiDsl4RuntimeExtension {
       onApply: async (mode) => {
         // Restart owns disposal. Never switch the shared backend while old models still exist.
         this.computePreferences.setMode(mode);
+        if (this.status === 'menu') return;
         if (this.previewShell && this.previewHasCurrent) {
           await this.previewShell.restart('storyStart');
           return;
@@ -1777,13 +1778,8 @@ class KamishibaiDsl4RuntimeExtension {
         canOpenCamera: () => this.runtimeDockCameraButton() !== null,
         onOpenCamera: () => this.runtimeDockCameraButton()?.click(),
         onOpenRecognition: () => this.ensureComputeSettings()?.show(this.titleLocale),
-        onOpenSaveList: () => this.openSaveList('playback'),
-        getKeymaps: () => {
-          const host = this.shell?.runtimeHost;
-          return this.status === 'running' && typeof host?.getKeymaps === 'function'
-            ? host.getKeymaps()
-            : null;
-        },
+        onOpenSaveList: () => this.openSaveList(this.status === 'menu' ? 'menu' : 'playback'),
+        getKeymaps: () => this.shell?.runtimeHost.getKeymaps?.() ?? null,
         canOpenSaveList: () =>
           this.currentSaveIdentity() !== null && this.ensureSaveSlotStore() !== null,
         onError: (error) => kamishibaiLog.warn('playback settings failed.', loggedError(error)),
@@ -1811,7 +1807,7 @@ class KamishibaiDsl4RuntimeExtension {
 
   openPlaybackSettings(context: Dsl4PlaybackSettingsContext) {
     const settings = this.ensurePlaybackSettings();
-    if (!settings || settings.isOpen()) return;
+    if (!settings || settings.getContext() === context) return;
     const features = this.playbackFeatures();
     // Keep the current speech running while its language settings are changed for the next cue.
     if (context === 'playback' && !features.localization) this.pauseForSettings();
@@ -1856,8 +1852,8 @@ class KamishibaiDsl4RuntimeExtension {
   async closePlaybackSettings(context: Dsl4PlaybackSettingsContext) {
     this.computeSettings?.hide();
     this.saveList?.hide();
-    if (context === 'title') {
-      if (this.status === 'menu') {
+    if (context !== 'playback') {
+      if (context === 'menu' && this.status === 'menu') {
         this.showScratchMenu(this.titleLocale);
         this.applicationMenu?.element
           .querySelector?.<HTMLButtonElement>('[data-dsl4-menu-action="settings"]')
@@ -2090,6 +2086,10 @@ class KamishibaiDsl4RuntimeExtension {
         onLoad: (slot) => this.loadSave(slot),
         onDelete: (slot) => this.deleteSave(slot),
         onSave: () => this.saveCurrentStory(),
+        canSave: () =>
+          this.status === 'running' ||
+          (this.status === 'menu' &&
+            this.shell?.runtimeHost.getState?.()?.runtime?.status === 'finished'),
         onExit: () => this.exitStory(),
         onClose: (context) => this.closeSaveList(context),
         onError: (error) => kamishibaiLog.warn('saved games failed.', loggedError(error)),
@@ -2105,6 +2105,7 @@ class KamishibaiDsl4RuntimeExtension {
     const list = this.ensureSaveList();
     if (!list || list.isOpen()) return undefined;
     if (context === 'title' && this.status !== 'title') return undefined;
+    if (context === 'menu' && this.status !== 'menu') return undefined;
     if (context === 'playback' && (this.status !== 'running' || !this.shell)) return undefined;
     if (context === 'playback') this.pauseForSettings();
     return list.show({context, locale: this.titleLocale});
@@ -2139,14 +2140,16 @@ class KamishibaiDsl4RuntimeExtension {
       throw new Error('Saving is unavailable for this story.');
     await this.settingsPause?.paused;
     // Picture the stage while the story is still paused at the point being saved.
-    const thumbnail = await this.captureStageThumbnail();
+    const thumbnail = this.status === 'running' ? await this.captureStageThumbnail() : null;
     await this.releaseSettingsPause(shell);
     const progress = this.activeSceneProgress?.shell === shell ? this.activeSceneProgress : null;
     let save: unknown;
     try {
       save = await host.captureSave();
     } finally {
-      if (this.shell === shell && this.playbackSettings?.isOpen()) this.pauseForSettings();
+      if (this.shell === shell && this.playbackSettings?.getContext() === 'playback') {
+        this.pauseForSettings();
+      }
     }
     const savedOrder = (save as {runtime?: {sceneOrder?: {scenes?: unknown}}} | undefined)?.runtime
       ?.sceneOrder?.scenes;
@@ -2166,6 +2169,7 @@ class KamishibaiDsl4RuntimeExtension {
     const shell = this.shell;
     const save = await this.readSave(slot);
     if (this.shell !== shell) return;
+    if (this.status === 'menu') return this.reloadStory({save, slot});
     if (this.status === 'title') {
       const pending = this.pendingStart;
       if (!pending || pending.shell !== this.shell || !pending.startFromSave)
@@ -2266,7 +2270,7 @@ class KamishibaiDsl4RuntimeExtension {
     return this.titleControls;
   }
 
-  reloadStory() {
+  reloadStory(resume?: {save: unknown; slot: string}) {
     if (this.status !== 'menu') return undefined;
     if (this.previewShell && this.previewHasCurrent) {
       const previewShell = this.previewShell;
@@ -2301,6 +2305,7 @@ class KamishibaiDsl4RuntimeExtension {
           projectOverride: project,
           showTitle: false,
           forceStory: true,
+          resume,
           previousLocalization: this.playbackFeatures().localization,
         }),
       'story-reload',
@@ -2765,11 +2770,13 @@ class KamishibaiDsl4RuntimeExtension {
     projectOverride = null,
     showTitle = true,
     forceStory = false,
+    resume,
     previousLocalization,
   }: {
     projectOverride?: Readonly<Record<string, unknown>> | null;
     showTitle?: boolean;
     forceStory?: boolean;
+    resume?: {save: unknown; slot: string} | undefined;
     previousLocalization?: Dsl4PlaybackFeatures['localization'];
   } = {}) {
     await this.stop('project-restart');
@@ -2866,6 +2873,7 @@ class KamishibaiDsl4RuntimeExtension {
         if (this.exitRequestedShell === shell) this.exitRequestedShell = null;
         if (result.status === 'finished' || exited) {
           await shell.runtimeHost.prepareMenu();
+          if (this.shell !== shell) return;
           turboWarpHost.startHats('event_whenbroadcastreceived', {
             BROADCAST_OPTION: 'showCover',
           });
@@ -2874,6 +2882,11 @@ class KamishibaiDsl4RuntimeExtension {
             BROADCAST_OPTION: 'showMenu',
           });
           this.status = 'menu';
+          if (this.playbackSettings?.getContext() === 'playback') {
+            this.settingsPause = null;
+            this.hideScratchMenu();
+            this.openPlaybackSettings('menu');
+          }
           return;
         }
         this.status = result.status;
@@ -3019,7 +3032,7 @@ class KamishibaiDsl4RuntimeExtension {
     this.binaryRuntimeSurface = binaryRuntime?.surface ?? null;
     const startAfterTitle =
       applicationMode === 'story'
-        ? () => startRuntime()
+        ? () => startRuntime(resume?.save, resume?.slot)
         : async () => {
             if (this.shell !== shell) return;
             this.pendingStart = null;

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 export type Dsl4SaveListLocale = 'en' | 'ja';
-/** Where the list was opened from: the title, or the Esc settings while the story plays. */
-export type Dsl4SaveListContext = 'title' | 'playback';
+/** The screen that opened the save list. */
+export type Dsl4SaveListContext = 'title' | 'playback' | 'menu';
 
 /** One save as the list shows it. `slot` is the store key the callbacks receive back. */
 export interface Dsl4SaveListEntry {
@@ -19,7 +19,7 @@ const labels = {
   ja: {
     title: 'セーブデータ一覧',
     close: '閉じる',
-    back: {title: '閉じる', playback: '設定に戻る'},
+    back: {title: '閉じる', playback: '設定に戻る', menu: '設定に戻る'},
     empty: 'セーブデータはありません。',
     scene: (sceneId: string, actionIndex: number) =>
       `シーン「${sceneId}」（${actionIndex + 1}番目の命令）`,
@@ -49,7 +49,7 @@ const labels = {
   en: {
     title: 'Saved games',
     close: 'Close',
-    back: {title: 'Close', playback: 'Back to settings'},
+    back: {title: 'Close', playback: 'Back to settings', menu: 'Back to settings'},
     empty: 'There are no saved games.',
     scene: (sceneId: string, actionIndex: number) =>
       `Scene “${sceneId}” (action ${actionIndex + 1})`,
@@ -153,8 +153,9 @@ export function createDsl4SaveList(options: {
   listSaves: () => Promise<ReadonlyArray<Dsl4SaveListEntry>>;
   onLoad: (slot: string) => unknown;
   onDelete: (slot: string) => unknown;
-  /** Saves the current point. Offered only while the list is opened from playback. */
+  /** Saves the current point during playback or after completing the story. */
   onSave?: () => unknown;
+  canSave?: () => boolean;
   /** Stops the story and returns to the menu. Offered only while opened from playback. */
   onExit?: () => unknown;
   onClose: (context: Dsl4SaveListContext) => unknown;
@@ -166,7 +167,7 @@ export function createDsl4SaveList(options: {
   for (const key of ['listSaves', 'onLoad', 'onDelete', 'onClose'] as const) {
     if (typeof options[key] !== 'function') throw new TypeError(`${key} must be a function`);
   }
-  for (const key of ['onSave', 'onExit', 'onError'] as const) {
+  for (const key of ['onSave', 'canSave', 'onExit', 'onError'] as const) {
     if (options[key] !== undefined && typeof options[key] !== 'function') {
       throw new TypeError(`${key} must be a function`);
     }
@@ -344,7 +345,8 @@ export function createDsl4SaveList(options: {
     }
 
     const playback = context === 'playback';
-    save.hidden = !playback || options.onSave === undefined;
+    save.hidden =
+      context === 'title' || options.onSave === undefined || !(options.canSave?.() ?? playback);
     save.textContent = text.save;
     save.disabled = busy;
     exit.hidden = !playback || options.onExit === undefined;
@@ -422,7 +424,7 @@ export function createDsl4SaveList(options: {
   }
 
   async function saveCurrent() {
-    if (!options.onSave) return;
+    if (save.hidden || !options.onSave) return;
     message = {text: labels[locale].saving, error: false};
     const onSave = options.onSave;
     const ok = await perform('save', () => onSave(), refresh);
@@ -433,7 +435,7 @@ export function createDsl4SaveList(options: {
   }
 
   async function exitStory() {
-    if (!options.onExit) return;
+    if (exit.hidden || !options.onExit) return;
     message = null;
     const onExit = options.onExit;
     await perform('exit', () => onExit());
@@ -509,8 +511,11 @@ export function createDsl4SaveList(options: {
     element,
     show(state: {context: Dsl4SaveListContext; locale?: Dsl4SaveListLocale}) {
       if (disposed) throw new TypeError('save list is disposed');
-      if (!isRecord(state) || (state.context !== 'title' && state.context !== 'playback')) {
-        throw new TypeError('save list context must be title or playback');
+      if (
+        !isRecord(state) ||
+        (state.context !== 'title' && state.context !== 'playback' && state.context !== 'menu')
+      ) {
+        throw new TypeError('save list context must be title, playback, or menu');
       }
       context = state.context;
       locale = state.locale === 'ja' ? 'ja' : 'en';

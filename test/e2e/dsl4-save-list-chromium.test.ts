@@ -97,7 +97,7 @@ test(
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-save-package-'));
     await writeFile(
       path.join(projectDirectory, 'story.k4.yml'),
-      "kamishibai: '4.0'\nscenes:\n  opening:\n    - wait: 2.5\n    - wait: 2.5\n    - wait: 2.5\n  middle:\n    - wait: 2.5\n  ending:\n    - wait: 60\n",
+      "kamishibai: '4.0'\nscenes:\n  opening:\n    - wait: 2.5\n    - wait: 2.5\n    - wait: 2.5\n  middle:\n    - wait: 2.5\n  ending:\n    - wait: 4\n",
     );
     const built = await buildDsl4RuntimeComponent({
       baseSb3Bytes: await buildReleaseBase(),
@@ -289,6 +289,24 @@ test(
       await page.waitForFunction(runningAt(0, 'ending'), null, {timeout: 10_000});
       assert.deepEqual(await completedScenes(slot), ['opening', 'middle']);
       assert.deepEqual(await completedScenes('default'), ['opening']);
+
+      await page.waitForFunction(menuShown, null, {timeout: 10_000});
+      await page.click('[data-dsl4-menu-action=settings]');
+      await page.click('[data-dsl4-settings-open=save-list]');
+      await page.waitForFunction(`${listOpen} && ${entryCount} === 1`, null, {timeout: 10_000});
+      assert.equal(await page.locator('[data-dsl4-save-list-action=exit]').isVisible(), false);
+      await page.click('[data-dsl4-save-list-action=save]');
+      await page.waitForFunction(`${entryCount} === 2`, null, {timeout: 10_000});
+      const completedSave = page.locator('[data-dsl4-save-list-entry]').filter({
+        hasText: /最後まで再生済み|Played to the end/u,
+      });
+      assert.equal(await completedSave.count(), 1);
+      await completedSave.locator('[data-dsl4-save-list-action=delete]').click();
+      await completedSave.locator('[data-dsl4-save-list-action=confirm-delete]').click();
+      await page.waitForFunction(`${entryCount} === 1`, null, {timeout: 10_000});
+      await page.click('[data-dsl4-save-list-action=load]');
+      await page.waitForFunction(runningAt(1), null, {timeout: 30_000});
+      assert.equal(await page.locator('[data-dsl4-playback-settings=true]').isVisible(), false);
 
       // Delete it; the title then offers nothing again.
       await page.keyboard.press('Escape');

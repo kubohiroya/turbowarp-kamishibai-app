@@ -228,21 +228,21 @@ function section(root: FakeElement, name: string) {
   return requireByAttribute(root, 'data-dsl4-settings-section', name);
 }
 
-test('the settings screen shows only what the story can use', () => {
+test('the title shows device audio settings and the supported story settings', () => {
   const {settings, root} = mountSettings();
   settings.show({features: {...dsl4NoPlaybackFeatures, bgm: true}, locale: 'ja', context: 'title'});
   assert.equal(section(root, 'audio').hidden, false);
   assert.equal(requireByAttribute(root, 'data-dsl4-settings-channel-row', 'bgm').hidden, false);
-  assert.equal(requireByAttribute(root, 'data-dsl4-settings-channel-row', 'effects').hidden, true);
+  assert.equal(requireByAttribute(root, 'data-dsl4-settings-channel-row', 'effects').hidden, false);
   assert.equal(section(root, 'progress').hidden, true);
   assert.equal(section(root, 'recognition').hidden, true);
-  assert.equal(requireByAttribute(root, 'data-dsl4-settings-empty', 'true').hidden, true);
+  assert.equal(findByAttribute(root, 'data-dsl4-settings-empty', 'true').length, 0);
   assert.equal(requireByAttribute(root, 'data-dsl4-settings-paused', 'true').hidden, true);
   assert.equal(requireByAttribute(root, 'data-dsl4-settings-done', 'true').textContent, '閉じる');
 
   settings.show({features: dsl4NoPlaybackFeatures, locale: 'en', context: 'title'});
-  assert.equal(requireByAttribute(root, 'data-dsl4-settings-empty', 'true').hidden, false);
-  assert.equal(section(root, 'audio').hidden, true);
+  assert.equal(findByAttribute(root, 'data-dsl4-settings-empty', 'true').length, 0);
+  assert.equal(section(root, 'audio').hidden, false);
 });
 
 test('skip follows the story until the person overrides it, and can return to the story', () => {
@@ -327,7 +327,16 @@ test('closing reports the context it was opened in, from the button, backdrop, o
   root.dispatch('click');
   settings.show({features: allFeatures, locale: 'en', context: 'playback'});
   requireByAttribute(root, 'data-dsl4-settings-done', 'true').click();
-  assert.deepEqual(calls, ['close:playback', 'close:title', 'close:playback']);
+
+  settings.show({features: allFeatures, locale: 'ja', context: 'menu'});
+  assert.equal(section(root, 'progress').hidden, false);
+  assert.equal(section(root, 'recognition').hidden, false);
+  assert.equal(requireByAttribute(root, 'data-dsl4-settings-paused', 'true').hidden, true);
+  assert.equal(requireByAttribute(root, 'data-dsl4-settings-return-to-title', 'true').hidden, true);
+  const done = requireByAttribute(root, 'data-dsl4-settings-done', 'true');
+  assert.equal(done.textContent, '閉じる');
+  done.click();
+  assert.deepEqual(calls, ['close:playback', 'close:title', 'close:playback', 'close:menu']);
 
   const ignored = document.dispatchKey('Escape');
   assert.equal(ignored.propagationStopped, false, 'a closed screen leaves Esc alone');
@@ -432,7 +441,7 @@ test('language controls are independent and reflect each channel offered by the 
   assert.equal(section(root, 'languages').hidden, true);
 });
 
-test('Esc during the story always offers the BGM and sound effect volumes', () => {
+test('the settings offer both audio channels for a story without audio in every context', () => {
   const {settings, root, preferences} = mountSettings();
   settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'playback'});
   assert.equal(section(root, 'audio').hidden, false);
@@ -443,12 +452,15 @@ test('Esc during the story always offers the BGM and sound effect volumes', () =
       `${channel} is offered even before the story has used it`,
     );
   }
-  assert.equal(requireByAttribute(root, 'data-dsl4-settings-empty', 'true').hidden, true);
   const effects = requireByAttribute(root, 'data-dsl4-settings-volume', 'effects');
   effects.value = '40';
   effects.dispatch('input');
   assert.equal(preferences.getSnapshot().effects.volume, 40);
 
-  settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'title'});
-  assert.equal(section(root, 'audio').hidden, true, 'the title still shows what the story uses');
+  for (const context of ['title', 'menu'] as const) {
+    settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context});
+    assert.equal(section(root, 'audio').hidden, false);
+    assert.equal(effects.value, '40');
+    assert.equal(findByAttribute(root, 'data-dsl4-settings-empty', 'true').length, 0);
+  }
 });
