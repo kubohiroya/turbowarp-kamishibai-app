@@ -1008,13 +1008,14 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   assert(title, 'The release Stage must contain a Title backdrop.');
   const titleSvg = strFromU8(entryOf(archive, title.md5ext));
   assert.match(titleSvg, /font-size="15"[^>]*>TurboWarp Kamishibai</u);
-  assert.match(titleSvg, /y="342"[^>]*>Version /u);
+  assert.match(titleSvg, /y="58"[^>]*>Version /u);
   assert.doesNotMatch(titleSvg, /Kamishibai DSL 4\.0/u);
-  const englishFooter = Array.from(
+  const englishTitleLines = Array.from(
     titleSvg.matchAll(/<text\b[^>]*>([^<]*)<\/text>/gu),
     (row) => row[1],
   );
-  assert.deepEqual(englishFooter.slice(1, -1), [
+  assert.match(englishTitleLines[1] ?? '', /^Version /u);
+  assert.deepEqual(englishTitleLines.slice(2), [
     'This application&apos;s source code is provided under the Mozilla Public License 2.0 (MPL-2.0).',
     'Each story script is subject to the license and terms stated in that file.',
     'Faculty of Policy Planning and Management, Chiba University of Commerce',
@@ -1023,6 +1024,7 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   const localizedTitle = costumeOf(stage, 'TitleRuntime');
   const localizedTitleSvg = strFromU8(entryOf(archive, localizedTitle.md5ext));
   assert.match(localizedTitleSvg, />TurboWarp紙芝居</u);
+  assert.match(localizedTitleSvg, /y="342"[^>]*>Version /u);
   assert.match(localizedTitleSvg, /Mozilla Public License 2\.0/u);
   assert.match(
     localizedTitleSvg,
