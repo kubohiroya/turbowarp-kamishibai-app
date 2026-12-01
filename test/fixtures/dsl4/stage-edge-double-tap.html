@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<canvas width="320" height="240"></canvas>
+<script type="module">
+  import {createDsl4KeymapInputAdapter} from '/dist/dsl4/keymap-input-adapter.js';
+
+  const state = {inputs: [], releases: [], singleTaps: 0};
+  const stage = document.querySelector('canvas');
+  const keymap = createDsl4KeymapInputAdapter({
+    edgeDoubleTapEnabled: true,
+    keymap: {ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down'},
+    dispatchCommand(command, {code}) {
+      state.inputs.push([code, command]);
+    },
+    consumePointer() {
+      state.singleTaps += 1;
+      return true;
+    },
+    shouldDeferKey: ({code}) => code === 'ArrowDown',
+  });
+  keymap.attach(document);
+  keymap.attachPointer(stage);
+  document.addEventListener('keydown', ({key, code}) => state.inputs.push([code, key]));
+  document.addEventListener('keyup', ({key}) => state.releases.push(key));
+  globalThis.edgeTapFixture = {keymap, stage, state};
+</script>

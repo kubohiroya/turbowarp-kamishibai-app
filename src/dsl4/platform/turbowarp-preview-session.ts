@@ -249,6 +249,7 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         controlProfile: String(runtimeComponent.runtimeArtifact.controlProfile),
         historyNavigationAvailable: options.historyNavigationAvailable ?? false,
         defaultNavigationKeysEnabled: featureFlags.dsl4DefaultNavigationKeys,
+        stageEdgeDoubleTapEnabled: featureFlags.dsl4StageEdgeDoubleTap,
         playbackNavigationBoundariesEnabled: featureFlags.dsl4PlaybackNavigationBoundaries,
         historyLimits: options.historyLimits,
         ...(options.skipOverride === undefined ? {} : {skipOverride: options.skipOverride}),
@@ -312,7 +313,10 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
       if (options.inputTarget !== undefined) {
         navigationSession.attach(options.inputTarget);
       }
-      if (featureFlags.dsl4SpeechAdvanceTypewriter && options.stagePointerTarget !== undefined) {
+      if (
+        (featureFlags.dsl4SpeechAdvanceTypewriter || featureFlags.dsl4StageEdgeDoubleTap) &&
+        options.stagePointerTarget !== undefined
+      ) {
         navigationSession.attachStagePointer(options.stagePointerTarget);
       }
       const owned = ownRuntimeEnvironment(
