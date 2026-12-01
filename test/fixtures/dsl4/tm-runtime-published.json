@@ -42,6 +42,47 @@
           "size": 3115
         }
       ]
+    },
+    {
+      "version": "4.4.3",
+      "since": "4.0.68",
+      "files": [
+        {
+          "path": "runtime.js",
+          "sha256": "259b5685db41f92759d7abfa3c5f13c331d04b766ba0a966d34b057159422762",
+          "size": 1325256
+        },
+        {
+          "path": "backend-webgpu.js",
+          "sha256": "ea85c0e73e2ed9e42f1e10bcb0d0723b6cc92b09b6f1d070b16124a882262289",
+          "size": 320953
+        },
+        {
+          "path": "backend-wasm.js",
+          "sha256": "d4143fb9c6d4f53e305a8c6cb26033a3bbc87f147f395fa8a90f16c084e2c79b",
+          "size": 147262
+        },
+        {
+          "path": "wasm/tfjs-backend-wasm.wasm",
+          "sha256": "70a5d516060464e5269f01c74bac1772d6b8ab6cb612acf16b5cdaf61f78d892",
+          "size": 311123
+        },
+        {
+          "path": "wasm/tfjs-backend-wasm-simd.wasm",
+          "sha256": "77ebb28a6d34f371dbbf2086b7f2de8994acd8ea5a3cf1fa24d2c26c840cac7b",
+          "size": 424594
+        },
+        {
+          "path": "wasm/tfjs-backend-wasm-threaded-simd.wasm",
+          "sha256": "c052228d4bef185c27bbe59a9e029570c78bbb9f08b3cb46b597851650373de2",
+          "size": 435643
+        },
+        {
+          "path": "wasm/tfjs-backend-wasm-threaded-simd.worker.js",
+          "sha256": "2d56f7279a8515423f59e3a8a5793d27aee4fcf4c9f955c28c6d38a4462f9472",
+          "size": 3115
+        }
+      ]
     }
   ]
 }
