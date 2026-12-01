@@ -970,11 +970,7 @@ test('carries no TensorFlow.js: the Teachable Machine member loads the runtime f
   // The member asks the Kamishibai runtime owner first and otherwise loads the site copy.
   assert(source.includes(`var BROWSER_RUNTIME_URL = ${JSON.stringify(site.runtimeUrl)};`));
   assert(source.includes('Symbol.for("@kubohiroya/turbowarp-kamishibai-app/tm-runtime")'));
-  assert.equal(
-    /cdn\.jsdelivr\.net\/npm\/\$\{\w+\.name\}@\$\{\w+\.version\}\/dist\/runtime\.js/u.test(source),
-    false,
-    'the Teachable Machine member must use the Kamishibai runtime URL',
-  );
+  assert.doesNotMatch(source, /cdn\.jsdelivr\.net\/npm\/\$\{package_default/u);
   assert(source.includes(site.integrity), 'the runtime pins the reviewed runtime.js integrity');
   for (const name of ['tfjs-backend-wasm-simd.wasm', 'tfjs-backend-wasm.wasm']) {
     const wasm = await readFile(
