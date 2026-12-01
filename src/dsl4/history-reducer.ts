@@ -233,6 +233,25 @@ function move(
   return success(nextState, true, sceneDestination(nextState, nextSceneVisitCursor, command));
 }
 
+function dropOldest(
+  state: Readonly<HistoryState>,
+  actionCount: number,
+  visitCount: number,
+): Readonly<HistoryState> {
+  const actionEntries = state.actionEntries.slice(actionCount);
+  const sceneVisits = state.sceneVisits.slice(visitCount).map((visit) => ({
+    ...visit,
+    firstActionHistoryIndex: Math.max(0, Number(visit.firstActionHistoryIndex) - actionCount),
+  }));
+  return {
+    ...state,
+    actionEntries,
+    sceneVisits,
+    actionCursor: actionEntries.length,
+    sceneVisitCursor: sceneVisits.length - 1,
+  };
+}
+
 /**
  * Create a pure chronological navigation-history reducer.
  * Product defaults for the mandatory finite limits belong to the runtime integration layer.
@@ -240,9 +259,11 @@ function move(
 export function createDsl4HistoryReducer({
   maxActionEntries,
   maxSceneVisits,
+  dropOldestOnLimit = false,
 }: {
   maxActionEntries: number;
   maxSceneVisits: number;
+  dropOldestOnLimit?: boolean;
 }) {
   if (!Number.isInteger(maxActionEntries) || maxActionEntries < 1) {
     throw new TypeError('maxActionEntries must be a positive integer');
@@ -307,10 +328,15 @@ export function createDsl4HistoryReducer({
         return failure(state, 'K4-HISTORY-EVENT-001', 'Scene entry requires sceneId and storyPath');
       }
       if (state.sceneVisits.length >= maxSceneVisits) {
-        return failure(state, 'K4-HISTORY-LIMIT-001', 'Scene visit history limit reached', {
-          kind: 'sceneVisits',
-          limit: maxSceneVisits,
-        });
+        if (!dropOldestOnLimit) {
+          return failure(state, 'K4-HISTORY-LIMIT-001', 'Scene visit history limit reached', {
+            kind: 'sceneVisits',
+            limit: maxSceneVisits,
+          });
+        }
+        const firstRetainedAction =
+          state.sceneVisits[1]?.firstActionHistoryIndex ?? state.actionEntries.length;
+        state = dropOldest(state, Number(firstRetainedAction), 1);
       }
       const visit = deepFreeze({
         visitId: state.nextVisitId,
@@ -358,10 +384,13 @@ export function createDsl4HistoryReducer({
       );
     }
     if (state.actionEntries.length >= maxActionEntries) {
-      return failure(state, 'K4-HISTORY-LIMIT-001', 'Action history limit reached', {
-        kind: 'actionEntries',
-        limit: maxActionEntries,
-      });
+      if (!dropOldestOnLimit) {
+        return failure(state, 'K4-HISTORY-LIMIT-001', 'Action history limit reached', {
+          kind: 'actionEntries',
+          limit: maxActionEntries,
+        });
+      }
+      state = dropOldest(state, 1, 0);
     }
     const entry = deepFreeze({
       visitId: state.currentVisitId,

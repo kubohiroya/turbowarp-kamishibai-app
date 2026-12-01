@@ -34,12 +34,12 @@ const labels = {
     keyChange: '変更',
     keyCapturing: 'キーを押してください…',
     keyNone: 'なし',
-    keysReset: '台本の設定に戻す',
+    keysReset: 'キーの設定を元に戻す',
     command: {
       'navigation.nextAction': 'アクションを先に進める',
-      'history.previousAction': 'アクションの前に戻る',
-      'navigation.nextScene': '次のシーンへ進む',
-      'history.previousScene': 'シーンの前に戻る',
+      'history.previousAction': 'アクションを前に戻す',
+      'navigation.nextScene': '次のシーンに進める',
+      'history.previousScene': '前のシーンに戻す',
       'history.nextScene': '次のシーンへ進む（履歴）',
       'rehearsal.skipPose': 'ポーズを飛ばす（リハーサル）',
       'rehearsal.skipAction': 'アクションを飛ばす（リハーサル）',
@@ -86,7 +86,7 @@ const labels = {
     keyChange: 'Change',
     keyCapturing: 'Press a key…',
     keyNone: 'None',
-    keysReset: 'Use the story’s keys',
+    keysReset: 'Reset keys',
     command: {
       'navigation.nextAction': 'Next action',
       'history.previousAction': 'Back before the action',
@@ -157,8 +157,8 @@ function requireMount(value: unknown) {
 const commandOrder = [
   'navigation.nextAction',
   'history.previousAction',
-  'navigation.nextScene',
   'history.previousScene',
+  'navigation.nextScene',
   'history.nextScene',
   'rehearsal.skipPose',
   'rehearsal.skipAction',
@@ -212,8 +212,8 @@ export function createDsl4PlaybackSettings(options: {
   onOpenSaveList?: () => unknown;
   canOpenSaveList?: () => boolean;
   /**
-   * The story's keymap and the one in use. With it, the screen opened by Esc lists the story's
-   * commands with their keys, and a key can be moved; the change goes to the preferences.
+   * The playback keymap and the one in use. The Esc screen lists the available commands
+   * with their keys and saves reassigned keys in the viewer's preferences.
    */
   getKeymaps?: () => Readonly<{
     story: Readonly<Record<string, string>>;

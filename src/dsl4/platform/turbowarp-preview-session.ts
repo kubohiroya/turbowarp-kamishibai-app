@@ -248,6 +248,7 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         },
         controlProfile: String(runtimeComponent.runtimeArtifact.controlProfile),
         historyNavigationAvailable: options.historyNavigationAvailable ?? false,
+        defaultNavigationKeysEnabled: featureFlags.dsl4DefaultNavigationKeys,
         historyLimits: options.historyLimits,
         port: environment.port,
         debugExecution: featureFlags.dsl4Debugger

@@ -166,6 +166,7 @@ export function collectDsl4DefinitionReferences(story: Record<string, unknown>, 
       const name = rule.$ref.slice('#/$defs/'.length);
       const namespace = referenceNamespaces[name];
       if (namespace) {
+        if (name === 'navigationCommand' && value === null) return;
         // Media instance IDs share the schema's string type but never name an asset.
         if (
           name === 'assetId' &&

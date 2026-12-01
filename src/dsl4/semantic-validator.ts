@@ -821,11 +821,11 @@ export function validateDsl4Semantics(
   const controls = story.controls as Record<string, unknown> | undefined;
   const keymaps = ((controls?.keymaps as Record<string, unknown> | undefined) ?? {}) as Record<
     string,
-    Record<string, string>
+    Record<string, string | null>
   >;
   for (const [profile, keymap] of Object.entries(keymaps)) {
-    for (const code of Object.keys(keymap)) {
-      if (storyInputCodes.has(code)) {
+    for (const [code, command] of Object.entries(keymap)) {
+      if (command !== null && storyInputCodes.has(code)) {
         issues.push({
           code: 'K4-KEY-001',
           path: `$.controls.keymaps.${profile}.${code}`,

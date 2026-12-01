@@ -4,6 +4,7 @@ import path from 'node:path';
 import {test} from 'vitest';
 import {fileURLToPath} from 'node:url';
 
+import {applyDsl4DefaultNavigationKeys} from '../src/dsl4/control-profile-resolver.js';
 import {createDsl4SourceFrontend, resolveDsl4ControlProfile} from '../src/dsl4/index.js';
 import {requireDefined, requireRecord} from './helpers/require-value.ts';
 
@@ -92,7 +93,7 @@ test('requires an explicit control profile', () => {
   }
 });
 
-test('rejects an unknown profile and a StoryDocument without controls', () => {
+test('rejects unknown profiles and resolves implicit production without controls', () => {
   const story = parseStory(profileStorySource);
   for (const profile of ['missing', '__proto__', 'constructor']) {
     assert.equal(
@@ -106,8 +107,9 @@ kamishibai: '4.0'
 scenes:
   opening: []
 `);
+  assert.deepEqual(resolvedProfile(resolveDsl4ControlProfile(noControls, 'production')).keymap, {});
   assert.equal(
-    firstDiagnostic(resolveDsl4ControlProfile(noControls, 'production')).code,
+    firstDiagnostic(resolveDsl4ControlProfile(noControls, 'development')).code,
     'K4-KEYMAP-PROFILE-UNKNOWN',
   );
 });
@@ -164,6 +166,39 @@ scenes:
     firstResult.canonicalKeymap,
     '{"Enter":"history.previousAction","Space":"navigation.nextAction"}',
   );
+});
+
+test('keeps authored bindings, nulls, and story inputs ahead of the four playback defaults', () => {
+  const story = parseStory(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      ArrowLeft: null
+      ArrowUp: null
+      Space: navigation.nextAction
+    rehearsal: {}
+scenes:
+  opening:
+    - keyInputToChangeScene: {ArrowDown: ending}
+  ending:
+    - choice:
+        options:
+          repeat: {key: ArrowUp, scene: opening}
+`);
+  const production = resolvedProfile(resolveDsl4ControlProfile(story, 'production'));
+  assert.deepEqual(production.keymap, {Space: 'navigation.nextAction'});
+  assert.equal(production.canonicalKeymap, '{"Space":"navigation.nextAction"}');
+  assert.equal(production.historyEnabled, false);
+  assert.deepEqual(applyDsl4DefaultNavigationKeys(story, 'production', production.keymap), {
+    Space: 'navigation.nextAction',
+  });
+
+  const rehearsal = resolvedProfile(resolveDsl4ControlProfile(story, 'rehearsal'));
+  assert.deepEqual(applyDsl4DefaultNavigationKeys(story, 'rehearsal', rehearsal.keymap), {
+    ArrowLeft: 'history.previousAction',
+    ArrowRight: 'navigation.nextAction',
+  });
 });
 
 test('returns frozen copies without changing StoryDocument', () => {

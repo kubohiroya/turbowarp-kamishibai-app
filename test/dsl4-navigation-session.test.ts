@@ -9,6 +9,7 @@ import {
   createDsl4NavigationSession,
   createDsl4SourceFrontend,
 } from '../src/dsl4/index.js';
+import type {Dsl4SaveDataV1} from '../src/dsl4/save-data.js';
 import {thrown} from './helpers/thrown-error.ts';
 import {deferred} from './helpers/async-test-helpers.ts';
 import {requireSession, type RuntimeSessionMembers} from './helpers/result-outcome.ts';
@@ -964,6 +965,105 @@ scenes:
     await replay.dispose();
   },
 );
+
+test('default navigation keeps recent history without stopping playback at its bounds', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+scenes:
+  opening:
+    - wait: 0
+    - wait: 0
+    - wait: 0
+  middle:
+    - wait: 0
+  ending:
+    - wait: 1
+`);
+  const ending = deferred<void>();
+  const session = requireSession(
+    createDsl4NavigationSession({
+      storyDocument,
+      controlProfile: 'production',
+      defaultNavigationKeysEnabled: true,
+      historyLimits: {maxActionEntries: 2, maxSceneVisits: 2},
+      port: {
+        wait({seconds}: Record<string, unknown>, {signal}: {signal: AbortSignal}) {
+          if (seconds === 0) return;
+          signal.addEventListener('abort', () => ending.resolve(), {once: true});
+          return ending.promise;
+        },
+      },
+    }),
+  );
+  const running = session.start();
+  await waitFor(
+    () => runtimeStateOf(session.getState()).sceneId === 'ending',
+    'ending did not start',
+  );
+  assert.equal(session.getState().diagnostic, null);
+  assert.deepEqual(
+    historyOf(session.getState()).sceneVisits.map(({sceneId}) => sceneId),
+    ['middle', 'ending'],
+  );
+  assert.equal(session.handleKeyDown(keyEvent('ArrowUp')), true);
+  await session.whenInputIdle();
+  assert.equal(session.handleKeyDown(keyEvent('ArrowUp')), true);
+  await session.whenInputIdle();
+  assert.equal(runtimeStateOf(session.getState()).sceneId, 'middle');
+  await session.dispose();
+  await running;
+});
+
+test('captures a checkpoint from the new playback path after default rewind and resume', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+scenes:
+  opening:
+    - wait: 0
+  ending:
+    - wait: 1
+`);
+  const created = createDsl4NavigationSession({
+    storyDocument,
+    controlProfile: 'production',
+    defaultNavigationKeysEnabled: true,
+    saveIdentity: {storyId: 'rewind', sourceIntegrity: `sha256-${'a'.repeat(43)}=`},
+    port: {
+      wait({seconds}: Record<string, unknown>, {signal}: {signal: AbortSignal}) {
+        if (seconds === 0) return;
+        return new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve(), {once: true}),
+        );
+      },
+    },
+  });
+  const session = requireSession(created);
+  const running = session.start();
+  await waitFor(
+    () => runtimeStateOf(session.getState()).sceneId === 'ending',
+    'ending did not start',
+  );
+  for (const code of ['ArrowUp', 'ArrowUp', 'ArrowRight']) {
+    assert.equal(session.handleKeyDown(keyEvent(code)), true);
+    await session.whenInputIdle();
+  }
+  await waitFor(
+    () => runtimeStateOf(session.getState()).sceneId === 'ending',
+    'ending did not replay',
+  );
+  assert(typeof session.captureSave === 'function');
+  const save = (await session.captureSave()) as Dsl4SaveDataV1;
+  assert.deepEqual(
+    save.runtime.history.sceneVisits.map(({sceneId}) => sceneId),
+    ['opening', 'ending'],
+  );
+  assert.deepEqual(
+    save.runtime.history.actionEntries.map(({actionPath}) => actionPath),
+    ['/scenes/opening/actions/0'],
+  );
+  await session.dispose();
+  await running;
+});
 
 test('accepts authored speech input during first viewing while mapped forward keys are blocked', async () => {
   const storyDocument = parseStory(`

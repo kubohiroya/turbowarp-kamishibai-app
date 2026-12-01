@@ -22,7 +22,7 @@ export interface Dsl4NavigationSessionSurface {
   retrySaveCleanup?(): Promise<void>;
   /** The story a save must belong to; null when the session cannot save. */
   getSaveIdentity?(): Readonly<{storyId: string; sourceIntegrity: string}> | null;
-  /** Apply the person's own keys for commands the story uses; null restores the story's. */
+  /** Apply the viewer's keys to available commands. Null restores the playback keymap. */
   setKeyBindings?(bindings: Readonly<Record<string, string>> | null): void;
   getKeymaps?(): Readonly<{
     story: Readonly<Record<string, string>>;
