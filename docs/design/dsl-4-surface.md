@@ -786,26 +786,35 @@ capture、一時drawable、BGM voice channelを作成しません。transition�
 
 ## 5. 環境別keymap
 
-開発用の巻き戻しや早送りは固定キーをシステム的に占有せず、台本の環境別keymapで割り当てます。
+標準再生では、台本に指定がない操作に次のキーを割り当てます。
+
+| キー | 操作 | コマンド |
+| --- | --- | --- |
+| → | アクションを先に進める | `navigation.nextAction` |
+| ← | アクションを前に戻す | `history.previousAction` |
+| ↑ | 前のシーンに戻す | `history.previousScene` |
+| ↓ | 次のシーンに進める | `navigation.nextScene` |
+
+`controls`を省略した台本では`production`を選択できます。台本で操作に別のキーを割り当てると、
+その操作の既定キーは外れます。既定キーに`null`を指定すると、そのキーへの既定割り当てを無効にできます。
+次の例ではアクション送りにSpaceを使い、シーン戻しの既定割り当てを無効にします。
 
 ```yaml
 controls:
   keymaps:
-    development:
-      Space: navigation.nextAction
-      ArrowLeft: history.previousAction
-      ArrowUp: history.previousScene
-      ArrowDown: history.nextScene
     production:
       Space: navigation.nextAction
+      ArrowUp: null
 ```
 
-キー名はlayoutに依存する文字ではなく`KeyboardEvent.code`です。modifierとの組合せを認めません。
-ある環境のkeymapにhistory commandを割り当てなければ、その環境では巻き戻しが無効です。
-同じ実行状態でnavigation keyと作品内の`keyInputToChangeScene`が衝突する場合はエラーにします。
-各profileは継承、merge、fallbackを行わない完全なkeymapです。builderは`controlProfile`を必須入力として
-一つ選び、指定省略、unknown profile、台本内のprofile欠落をbuild errorにします。runtime途中でprofileを
-切り替えません。
+キー名は`KeyboardEvent.code`です。修飾キーとの組み合わせは使えません。
+keymapに明記したキーや、`keyInputToChangeScene`と`choice`が使うキーには既定割り当てを追加しません。
+keymapに明記したコマンドと作品内入力の衝突は検証エラーになります。
+builderでは`controlProfile`を指定します。`controls`を書く場合は、選択するprofileを定義してください。
+巻き戻し中の「次のシーンに進める」は、履歴にある次の訪問先へ移動します。
+早送りには再生側の未視聴シーン制限が適用されます。
+
+起動時の`dsl4DefaultNavigationKeys`をOFFにすると、明記した割り当てだけが有効になります。
 
 `history.previousAction`は、実行中のactionがあればそのactionの開始前へ戻します。巻き戻しで
 actionの開始位置に止まっている場合や実行中のactionが無い場合は、一つ前に完了したactionの開始前へ
@@ -818,7 +827,8 @@ sceneの冒頭に止まっている場合は一つ前のscene訪問の冒頭へ�
 
 Web版、TurboWarp editor、Packagerはkeymapを個別に解釈しません。builderが固定した同一の
 `controlProfile`、canonical resolved keymap、そのintegrity、history有効化結果をruntime startupで
-検証し、同じnavigation sessionへ渡します。surface shellが担当するのは検証対象projectと
+検証し、同じnavigation sessionへ渡します。既定キーはこの検証の後、再生を開始するときに補います。
+surface shellが担当するのは検証対象projectと
 `KeyboardEvent`の接続だけです。Web版とPackagerのstandard Compositeは`bundled` channel、
 Standalone runtimeを直接読み込むTurboWarp editor fixtureは`unbundled` channelを使いますが、
 storage pathの違いによってcommand、時系列scene visit、future切捨て、非位置変数の扱いを変えません。

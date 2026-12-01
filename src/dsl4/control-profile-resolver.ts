@@ -27,10 +27,63 @@ function failure(storyDocument: Readonly<Record<string, unknown>>, code: string,
   return deepFreeze({ok: false, diagnostics: [diagnostic(storyDocument, code, message)]});
 }
 
-/**
- * Resolve exactly one complete keymap profile without inheritance or fallback.
- *
- */
+const defaultPlaybackKeymap = Object.freeze({
+  ArrowDown: 'navigation.nextScene',
+  ArrowLeft: 'history.previousAction',
+  ArrowRight: 'navigation.nextAction',
+  ArrowUp: 'history.previousScene',
+});
+
+type StoryInputAction = Readonly<{
+  command: string;
+  handler?: string;
+  args: Readonly<{
+    routes?: Readonly<Record<string, unknown>>;
+    options?: Readonly<Record<string, {key?: string}>>;
+  }>;
+}>;
+
+function declaredKeymaps(storyDocument: Readonly<Record<string, unknown>>) {
+  return (
+    (storyDocument.controls as {keymaps?: Record<string, Record<string, string | null>>} | null)
+      ?.keymaps ?? {}
+  );
+}
+
+/** Add fallback keys after verifying the artifact. Authored bindings and story input keep priority. */
+export function applyDsl4DefaultNavigationKeys(
+  storyDocument: Readonly<Record<string, unknown>>,
+  profile: string,
+  keymap: Readonly<Record<string, string>>,
+) {
+  const declared = declaredKeymaps(storyDocument)[profile] ?? {};
+  const boundCommands = new Set(Object.values(keymap));
+  const storyInput = new Set<string>();
+  const scenes = storyDocument.scenes as readonly {actions: readonly StoryInputAction[]}[];
+  for (const {actions} of scenes) {
+    for (const {command, handler, args} of actions) {
+      if (handler === 'custom') continue;
+      if (command === 'keyInputToChangeScene') {
+        for (const code of Object.keys(args.routes ?? {})) storyInput.add(code);
+      } else if (command === 'choice') {
+        for (const {key} of Object.values(args.options ?? {})) {
+          if (key !== undefined) storyInput.add(key);
+        }
+      }
+    }
+  }
+  return deepFreeze({
+    ...Object.fromEntries(
+      Object.entries(defaultPlaybackKeymap).filter(
+        ([code, command]) =>
+          !Object.hasOwn(declared, code) && !boundCommands.has(command) && !storyInput.has(code),
+      ),
+    ),
+    ...keymap,
+  });
+}
+
+/** Resolve the authored keys, which are stored and verified in the runtime artifact. */
 export function resolveDsl4ControlProfile(
   storyDocument: Readonly<Record<string, unknown>>,
   controlProfile: string | undefined | null,
@@ -50,24 +103,20 @@ export function resolveDsl4ControlProfile(
     );
   }
 
-  const controls = storyDocument.controls as Record<string, unknown> | null;
-  const keymaps = ((controls?.keymaps as Record<string, unknown> | undefined) ?? {}) as Record<
-    string,
-    Record<string, string>
-  >;
-  if (!Object.hasOwn(keymaps, controlProfile)) {
+  const keymaps = declaredKeymaps(storyDocument);
+  const controls = storyDocument.controls;
+  const implicitProduction =
+    (controls === null || controls === undefined) && controlProfile === 'production';
+  if (!implicitProduction && !Object.hasOwn(keymaps, controlProfile)) {
     return failure(
       storyDocument,
       'K4-KEYMAP-PROFILE-UNKNOWN',
       `Control profile ${controlProfile} is not defined`,
     );
   }
-  // The profile is validated against the keymap names above.
-  const selected = keymaps[controlProfile] ?? {};
-
-  const entries = Object.entries(selected).sort(([left], [right]) =>
-    left < right ? -1 : left > right ? 1 : 0,
-  );
+  const entries = Object.entries(keymaps[controlProfile] ?? {})
+    .filter((entry): entry is [string, string] => entry[1] !== null)
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
   const keymap = deepFreeze(Object.fromEntries(entries));
   const historyEnabled = entries.some(([, command]) => command.startsWith('history.'));
   if (historyEnabled && !historyNavigationAvailable) {

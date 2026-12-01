@@ -2812,9 +2812,20 @@
     },
     "keymap": {
       "type": "object",
-      "minProperties": 1,
       "propertyNames": {
         "$ref": "#/$defs/keyCode"
+      },
+      "patternProperties": {
+        "^Arrow(?:Up|Down|Left|Right)$": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/navigationCommand"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
       },
       "additionalProperties": {
         "$ref": "#/$defs/navigationCommand"
@@ -11152,7 +11163,6 @@
     },
     "editorAction_keymap": {
       "type": "object",
-      "minProperties": 1,
       "propertyNames": {
         "anyOf": [
           {
@@ -11165,6 +11175,38 @@
             "$ref": "#/$defs/storyConstantReference"
           }
         ]
+      },
+      "patternProperties": {
+        "^Arrow(?:Up|Down|Left|Right)$": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_navigationCommand"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        }
       },
       "additionalProperties": {
         "anyOf": [

@@ -2144,9 +2144,13 @@
     },
     "keymap": {
       "type": "object",
-      "minProperties": 1,
       "propertyNames": {
         "$ref": "#/$defs/keyCode"
+      },
+      "patternProperties": {
+        "^Arrow(?:Up|Down|Left|Right)$": {
+          "anyOf": [{"$ref": "#/$defs/navigationCommand"}, {"type": "null"}]
+        }
       },
       "additionalProperties": {
         "$ref": "#/$defs/navigationCommand"

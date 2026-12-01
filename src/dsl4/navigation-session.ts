@@ -5,7 +5,10 @@ import type {Dsl4RestorePresentation} from './save-presentation.js';
 import {createDsl4RetryableCleanup} from './retryable-cleanup.js';
 import type {Dsl4RuntimePort} from './runtime-port.js';
 import type {Dsl4AssetPreloadLifecycle} from './asset-preload-coordinator.js';
-import {resolveDsl4ControlProfile} from './control-profile-resolver.js';
+import {
+  applyDsl4DefaultNavigationKeys,
+  resolveDsl4ControlProfile,
+} from './control-profile-resolver.js';
 import {createDsl4ActionQuiesceResolver} from './action-quiesce.js';
 import {createDsl4HistoryReducer} from './history-reducer.js';
 import {appendDsl4SceneOrderList, isDsl4SceneOrderList} from './scene-order.js';
@@ -46,6 +49,8 @@ export interface Dsl4SceneProgress {
    */
   sceneOrder?(): readonly string[];
 }
+
+const defaultHistoryLimits = Object.freeze({maxActionEntries: 4096, maxSceneVisits: 1024});
 
 const forwardCommands = new Set([
   'navigation.nextAction',
@@ -158,6 +163,7 @@ export function createDsl4NavigationSession({
   storyDocument,
   controlProfile,
   historyNavigationAvailable = false,
+  defaultNavigationKeysEnabled = false,
   historyLimits,
   port,
   debugExecution,
@@ -192,6 +198,7 @@ export function createDsl4NavigationSession({
   saveIdentity?: Dsl4SaveIdentity;
   controlProfile: string;
   historyNavigationAvailable?: boolean;
+  defaultNavigationKeysEnabled?: boolean;
   historyLimits?: {maxActionEntries: number; maxSceneVisits: number} | undefined;
   port: Dsl4RuntimePort;
   debugExecution?: NavigationDebugExecution | undefined;
@@ -304,6 +311,15 @@ export function createDsl4NavigationSession({
   });
   if (!profileResult.ok) return profileResult;
   const profile = profileResult as unknown as ResolvedControlProfile;
+  const playbackKeymap = defaultNavigationKeysEnabled
+    ? applyDsl4DefaultNavigationKeys(storyDocument, profile.profile, profile.keymap)
+    : profile.keymap;
+  const playbackCommands = new Set(Object.values(playbackKeymap));
+  const historyEnabled =
+    profile.historyEnabled ||
+    [...playbackCommands].some((command) => command.startsWith('history.'));
+  const navigationHistoryLimits =
+    historyLimits ?? (profile.historyEnabled ? undefined : defaultHistoryLimits);
 
   const localizedPlayback =
     localizedStoryEnabled && storyDocument.localization
@@ -315,13 +331,13 @@ export function createDsl4NavigationSession({
 
   let historyReducer: HistoryReducer | null = null;
   let historyState: HistoryState | null = null;
-  if (profile.historyEnabled) {
+  if (historyEnabled) {
     if (
-      !historyLimits ||
-      !Number.isInteger(historyLimits.maxActionEntries) ||
-      historyLimits.maxActionEntries < 1 ||
-      !Number.isInteger(historyLimits.maxSceneVisits) ||
-      historyLimits.maxSceneVisits < 1
+      !navigationHistoryLimits ||
+      !Number.isInteger(navigationHistoryLimits.maxActionEntries) ||
+      navigationHistoryLimits.maxActionEntries < 1 ||
+      !Number.isInteger(navigationHistoryLimits.maxSceneVisits) ||
+      navigationHistoryLimits.maxSceneVisits < 1
     ) {
       return creationFailure(
         storyDocument,
@@ -329,7 +345,10 @@ export function createDsl4NavigationSession({
         'History-enabled profiles require finite positive history limits',
       );
     }
-    historyReducer = createDsl4HistoryReducer(historyLimits);
+    historyReducer = createDsl4HistoryReducer({
+      ...navigationHistoryLimits,
+      dropOldestOnLimit: !profile.historyEnabled,
+    });
     historyState = historyReducer.initialState();
   }
 
@@ -347,9 +366,7 @@ export function createDsl4NavigationSession({
     );
   }
 
-  const saveHistoryReducer = createDsl4HistoryReducer(
-    historyLimits ?? {maxActionEntries: 4096, maxSceneVisits: 1024},
-  );
+  const saveHistoryReducer = createDsl4HistoryReducer(historyLimits ?? defaultHistoryLimits);
   let saveHistory = saveHistoryReducer.initialState();
   let saveHistoryError: unknown = null;
   let disposed = false;
@@ -500,7 +517,7 @@ export function createDsl4NavigationSession({
       controlProfile: profile.profile,
       keymap: profile.keymap,
       canonicalKeymap: profile.canonicalKeymap,
-      historyEnabled: profile.historyEnabled,
+      historyEnabled,
       runtime,
       ...(sceneProgress ? {sceneAdvanceBlocked: sceneAdvanceBlocked(runtime)} : {}),
       history: historyState,
@@ -541,7 +558,7 @@ export function createDsl4NavigationSession({
   function dispatchCommand(command: string) {
     if (disposed) return commandFailure('K4-NAVIGATION-DISPOSED', 'Navigation session is disposed');
     if (persistence.isBusy()) return commandFailure('K4-SAVE-BUSY', 'A checkpoint is pending');
-    if (!Object.values(profile.keymap).includes(command)) {
+    if (!playbackCommands.has(command)) {
       return commandFailure(
         'K4-KEYMAP-COMMAND-INACTIVE',
         `Navigation command ${command} is not active in profile ${profile.profile}`,
@@ -571,6 +588,7 @@ export function createDsl4NavigationSession({
           return commandFailure(failure.code, failure.message);
         }
         historyState = result.state;
+        if (defaultNavigationKeysEnabled && !saveHistoryError) saveHistory = historyState;
         if (listRewind && sceneOrder) {
           // Playing on from a scene of the order starts a new history at that entry.
           sceneOrder = {...sceneOrder, historyStart: listRewind.cursor};
@@ -587,8 +605,12 @@ export function createDsl4NavigationSession({
     }
 
     if (command === 'navigation.nextScene') {
-      void controller.advanceScene(command);
-      return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
+      if (defaultNavigationKeysEnabled && historyState?.mode === 'history') {
+        command = 'history.nextScene';
+      } else {
+        void controller.advanceScene(command);
+        return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
+      }
     }
 
     if (
@@ -711,7 +733,7 @@ export function createDsl4NavigationSession({
   }
 
   const inputAdapter = createDsl4KeymapInputAdapter({
-    keymap: profile.keymap,
+    keymap: playbackKeymap,
     dispatchCommand,
     ...(arbitration
       ? {
@@ -729,7 +751,12 @@ export function createDsl4NavigationSession({
             if (persistence.isBusy()) return false;
             // Mapped forward shortcuts use the playback policy. Other keys can answer a story prompt.
             const command = inputAdapter.getKeymap()[code];
-            if (sceneProgress && command !== undefined && forwardCommands.has(command))
+            if (
+              command !== undefined &&
+              ((sceneProgress && forwardCommands.has(command)) ||
+                (defaultNavigationKeysEnabled &&
+                  (command.startsWith('history.') || command === 'navigation.nextScene')))
+            )
               return false;
             return controller.consumeAdvanceInput({kind: 'key', code});
           },
@@ -929,14 +956,14 @@ export function createDsl4NavigationSession({
     exportSave: persistence.exportSave,
     restore: persistence.restore,
     /**
-     * Apply the person's own keys. Only commands the story's keymap already has can move; the
-     * story keeps every other key. Null returns to the story's keys.
+     * Apply the person's own keys to the commands available during playback.
+     * Null restores the authored and default keys.
      */
     setKeyBindings(bindings: Dsl4KeyBindings | null) {
-      inputAdapter.setKeymap(applyDsl4KeyBindings(profile.keymap, bindings));
+      inputAdapter.setKeymap(applyDsl4KeyBindings(playbackKeymap, bindings));
     },
-    /** The story's own keymap and the one in use after the person's bindings. */
-    getKeymaps: () => deepFreeze({story: profile.keymap, effective: inputAdapter.getKeymap()}),
+    /** The playback keymap before and after applying the person's bindings. */
+    getKeymaps: () => deepFreeze({story: playbackKeymap, effective: inputAdapter.getKeymap()}),
     /** The story a save must belong to; null when this session cannot save. */
     getSaveIdentity: () => (saveIdentity === undefined ? null : deepFreeze({...saveIdentity})),
     /**

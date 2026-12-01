@@ -97,7 +97,7 @@ test(
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-save-package-'));
     await writeFile(
       path.join(projectDirectory, 'story.k4.yml'),
-      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      ArrowRight: navigation.nextAction\n      ArrowDown: navigation.nextScene\nscenes:\n  opening:\n    - wait: 2.5\n    - wait: 2.5\n    - wait: 2.5\n  middle:\n    - wait: 2.5\n  ending:\n    - wait: 60\n",
+      "kamishibai: '4.0'\nscenes:\n  opening:\n    - wait: 2.5\n    - wait: 2.5\n    - wait: 2.5\n  middle:\n    - wait: 2.5\n  ending:\n    - wait: 60\n",
     );
     const built = await buildDsl4RuntimeComponent({
       baseSb3Bytes: await buildReleaseBase(),
@@ -331,7 +331,7 @@ test(
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-history-package-'));
     await writeFile(
       path.join(projectDirectory, 'story.k4.yml'),
-      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\n      ArrowLeft: history.previousAction\n      ArrowDown: navigation.nextScene\n      ArrowUp: history.previousScene\nscenes:\n  opening:\n    - wait: 0.3\n    - wait: 0.3\n    - wait: 2.5\n  second:\n    - wait: 60\n",
+      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\nscenes:\n  opening:\n    - wait: 0.3\n    - wait: 0.3\n    - wait: 2.5\n  second:\n    - wait: 60\n",
     );
     const built = await buildDsl4RuntimeComponent({
       baseSb3Bytes: await buildReleaseBase(),
@@ -387,6 +387,8 @@ test(
       await page.waitForFunction(playingAt('second', 0), null, {timeout: 10_000});
       await press('ArrowUp', 'second', 0);
       await press('ArrowUp', 'opening', 0);
+      await press('ArrowDown', 'second', 0);
+      await press('ArrowUp', 'opening', 0);
       await page.keyboard.press('Space');
       await page.waitForFunction(playingAt('opening', 2), null, {timeout: 10_000});
       // Back: the first press returns to the start of the running action, the next to the one before.
@@ -411,11 +413,14 @@ test(
         [
           'navigation.nextAction',
           'history.previousAction',
-          'navigation.nextScene',
           'history.previousScene',
+          'navigation.nextScene',
         ],
       );
+      assert.match(String(await keys('navigation.nextAction')), /^(Space|スペース)$/u);
       assert.equal(await keys('history.previousAction'), '←');
+      assert.equal(await keys('history.previousScene'), '↑');
+      assert.equal(await keys('navigation.nextScene'), '↓');
       await page.click('[data-dsl4-settings-key-change="history.previousAction"]');
       await page.keyboard.press('KeyB');
       await page.waitForFunction(

@@ -5,6 +5,7 @@ const featureFlagKeys = new Set([
   'dsl4LocalizedStory',
   'dsl4Runtime',
   'dsl4CompletedSceneNavigation',
+  'dsl4DefaultNavigationKeys',
   'dsl4Video',
   'dsl4CrossfadeTransitions',
   'dsl4PresentationEffects',
@@ -34,6 +35,7 @@ export const dsl4DefaultFeatureFlags = deepFreeze({
   dsl4LocalizedStory: false,
   dsl4Runtime: false,
   dsl4CompletedSceneNavigation: false,
+  dsl4DefaultNavigationKeys: false,
   dsl4Video: false,
   dsl4CrossfadeTransitions: false,
   dsl4PresentationEffects: false,
@@ -81,6 +83,7 @@ export const dsl4StandardProductionFeatureFlags = deepFreeze({
   dsl4LocalizedStory: true,
   dsl4NarrativeControl: true,
   dsl4Runtime: true,
+  dsl4DefaultNavigationKeys: true,
   dsl4Video: true,
   dsl4CrossfadeTransitions: true,
   dsl4PresentationEffects: true,
@@ -135,6 +138,9 @@ export function resolveDsl4FeatureFlags(input: unknown = {}) {
   }
   if (resolved.dsl4CompletedSceneNavigation && !resolved.dsl4Runtime) {
     throw new TypeError('dsl4CompletedSceneNavigation requires dsl4Runtime');
+  }
+  if (resolved.dsl4DefaultNavigationKeys && !resolved.dsl4Runtime) {
+    throw new TypeError('dsl4DefaultNavigationKeys requires dsl4Runtime');
   }
   if (resolved.dsl4Video && !resolved.dsl4Runtime) {
     throw new TypeError('dsl4Video requires dsl4Runtime');

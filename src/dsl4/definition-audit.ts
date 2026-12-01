@@ -210,7 +210,10 @@ export function auditDsl4Definitions(
       edges.get(owner)!.add(key);
     } else roots.add(key);
   }
-  if (options.controlProfile !== undefined) {
+  if (
+    options.controlProfile !== undefined &&
+    !(options.controlProfile === 'production' && !sources.some(({story}) => story.controls))
+  ) {
     const key = keyFor('controls.keymaps', options.controlProfile);
     if (!definitions.has(key))
       diagnostic(

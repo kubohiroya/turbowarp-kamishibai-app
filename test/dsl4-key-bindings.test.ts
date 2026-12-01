@@ -187,8 +187,8 @@ test('Esc settings list the story commands with their keys, and move one to a pr
   const row = (command: string) =>
     requireByAttribute(root, 'data-dsl4-settings-key-name', command).textContent ?? '';
   assert.match(row('navigation.nextAction'), /アクションを先に進める/u);
-  assert.match(row('history.previousAction'), /アクションの前に戻る/u);
-  assert.match(row('navigation.nextScene'), /次のシーンへ進む/u);
+  assert.match(row('history.previousAction'), /アクションを前に戻す/u);
+  assert.match(row('navigation.nextScene'), /次のシーンに進める/u);
   assert.equal(codes('navigation.nextAction'), '→ / スペース');
   assert.equal(codes('navigation.nextScene'), 'N');
   const reset = requireByAttribute(root, 'data-dsl4-settings-keys-reset', 'true');
