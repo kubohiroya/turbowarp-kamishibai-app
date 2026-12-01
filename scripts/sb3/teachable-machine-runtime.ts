@@ -186,7 +186,7 @@ export async function createDsl4TeachableMachineExtensionSource() {
   const runtimeUrl = `${dsl4TeachableMachineSiteBaseUrl(version)}runtime.js`;
   const atSite = replacePinnedSource(
     loader,
-    /^var BROWSER_RUNTIME_URL = `https:\/\/cdn\.jsdelivr\.net\/npm\/\$\{package_default\.name\}@\$\{package_default\.version\}\/dist\/runtime\.js`;$/gmu,
+    /^var BROWSER_RUNTIME_URL = `https:\/\/cdn\.jsdelivr\.net\/npm\/\$\{packageMetadata\.name\}@\$\{packageMetadata\.version\}\/dist\/runtime\.js`;$/gmu,
     `var BROWSER_RUNTIME_URL = ${JSON.stringify(runtimeUrl)};`,
     'Teachable Machine runtime URL',
   );
