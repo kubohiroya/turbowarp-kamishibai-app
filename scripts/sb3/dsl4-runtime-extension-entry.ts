@@ -31,6 +31,7 @@ import {createDsl4PlaybackPreferences} from '../../dist/dsl4/platform/playback-p
 import {createDsl4AudioMixer} from '../../dist/dsl4/platform/audio-mixer.js';
 import {createDsl4PlaybackSettings} from '../../dist/dsl4/platform/playback-settings.js';
 import type {Dsl4PlaybackSettingsContext} from '../../dist/dsl4/platform/playback-settings.js';
+import {createDsl4PlaybackShake} from '../../dist/dsl4/platform/playback-shake.js';
 import {createDsl4SaveList} from '../../dist/dsl4/platform/save-list.js';
 import type {Dsl4SaveListContext, Dsl4SaveListEntry} from '../../dist/dsl4/platform/save-list.js';
 import {createDsl4SaveSlotStore, dsl4DefaultSaveSlot} from '../../dist/dsl4/save-slot-store.js';
@@ -162,7 +163,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.61';
+const extensionVersion = '4.0.62';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -757,6 +758,7 @@ class KamishibaiDsl4RuntimeExtension {
   playbackPreferences = createDsl4PlaybackPreferences({globalObject: globalThis});
   audioMixer = createDsl4AudioMixer(this.playbackPreferences);
   playbackSettings: ReturnType<typeof createDsl4PlaybackSettings> | null = null;
+  playbackShake: ReturnType<typeof createDsl4PlaybackShake>;
   /** The story stopped at an action boundary while the settings are open. */
   settingsPause: {
     shell: RuntimeEntryAppShell;
@@ -1726,6 +1728,20 @@ class KamishibaiDsl4RuntimeExtension {
     return button && !button.hidden ? button : null;
   }
 
+  canOpenPlaybackSettingsShortcut(target: EventTarget | null) {
+    if (this.playbackSettings?.isOpen() || this.status !== 'running' || !this.shell) return false;
+    const element = target as HTMLElement | null;
+    // Leave the input to text fields, the editor, and panels with their own shortcuts.
+    return !(
+      element &&
+      (element.isContentEditable ||
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName) ||
+        element.closest?.(
+          '[data-dsl4-compute-settings], [data-camera-source-settings], [role="dialog"]',
+        ))
+    );
+  }
+
   /** Esc while the story plays opens the settings, before the story's keymap sees the key. */
   installPlaybackSettingsShortcut() {
     const document = globalThis.document;
@@ -1733,24 +1749,23 @@ class KamishibaiDsl4RuntimeExtension {
     // The window sees the key before the story's keymap, which listens on the document.
     const view = document.defaultView;
     if (!view || typeof view.addEventListener !== 'function') return;
+    if (productionFeatureFlags.dsl4ShakePlaybackSettings) {
+      const shake = createDsl4PlaybackShake({
+        view,
+        canOpen: () => this.canOpenPlaybackSettingsShortcut(document.activeElement),
+        onShake: () => this.openPlaybackSettings('playback'),
+      });
+      this.playbackShake = shake;
+      // TurboWarp clears and reuses the same runtime when another project is loaded.
+      if (shake)
+        this.turboWarpHost.onRuntimeEvent('RUNTIME_DISPOSED', () => shake.setPlaying(false));
+    }
     view.addEventListener(
       'keydown',
       (event: KeyboardEvent) => {
         if (event.key !== 'Escape' && event.code !== 'Escape') return;
         if (event.repeat) return;
-        if (this.playbackSettings?.isOpen() || this.status !== 'running' || !this.shell) return;
-        const target = event.target as HTMLElement | null;
-        // Leave Esc to text fields, the editor's own inputs, and panels that close on it.
-        if (
-          target &&
-          (target.isContentEditable ||
-            ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
-            target.closest?.(
-              '[data-dsl4-compute-settings], [data-camera-source-settings], [role="dialog"]',
-            ))
-        ) {
-          return;
-        }
+        if (!this.canOpenPlaybackSettingsShortcut(event.target)) return;
         event.preventDefault();
         // The settings close on Esc from their own listener; this press only opens them.
         event.stopImmediatePropagation();
@@ -2166,6 +2181,7 @@ class KamishibaiDsl4RuntimeExtension {
    * save replaces the current point and the story continues from it.
    */
   async loadSave(slot: string) {
+    if (this.status === 'title' || this.status === 'menu') this.playbackShake?.requestPermission();
     const shell = this.shell;
     const save = await this.readSave(slot);
     if (this.shell !== shell) return;
@@ -2299,6 +2315,7 @@ class KamishibaiDsl4RuntimeExtension {
       this.selectedProject ??
       (packagedApplicationMode(packagedProject) === 'story' ? packagedProject : null);
     if (!project) return undefined;
+    this.playbackShake?.requestPermission();
     return this.enqueue(
       () =>
         this.restart({
@@ -2700,6 +2717,7 @@ class KamishibaiDsl4RuntimeExtension {
   }
 
   async stop(reason: string) {
+    this.playbackShake?.setPlaying(false);
     this.computeSettings?.hide();
     // Stopping discards the paused generation, so closing the settings has nothing to resume.
     this.settingsPause = null;
@@ -2846,6 +2864,7 @@ class KamishibaiDsl4RuntimeExtension {
     const startRuntime = async (save?: unknown, slot = dsl4DefaultSaveSlot) => {
       if (started || this.shell !== shell) return;
       started = true;
+      this.playbackShake?.requestPermission();
       this.pendingStart = null;
       shell.hideTitle();
       this.hideScratchTitle();
@@ -2855,6 +2874,7 @@ class KamishibaiDsl4RuntimeExtension {
         if (this.shell !== shell) return;
         this.activeSceneProgress = progress;
         this.status = 'running';
+        this.playbackShake?.setPlaying(true);
         const result = await shell.runtimeHost.start(save === undefined ? undefined : {save});
         if (this.shell !== shell) return;
         if (result.status === 'failed') {
@@ -2893,6 +2913,8 @@ class KamishibaiDsl4RuntimeExtension {
       } catch (error) {
         if (this.shell !== shell) return;
         if (this.status !== 'error') this.reportFailure(error, 'story-runtime');
+      } finally {
+        if (this.shell === shell) this.playbackShake?.setPlaying(false);
       }
     };
     // Only the editor's authoring runtime pauses at `debugger`; a packaged run passes over it.

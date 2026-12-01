@@ -1946,7 +1946,7 @@ test(
 );
 
 test(
-  'opens playback settings from the title and with Esc, then resumes or returns to the title',
+  'opens playback settings from the title, with Esc, and by shaking the device',
   {timeout: 90_000},
   async () => {
     const chromeExecutable = await resolveChromeExecutable();
@@ -2063,9 +2063,24 @@ test(
         ),
         'base64',
       );
+      const player = await packageSb3(
+        new Uint8Array(distribution),
+        'DSL 4.0 playback settings Player',
+      );
+      const motionPermissionProbe = `<script>
+          globalThis.__dsl4MotionPermission = [];
+          Object.defineProperty(DeviceMotionEvent, 'requestPermission', {
+            configurable: true,
+            value: async () => {
+              const active = navigator.userActivation.isActive;
+              globalThis.__dsl4MotionPermission.push(active);
+              return active ? 'granted' : 'denied';
+            },
+          });
+        </script>`;
       await writeFile(
         path.join(fixtureDirectory, 'play.html'),
-        await packageSb3(new Uint8Array(distribution), 'DSL 4.0 playback settings Player'),
+        Buffer.from(player).toString('utf8').replace('<head>', `<head>${motionPermissionProbe}`),
       );
       await client.send('Page.navigate', {url: new URL('/play.html', url).href});
       await client.send('Runtime.enable');
@@ -2110,6 +2125,7 @@ test(
         `${storyStatus} === 'running' && ${actionNumber} === 2`,
         'the long wait action',
       );
+      assert.deepEqual(await client.evaluate('globalThis.__dsl4MotionPermission'), [true]);
       await pressKey(client, escape);
       await waitForEvaluation(client, settingsOpen, 'settings opened with Esc');
       await waitForEvaluation(client, `${storyStatus} === 'paused'`, 'paused story');
@@ -2136,8 +2152,14 @@ test(
         `${storyStatus} === 'running' && ${actionNumber} === 2`,
         'the story resumed at the action it stopped in',
       );
-      await pressKey(client, escape);
-      await waitForEvaluation(client, settingsOpen, 'settings reopened with Esc');
+      await client.evaluate(`(async () => {
+        for (const x of [18, -18, 18]) {
+          dispatchEvent(new DeviceMotionEvent('devicemotion', {acceleration: {x, y: 0, z: 0}}));
+          await new Promise((resolve) => setTimeout(resolve, 70));
+        }
+      })()`);
+      await waitForEvaluation(client, settingsOpen, 'settings reopened by shaking');
+      await waitForEvaluation(client, `${storyStatus} === 'paused'`, 'story paused by shaking');
       assert.equal(
         await client.evaluate(`(() => {
           const button = document.querySelector('[data-dsl4-settings-return-to-title]');
