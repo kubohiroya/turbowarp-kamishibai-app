@@ -1010,18 +1010,23 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   assert.match(titleSvg, /font-size="15"[^>]*>TurboWarp Kamishibai</u);
   assert.match(titleSvg, /y="342"[^>]*>Version /u);
   assert.doesNotMatch(titleSvg, /Kamishibai DSL 4\.0/u);
+  const englishFooter = Array.from(
+    titleSvg.matchAll(/<text\b[^>]*>([^<]*)<\/text>/gu),
+    (row) => row[1],
+  );
+  assert.deepEqual(englishFooter.slice(1, -1), [
+    'This application&apos;s source code is provided under the Mozilla Public License 2.0 (MPL-2.0).',
+    'Each story script is subject to the license and terms stated in that file.',
+    'Faculty of Policy Planning and Management, Chiba University of Commerce',
+    'Hiroya Kubo &lt;hiroya@cuc.ac.jp&gt;',
+  ]);
   const localizedTitle = costumeOf(stage, 'TitleRuntime');
   const localizedTitleSvg = strFromU8(entryOf(archive, localizedTitle.md5ext));
   assert.match(localizedTitleSvg, />TurboWarp紙芝居</u);
   assert.match(localizedTitleSvg, /Mozilla Public License 2\.0/u);
-  // The affiliation and the author share one footer line at the bottom of the title.
   assert.match(
     localizedTitleSvg,
     /y="322"[^>]*>千葉商科大学　総合政策学部 　久保 裕也 &lt;hiroya@cuc\.ac\.jp&gt;<\/text>/u,
-  );
-  assert.match(
-    titleSvg,
-    /y="322"[^>]*>Faculty of Policy Planning and Management, Chiba University of Commerce · Hiroya Kubo &lt;hiroya@cuc\.ac\.jp&gt;<\/text>/u,
   );
   assert.doesNotMatch(localizedTitleSvg, />千葉商科大学<\/text>\s*<text[^>]*>総合政策学部</u);
   assert.doesNotMatch(localizedTitleSvg, /\{\{/u);
