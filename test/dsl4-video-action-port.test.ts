@@ -548,3 +548,34 @@ test('rollback cleanup retry never transfers the restored old video to the faile
   assert.throws(() => tx.commit(), /settled/u);
   f.port.dispose();
 });
+
+test('fast-forward seeks to the completed frame without playing a blocking video', async () => {
+  const f = fixture();
+  f.show();
+  await f.port.videoControl(
+    {id: 'movie', operation: 'playUntilDone'},
+    {...f.context, fastForward: true},
+  );
+  assert.equal(f.videos[0]?.currentTime, 60);
+  assert.equal(f.videos[0]?.paused, true);
+  f.port.dispose();
+});
+
+test('a restored video holds the saved frame until navigation resumes it', async () => {
+  const f = fixture();
+  f.show();
+  await f.port.videoControl({id: 'movie', operation: 'play'}, f.context);
+  await f.port.videoControl({id: 'movie', operation: 'seek', seconds: 15}, f.context);
+  const state = f.port.captureState();
+  f.port.pauseForNavigation();
+  assert.equal(f.videos[0]?.paused, true);
+  const restored = await f.port.prepareRestoreState(state, {...f.context, navigationPause: true});
+  restored.commit();
+  restored.finalize();
+  assert.equal(f.videos[1]?.paused, true);
+  assert.equal(f.videos[1]?.currentTime, 15);
+  await f.port.resumeFromNavigation();
+  assert.equal(f.videos[1]?.paused, false);
+  assert.equal(f.videos[1]?.currentTime, 15);
+  f.port.dispose();
+});

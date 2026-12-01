@@ -1340,6 +1340,9 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       ['capturePresentationState', 'prepareRestorePresentation'],
       'presentation save port',
     );
+    if (featureFlags.dsl4PlaybackNavigationBoundaries) {
+      port.resumeNavigationPresentation = presentationSave.resumeNavigationPresentation;
+    }
     const savedBgmSupported = crossfadePlatform !== null;
     // The presentation save above captures and restores these; anything else stays refused.
     port.validateSaveRestoreSupport = (_save, unsupported) =>
@@ -1665,6 +1668,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
 
     publishRuntimeLifecycleObserver((event) => {
       if (event.type === 'runtime.start') {
+        presentationSave.discardNavigationMedia();
         latestPoseState = null;
         void storyCameraLifecycle
           ?.start()
@@ -1676,12 +1680,22 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         event.type === 'runtime.fail' ||
         event.type === 'runtime.stop'
       ) {
+        presentationSave.discardNavigationMedia();
         mediaPort?.stopAllLoops();
         videoPort?.clear();
         audioPort?.clear();
         cameraPreviewControls?.stop();
         void storyCameraLifecycle?.stop().catch((error) => reportStoryCameraFailure(error, 'STOP'));
         return;
+      }
+      const details = isRecord(event.details) ? event.details : {};
+      if (
+        featureFlags.dsl4PlaybackNavigationBoundaries &&
+        (event.type === 'runtime.quiesce' ||
+          (event.type === 'navigation.reposition' && details.transient !== true) ||
+          (event.type === 'navigation.advanceScene' && details.paused === true))
+      ) {
+        videoPort?.pauseForNavigation();
       }
       if (event.type === 'navigation.reposition' || event.type === 'runtime.resume') {
         if (hasConfiguredPreviewControls) cameraPreviewControls?.start();
@@ -1698,6 +1712,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
           publishRuntimeLifecycleObserver(null);
           latestPoseState = null;
         },
+        () => presentationSave.discardNavigationMedia(),
         () => broadcastActionPort?.dispose(),
         () => mediaPort?.dispose(),
         () => videoPort?.dispose(),
@@ -2162,6 +2177,10 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
     dispatchCommand(command: string) {
       ensureActive();
       return session.dispatchCommand(command);
+    },
+    resumePlayback() {
+      ensureActive();
+      return session.resumePlayback?.();
     },
     handleKeyDown(event: Record<string, unknown>) {
       ensureActive();

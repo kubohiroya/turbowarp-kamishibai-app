@@ -176,12 +176,43 @@ function isAtSceneStart(
   return !!visit && state.actionCursor === Number(visit.firstActionHistoryIndex);
 }
 
-function move(
+/** The cursor counts commits before the next action to play. */
+function moveToPreviousCompletion(
   state: Readonly<HistoryState>,
   command: string,
   current: HistoryCurrentPosition | null,
 ) {
+  const visit = state.sceneVisits[state.sceneVisitCursor];
+  if (!visit) return success(state, false);
+  const first = Number(visit.firstActionHistoryIndex);
+  const active = state.mode === 'live' && current?.inProgress;
+  if (!active && state.actionCursor <= first) return success(state, false);
+  const cursor = active ? state.actionCursor : Math.max(first, state.actionCursor - 1);
+  const entry = state.actionEntries[cursor];
+  const actionPath = active
+    ? current.actionPath
+    : entry && entry.visitId === visit.visitId && typeof entry.actionPath === 'string'
+      ? entry.actionPath
+      : null;
+  const actionIndex = active ? current.actionIndex : (actionIndexFromPath(actionPath ?? '') ?? 0);
+  const next = deepFreeze({...state, mode: 'history' as const, actionCursor: cursor});
+  return success(next, true, {
+    visitId: Number(visit.visitId),
+    sceneId: String(visit.sceneId),
+    actionPath,
+    actionIndex,
+    reason: command,
+  });
+}
+
+function move(
+  state: Readonly<HistoryState>,
+  command: string,
+  current: HistoryCurrentPosition | null,
+  completedBoundaries: boolean,
+) {
   if (command === 'history.previousAction') {
+    if (completedBoundaries) return moveToPreviousCompletion(state, command, current);
     if (state.mode === 'live' && current?.inProgress) {
       const restarted = restartCurrentAction(state, command, current);
       if (restarted) return restarted;
@@ -214,8 +245,11 @@ function move(
     });
   }
 
-  const offset =
-    command === 'history.previousScene' ? (isAtSceneStart(state, current) ? -1 : 0) : 1;
+  const atStart =
+    completedBoundaries && current
+      ? current.actionIndex === 0 && !current.inProgress
+      : isAtSceneStart(state, current);
+  const offset = command === 'history.previousScene' ? (atStart ? -1 : 0) : 1;
   const nextSceneVisitCursor = state.sceneVisitCursor + offset;
   if (nextSceneVisitCursor < 0 || nextSceneVisitCursor >= state.sceneVisits.length) {
     return success(state, false);
@@ -260,10 +294,12 @@ export function createDsl4HistoryReducer({
   maxActionEntries,
   maxSceneVisits,
   dropOldestOnLimit = false,
+  completedBoundaries = false,
 }: {
   maxActionEntries: number;
   maxSceneVisits: number;
   dropOldestOnLimit?: boolean;
+  completedBoundaries?: boolean;
 }) {
   if (!Number.isInteger(maxActionEntries) || maxActionEntries < 1) {
     throw new TypeError('maxActionEntries must be a positive integer');
@@ -299,7 +335,7 @@ export function createDsl4HistoryReducer({
       );
     }
     if (historyCommands.has(event.type))
-      return move(state, event.type, readCurrentPosition(event.current));
+      return move(state, event.type, readCurrentPosition(event.current), completedBoundaries);
     if (event.type !== 'scene.enter' && event.type !== 'action.commit') {
       return failure(state, 'K4-HISTORY-EVENT-001', `Unsupported history event: ${event.type}`);
     }

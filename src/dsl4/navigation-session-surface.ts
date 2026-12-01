@@ -50,6 +50,7 @@ export interface Dsl4NavigationSessionSurface {
   attachStagePointer(target: unknown): unknown;
   detachStagePointer(): unknown;
   dispatchCommand(command: string): unknown;
+  resumePlayback?(): Promise<void>;
   handleKeyDown(event: Readonly<Record<string, unknown>>): boolean;
   handlePointerUp(event: Readonly<Record<string, unknown>>): unknown;
   whenInputIdle(): Promise<unknown>;

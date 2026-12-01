@@ -418,6 +418,7 @@ interface RuntimeEntrySceneProgress {
   completedSceneIds: Set<string>;
   /** The order this viewer finished scenes in, oldest first; rewinding reaches into it. */
   sceneOrder: string[];
+  lastVisits: readonly string[];
 }
 
 function resolveRuntimeMount(Scratch: RuntimeEntryScratch) {
@@ -1833,6 +1834,12 @@ class KamishibaiDsl4RuntimeExtension {
     const shell = this.shell;
     const host = shell?.runtimeHost;
     if (!shell || typeof host?.quiesce !== 'function' || this.settingsPause) return;
+    // Settings must not take ownership of an existing playback pause.
+    if (
+      productionFeatureFlags.dsl4PlaybackNavigationBoundaries &&
+      host.getState?.().runtime?.status === 'paused'
+    )
+      return;
     this.settingsCandidateId += 1;
     const candidateId = this.settingsCandidateId;
     const paused = host.quiesce({candidateId}).then(
@@ -1906,16 +1913,35 @@ class KamishibaiDsl4RuntimeExtension {
     const storyId = this.currentSaveIdentity()?.storyId ?? null;
     const completedSceneIds = new Set<string>();
     let sceneOrder: string[] = [];
+    let lastVisits: readonly string[] = [];
     if (storyId) {
       try {
-        const progress = await this.ensureSaveSlotStore()?.getSceneProgress(storyId, slot);
+        const store = this.ensureSaveSlotStore();
+        const progress = await store?.getSceneProgress(storyId, slot);
         for (const id of progress?.completedSceneIds ?? []) completedSceneIds.add(id);
         sceneOrder = [...(progress?.sceneOrder ?? [])];
+        if (productionFeatureFlags.dsl4PlaybackNavigationBoundaries) {
+          lastVisits = (await store?.getLastSceneVisits(storyId)) ?? [];
+        }
       } catch (error) {
         kamishibaiLog.warn('completed scenes could not be read.', loggedError(error));
       }
     }
-    return {shell, storyId, slot, completedSceneIds, sceneOrder};
+    return {shell, storyId, slot, completedSceneIds, sceneOrder, lastVisits};
+  }
+
+  recordLastSceneVisits(shell: RuntimeEntryAppShell, visits: readonly string[]) {
+    const progress = this.activeSceneProgress;
+    if (progress?.shell !== shell) return;
+    progress.lastVisits = visits;
+    const {storyId} = progress;
+    if (storyId) {
+      void Promise.resolve()
+        .then(() => this.ensureSaveSlotStore()?.setLastSceneVisits(storyId, visits))
+        .catch((error: unknown) =>
+          kamishibaiLog.warn('the scene visits could not be saved.', loggedError(error)),
+        );
+    }
   }
 
   recordCompletedScene(shell: RuntimeEntryAppShell, sceneId: string) {
@@ -2912,6 +2938,12 @@ class KamishibaiDsl4RuntimeExtension {
                     );
                   },
                   complete: (sceneId: string) => this.recordCompletedScene(shell, sceneId),
+                  previousVisits: () => {
+                    const progress = this.activeSceneProgress;
+                    return progress?.shell === shell ? progress.lastVisits : [];
+                  },
+                  recordVisits: (visits: readonly string[]) =>
+                    this.recordLastSceneVisits(shell, visits),
                   onBlocked: () => this.playSceneAdvanceWarning(),
                   sceneOrder: () => {
                     const progress = this.activeSceneProgress;
@@ -2923,6 +2955,9 @@ class KamishibaiDsl4RuntimeExtension {
               }
             : {}),
           skipOverride: () => this.playbackPreferences.getSkipOverride(),
+          onInputError(error: unknown, {command}: {command: string}) {
+            kamishibaiLog.warn(`playback command ${command} failed.`, loggedError(error));
+          },
           createHostPort: async ({runtimeHost}: {runtimeHost: unknown}) =>
             createDsl4TurboWarpTransitionPort({runtimeHost}),
           ...this.tmComputeOptions(),

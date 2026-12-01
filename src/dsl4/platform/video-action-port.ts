@@ -16,6 +16,7 @@ interface VideoEntry {
   cancel: ((error?: Error) => void) | null;
   onError: () => void;
   background: boolean;
+  navigationPaused?: boolean;
   releasePresentation: () => void;
   orderPresentation: (order: number) => void;
   setVisible: (visible: boolean) => void;
@@ -37,6 +38,8 @@ export interface Dsl4VideoActionPort extends Readonly<Record<string, unknown>> {
   clear(): void;
   releaseAssets(assetIds: readonly string[]): void;
   captureState(): readonly Dsl4VideoPlaybackState[];
+  pauseForNavigation(): void;
+  resumeFromNavigation(): Promise<void>;
   restoreState(state: unknown, context: unknown): Promise<void>;
   prepareRestoreState(
     state: unknown,
@@ -429,6 +432,7 @@ export function createDsl4VideoActionPort(options: {
         return;
       }
       if (operation === 'pause') {
+        entry.navigationPaused = false;
         entry.background = false;
         entry.cancel?.();
         element.pause();
@@ -442,6 +446,18 @@ export function createDsl4VideoActionPort(options: {
       if (args.operation === 'stop') return;
       if (element.error)
         throw videoError('K4-VIDEO-MEDIA', `Video could not be loaded or decoded: ${id}`);
+      if (
+        operation === 'playUntilDone' &&
+        (context as {fastForward?: boolean}).fastForward === true
+      ) {
+        return (async () => {
+          await waitForMetadata(element, signal);
+          if (signal.aborted) throw cancelled();
+          element.pause();
+          element.loop = false;
+          if (Number.isFinite(element.duration)) element.currentTime = element.duration;
+        })();
+      }
       if (operation !== 'resume') element.loop = args.operation === 'loop';
       return new Promise<void>((resolve, reject) => {
         let settled = false;
@@ -500,13 +516,28 @@ export function createDsl4VideoActionPort(options: {
           .map((entry) => ({
             display: entry.display,
             time: entry.element.currentTime,
-            paused: entry.element.paused,
+            paused: entry.element.paused && entry.navigationPaused !== true,
             loop: entry.element.loop,
             volume: entry.element.volume * 100,
             muted: entry.element.muted,
             rate: entry.element.playbackRate,
           })),
       );
+    },
+    pauseForNavigation() {
+      for (const entry of entries.values()) {
+        if (!entry.element.paused) {
+          entry.navigationPaused = true;
+          entry.element.pause();
+        }
+      }
+    },
+    async resumeFromNavigation() {
+      for (const entry of entries.values()) {
+        if (!entry.navigationPaused) continue;
+        await entry.element.play();
+        entry.navigationPaused = false;
+      }
     },
     async restoreState(input: unknown, context: unknown) {
       const transaction = await port.prepareRestoreState(input, context);
@@ -577,8 +608,15 @@ export function createDsl4VideoActionPort(options: {
           entry.element.loop = state.loop;
         }
         for (const state of states) {
-          if (!state.paused)
-            await candidate.videoControl({id: state.display.id, operation: 'resume'}, context);
+          if (!state.paused) {
+            if ((context as {navigationPause?: boolean}).navigationPause === true) {
+              const entry = portEntries.get(candidate)!.get(String(state.display.id))!;
+              entry.navigationPaused = true;
+              entry.background = true;
+            } else {
+              await candidate.videoControl({id: state.display.id, operation: 'resume'}, context);
+            }
+          }
         }
         if (signal.aborted) throw cancelled();
         requireActive();

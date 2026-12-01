@@ -45,6 +45,7 @@ interface StandardAppShellTitleOptions {
 interface StandardRuntimeHost {
   dispose(reason: string): unknown;
   hasPendingCleanup?(): boolean;
+  resumePlayback?(): unknown;
 }
 
 /**
@@ -208,6 +209,8 @@ export async function createDsl4StandardAppShell(
   let root: Dsl4PreviewElement | null = null;
   let poseFeedbackMount: Dsl4PreviewElement | null = null;
   let titleMount: Dsl4PreviewElement | null = null;
+  let pauseButton: Dsl4PreviewElement | null = null;
+  let restorePauseMount: (() => void) | null = null;
   let disposeTitle: (() => unknown) | null = null;
   let runtimeOwner: StandardRuntimeHost | null = null;
   let runtimeResult: StandardRuntimeHostResult | null = null;
@@ -386,6 +389,56 @@ export async function createDsl4StandardAppShell(
     return titleMount;
   }
 
+  function showPauseButton(visible: boolean) {
+    if (disposed || !featureFlags.dsl4PlaybackNavigationBoundaries) return;
+    if (visible && !pauseButton && runtimeOwner?.resumePlayback) {
+      const document = requireDocument(options.document);
+      const mount = requireElement(options.mount ?? document.body, 'mount');
+      if (Array.isArray(document.scripts)) return;
+      const button = document.createElement('button');
+      const label = resolveAppShellLocale() === 'ja' ? '再生を再開' : 'Resume playback';
+      button.type = 'button';
+      button.setAttribute('data-dsl4-pause-indicator', 'true');
+      button.setAttribute('aria-label', label);
+      button.setAttribute('title', label);
+      button.style.cssText =
+        'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147481900;' +
+        'display:none;align-items:center;justify-content:center;gap:.55rem;width:4.25rem;height:4.25rem;' +
+        'padding:0;border:0;border-radius:50%;color:rgba(255,255,255,.85);background:rgba(0,0,0,.55);cursor:pointer;';
+      for (let barIndex = 0; barIndex < 2; barIndex += 1) {
+        const bar = document.createElement('span');
+        bar.setAttribute('aria-hidden', 'true');
+        bar.style.cssText =
+          'display:block;width:.42rem;height:1.6rem;border-radius:.1rem;background:currentColor;';
+        button.appendChild(bar);
+      }
+      if (mount !== document.body && (!mount.style.position || mount.style.position === 'static')) {
+        const position = mount.style.position;
+        mount.style.position = 'relative';
+        restorePauseMount = () => {
+          if (mount.style.position === 'relative') mount.style.position = position ?? '';
+        };
+      }
+      button.addEventListener('click', () => {
+        const focusable = button as Dsl4PreviewElement & {blur?: () => void};
+        focusable.blur?.();
+        void Promise.resolve()
+          .then(() => {
+            if (!disposed) return runtimeOwner?.resumePlayback?.();
+            return undefined;
+          })
+          .catch((error: unknown) => {
+            if (typeof runtimeHostOptions.onInputError === 'function') {
+              runtimeHostOptions.onInputError(error, {command: 'navigation.resume', code: ''});
+            }
+          });
+      });
+      mount.appendChild(button);
+      pauseButton = button;
+    }
+    if (pauseButton) pauseButton.style.display = visible ? 'flex' : 'none';
+  }
+
   function ensurePoseFeedbackMount() {
     if (disposed) throw new TypeError('Standard app shell is disposed');
     if (poseFeedbackMount) return poseFeedbackMount;
@@ -492,6 +545,12 @@ export async function createDsl4StandardAppShell(
       await loadingPresenter?.dispose();
       loadingPresenter = null;
     },
+    () => {
+      pauseButton?.remove();
+      pauseButton = null;
+      restorePauseMount?.();
+      restorePauseMount = null;
+    },
     async () => {
       await disposeTitle?.();
       disposeTitle = null;
@@ -532,6 +591,31 @@ export async function createDsl4StandardAppShell(
       onEvent(event: Readonly<Record<string, unknown>>) {
         if (event?.type === 'runtime.start' && isRecord(titleMount?.style)) {
           titleMount.style.display = 'none';
+        }
+        try {
+          const details = isRecord(event.details) ? event.details : {};
+          if (
+            event.type === 'runtime.quiesce' ||
+            (event.type === 'navigation.reposition' && details.transient !== true)
+          ) {
+            showPauseButton(true);
+          } else if (event.type === 'runtime.restore') {
+            showPauseButton(details.status === 'paused');
+          } else if (
+            event.type === 'navigation.advanceScene' &&
+            typeof details.paused === 'boolean'
+          ) {
+            showPauseButton(details.paused);
+          } else if (
+            ['runtime.start', 'runtime.finish', 'runtime.fail', 'runtime.stop'].includes(
+              String(event.type),
+            ) ||
+            (event.type === 'runtime.resume' && details.transient !== true)
+          ) {
+            showPauseButton(false);
+          }
+        } catch {
+          // UI styling cannot interrupt playback.
         }
         return typeof runtimeHostOptions.onEvent === 'function'
           ? runtimeHostOptions.onEvent(event)

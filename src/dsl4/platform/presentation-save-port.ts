@@ -174,7 +174,25 @@ export function createDsl4PresentationSavePort({
       if (!target.isStage) target.goToFront!();
     }
   }
+  let navigationMedia: Awaited<ReturnType<NonNullable<typeof media>['prepare']>> | undefined;
+  function discardNavigationMedia() {
+    const pending = navigationMedia;
+    navigationMedia = undefined;
+    pending?.dispose();
+  }
   return Object.freeze({
+    discardNavigationMedia,
+    async resumeNavigationPresentation() {
+      const pending = navigationMedia;
+      navigationMedia = undefined;
+      try {
+        await video()?.resumeFromNavigation();
+        await pending?.start();
+      } catch (error) {
+        pending?.dispose();
+        throw error;
+      }
+    },
     capturePresentationState() {
       return {
         targets: captureTargets(),
@@ -282,13 +300,16 @@ export function createDsl4PresentationSavePort({
           } catch (error) {
             errors.push(error);
           }
+          const navigationPause = (context as {navigationPause?: boolean}).navigationPause === true;
           try {
-            await restoredMedia?.start();
+            discardNavigationMedia();
+            if (!navigationPause) await restoredMedia?.start();
           } catch (error) {
             errors.push(error);
           }
           if (errors.length)
             throw new AggregateError(errors, 'Previous presentation cleanup failed');
+          if (navigationPause) navigationMedia = restoredMedia;
           finished = true;
         },
       });

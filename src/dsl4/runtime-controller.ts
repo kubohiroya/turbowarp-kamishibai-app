@@ -86,6 +86,7 @@ export interface RuntimeEvent {
 export interface ActionContext {
   signal: AbortSignal;
   actionSignal?: AbortSignal;
+  fastForward?: boolean;
   /** Text actors the input port can look through when picking a touch target. */
   localizedLabelActors?: readonly string[];
   generation: number;
@@ -555,6 +556,21 @@ export function createDsl4RuntimeController({
   };
   let rehearsalSkipLock: RehearsalSkipLock | null = null;
   let rehearsalSceneSkip: {sceneIndex: number; reason: 'rehearsal.skipScene'} | null = null;
+  type NavigationSkip = {
+    reason: string;
+    sceneIndex: number;
+    destination?: {sceneId: string | null; paused: boolean};
+    committed: boolean;
+    completion: ReturnType<typeof deferred>;
+  };
+  let navigationSkip: NavigationSkip | null = null;
+
+  function settleNavigationSkip(skip: NavigationSkip | null = navigationSkip) {
+    if (!skip || navigationSkip !== skip) return;
+    navigationSkip = null;
+    skip.completion.resolve(snapshot());
+  }
+
   let activeAdvanceWait: {
     generation: number;
     armed: boolean;
@@ -871,6 +887,17 @@ export function createDsl4RuntimeController({
       details: cloneValue(details),
     }) as RuntimeEvent;
     trace.push(event);
+    if (
+      type === 'runtime.finish' ||
+      type === 'runtime.fail' ||
+      type === 'runtime.stop' ||
+      (navigationSkip &&
+        !navigationSkip.destination &&
+        navigationSkip.committed &&
+        (type === 'action.start' || type === 'scene.enter'))
+    ) {
+      settleNavigationSkip();
+    }
     const lock = rehearsalSkipLock;
     if (lock) {
       const enteredAnotherScene = type === 'scene.enter' && currentSceneIndex !== lock.sceneIndex;
@@ -1399,6 +1426,14 @@ export function createDsl4RuntimeController({
     const steps = args.steps as ReadonlyArray<Readonly<Record<string, string>>>;
     const recognitionModel = String(currentScene()?.recognitionModel ?? '');
     for (const [stepIndex, step] of steps.entries()) {
+      if (context.fastForward) {
+        if (typeof step.skin === 'string') {
+          await invokePort('setSkin', {target, skin: step.skin}, context);
+          ensureActive(context);
+        }
+        emit('pose.step.timeout', {stepIndex, reason: 'navigation'});
+        continue;
+      }
       const stepController = new AbortController();
       const handleActionAbort = () => stepController.abort(context.signal.reason);
       if (context.signal.aborted) handleActionAbort();
@@ -1549,8 +1584,11 @@ export function createDsl4RuntimeController({
   function dispatch(
     action: Readonly<Record<string, unknown>>,
     context: ActionContext,
-    options?: {rehearsalSceneSkip?: boolean; sceneEntryStaging?: boolean},
+    options?: {rehearsalSceneSkip?: boolean; sceneEntryStaging?: boolean; navigationSkip?: boolean},
   ): Promise<Dsl4ActionDispatchResult> {
+    if (options?.navigationSkip && ['say', 'think', 'choice'].includes(String(action.command))) {
+      return runtimeActionDispatcher.dispatch(action, context, options);
+    }
     if (
       action.handler !== 'custom' &&
       action.command === 'say' &&
@@ -1702,7 +1740,7 @@ export function createDsl4RuntimeController({
     }
     const args = action.args;
     const transition =
-      options?.sceneEntryStaging && transitionKey !== 'bgm'
+      options?.navigationSkip || (options?.sceneEntryStaging && transitionKey !== 'bgm')
         ? dsl4CutTransition
         : (args.transition ?? transitionDefaults[transitionKey]);
     return runtimeActionDispatcher.dispatch(
@@ -1952,6 +1990,27 @@ export function createDsl4RuntimeController({
     );
   }
 
+  async function enterNavigationDestination(skip: NavigationSkip, activeRunId: number) {
+    const destination = skip.destination;
+    if (!destination?.sceneId) return false;
+    const fromStoryPath = storyPathAt(currentSceneIndex, currentActionIndex);
+    const entered = await enterScene(destination.sceneId, skip.reason, activeRunId);
+    if (entered) {
+      if (destination.paused) {
+        currentActionIndex = 0;
+        status = 'paused';
+      }
+      emit('navigation.advanceScene', {
+        fromStoryPath,
+        toStoryPath: storyPathAt(currentSceneIndex, 0),
+        reason: skip.reason,
+        paused: destination.paused,
+      });
+    }
+    settleNavigationSkip(skip);
+    return entered && !destination.paused;
+  }
+
   async function run(activeRunId: number) {
     try {
       while (status === 'running') {
@@ -1980,8 +2039,13 @@ export function createDsl4RuntimeController({
         }
         const actions = scene.actions as ReadonlyArray<Readonly<Record<string, unknown>>>;
         if (pauseAtDispatchBoundary()) break;
+        const skip = navigationSkip?.sceneIndex === currentSceneIndex ? navigationSkip : null;
         if (currentActionIndex + 1 >= actions.length) {
-          if (currentSceneIndex + 1 >= scenes.length) {
+          if (skip?.destination?.sceneId) {
+            if (!(await enterNavigationDestination(skip, activeRunId))) break;
+            continue;
+          }
+          if (currentSceneIndex + 1 >= scenes.length || skip?.destination?.sceneId === null) {
             try {
               if (presentationEffectsEnabled) finishPresentationTransitions('runtime-finished');
               endStructuredStory('runtime-finished');
@@ -2110,8 +2174,10 @@ export function createDsl4RuntimeController({
         generation += 1;
         const actionGeneration = generation;
         actionAbortController = new AbortController();
-        const context = actionContext(actionGeneration, actionAbortController.signal);
-        if (debugExecution) {
+        const normalContext = actionContext(actionGeneration, actionAbortController.signal);
+        const fastForwarding = skip !== null && !skip.committed;
+        const context = fastForwarding ? {...normalContext, fastForward: true} : normalContext;
+        if (debugExecution && !fastForwarding) {
           try {
             await debugExecution.beforeAction({
               command: String(currentAction()?.command ?? ''),
@@ -2140,6 +2206,7 @@ export function createDsl4RuntimeController({
           if (!dispatchedAction) break;
           transition = await dispatch(dispatchedAction, context, {
             rehearsalSceneSkip: applyingRehearsalSceneState,
+            navigationSkip: fastForwarding,
             sceneEntryStaging:
               stagingTransition?.sceneId === scene.id &&
               currentActionIndex < (stagingTransition?.prefixEnd ?? 0),
@@ -2161,6 +2228,10 @@ export function createDsl4RuntimeController({
         nestedNavigationCommand = null;
         try {
           releaseStructuredAction('action-complete');
+          if (fastForwarding && skip) {
+            finishPresentationTransitions(skip.reason);
+            if (!skip.destination) skip.committed = true;
+          }
         } catch (error) {
           fail(error);
           break;
@@ -2182,6 +2253,14 @@ export function createDsl4RuntimeController({
           if (runId !== activeRunId || status !== 'running') break;
         }
         if (transition) {
+          if (fastForwarding && skip?.destination) {
+            if (skip.destination.sceneId) {
+              if (!(await enterNavigationDestination(skip, activeRunId))) break;
+            } else {
+              currentActionIndex = actions.length - 1;
+            }
+            continue;
+          }
           completeScene(String(scene.id));
           if (!(await enterScene(transition.sceneId, transition.reason, activeRunId))) break;
         }
@@ -2555,6 +2634,65 @@ export function createDsl4RuntimeController({
     return operation;
   }
 
+  /** Finish actions through the normal commit loop without waiting for transient effects. */
+  function fastForward(reason: string, destination?: {sceneId: string | null; paused: boolean}) {
+    const scene = currentScene();
+    if (!scene || (status !== 'running' && !(destination && status === 'paused'))) {
+      return Promise.resolve(snapshot());
+    }
+    if (navigationSkip) return navigationSkip.completion.promise;
+    const actions = scene.actions as readonly unknown[];
+    const actionIndex = Math.max(
+      0,
+      currentActionIndex + (status === 'running' && !actionAbortController ? 1 : 0),
+    );
+    const staleRun = runPromise;
+    const position = reposition(String(scene.id), {
+      actionIndex: actionIndex < actions.length ? actionIndex : 0,
+      reason,
+      transient: true,
+    });
+    if (position.status !== 'paused') return Promise.resolve(position);
+    const expectedRun = runId;
+    const skip: NavigationSkip = {
+      reason,
+      sceneIndex: currentSceneIndex,
+      ...(destination ? {destination} : {}),
+      committed: false,
+      completion: deferred(),
+    };
+    navigationSkip = skip;
+    scenePlayedFromStart = false;
+    void (async () => {
+      try {
+        if (staleRun) await staleRun;
+        if (navigationSkip === skip && runId === expectedRun && status === 'paused') {
+          currentActionIndex = actionIndex;
+          void resume(reason, true);
+        } else {
+          settleNavigationSkip(skip);
+        }
+      } catch (error) {
+        if (navigationSkip === skip) fail(error);
+        settleNavigationSkip(skip);
+      }
+    })();
+    return skip.completion.promise;
+  }
+
+  async function prepareRepositionedScene(signal: AbortSignal) {
+    const sceneId = currentScene()?.id;
+    if (!assetCoordinator || typeof sceneId !== 'string') return;
+    const positionedRun = runId;
+    const ready = await assetCoordinator.waitForScene(sceneId);
+    if (signal.aborted || positionedRun !== runId) return;
+    if (!ready.ok) {
+      if (!ready.cancelled) throw ready.error;
+      return;
+    }
+    if (ready.prepared) await assetCoordinator.commitScene(sceneId, 'navigation-reposition');
+  }
+
   /** Skip the remainder of the active scene and continue at the next scene boundary. */
   function advanceScene(
     reason: string = 'navigation.nextScene',
@@ -2593,7 +2731,8 @@ export function createDsl4RuntimeController({
     {
       actionIndex = 0,
       reason = 'navigation.reposition',
-    }: {actionIndex?: number; reason?: string} = {},
+      transient = false,
+    }: {actionIndex?: number; reason?: string; transient?: boolean} = {},
   ): Readonly<Record<string, unknown>> {
     if (status !== 'running' && status !== 'paused' && status !== 'finished') return snapshot();
     const target = resolvePosition(sceneId, actionIndex);
@@ -2620,6 +2759,16 @@ export function createDsl4RuntimeController({
       const targetScene = scenes[target.sceneIndex];
       if (targetScene) applyPosePreviewMirroring(targetScene);
       bindStructuredScene(sceneId, actionIndex);
+      if (
+        targetScene &&
+        (target.sceneIndex !== currentSceneIndex || actionIndex !== currentActionIndex)
+      ) {
+        narrativeDecisions.clear();
+        const narrative = (targetScene.actions as Record<string, unknown>[])[actionIndex]
+          ?.narrative as import('./narrative-control.js').NarrativeOrigin | undefined;
+        for (const guard of narrative?.guards ?? [])
+          narrativeDecisions.set(guard.id, guard.expected);
+      }
     } catch (error) {
       fail(error);
       return snapshot();
@@ -2640,6 +2789,7 @@ export function createDsl4RuntimeController({
       fromStoryPath,
       toStoryPath: storyPathAt(currentSceneIndex, currentActionIndex),
       reason,
+      ...(transient ? {transient} : {}),
     });
     return snapshot();
   }
@@ -2647,18 +2797,34 @@ export function createDsl4RuntimeController({
   /** Resume normal execution from the action selected by reposition. */
   function resume(
     reason: string = 'navigation.resume',
+    transient = false,
   ): Promise<Readonly<Record<string, unknown>>> {
     if (status !== 'paused') return Promise.resolve(snapshot());
     const targetActionIndex = currentActionIndex;
     generation += 1;
+    status = 'running';
     emit('runtime.resume', {
       storyPath: storyPathAt(currentSceneIndex, targetActionIndex),
       reason,
+      ...(transient ? {transient} : {}),
     });
-    status = 'running';
     currentActionIndex = targetActionIndex - 1;
-    runId += 1;
-    runPromise = run(runId);
+    const activeRunId = ++runId;
+    const resumePresentation = port.resumeNavigationPresentation;
+    if (typeof resumePresentation !== 'function') {
+      runPromise = run(activeRunId);
+      return runPromise;
+    }
+    runPromise = (async () => {
+      try {
+        await resumePresentation();
+      } catch (error) {
+        if (runId === activeRunId && status === 'running') fail(error);
+        return snapshot();
+      }
+      if (runId !== activeRunId || status !== 'running') return snapshot();
+      return run(activeRunId);
+    })();
     return runPromise;
   }
 
@@ -3055,7 +3221,7 @@ export function createDsl4RuntimeController({
           committed = true;
           signal.removeEventListener('abort', cancel);
           adopt();
-          emit('runtime.restore');
+          emit('runtime.restore', {status});
           return snapshot();
         },
         cancel() {
@@ -3082,6 +3248,8 @@ export function createDsl4RuntimeController({
     skipAction,
     skipScene,
     advanceScene,
+    fastForward,
+    prepareRepositionedScene,
     navigate,
     reposition,
     resume,
