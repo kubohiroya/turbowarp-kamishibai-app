@@ -8,6 +8,7 @@ const featureFlagKeys = new Set([
   'dsl4DefaultNavigationKeys',
   'dsl4StageEdgeDoubleTap',
   'dsl4ShakePlaybackSettings',
+  'dsl4StageContextMenuSettings',
   'dsl4PlaybackNavigationBoundaries',
   'dsl4Video',
   'dsl4CrossfadeTransitions',
@@ -41,6 +42,7 @@ export const dsl4DefaultFeatureFlags = deepFreeze({
   dsl4DefaultNavigationKeys: false,
   dsl4StageEdgeDoubleTap: false,
   dsl4ShakePlaybackSettings: false,
+  dsl4StageContextMenuSettings: false,
   dsl4PlaybackNavigationBoundaries: false,
   dsl4Video: false,
   dsl4CrossfadeTransitions: false,
@@ -92,6 +94,7 @@ export const dsl4StandardProductionFeatureFlags = deepFreeze({
   dsl4DefaultNavigationKeys: true,
   dsl4StageEdgeDoubleTap: true,
   dsl4ShakePlaybackSettings: true,
+  dsl4StageContextMenuSettings: true,
   dsl4PlaybackNavigationBoundaries: true,
   dsl4Video: true,
   dsl4CrossfadeTransitions: true,
@@ -156,6 +159,9 @@ export function resolveDsl4FeatureFlags(input: unknown = {}) {
   }
   if (resolved.dsl4ShakePlaybackSettings && !resolved.dsl4AppShell) {
     throw new TypeError('dsl4ShakePlaybackSettings requires dsl4AppShell');
+  }
+  if (resolved.dsl4StageContextMenuSettings && !resolved.dsl4AppShell) {
+    throw new TypeError('dsl4StageContextMenuSettings requires dsl4AppShell');
   }
   if (resolved.dsl4PlaybackNavigationBoundaries && !resolved.dsl4Runtime) {
     throw new TypeError('dsl4PlaybackNavigationBoundaries requires dsl4Runtime');
