@@ -175,6 +175,7 @@ export function createDsl4NavigationSession({
   controlProfile,
   historyNavigationAvailable = false,
   defaultNavigationKeysEnabled = false,
+  stageEdgeDoubleTapEnabled = false,
   playbackNavigationBoundariesEnabled = false,
   historyLimits,
   port,
@@ -211,6 +212,7 @@ export function createDsl4NavigationSession({
   controlProfile: string;
   historyNavigationAvailable?: boolean;
   defaultNavigationKeysEnabled?: boolean;
+  stageEdgeDoubleTapEnabled?: boolean;
   playbackNavigationBoundariesEnabled?: boolean;
   historyLimits?: {maxActionEntries: number; maxSceneVisits: number} | undefined;
   port: Dsl4RuntimePort;
@@ -959,6 +961,7 @@ export function createDsl4NavigationSession({
   const inputAdapter = createDsl4KeymapInputAdapter({
     keymap: playbackKeymap,
     dispatchCommand: dispatchInputCommand,
+    edgeDoubleTapEnabled: stageEdgeDoubleTapEnabled,
     ...(arbitration
       ? {
           shouldDeferKey({code}) {

@@ -307,6 +307,89 @@ test(
 );
 
 test(
+  'turns touch double taps at each stage edge into one matching arrow press in Chromium',
+  {timeout: 30_000},
+  async () => {
+    const profileDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-edge-tap-chromium-'));
+    const {server, url} = await startFixtureServer(
+      '/test/fixtures/dsl4/stage-edge-double-tap.html',
+    );
+    const chrome = spawn(
+      await resolveChromeExecutable(),
+      [
+        '--headless=new',
+        '--no-first-run',
+        '--no-sandbox',
+        '--remote-debugging-port=0',
+        `--user-data-dir=${profileDirectory}`,
+        url,
+      ],
+      {stdio: ['ignore', 'pipe', 'pipe']},
+    );
+    let client: CdpClient | null = null;
+    try {
+      client = await CdpClient.connect(await waitForPageTarget(await waitForDevTools(chrome), url));
+      await client.send('Emulation.setTouchEmulationEnabled', {enabled: true});
+      await waitForEvaluation(client, '!!globalThis.edgeTapFixture', 'edge tap fixture');
+      const touch = async (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: unknown[]) =>
+        client!.send('Input.dispatchTouchEvent', {type, touchPoints});
+      const tap = async (point: unknown) => {
+        await touch('touchStart', [point]);
+        await touch('touchEnd', []);
+      };
+      const at = (x: number, y: number) => pointIn(client!, 'canvas', {x, y});
+      const left = await at(0.02, 0.5);
+      const right = await at(0.98, 0.5);
+      const top = await at(0.5, 0.02);
+      const bottom = await at(0.5, 0.98);
+      const center = await at(0.5, 0.5);
+      const state = () => evaluateRecord(client!, 'edgeTapFixture.state');
+      await tap(left);
+      assert.equal((await state()).singleTaps, 0);
+      await tap(left);
+      for (const point of [right, top, bottom]) {
+        await tap(point);
+        await tap(point);
+      }
+      const expected = [
+        ['ArrowLeft', 'left'],
+        ['ArrowRight', 'right'],
+        ['ArrowUp', 'up'],
+        ['ArrowDown', 'ArrowDown'],
+      ];
+      const releases = expected.map(([code]) => code);
+      assert.deepEqual(await state(), {inputs: expected, releases, singleTaps: 0});
+
+      await tap(left);
+      await waitForEvaluation(client, 'edgeTapFixture.state.singleTaps === 1', 'single edge tap');
+      await tap(center);
+      await tap(center);
+      assert.equal((await state()).singleTaps, 3);
+      await touch('touchStart', [left]);
+      await touch('touchMove', [await at(0.02, 0.2)]);
+      await touch('touchMove', [left]);
+      await touch('touchEnd', []);
+      await tap(left);
+      assert.deepEqual((await state()).inputs, expected);
+      await client.evaluate('edgeTapFixture.keymap.detachPointer()');
+      assert.equal(
+        await client.evaluate('getComputedStyle(edgeTapFixture.stage).touchAction'),
+        'auto',
+      );
+      await tap(left);
+      await tap(left);
+      assert.deepEqual((await state()).inputs, expected);
+      assert.deepEqual(client.exceptions, []);
+    } finally {
+      client?.close();
+      await stopChrome(chrome);
+      await new Promise((resolve) => server.close(resolve));
+      await rm(profileDirectory, {recursive: true, force: true, maxRetries: 10, retryDelay: 100});
+    }
+  },
+);
+
+test(
   'plays DSL video until ended, loops, stops and unloads native media in Chromium',
   {timeout: 30_000},
   async () => {

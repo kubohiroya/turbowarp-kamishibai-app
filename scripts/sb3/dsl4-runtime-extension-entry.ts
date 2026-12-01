@@ -162,7 +162,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.60';
+const extensionVersion = '4.0.61';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -3023,7 +3023,11 @@ class KamishibaiDsl4RuntimeExtension {
     }
     shell.runtimeHost.attach(globalThis.document);
     const stageCanvas = Scratch.vm.renderer?.canvas;
-    if (stageCanvas && productionFeatureFlags.dsl4SpeechAdvanceTypewriter) {
+    if (
+      stageCanvas &&
+      (productionFeatureFlags.dsl4SpeechAdvanceTypewriter ||
+        productionFeatureFlags.dsl4StageEdgeDoubleTap)
+    ) {
       shell.runtimeHost.attachStagePointer?.(stageCanvas);
     }
 
