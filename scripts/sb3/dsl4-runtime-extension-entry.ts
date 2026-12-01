@@ -715,6 +715,8 @@ class KamishibaiDsl4RuntimeExtension {
   warningIndicator: ReturnType<typeof createDsl4RuntimeWarningIndicator> | null;
   binaryRuntimeSurface: unknown;
   pendingStart: RuntimeEntryPendingStart | null;
+  private initialTitleStart: Promise<unknown> | null = null;
+  private storyRun: Promise<void> | null = null;
   status: string;
   // Keep the capability marker when a static bundle strips its member Gallery headers.
   readonly localizedStoryCapability = DSL4_LOCALIZED_STORY
@@ -1359,6 +1361,10 @@ class KamishibaiDsl4RuntimeExtension {
   }
 
   closeTitle() {
+    // A Stage click restarts its Scratch thread. The replacement must wait for the
+    // same story so the VM keeps reporting the project as running.
+    if (this.storyRun) return this.storyRun;
+    if (this.initialTitleStart) return this.initialTitleStart;
     const pendingStart = this.pendingStart;
     if (!pendingStart || pendingStart.shell !== this.shell) {
       if (this.status === 'title') this.hideScratchTitle();
@@ -1366,7 +1372,15 @@ class KamishibaiDsl4RuntimeExtension {
         // Only the restart belongs in the queue. The story itself runs on the promise this block
         // hands back, as it does below, so the stop button's teardown is never queued behind it.
         const prepared = this.enqueue(() => this.restart(), 'initial-title-close');
-        return prepared.then(() => this.pendingStart?.start());
+        this.initialTitleStart = (async () => {
+          try {
+            await prepared;
+          } finally {
+            this.initialTitleStart = null;
+          }
+          return this.pendingStart?.start();
+        })();
+        return this.initialTitleStart;
       }
       return undefined;
     }
@@ -2743,6 +2757,7 @@ class KamishibaiDsl4RuntimeExtension {
     warningIndicator?.dispose();
     const shell = this.shell;
     this.shell = null;
+    this.storyRun = null;
     this.activeSceneProgress = null;
     this.binaryRuntimeSurface = null;
     // The page asked for this camera, so the page turns it off. Camera Source leaves the tracks of
@@ -2860,10 +2875,7 @@ class KamishibaiDsl4RuntimeExtension {
       subtleCrypto: globalThis.crypto?.subtle,
     });
     let shell: RuntimeEntryAppShell;
-    let started = false;
-    const startRuntime = async (save?: unknown, slot = dsl4DefaultSaveSlot) => {
-      if (started || this.shell !== shell) return;
-      started = true;
+    const runStory = async (save?: unknown, slot = dsl4DefaultSaveSlot) => {
       this.playbackShake?.requestPermission();
       this.pendingStart = null;
       shell.hideTitle();
@@ -2916,6 +2928,16 @@ class KamishibaiDsl4RuntimeExtension {
       } finally {
         if (this.shell === shell) this.playbackShake?.setPlaying(false);
       }
+    };
+    let started = false;
+    const startRuntime = (save?: unknown, slot?: string) => {
+      if (started || this.shell !== shell) return;
+      started = true;
+      const completion = runStory(save, slot).finally(() => {
+        if (this.storyRun === completion) this.storyRun = null;
+      });
+      this.storyRun = completion;
+      return completion;
     };
     // Only the editor's authoring runtime pauses at `debugger`; a packaged run passes over it.
     const editorDebug =
