@@ -164,7 +164,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.64';
+const extensionVersion = '4.0.65';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -1747,11 +1747,11 @@ class KamishibaiDsl4RuntimeExtension {
     );
   }
 
-  /** Esc while the story plays opens the settings, before the story's keymap sees the key. */
+  /** Open playback settings before the story's keymap or the browser menu handles the input. */
   installPlaybackSettingsShortcut() {
     const document = globalThis.document;
     if (!document || Array.isArray(document.scripts)) return;
-    // The window sees the key before the story's keymap, which listens on the document.
+    // Capture at the window so the document and the stage see only unhandled shortcuts.
     const view = document.defaultView;
     if (!view || typeof view.addEventListener !== 'function') return;
     if (productionFeatureFlags.dsl4ShakePlaybackSettings) {
@@ -1778,6 +1778,22 @@ class KamishibaiDsl4RuntimeExtension {
       },
       true,
     );
+    if (productionFeatureFlags.dsl4StageContextMenuSettings) {
+      view.addEventListener(
+        'contextmenu',
+        (event: MouseEvent) => {
+          if (event.button !== 2 || ('pointerType' in event && event.pointerType !== 'mouse'))
+            return;
+          const stage = this.Scratch.vm.renderer?.canvas;
+          if (!stage || event.target !== stage) return;
+          if (!this.canOpenPlaybackSettingsShortcut(event.target)) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          this.openPlaybackSettings('playback');
+        },
+        true,
+      );
+    }
   }
 
   ensurePlaybackSettings() {

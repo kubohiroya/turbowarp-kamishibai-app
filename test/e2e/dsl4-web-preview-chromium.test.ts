@@ -1056,7 +1056,12 @@ async function pointIn(client: CdpClient, selector: string, position = {x: 0.5, 
   })()`);
 }
 
-async function click(client: CdpClient, selector: string, position?: {x: number; y: number}) {
+async function click(
+  client: CdpClient,
+  selector: string,
+  position?: {x: number; y: number},
+  button: 'left' | 'right' = 'left',
+) {
   const point = requireRecord(
     await pointIn(client, selector, position),
     `the click point in ${selector}`,
@@ -1065,15 +1070,15 @@ async function click(client: CdpClient, selector: string, position?: {x: number;
     type: 'mousePressed',
     x: point.x,
     y: point.y,
-    button: 'left',
-    buttons: 1,
+    button,
+    buttons: button === 'left' ? 1 : 2,
     clickCount: 1,
   });
   await client.send('Input.dispatchMouseEvent', {
     type: 'mouseReleased',
     x: point.x,
     y: point.y,
-    button: 'left',
+    button,
     buttons: 0,
     clickCount: 1,
   });
@@ -1946,7 +1951,7 @@ test(
 );
 
 test(
-  'opens playback settings from the title, with Esc, and by shaking the device',
+  'opens playback settings from the title, with Esc, by shaking, and by right-clicking the stage',
   {timeout: 90_000},
   async () => {
     const chromeExecutable = await resolveChromeExecutable();
@@ -2067,8 +2072,13 @@ test(
         new Uint8Array(distribution),
         'DSL 4.0 playback settings Player',
       );
-      const motionPermissionProbe = `<script>
+      const playbackInputProbe = `<script>
           globalThis.__dsl4MotionPermission = [];
+          globalThis.__dsl4MouseContextMenus = [];
+          addEventListener('contextmenu', (event) => {
+            if (!event.isTrusted || event.button !== 2) return;
+            setTimeout(() => globalThis.__dsl4MouseContextMenus.push(event.defaultPrevented), 0);
+          }, true);
           Object.defineProperty(DeviceMotionEvent, 'requestPermission', {
             configurable: true,
             value: async () => {
@@ -2080,11 +2090,24 @@ test(
         </script>`;
       await writeFile(
         path.join(fixtureDirectory, 'play.html'),
-        Buffer.from(player).toString('utf8').replace('<head>', `<head>${motionPermissionProbe}`),
+        Buffer.from(player).toString('utf8').replace('<head>', `<head>${playbackInputProbe}`),
       );
       await client.send('Page.navigate', {url: new URL('/play.html', url).href});
       await client.send('Runtime.enable');
       await waitForEvaluation(client, titleShown, 'Player title', {timeoutMs: 20_000});
+      await client.evaluate(
+        "Scratch.vm.renderer.canvas.setAttribute('data-dsl4-context-menu-fixture', '')",
+      );
+      const stageSelector = '[data-dsl4-context-menu-fixture]';
+      const devtools = client;
+      const stageMenu = (pointerType: 'mouse' | 'touch') =>
+        devtools.evaluate(`document.querySelector(${JSON.stringify(stageSelector)}).dispatchEvent(
+          new PointerEvent('contextmenu', {
+            bubbles: true, cancelable: true, button: 2, pointerType: ${JSON.stringify(pointerType)}
+          })
+        )`);
+      await stageMenu('mouse');
+      assert.equal(await client.evaluate(settingsOpen), false, 'title ignores stage right-clicks');
 
       // The Player keeps no always-visible Tools Dock; the settings are the entry point.
       assert.equal(
@@ -2160,6 +2183,35 @@ test(
       })()`);
       await waitForEvaluation(client, settingsOpen, 'settings reopened by shaking');
       await waitForEvaluation(client, `${storyStatus} === 'paused'`, 'story paused by shaking');
+
+      await click(client, '[data-dsl4-settings-done]');
+      await waitForEvaluation(
+        client,
+        `!(${settingsOpen}) && ${storyStatus} === 'running' && ${actionNumber} === 2`,
+        'the story resumed after shaking',
+      );
+      const outsideMenu = await client.evaluate(`document.body.dispatchEvent(
+        new MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2})
+      )`);
+      assert.equal(outsideMenu, true, 'the browser menu is allowed outside the stage');
+      await stageMenu('touch');
+      assert.equal(
+        await client.evaluate(settingsOpen),
+        false,
+        'a touch menu does not open settings',
+      );
+      await click(client, stageSelector, undefined, 'right');
+      await waitForEvaluation(client, settingsOpen, 'settings opened by stage right-click');
+      await waitForEvaluation(client, `${storyStatus} === 'paused'`, 'story paused by right-click');
+      await waitForEvaluation(
+        client,
+        'globalThis.__dsl4MouseContextMenus.length === 1',
+        'the stage context menu event',
+      );
+      assert.deepEqual(await client.evaluate('globalThis.__dsl4MouseContextMenus'), [true]);
+      await stageMenu('mouse');
+      assert.equal(await client.evaluate(settingsOpen), true, 'settings stay open');
+
       assert.equal(
         await client.evaluate(`(() => {
           const button = document.querySelector('[data-dsl4-settings-return-to-title]');
