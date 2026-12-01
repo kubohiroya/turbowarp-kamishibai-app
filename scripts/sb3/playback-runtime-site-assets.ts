@@ -88,8 +88,15 @@ async function fetchPublishedRuntimeBundles(version: string, fetchImpl: typeof f
   const {tarball, integrity} = metadata.dist ?? {};
   assert(typeof tarball === 'string' && typeof integrity === 'string');
   assert.match(integrity, /^sha512-/u);
-  const tarballResponse = await fetchImpl(tarball);
-  assert(tarballResponse.ok, `npm tarball ${tarball} returned ${tarballResponse.status}`);
+  let archiveUrl = tarball;
+  let tarballResponse = await fetchImpl(archiveUrl);
+  if (tarballResponse.status === 404) {
+    // npm may serve release metadata before the tarball. GitHub Releases holds the same archive.
+    const releasePackage = packageName.slice(1).replace('/', '-');
+    archiveUrl = `https://github.com/${packageName.slice(1)}/releases/download/v${version}/${releasePackage}-${version}.tgz`;
+    tarballResponse = await fetchImpl(archiveUrl);
+  }
+  assert(tarballResponse.ok, `Release archive ${archiveUrl} returned ${tarballResponse.status}`);
   const bytes = new Uint8Array(await tarballResponse.arrayBuffer());
   assert.equal(
     `sha512-${createHash('sha512').update(bytes).digest('base64')}`,

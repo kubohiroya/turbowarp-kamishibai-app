@@ -168,6 +168,19 @@ test('publishes every release runtime since 4.0.10, earlier published ones from 
       },
     );
 
+    const releaseArchive =
+      'https://github.com/kubohiroya/turbowarp-kamishibai-app/releases/download/v4.0.10/kubohiroya-turbowarp-kamishibai-app-4.0.10.tgz';
+    const fetchDuringPropagation = (async (url: string) => {
+      if (url === 'https://registry.test/a.tgz') return new Response('', {status: 404});
+      if (url === releaseArchive) return new Response(archive);
+      return fetchImpl(url);
+    }) as typeof fetch;
+    const duringPropagation = await writeRuntimeSiteAssets(site, {
+      fetchImpl: fetchDuringPropagation,
+      root,
+    });
+    assert.deepEqual(duringPropagation, written);
+
     const tampered = (async (url: string) =>
       url.endsWith('/4.0.10')
         ? Response.json({dist: {tarball: 'https://registry.test/a.tgz', integrity: 'sha512-x'}})
