@@ -3935,15 +3935,20 @@ scenes:
         x: 15,
         y: -20,
       });
+      // Fast-forward commits the cancelled action and each remaining action up to the destination.
       assert.deepEqual(observed.actionCommits, [
         '/scenes/opening/actions/0',
         '/scenes/opening/actions/1',
+        '/scenes/opening/actions/2',
+        '/scenes/opening/actions/3',
         '/scenes/opening/actions/4',
         '/scenes/opening/actions/5',
+        '/scenes/opening/actions/6',
+        '/scenes/ending/actions/0',
       ]);
       const rehearsalEvents = await client.evaluate(`
         globalThis.dsl4LocalPreviewCapabilityFixture.events
-          .filter(({type}) => type === 'pose.step.skip' || type === 'action.cancel' || type === 'action.skip')
+          .filter(({type}) => ['pose.step.skip', 'pose.step.timeout', 'action.cancel', 'action.skip'].includes(type))
           .map(({type, actionPath, details}) => ({type, actionPath, reason: details.reason}))
       `);
       assert.deepEqual(rehearsalEvents, [
@@ -3958,13 +3963,18 @@ scenes:
           reason: 'rehearsal.skipAction',
         },
         {
-          type: 'action.cancel',
-          actionPath: '/scenes/opening/actions/3',
-          reason: 'rehearsal.skipScene',
+          type: 'pose.step.timeout',
+          actionPath: '/scenes/opening/actions/2',
+          reason: 'navigation',
         },
         {
-          type: 'action.skip',
-          actionPath: '/scenes/opening/actions/6',
+          type: 'pose.step.timeout',
+          actionPath: '/scenes/opening/actions/2',
+          reason: 'navigation',
+        },
+        {
+          type: 'action.cancel',
+          actionPath: '/scenes/opening/actions/3',
           reason: 'rehearsal.skipScene',
         },
         {
