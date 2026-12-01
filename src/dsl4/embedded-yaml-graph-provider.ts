@@ -1,10 +1,8 @@
 import {parse as parseYaml} from 'yaml';
 import {resolveDsl4IncludePath} from './source-graph.js';
 import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
-import {
-  createProjectRepresentationAdapter,
-  canPatchProjectRepresentations,
-} from '@kubohiroya/turbowarp-document-data/project-views';
+import {canPatchProjectRepresentations} from '@kubohiroya/turbowarp-document-data/project-views';
+import {createKamishibaiDocumentRepresentationAdapter} from './embedded-yaml-conversion-feedback.js';
 import type {
   SourceDocumentAdapter,
   SourceDocumentProvider,
@@ -632,7 +630,7 @@ export function createKamishibaiGraphDocumentProvider(
       };
       const adapter =
         viewsEnabled && canReplace()
-          ? createProjectRepresentationAdapter({
+          ? createKamishibaiDocumentRepresentationAdapter({
               vm,
               adapter: base,
               reference: {

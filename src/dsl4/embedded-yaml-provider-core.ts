@@ -1,10 +1,8 @@
 import {isDsl4ConfigBlockSourceHat, isDsl4LabeledBlockSourceHat} from './block-source-shared.js';
 import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
 import {createKamishibaiGraphDocumentProvider} from './embedded-yaml-graph-provider.js';
-import {
-  createProjectRepresentationAdapter,
-  canPatchProjectRepresentations,
-} from '@kubohiroya/turbowarp-document-data/project-views';
+import {canPatchProjectRepresentations} from '@kubohiroya/turbowarp-document-data/project-views';
+import {createKamishibaiDocumentRepresentationAdapter} from './embedded-yaml-conversion-feedback.js';
 import {
   buildKamishibaiDocumentViewCandidate,
   buildKamishibaiDocumentPreview,
@@ -575,7 +573,7 @@ function createSingleFileKamishibaiEmbeddedYamlProvider(
       const base = createDocument(vm, frontend);
       const adapter =
         viewsEnabled && canReplaceProject()
-          ? createProjectRepresentationAdapter({
+          ? createKamishibaiDocumentRepresentationAdapter({
               vm,
               adapter: base,
               reference: {providerId: kamishibaiEmbeddedYamlProviderId, documentId},

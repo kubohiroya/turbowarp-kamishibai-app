@@ -173,16 +173,17 @@ function edges(b: ObjectRecord): string[] {
 }
 function subtree(r: Root): ObjectRecord {
   const result: ObjectRecord = {};
-  const visit = (id: string) => {
+  const pending = [r.id];
+  let count = 0;
+  while (pending.length) {
+    const id = pending.pop()!;
     if (Object.hasOwn(result, id)) fail('VIEW_GRAPH_INVALID', 'A view graph is cyclic or shared.');
     const b = (r.target.blocks as ObjectRecord)[id];
     if (!record(b)) fail('VIEW_GRAPH_INVALID', 'A view block is missing.');
+    if (++count > 100000) fail('VIEW_GRAPH_LIMIT', 'The view graph exceeds its block limit.');
     result[id] = clone(b);
-    for (const child of new Set(edges(b))) visit(child);
-    if (Object.keys(result).length > 100000)
-      fail('VIEW_GRAPH_LIMIT', 'The view graph exceeds its block limit.');
-  };
-  visit(r.id);
+    pending.push(...Array.from(new Set(edges(b))).reverse());
+  }
   return result;
 }
 function removeBody(
@@ -1013,10 +1014,10 @@ export async function buildKamishibaiGraphDocumentViewCandidate(
         }
         Object.assign(stage.blocks as ObjectRecord, blocks);
       }
-      if (!same(baseline, readGraphValues(project, reference, [{reference}])))
-        fail('VIEW_NOT_EQUIVALENT', 'The module script view changed the source graph meaning.');
       const details: CommentReadDetails = {};
-      const value = readGraphValues(project, reference, [{reference, details}])[selected.path];
+      const converted = readGraphValues(project, reference, [{reference, details}]);
+      if (!same(baseline, converted))
+        fail('VIEW_NOT_EQUIVALENT', 'The module script view changed the source graph meaning.');
       const documentRoot = root(project, reference, known.story)!;
       const lineOpcode = createYamlBlockOpcodes(
         known.story.slice(0, -'embeddedYaml'.length),
@@ -1031,7 +1032,7 @@ export async function buildKamishibaiGraphDocumentViewCandidate(
         blocks: documentRoot.target.blocks as ObjectRecord,
         rootIds: details.rootIds!,
         locations: details.locations!,
-        semanticValue: value,
+        semanticValue: converted[selected.path],
         opcode: lineOpcode,
         idPrefix: uniquePrefix(project) + 'comment-',
       });
