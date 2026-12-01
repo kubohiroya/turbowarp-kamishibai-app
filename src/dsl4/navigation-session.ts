@@ -48,9 +48,20 @@ export interface Dsl4SceneProgress {
    * session appends what it finishes, keeps the order in saves and rewinds into it.
    */
   sceneOrder?(): readonly string[];
+  previousVisits?(): readonly string[];
+  recordVisits?(visits: readonly string[]): unknown;
 }
 
 const defaultHistoryLimits = Object.freeze({maxActionEntries: 4096, maxSceneVisits: 1024});
+
+const sceneInputCommands = new Set([
+  'branch',
+  'choice',
+  'keyInputToChangeScene',
+  'touchInputToChangeScene',
+  'poseInputToChangeScene',
+  'imageInputToChangeScene',
+]);
 
 const forwardCommands = new Set([
   'navigation.nextAction',
@@ -164,6 +175,7 @@ export function createDsl4NavigationSession({
   controlProfile,
   historyNavigationAvailable = false,
   defaultNavigationKeysEnabled = false,
+  playbackNavigationBoundariesEnabled = false,
   historyLimits,
   port,
   debugExecution,
@@ -199,6 +211,7 @@ export function createDsl4NavigationSession({
   controlProfile: string;
   historyNavigationAvailable?: boolean;
   defaultNavigationKeysEnabled?: boolean;
+  playbackNavigationBoundariesEnabled?: boolean;
   historyLimits?: {maxActionEntries: number; maxSceneVisits: number} | undefined;
   port: Dsl4RuntimePort;
   debugExecution?: NavigationDebugExecution | undefined;
@@ -317,6 +330,7 @@ export function createDsl4NavigationSession({
   const playbackCommands = new Set(Object.values(playbackKeymap));
   const historyEnabled =
     profile.historyEnabled ||
+    (playbackNavigationBoundariesEnabled && playbackCommands.has('navigation.nextScene')) ||
     [...playbackCommands].some((command) => command.startsWith('history.'));
   const navigationHistoryLimits =
     historyLimits ?? (profile.historyEnabled ? undefined : defaultHistoryLimits);
@@ -348,6 +362,7 @@ export function createDsl4NavigationSession({
     historyReducer = createDsl4HistoryReducer({
       ...navigationHistoryLimits,
       dropOldestOnLimit: !profile.historyEnabled,
+      completedBoundaries: playbackNavigationBoundariesEnabled,
     });
     historyState = historyReducer.initialState();
   }
@@ -372,6 +387,58 @@ export function createDsl4NavigationSession({
   let disposed = false;
   let sessionDiagnostic: SessionDiagnostic | null = null;
   let controller: RuntimeController;
+
+  const presentations = new Map<number, Readonly<Record<string, unknown>>>();
+  const maxPresentations =
+    (navigationHistoryLimits?.maxActionEntries ?? 0) +
+    (navigationHistoryLimits?.maxSceneVisits ?? 0);
+  let presentationRestore: AbortController | null = null;
+  let navigationOperation: Promise<unknown> | null = null;
+  let previousVisits: readonly string[] = [];
+  let currentVisits: readonly string[] = [];
+  let visitsBeforeRewind: readonly string[] = [];
+  const scenes = storyDocument.scenes as ReadonlyArray<Readonly<Record<string, unknown>>>;
+  const branchesSceneOrder =
+    playbackNavigationBoundariesEnabled &&
+    scenes.some((scene, index) =>
+      (scene.actions as readonly Readonly<Record<string, unknown>>[]).some((action) => {
+        const command = String(action.command);
+        return (
+          action.handler !== 'custom' &&
+          (sceneInputCommands.has(command) ||
+            (command === 'goto' &&
+              (action.args as Readonly<{scene?: string}>).scene !== scenes[index + 1]?.id))
+        );
+      }),
+    );
+
+  function trackNavigation(operation: Promise<unknown>) {
+    navigationOperation = operation;
+    const clear = () => {
+      if (navigationOperation === operation) navigationOperation = null;
+    };
+    void operation.then(clear, clear);
+  }
+
+  function rememberPresentation(event: Readonly<Record<string, unknown>>) {
+    if (
+      !playbackNavigationBoundariesEnabled ||
+      typeof port.capturePresentationState !== 'function' ||
+      typeof port.prepareRestorePresentation !== 'function'
+    )
+      return;
+    try {
+      const presented = port.capturePresentationState();
+      if (typeof presented !== 'object' || presented === null || Array.isArray(presented)) return;
+      presentations.set(Number(event.sequence), presented as Readonly<Record<string, unknown>>);
+      if (presentations.size > maxPresentations) {
+        const oldest = presentations.keys().next();
+        if (!oldest.done) presentations.delete(oldest.value);
+      }
+    } catch {
+      // A presentation snapshot is optional for a host and cannot stop live execution.
+    }
+  }
 
   // The finished-scene order of this viewer (see scene-order.ts). `listRewind` is set while
   // rewinding has gone past the oldest scene of the in-memory history into that order: `cursor` is
@@ -398,11 +465,29 @@ export function createDsl4NavigationSession({
     saveHistory = saveHistoryReducer.initialState();
     saveHistoryError = null;
     if (historyReducer) historyState = historyReducer.initialState();
+    presentationRestore?.abort();
+    presentations.clear();
+    const earlierVisits = sceneProgress?.previousVisits?.();
+    previousVisits = isDsl4SceneOrderList(earlierVisits) ? [...earlierVisits] : [];
+    currentVisits = [];
+    visitsBeforeRewind = [];
     loadSceneOrder();
   }
   loadSceneOrder();
 
   function handleRuntimeEvent(event: Readonly<Record<string, unknown>>) {
+    if (
+      playbackNavigationBoundariesEnabled &&
+      event.type === 'scene.enter' &&
+      typeof event.sceneId === 'string'
+    ) {
+      currentVisits = appendDsl4SceneOrderList(currentVisits, event.sceneId);
+      try {
+        sceneProgress?.recordVisits?.(currentVisits);
+      } catch {
+        // A progress observer cannot stop history recording.
+      }
+    }
     if (event.type === 'scene.enter' || event.type === 'action.commit') {
       const result = saveHistoryReducer.reduce(saveHistory, event);
       if (result.ok) saveHistory = result.state;
@@ -416,6 +501,7 @@ export function createDsl4NavigationSession({
       const result = historyReducer.reduce(historyState, event);
       if (result.ok) {
         historyState = result.state;
+        rememberPresentation(event);
       } else {
         const failure = historyFailure(result);
         sessionDiagnostic = diagnostic(
@@ -506,7 +592,11 @@ export function createDsl4NavigationSession({
   function blockedForwardCommand(command: string) {
     return (
       forwardCommands.has(command) &&
-      !(command === 'navigation.nextAction' && historyState?.mode === 'history') &&
+      !(
+        command === 'navigation.nextAction' &&
+        (historyState?.mode === 'history' ||
+          (playbackNavigationBoundariesEnabled && controller.getState().status === 'paused'))
+      ) &&
       sceneAdvanceBlocked()
     );
   }
@@ -555,9 +645,116 @@ export function createDsl4NavigationSession({
     };
   }
 
+  function restoreBoundary(sceneId: string, actionIndex: number, command: string) {
+    const staleRun = controller.getRunPromise();
+    controller.reposition(sceneId, {actionIndex, reason: command});
+    if (
+      !playbackNavigationBoundariesEnabled ||
+      !historyState ||
+      typeof port.prepareRestorePresentation !== 'function'
+    )
+      return;
+    const visit = historyState.sceneVisits[historyState.sceneVisitCursor];
+    const prior = historyState.actionEntries[historyState.actionCursor - 1];
+    const sequence =
+      actionIndex > 0 && prior?.visitId === visit?.visitId
+        ? prior?.committedSequence
+        : visit?.enteredSequence;
+    const presentation = presentations.get(Number(sequence));
+    if (!presentation) return;
+    const prepare = port.prepareRestorePresentation;
+    const restore = new AbortController();
+    presentationRestore = restore;
+    trackNavigation(
+      (async () => {
+        let transaction: Dsl4RestorePresentation | undefined;
+        let finalized = false;
+        try {
+          if (staleRun) await staleRun;
+          if (restore.signal.aborted) return;
+          await controller.prepareRepositionedScene(restore.signal);
+          if (restore.signal.aborted) return;
+          transaction = (await prepare(presentation, {
+            signal: restore.signal,
+            navigationPause: true,
+          })) as Dsl4RestorePresentation;
+          if (restore.signal.aborted) return;
+          await transaction.commit();
+          if (restore.signal.aborted) return;
+          await transaction.finalize();
+          finalized = true;
+        } finally {
+          if (presentationRestore === restore) presentationRestore = null;
+          if (transaction && !finalized) await transaction.rollback();
+        }
+      })(),
+    );
+  }
+
+  function resumeHistory() {
+    if (!historyReducer || historyState?.mode !== 'history') return null;
+    const result = historyReducer.reduce(historyState, {type: 'resume'});
+    if (!result.ok) return historyFailure(result);
+    historyState = result.state;
+    if (
+      (defaultNavigationKeysEnabled || playbackNavigationBoundariesEnabled) &&
+      !saveHistoryError
+    ) {
+      saveHistory = historyState;
+    }
+    if (playbackNavigationBoundariesEnabled) {
+      currentVisits = historyState.sceneVisits.map(({sceneId}) => String(sceneId));
+      if (currentVisits.length) sceneProgress?.recordVisits?.(currentVisits);
+    }
+    if (listRewind && sceneOrder) {
+      // Playing on from a scene of the order starts a new history at that entry.
+      sceneOrder = {...sceneOrder, historyStart: listRewind.cursor};
+      listRewind = null;
+    }
+    return null;
+  }
+
+  async function resumePlayback() {
+    if (navigationOperation) await navigationOperation;
+    if (disposed || persistence.isBusy() || controller.getState().status !== 'paused') return;
+    const failure = resumeHistory();
+    if (failure) throw new TypeError(failure.message);
+    void controller.resume('navigation.resume');
+  }
+
+  function navigationSceneTarget(sceneId: string) {
+    const visits = historyState?.sceneVisits
+      .slice(0, historyState.sceneVisitCursor + 1)
+      .map((visit) => String(visit.sceneId)) ?? [sceneId];
+    if (branchesSceneOrder) {
+      for (const order of [visitsBeforeRewind, previousVisits]) {
+        const start = order.findIndex((_, index) =>
+          visits.every((id, offset) => id === order[index + offset]),
+        );
+        const next = visits.length && start >= 0 ? order[start + visits.length] : undefined;
+        if (scenes.some(({id}) => id === next)) return next;
+      }
+      return undefined;
+    }
+    const index = scenes.findIndex(({id}) => id === sceneId);
+    return index >= 0 ? (scenes[index + 1]?.id as string | undefined) : undefined;
+  }
+
+  function dispatchInputCommand(command: string): unknown {
+    if (navigationOperation) {
+      return navigationOperation.then(
+        () => dispatchInputCommand(command),
+        () => dispatchInputCommand(command),
+      );
+    }
+    const result = dispatchCommand(command);
+    return navigationOperation ?? result;
+  }
+
   function dispatchCommand(command: string) {
     if (disposed) return commandFailure('K4-NAVIGATION-DISPOSED', 'Navigation session is disposed');
     if (persistence.isBusy()) return commandFailure('K4-SAVE-BUSY', 'A checkpoint is pending');
+    if (navigationOperation) return commandFailure('K4-NAVIGATION-BUSY', 'Navigation is pending');
     if (!playbackCommands.has(command)) {
       return commandFailure(
         'K4-KEYMAP-COMMAND-INACTIVE',
@@ -580,31 +777,38 @@ export function createDsl4NavigationSession({
       return deepFreeze({ok: true, changed: false, state: snapshot(), diagnostics: []});
     }
 
+    const runtime = controller.getState();
+    const paused = runtime.status === 'paused';
+    const unchanged = () =>
+      deepFreeze({ok: true, changed: false, state: snapshot(), diagnostics: []});
     if (command === 'navigation.nextAction') {
-      if (historyReducer && historyState?.mode === 'history') {
-        const result = historyReducer.reduce(historyState, {type: 'resume'});
-        if (!result.ok) {
-          const failure = historyFailure(result);
-          return commandFailure(failure.code, failure.message);
-        }
-        historyState = result.state;
-        if (defaultNavigationKeysEnabled && !saveHistoryError) saveHistory = historyState;
-        if (listRewind && sceneOrder) {
-          // Playing on from a scene of the order starts a new history at that entry.
-          sceneOrder = {...sceneOrder, historyStart: listRewind.cursor};
-          listRewind = null;
-        }
+      if (historyState?.mode === 'history' || (playbackNavigationBoundariesEnabled && paused)) {
+        const failure = resumeHistory();
+        if (failure) return commandFailure(failure.code, failure.message);
         void controller.resume(command);
       } else {
-        if (poseNavigationPolicyEnabled && !controller.canAdvance(command)) {
-          return deepFreeze({ok: true, changed: false, state: snapshot(), diagnostics: []});
+        if (poseNavigationPolicyEnabled && !controller.canAdvance(command)) return unchanged();
+        if (playbackNavigationBoundariesEnabled) {
+          if (runtime.status !== 'running') return unchanged();
+          trackNavigation(controller.fastForward(command));
+        } else {
+          void controller.advance(command);
         }
-        void controller.advance(command);
       }
       return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
     }
 
     if (command === 'navigation.nextScene') {
+      if (playbackNavigationBoundariesEnabled) {
+        if ((!paused && runtime.status !== 'running') || typeof runtime.sceneId !== 'string')
+          return unchanged();
+        const target = navigationSceneTarget(runtime.sceneId);
+        if (target === undefined && (branchesSceneOrder || paused)) return unchanged();
+        const failure = resumeHistory();
+        if (failure) return commandFailure(failure.code, failure.message);
+        trackNavigation(controller.fastForward(command, {sceneId: target ?? null, paused}));
+        return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
+      }
       if (defaultNavigationKeysEnabled && historyState?.mode === 'history') {
         command = 'history.nextScene';
       } else {
@@ -621,9 +825,24 @@ export function createDsl4NavigationSession({
       if (!controller.canRehearsalSkip(command)) {
         return deepFreeze({ok: true, changed: false, state: snapshot(), diagnostics: []});
       }
-      if (command === 'rehearsal.skipPose') void controller.skipPose();
-      else if (command === 'rehearsal.skipAction') void controller.skipAction();
-      else void controller.skipScene();
+      if (command === 'rehearsal.skipPose') {
+        void controller.skipPose();
+      } else if (playbackNavigationBoundariesEnabled) {
+        if (command === 'rehearsal.skipAction') {
+          trackNavigation(controller.fastForward(command));
+        } else {
+          if (typeof runtime.sceneId !== 'string') return unchanged();
+          const target = navigationSceneTarget(runtime.sceneId);
+          if (branchesSceneOrder && target === undefined) return unchanged();
+          trackNavigation(
+            controller.fastForward(command, {sceneId: target ?? null, paused: false}),
+          );
+        }
+      } else if (command === 'rehearsal.skipAction') {
+        void controller.skipAction();
+      } else {
+        void controller.skipScene();
+      }
       return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
     }
 
@@ -652,14 +871,18 @@ export function createDsl4NavigationSession({
       listRewind = {cursor: sceneOrder.historyStart, saved: historyState};
       return rewindInSceneOrder(command);
     }
+    if (
+      playbackNavigationBoundariesEnabled &&
+      historyState.mode === 'live' &&
+      result.changed &&
+      result.destination
+    )
+      visitsBeforeRewind = currentVisits;
     historyState = result.state;
     if (!result.changed || !result.destination) {
       return deepFreeze({ok: true, changed: false, state: snapshot(), diagnostics: []});
     }
-    controller.reposition(result.destination.sceneId, {
-      actionIndex: result.destination.actionIndex,
-      reason: command,
-    });
+    restoreBoundary(result.destination.sceneId, result.destination.actionIndex, command);
     return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
   }
 
@@ -703,7 +926,7 @@ export function createDsl4NavigationSession({
         actionCursor: Number(visit.firstActionHistoryIndex),
         currentVisitId: Number(visit.visitId),
       }) as HistoryState;
-      controller.reposition(String(visit.sceneId), {actionIndex: 0, reason: command});
+      restoreBoundary(String(visit.sceneId), 0, command);
       return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
     }
     const sceneId = sceneOrder.scenes[cursor]!;
@@ -720,7 +943,7 @@ export function createDsl4NavigationSession({
       entered.ok &&
       historyReducer.reduce(entered.state, {
         type: 'history.previousScene',
-        current: {sceneId, actionIndex: 0, actionPath: null, inProgress: false},
+        current: {sceneId, actionIndex: 0, actionPath: null, inProgress: true},
       });
     if (!paused || !paused.ok) {
       const failure = historyFailure(paused || entered);
@@ -728,13 +951,14 @@ export function createDsl4NavigationSession({
     }
     historyState = paused.state;
     listRewind = {...listRewind, cursor};
+    // Finished-scene records from an earlier session carry locations, not presentation snapshots.
     controller.reposition(sceneId, {actionIndex: 0, reason: command});
     return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
   }
 
   const inputAdapter = createDsl4KeymapInputAdapter({
     keymap: playbackKeymap,
-    dispatchCommand,
+    dispatchCommand: dispatchInputCommand,
     ...(arbitration
       ? {
           shouldDeferKey({code}) {
@@ -780,7 +1004,14 @@ export function createDsl4NavigationSession({
         }
       : {}),
     shouldConsumeCommand(command) {
+      if (navigationOperation) return true;
       if (sceneProgress && blockedForwardCommand(command)) return true;
+      if (
+        playbackNavigationBoundariesEnabled &&
+        command === 'navigation.nextAction' &&
+        controller.getState().status === 'paused'
+      )
+        return true;
       if (command.startsWith('rehearsal.')) return controller.canRehearsalSkip(command);
       if (
         poseNavigationPolicyEnabled &&
@@ -802,7 +1033,6 @@ export function createDsl4NavigationSession({
       ? {localization: localizedPlayback, refreshLocalizedLabels: controller.refreshLocalizedLabels}
       : {}),
   });
-  const scenes = storyDocument.scenes as ReadonlyArray<Readonly<Record<string, unknown>>>;
   const actionsByPath = new Map(
     scenes.flatMap((scene) =>
       (scene.actions as ReadonlyArray<Readonly<Record<string, unknown>>>).map((action) => [
@@ -914,6 +1144,13 @@ export function createDsl4NavigationSession({
       saveHistory = saveHistoryReducer.restore(save.runtime.history);
       saveHistoryError = null;
       if (historyReducer) historyState = historyReducer.restore(save.runtime.history);
+      if (playbackNavigationBoundariesEnabled) {
+        presentations.clear();
+        const earlierVisits = sceneProgress?.previousVisits?.();
+        previousVisits = isDsl4SceneOrderList(earlierVisits) ? [...earlierVisits] : [];
+        currentVisits = saveHistory.sceneVisits.map(({sceneId}) => String(sceneId));
+        visitsBeforeRewind = [];
+      }
       listRewind = null;
       if (save.runtime.sceneOrder)
         sceneOrder = {
@@ -1027,6 +1264,7 @@ export function createDsl4NavigationSession({
       return controller.rejectActionInvocation(error);
     },
     dispatchCommand,
+    resumePlayback,
     attach: inputAdapter.attach,
     attachStagePointer: inputAdapter.attachPointer,
     detach: inputAdapter.detach,

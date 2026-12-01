@@ -89,7 +89,7 @@ export function createDsl4SaveSlotStore({
     void opening.then(done, done);
     return opening;
   }
-  function identity(storyId: string, slot: string, metadata?: 'completedSceneIds') {
+  function identity(storyId: string, slot: string, metadata?: 'completedSceneIds' | 'lastVisits') {
     if (
       typeof storyId !== 'string' ||
       !storyId ||
@@ -253,6 +253,29 @@ export function createDsl4SaveSlotStore({
               }
             };
           };
+        }),
+      );
+    },
+    getLastSceneVisits(storyId: string) {
+      const key = identity(storyId, dsl4DefaultSaveSlot, 'lastVisits');
+      return operation(() =>
+        transaction<readonly string[]>('readonly', (store, result) => {
+          const request = store.get(key);
+          request.onsuccess = () => {
+            const visits = (request.result as {visits?: unknown} | undefined)?.visits;
+            result(Object.freeze(isDsl4SceneOrderList(visits) ? [...visits] : []));
+          };
+        }),
+      );
+    },
+    setLastSceneVisits(storyId: string, visits: readonly string[]) {
+      const key = identity(storyId, dsl4DefaultSaveSlot, 'lastVisits');
+      if (!isDsl4SceneOrderList(visits)) throw new TypeError('Invalid scene visits');
+      const value = {key, visits: [...visits]};
+      return operation(() =>
+        transaction<void>('readwrite', (store, result) => {
+          const request = store.put(value);
+          request.onsuccess = () => result(undefined);
         }),
       );
     },

@@ -446,6 +446,7 @@ export async function createDsl4RuntimeStartup(
       controlProfile: String(component.runtimeArtifact.controlProfile),
       historyNavigationAvailable: options.historyNavigationAvailable ?? false,
       defaultNavigationKeysEnabled: featureFlags.dsl4DefaultNavigationKeys,
+      playbackNavigationBoundariesEnabled: featureFlags.dsl4PlaybackNavigationBoundaries,
       ...(options.historyLimits === undefined ? {} : {historyLimits: options.historyLimits}),
       port: runtimeEnvironment?.port ?? (options.port as Dsl4RuntimePort),
       ...(resolvedAssetLifecycle === undefined ? {} : {assetLifecycle: resolvedAssetLifecycle}),

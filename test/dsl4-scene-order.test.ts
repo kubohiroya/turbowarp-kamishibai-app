@@ -261,3 +261,20 @@ scenes:
   assert.equal(runtimeOf(restored.getState()).sceneId, 'opening');
   await restored.dispose();
 });
+
+test('persists the latest visit path per story independently of completed scene progress', async () => {
+  const indexedDB = new IDBFactory();
+  const store = createDsl4SaveSlotStore({indexedDB});
+  await store.setLastSceneVisits('story', ['opening', 'middle', 'opening']);
+  await store.markSceneCompleted('story', 'opening');
+  await store.setLastSceneVisits('another-story', ['ending']);
+  await store.dispose();
+
+  const reopened = createDsl4SaveSlotStore({indexedDB});
+  assert.deepEqual(await reopened.getLastSceneVisits('story'), ['opening', 'middle', 'opening']);
+  assert.deepEqual(await reopened.getLastSceneVisits('another-story'), ['ending']);
+  assert.deepEqual(await reopened.getCompletedSceneIds('story'), ['opening']);
+  await reopened.setLastSceneVisits('story', ['ending', 'opening']);
+  assert.deepEqual(await reopened.getLastSceneVisits('story'), ['ending', 'opening']);
+  await reopened.dispose();
+});

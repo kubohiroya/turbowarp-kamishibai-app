@@ -329,9 +329,18 @@ test(
     const executablePath = await chromeExecutable();
     const projectDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-history-story-'));
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-history-package-'));
+    for (const [name, color] of [
+      ['red', '#da2222'],
+      ['blue', '#2255dd'],
+    ]) {
+      await writeFile(
+        path.join(projectDirectory, `${name}.svg`),
+        `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="${color}"/></svg>`,
+      );
+    }
     await writeFile(
       path.join(projectDirectory, 'story.k4.yml'),
-      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\nscenes:\n  opening:\n    - wait: 0.3\n    - wait: 0.3\n    - wait: 2.5\n  second:\n    - wait: 60\n",
+      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\nassets:\n  RedBackdrop: {kind: backdrop, file: red.svg}\n  BlueBackdrop: {kind: backdrop, file: blue.svg}\nscenes:\n  opening:\n    - stage: RedBackdrop\n    - stage: BlueBackdrop\n    - wait: 2.5\n  second:\n    - wait: 60\n",
     );
     const built = await buildDsl4RuntimeComponent({
       baseSb3Bytes: await buildReleaseBase(),
@@ -357,7 +366,7 @@ test(
     const {server, origin} = await startFixtureServer(fixtureDirectory);
     const browser = await chromium.launch({executablePath, headless: true, args: ['--no-sandbox']});
     try {
-      const page = await browser.newPage({viewport: {width: 900, height: 700}});
+      const page = await browser.newPage({viewport: {width: 900, height: 700}, hasTouch: true});
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(String(error)));
       await page.goto(`${origin}/index.html`);
@@ -391,10 +400,41 @@ test(
       await press('ArrowUp', 'opening', 0);
       await page.keyboard.press('Space');
       await page.waitForFunction(playingAt('opening', 2), null, {timeout: 10_000});
-      // Back: the first press returns to the start of the running action, the next to the one before.
+      // Each rewind pauses at a completed visual state before the next action starts.
+      const stagePixel = `(() => {
+        const renderer = Scratch.vm.renderer;
+        renderer.draw();
+        const {canvas, _gl: gl} = renderer;
+        const rgba = new Uint8Array(4);
+        gl.readPixels(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rgba);
+        return [...rgba];
+      })()`;
+      await page.waitForFunction(
+        `(() => { const [r,,b] = ${stagePixel}; return b > 2 * r; })()`,
+        null,
+        {timeout: 10_000},
+      );
       await press('ArrowLeft', 'opening', 2);
       await press('ArrowLeft', 'opening', 1);
-      await page.keyboard.press('Space');
+      await page.waitForFunction(
+        `(() => { const [r,,b] = ${stagePixel}; return r > 2 * b; })()`,
+        null,
+        {timeout: 10_000},
+      );
+      const pauseButton = page.locator('[data-dsl4-pause-indicator]');
+      await pauseButton.waitFor({state: 'visible'});
+      const centered = await pauseButton.evaluate((button) => {
+        const icon = button.getBoundingClientRect();
+        const stage = button.parentElement?.querySelector('canvas')?.getBoundingClientRect();
+        return (
+          !!stage &&
+          Math.abs((icon.left + icon.right) / 2 - (stage.left + stage.right) / 2) < 2 &&
+          Math.abs((icon.top + icon.bottom) / 2 - (stage.top + stage.bottom) / 2) < 2
+        );
+      });
+      assert.equal(centered, true, 'the pause button is centered on the stage');
+      await pauseButton.click();
+      await pauseButton.waitFor({state: 'hidden'});
       await page.waitForFunction(playingAt('opening', 2), null, {timeout: 10_000});
       await press('ArrowDown', 'second', 0);
       await press('ArrowUp', 'second', 0);
@@ -429,6 +469,8 @@ test(
         {timeout: 5_000},
       );
       await page.click('[data-dsl4-settings-done=true]');
+      await pauseButton.waitFor({state: 'visible'});
+      assert.equal(await page.evaluate(`${diagnostics}.runtime.status`), 'paused');
       await page.keyboard.press('Space');
       await page.waitForFunction(playingAt('opening', 2), null, {timeout: 10_000});
       await page.keyboard.press('ArrowLeft');
@@ -440,7 +482,8 @@ test(
       );
       await press('KeyB', 'opening', 2);
       await press('KeyB', 'opening', 1);
-      await page.keyboard.press('Space');
+      await pauseButton.tap();
+      await pauseButton.waitFor({state: 'hidden'});
       await page.waitForFunction(playingAt('opening', 2), null, {timeout: 10_000});
       await press('ArrowDown', 'second', 0);
 

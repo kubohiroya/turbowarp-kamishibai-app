@@ -36,6 +36,31 @@ function requireFunction(value: unknown, name: string) {
 type Dsl4ActionDispatchContext = ActionContext;
 export type Dsl4ActionDispatchResult = {sceneId: string; reason: string} | null;
 
+const transientNavigationActions = new Set([
+  'wait',
+  'sound',
+  'say',
+  'think',
+  'broadcastMessageAndWait',
+  'keyInputToChangeScene',
+  'touchInputToChangeScene',
+  'poseInputToChangeScene',
+  'imageInputToChangeScene',
+]);
+
+const instantNavigationActions = new Set(['moveTo', 'transition', 'stopBgm', 'presentationEffect']);
+
+function finishPresentationArgs(command: string, args: Record<string, unknown>) {
+  if (command === 'setTransparency' && typeof args.to === 'number') {
+    return {transparency: args.to};
+  }
+  if (command === 'animate') {
+    return {...args, seconds: 0, delaySeconds: 0, background: false};
+  }
+  if (instantNavigationActions.has(command)) return {...args, seconds: 0};
+  return args;
+}
+
 export function createDsl4RuntimeActionDispatcher(options: {
   invokePort: (
     method: string,
@@ -277,7 +302,10 @@ export function createDsl4RuntimeActionDispatcher(options: {
   async function dispatch(
     action: Readonly<Record<string, unknown>>,
     context: Dsl4ActionDispatchContext,
-    {rehearsalSceneSkip = false}: {rehearsalSceneSkip?: boolean} = {},
+    {
+      rehearsalSceneSkip = false,
+      navigationSkip = false,
+    }: {rehearsalSceneSkip?: boolean; navigationSkip?: boolean} = {},
   ): Promise<Dsl4ActionDispatchResult> {
     if (!isRecord(action)) throw new TypeError('Runtime action must be an object');
     const command = String(action.command);
@@ -285,6 +313,12 @@ export function createDsl4RuntimeActionDispatcher(options: {
     const args = action.args as Record<string, unknown>;
     if (!isRecord(args)) throw new TypeError('Runtime action args must be an object');
 
+    if (
+      navigationSkip &&
+      (action.handler === 'custom' || transientNavigationActions.has(command))
+    ) {
+      return null;
+    }
     if (action.handler === 'custom') {
       const outcome = await invokePort(
         'customAction',
@@ -369,14 +403,15 @@ export function createDsl4RuntimeActionDispatcher(options: {
       return {sceneId: routes[selected] ?? '', reason: 'imageInput'};
     }
     if (command === 'choice') {
-      return {
-        sceneId: await dispatchChoice(
-          args.options as Record<string, Record<string, unknown>>,
-          isRecord(args.timeout) ? args.timeout : undefined,
-          context,
-        ),
-        reason: 'choice',
-      };
+      const options = args.options as Record<string, Record<string, unknown>>;
+      const timeout = isRecord(args.timeout) ? args.timeout : undefined;
+      if (navigationSkip) {
+        const option = typeof timeout?.option === 'string' ? options[timeout.option] : undefined;
+        if (!option) return null;
+        await queueOptionVariables(option, context);
+        return {sceneId: String(option.scene), reason: 'choice'};
+      }
+      return {sceneId: await dispatchChoice(options, timeout, context), reason: 'choice'};
     }
     if (command === 'setVariable' || command === 'changeVariable' || command === 'toggleVariable') {
       await queueVariableAction(command, String(args.name), args, context);
@@ -387,8 +422,12 @@ export function createDsl4RuntimeActionDispatcher(options: {
       await dispatchPose({target, args}, context);
       return null;
     }
-    const portArgs =
-      command === 'say' || command === 'think'
+    if (navigationSkip && command === 'audioControl' && args.operation === 'playUntilDone') {
+      return null;
+    }
+    const portArgs = navigationSkip
+      ? finishPresentationArgs(command, args)
+      : command === 'say' || command === 'think'
         ? resolveSpeechStyle(command, args)
         : rehearsalSceneSkip && command === 'transition'
           ? {...args, seconds: 0}

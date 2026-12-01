@@ -1225,3 +1225,233 @@ scenes:
     await restored.dispose();
   }
 });
+
+test('rewind restores the completed presentation and resumes the pending action without restoring variables', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+variables: {score: 0}
+scenes:
+  opening:
+    - wait: 1
+    - changeVariable: {name: score, by: 1}
+    - wait: 30
+`);
+  let visible = 0;
+  const session = requireSession(
+    createDsl4NavigationSession({
+      storyDocument,
+      controlProfile: 'production',
+      defaultNavigationKeysEnabled: true,
+      playbackNavigationBoundariesEnabled: true,
+      port: {
+        wait({seconds}: {seconds: number}, {signal}: {signal: AbortSignal}) {
+          visible = seconds;
+          if (seconds < 30) return;
+          return new Promise<void>((resolve) =>
+            signal.addEventListener('abort', () => resolve(), {once: true}),
+          );
+        },
+        capturePresentationState() {
+          return {visible};
+        },
+        prepareRestorePresentation(presentation: {visible: number}) {
+          const original = visible;
+          return {
+            commit() {
+              visible = presentation.visible;
+            },
+            rollback() {
+              visible = original;
+            },
+            finalize() {},
+          };
+        },
+      },
+    }),
+  );
+  const running = session.start();
+  await waitFor(() => visible === 30, 'the third action did not start');
+
+  for (const expectedPosition of [2, 1]) {
+    assert(session.handleKeyDown(keyEvent('ArrowLeft')));
+    await session.whenInputIdle();
+    const state = runtimeStateOf(session.getState());
+    assert.equal(state.status, 'paused');
+    assert.equal(state.actionIndex, expectedPosition);
+    assert.equal(state.variables.score, 1);
+    assert.equal(visible, 1);
+  }
+  assert(typeof session.resumePlayback === 'function');
+  await session.resumePlayback();
+  await waitFor(() => visible === 30, 'the third action did not replay');
+  assert.equal(runtimeStateOf(session.getState()).variables.score, 2);
+  await session.dispose();
+  await running;
+});
+
+test('scene advance finishes the tail, uses the saved visit occurrence, and preserves pause', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+variables: {score: 0}
+assets:
+  HeroIdle: costume:Hero
+  HeroReady: costume:Hero
+  StepSound: sound
+  Model: {kind: recognitionModel, file: models/pose}
+actors:
+  Hero: HeroIdle
+scenes:
+  opening:
+    recognitionModel: Model
+    actions:
+      - wait: 30
+      - Hero.moveTo: {x: 25, y: 30, seconds: 3}
+      - changeVariable: {name: score, by: 1}
+      - Hero.pose:
+          steps:
+            - {pose: ready, skin: HeroReady, sound: StepSound}
+      - choice:
+          options:
+            ordinary: {scene: normal, key: KeyO}
+            late:
+              scene: normal
+              key: KeyL
+              variables:
+                - changeVariable: {name: score, by: 3}
+          timeout: {seconds: 60, option: late}
+  alternate:
+    - wait: 31
+    - changeVariable: {name: score, by: 2}
+    - goto: opening
+  normal: []
+  ending:
+    - wait: 32
+`);
+  const calls: unknown[] = [];
+  let visited: readonly string[] = [];
+  const session = requireSession(
+    createDsl4NavigationSession({
+      storyDocument,
+      controlProfile: 'production',
+      defaultNavigationKeysEnabled: true,
+      playbackNavigationBoundariesEnabled: true,
+      sceneProgress: {
+        hasCompleted: () => true,
+        complete() {},
+        onBlocked: () => assert.fail('visited scenes may be advanced'),
+        previousVisits: () => ['opening', 'alternate', 'opening', 'ending'],
+        recordVisits: (scenes) => {
+          visited = scenes;
+        },
+      },
+      onEvent(event) {
+        if (event.type === 'pose.step.timeout') calls.push('pose timeout');
+      },
+      port: {
+        wait({seconds}: {seconds: number}, {signal}: {signal: AbortSignal}) {
+          calls.push(seconds);
+          return new Promise<void>((resolve) =>
+            signal.addEventListener('abort', () => resolve(), {once: true}),
+          );
+        },
+        moveTo(payload: unknown) {
+          calls.push(payload);
+        },
+        setSkin(payload: unknown) {
+          calls.push(payload);
+        },
+        waitForPose() {
+          assert.fail('fast-forward must not wait for pose recognition');
+        },
+        bgm() {
+          assert.fail('fast-forward must not play the success cue');
+        },
+      },
+    }),
+  );
+  const running = session.start();
+  await waitFor(() => calls.includes(30), 'opening did not start');
+  assert(session.handleKeyDown(keyEvent('ArrowDown')));
+  await session.whenInputIdle();
+  assert.equal(runtimeStateOf(session.getState()).sceneId, 'alternate');
+  assert.equal(runtimeStateOf(session.getState()).status, 'running');
+  assert.deepEqual(calls, [
+    30,
+    {target: 'Hero', x: 25, y: 30, seconds: 0},
+    {target: 'Hero', skin: 'HeroReady'},
+    'pose timeout',
+    31,
+  ]);
+
+  assert(session.handleKeyDown(keyEvent('ArrowUp')));
+  await session.whenInputIdle();
+  assert.equal(runtimeStateOf(session.getState()).sceneId, 'alternate');
+  assert.equal(runtimeStateOf(session.getState()).status, 'paused');
+  for (const sceneId of ['opening', 'ending']) {
+    assert(session.handleKeyDown(keyEvent('ArrowDown')));
+    await session.whenInputIdle();
+    const state = runtimeStateOf(session.getState());
+    assert.equal(state.status, 'paused');
+    assert.equal(state.sceneId, sceneId);
+    assert.equal(state.actionIndex, 0);
+  }
+  assert.deepEqual(visited, ['opening', 'alternate', 'opening', 'ending']);
+  assert.equal(runtimeStateOf(session.getState()).variables.score, 10);
+  assert(!calls.includes(32));
+  assert(session.handleKeyDown(keyEvent('ArrowRight')));
+  await session.whenInputIdle();
+  await waitFor(() => calls.includes(32), 'the ending action did not start');
+  await session.dispose();
+  await running;
+});
+
+test('advancing a running action applies its endpoint before starting the next action once', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+assets:
+  HeroIdle: costume:Hero
+actors:
+  Hero: HeroIdle
+scenes:
+  opening:
+    - Hero.moveTo: {x: 75, y: 45, seconds: 3}
+    - wait: 20
+`);
+  const calls: unknown[] = [];
+  let location = 0;
+  const session = requireSession(
+    createDsl4NavigationSession({
+      storyDocument,
+      controlProfile: 'production',
+      defaultNavigationKeysEnabled: true,
+      playbackNavigationBoundariesEnabled: true,
+      port: {
+        moveTo({x, seconds}: {x: number; seconds: number}, {signal}: {signal: AbortSignal}) {
+          calls.push(seconds);
+          if (seconds === 0) {
+            location = x;
+            return;
+          }
+          return new Promise<void>((resolve) =>
+            signal.addEventListener('abort', () => resolve(), {once: true}),
+          );
+        },
+        wait(_payload: unknown, {signal}: {signal: AbortSignal}) {
+          calls.push(location);
+          return new Promise<void>((resolve) =>
+            signal.addEventListener('abort', () => resolve(), {once: true}),
+          );
+        },
+      },
+    }),
+  );
+  const run = session.start();
+  await waitFor(() => calls.length === 1, 'the move did not start');
+  assert(session.handleKeyDown(keyEvent('ArrowRight')));
+  await session.whenInputIdle();
+  assert.deepEqual(calls, [3, 0, 75]);
+  assert.equal(runtimeStateOf(session.getState()).status, 'running');
+  assert.equal(runtimeStateOf(session.getState()).actionIndex, 1);
+  await session.dispose();
+  await run;
+});
