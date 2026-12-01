@@ -1,6 +1,6 @@
 import type {Dsl4PlaybackFeatures} from '../playback-features.js';
 import {isDsl4KeyBindingCode} from '../keymap-overrides.js';
-import type {Dsl4AudioChannel, Dsl4PlaybackPreferences} from './playback-preferences.js';
+import type {Dsl4PlaybackPreferences} from './playback-preferences.js';
 
 export type Dsl4PlaybackSettingsLocale = 'en' | 'ja';
 /** The screen that opened these settings. */
