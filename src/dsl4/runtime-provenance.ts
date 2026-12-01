@@ -9,7 +9,7 @@ export const dsl4RuntimeProvenance = Object.freeze([
   {
     title: 'Kamishibai DSL 4.0 Runtime',
     source: 'turbowarp-kamishibai-app',
-    version: '4.0.65',
+    version: '4.0.66',
     copyright: 'Hiroya Kubo',
     license: 'MPL-2.0',
   },

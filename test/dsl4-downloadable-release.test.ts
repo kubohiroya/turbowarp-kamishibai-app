@@ -2325,7 +2325,7 @@ test('returns a naturally finished embedded story to the menu and allows a resta
   ]);
 });
 
-async function buildBlockStoryRelease() {
+async function buildBlockStoryRelease({waits = [0.05]} = {}) {
   const result = await buildRelease();
   const authored = authorDsl4BlockSourceSb3({
     baseBytes: result.archive,
@@ -2347,7 +2347,7 @@ cover:
   backdrop: EndCover
 scenes:
   opening:
-    - wait: 0.05
+${waits.map((seconds) => `    - wait: ${seconds}`).join('\n')}
 `,
   });
   assert.ok(authored.ok);
@@ -2450,6 +2450,73 @@ test('starts the embedded block story from the initial title without pressing th
       findByAttribute(shellBody(restoreGlobals), 'data-dsl4-source-chooser', 'true').length,
       0,
     );
+  } finally {
+    vm.quit();
+    restoreGlobals();
+  }
+});
+
+test('keeps the Stage click script running through repeated clicks until the story ends or stops', async () => {
+  const archive = await buildBlockStoryRelease({waits: [1, 1]});
+  const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
+  const vm = new VirtualMachine();
+  const runEvents: string[] = [];
+  vm.runtime.on('PROJECT_RUN_START', () => runEvents.push('start'));
+  vm.runtime.on('PROJECT_RUN_STOP', () => runEvents.push('stop'));
+  async function stepUntil(predicate: () => boolean | Promise<boolean>) {
+    const deadline = Date.now() + 5_000;
+    do {
+      vm.runtime._step();
+      if (await predicate()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    } while (Date.now() < deadline);
+    assert.fail(`Timed out in ${await extensionReporter(vm, 'statusReporter')}`);
+  }
+  const appStatusIs = (status: string) => async () =>
+    (await extensionReporter(vm, 'statusReporter')) === status;
+  const clickStage = () => {
+    assert.equal(vm.runtime.startHats('event_whenstageclicked').length, 1);
+    vm.runtime._step();
+  };
+  try {
+    vm.setCompilerOptions({enabled: false});
+    vm.securityManager.canLoadExtensionFromProject = () => true;
+    vm.securityManager.getSandboxMode = () => 'unsandboxed';
+    await loadProjectQuietly(vm, archive);
+    let nextSkinId = 1;
+    for (const target of vm.runtime.targets) {
+      target.drawableID = nextSkinId++;
+      for (const costume of target.sprite?.costumes ?? []) costume.skinId = nextSkinId++;
+    }
+    vm.runtime.renderer = fakeRenderer();
+
+    clickStage();
+    clickStage();
+    await stepUntil(appStatusIs('running'));
+    clickStage();
+    await stepUntil(
+      async () => Number(await extensionReporter(vm, 'currentActionNumberReporter')) === 2,
+    );
+    assert.deepEqual(runEvents, ['start']);
+    await stepUntil(appStatusIs('menu'));
+    await stepUntil(() => runEvents.at(-1) === 'stop');
+    assert.deepEqual(runEvents, ['start', 'stop']);
+
+    vm.greenFlag();
+    await stepUntil(appStatusIs('title'));
+    await stepUntil(() => runEvents.at(-1) === 'stop');
+    runEvents.length = 0;
+    clickStage();
+    await stepUntil(appStatusIs('running'));
+    clickStage();
+    vm.stopAll();
+    await stepUntil(appStatusIs('stopped'));
+    assert.deepEqual(runEvents, ['start', 'stop']);
+
+    vm.greenFlag();
+    await stepUntil(appStatusIs('title'));
+    clickStage();
+    await stepUntil(appStatusIs('running'));
   } finally {
     vm.quit();
     restoreGlobals();
