@@ -3,6 +3,7 @@ import {
   type ProjectRepresentationAdapter,
   type ProjectRepresentationAdapterOptions,
 } from '@kubohiroya/turbowarp-document-data/project-views';
+import {kamishibaiProjectSchemaRepresentation} from './embedded-yaml-identity.js';
 
 const activeFeedback = new WeakMap<
   Document,
@@ -91,20 +92,22 @@ export function createKamishibaiDocumentRepresentationAdapter(
 ): ProjectRepresentationAdapter {
   const adapter = createProjectRepresentationAdapter(options);
   const {previewRepresentation, prepareRepresentation, commitRepresentation} = adapter;
+  const scriptBlocks = (kind?: string) =>
+    kind === 'schema-blocks' || kind === kamishibaiProjectSchemaRepresentation;
   return {
     ...adapter,
     ...(previewRepresentation && {
       previewRepresentation: (snapshot, request) =>
-        request?.kind === 'schema-blocks'
+        scriptBlocks(request?.kind)
           ? withFeedback(() => previewRepresentation(snapshot, request))
           : previewRepresentation(snapshot, request),
     }),
     prepareRepresentation: (snapshot, request) =>
-      request?.kind === 'schema-blocks' && request.direction === 'from-source'
+      scriptBlocks(request?.kind) && request?.direction === 'from-source'
         ? withFeedback(() => prepareRepresentation(snapshot, request))
         : prepareRepresentation(snapshot, request),
     commitRepresentation: (snapshot, candidate) =>
-      candidate?.kind === 'schema-blocks' && candidate.direction === 'from-source'
+      scriptBlocks(candidate?.kind) && candidate?.direction === 'from-source'
         ? withFeedback(() => commitRepresentation(snapshot, candidate))
         : commitRepresentation(snapshot, candidate),
   };

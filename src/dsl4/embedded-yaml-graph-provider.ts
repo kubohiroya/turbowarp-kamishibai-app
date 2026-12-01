@@ -14,15 +14,17 @@ import type {Dsl4SourceFrontend} from './source-frontend.js';
 import {
   readEmbeddedYamlSourceGraphRecord,
   createEmbeddedYamlSourceGraphRecord,
-  validateGraphComponentProjection,
+  verifyGraphProjection,
+  composeGraphComponentFromProjection,
   composeGraphComponent,
   sourceGraphDocumentId,
   sourceGraphDocumentPath,
 } from './embedded-yaml-source-graph.js';
 import {
   buildKamishibaiGraphDocumentViewCandidate,
-  buildKamishibaiGraphDocumentPreview,
   buildKamishibaiGraphDocumentPreviewArtifact,
+  buildKamishibaiGraphProjectViewCandidate,
+  canConvertKamishibaiModuleToSchema,
 } from './embedded-yaml-graph-views.js';
 import {
   dsl4EmbeddedYamlRootOpcode,
@@ -32,6 +34,7 @@ import {
   dsl4EmbeddedYamlConfigHatOpcode,
   dsl4BundledEmbeddedYamlConfigHatOpcode,
   kamishibaiEmbeddedYamlProviderId,
+  kamishibaiProjectSchemaRepresentation,
 } from './embedded-yaml-identity.js';
 import {
   dsl4EmbeddedYamlIncludeOpcode,
@@ -134,10 +137,13 @@ export async function replaceGraphDocumentSource(
   const entryChanged = entryPath !== current.graph.entryPath;
   if (entryChanged && activeDocuments(current.component).length)
     fail('DOCUMENT_VIEW_ACTIVE', 'Reflect every active block view before changing the root file.');
-  await validateGraphComponentProjection(current.component, frontend, {
-    project,
-    localizedStoryEnabled,
-  });
+  const graphOptions = {project, localizedStoryEnabled};
+  const validated = await verifyGraphProjection(
+    current.component,
+    current.component.sourceDocuments,
+    frontend,
+    graphOptions,
+  );
   const files = Object.fromEntries(
     Object.entries(current.graph.files).map(([path, file]) => [
       path,
@@ -154,15 +160,18 @@ export async function replaceGraphDocumentSource(
         'The selected root file must explicitly declare kamishibai: 4.0 as a string and form a valid entry story.',
       );
   }
-  const graph = await createEmbeddedYamlSourceGraphRecord(
-    {entryPath, files},
-    {localizedStoryEnabled},
-  );
+  const unchanged =
+    !entryChanged &&
+    Object.entries(files).every(([path, text]) => current.graph.files[path]?.source === text);
   const component = {
-    ...(await composeGraphComponent(current.component, graph, frontend, {
-      project,
-      localizedStoryEnabled,
-    })),
+    ...(unchanged
+      ? await composeGraphComponentFromProjection(current.component, validated, graphOptions)
+      : await composeGraphComponent(
+          current.component,
+          await createEmbeddedYamlSourceGraphRecord({entryPath, files}, graphOptions),
+          frontend,
+          graphOptions,
+        )),
   };
   current.parent[COMPONENT] = component;
   validateKamishibaiEmbeddedYamlRoot(project);
@@ -540,19 +549,27 @@ export function createKamishibaiGraphDocumentProvider(
           kinds = localizedDocumentKinds(value.graph);
           lastGraphIntegrity = value.graph.integrity;
         }
-        return [
+        const patchable = viewsEnabled && canReplace();
+        const documents = [
           value.graph.entryPath,
           ...Object.keys(value.graph.files)
             .filter((path) => path !== value.graph.entryPath)
             .sort(),
         ].map((path) => {
           const documentId = sourceGraphDocumentId(value.graph, path);
+          return {path, documentId, representation: activeKind(value.component, documentId)};
+        });
+        const batchAvailable =
+          patchable &&
+          documents.filter(({representation}) => canConvertKamishibaiModuleToSchema(representation))
+            .length > 1;
+        return documents.map(({path, documentId, representation}) => {
           const localized = kinds?.get(path);
           return {
             documentId,
             filename: path,
             format: 'yaml' as const,
-            activeRepresentation: activeKind(value.component, documentId),
+            activeRepresentation: representation,
             available: true,
             docsURL:
               'https://kubohiroya.github.io/turbowarp-kamishibai-docs/4.0/dsl-author-guides/dsl-4.0-author-guide/',
@@ -574,7 +591,7 @@ export function createKamishibaiGraphDocumentProvider(
                       fromSource: true,
                       fromRepresentations: ['schema-blocks', 'yaml-blocks'],
                       toSource: true,
-                      available: canReplace(),
+                      available: patchable,
                     },
                     {
                       kind: 'schema-blocks',
@@ -587,8 +604,19 @@ export function createKamishibaiGraphDocumentProvider(
                       fromSource: true,
                       fromRepresentations: ['yaml-blocks', 'schema-blocks'],
                       toSource: true,
-                      available: canReplace(),
+                      available: patchable,
                     },
+                    ...(batchAvailable && canConvertKamishibaiModuleToSchema(representation)
+                      ? [
+                          {
+                            kind: kamishibaiProjectSchemaRepresentation,
+                            label: 'プロジェクトの台本ブロック',
+                            fromSource: true,
+                            fromRepresentations: ['yaml-blocks'],
+                            toSource: false,
+                          },
+                        ]
+                      : []),
                   ],
                 }
               : {}),
@@ -637,10 +665,19 @@ export function createKamishibaiGraphDocumentProvider(
                 providerId: kamishibaiEmbeddedYamlProviderId,
                 documentId,
               },
-              buildPreviewArtifact: (input) =>
-                buildKamishibaiGraphDocumentPreviewArtifact(input, options),
-              buildCandidate: (input) => buildKamishibaiGraphDocumentViewCandidate(input, options),
-              buildPreview: (input) => buildKamishibaiGraphDocumentPreview(input, options),
+              async buildPreviewArtifact(input) {
+                if (input.kind !== kamishibaiProjectSchemaRepresentation)
+                  return buildKamishibaiGraphDocumentPreviewArtifact(input, options);
+                const {preview} = await buildKamishibaiGraphDocumentPreviewArtifact(
+                  {...input, kind: 'schema-blocks'},
+                  options,
+                );
+                return {preview: {...preview, kind: input.kind}};
+              },
+              buildCandidate: (input) =>
+                input.request.kind === kamishibaiProjectSchemaRepresentation
+                  ? buildKamishibaiGraphProjectViewCandidate(input, options)
+                  : buildKamishibaiGraphDocumentViewCandidate(input, options),
             })
           : base;
       const requireSource = () => {

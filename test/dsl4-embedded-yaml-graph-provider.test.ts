@@ -812,3 +812,122 @@ for (const kind of ['yaml-blocks', 'schema-blocks']) {
     provider.dispose?.();
   });
 }
+
+test('one-file conversion leaves a sibling that cannot become script blocks in YAML', async () => {
+  const sibling = 'stories/raw-only.k4.yml';
+  const f = await fixture({
+    [sibling]: '# detached YAML\nscenes:\n  rawOnly:\n    - wait: 1 # inline comment\n',
+  });
+  const provider = createKamishibaiEmbeddedYamlProvider(f.vm, {documentViewsEnabled: true});
+  try {
+    const path = 'file:stories/chapters/opening.k4.yml';
+    const selected = provider.open(path);
+    const snapshot = selected.capture();
+    const request = {kind: 'schema-blocks', direction: 'from-source'} as const;
+    await selected.previewRepresentation!(snapshot, request);
+    await selected.commitRepresentation!(
+      snapshot,
+      await selected.prepareRepresentation!(snapshot, request),
+    );
+    assert.equal(
+      provider.list().find((item) => item.documentId === path)?.activeRepresentation,
+      'schema-blocks',
+    );
+    assert.equal(
+      provider.list().find((item) => item.documentId === 'file:' + sibling)?.activeRepresentation,
+      'source',
+    );
+    const start = f.vm.toJSON();
+    const adapter = provider.open('file:' + entryPath);
+    await assert.rejects(
+      adapter.prepareRepresentation!(adapter.capture(), {
+        kind: 'schema-blocks:project',
+        direction: 'from-source',
+      }),
+      /raw-only\.k4\.yml.*Inline comments/,
+    );
+    assert.equal(f.vm.toJSON(), start);
+  } finally {
+    provider.dispose?.();
+  }
+});
+
+test('project conversion applies one live patch and retains an already converted module', async () => {
+  const f = await fixture({'stories/unused.k4.yml': 'scenes:\n  unused:\n    - wait: 2\n'});
+  const provider = createKamishibaiEmbeddedYamlProvider(f.vm, {documentViewsEnabled: true});
+  const registry = getSourceDocumentRegistry(f.vm);
+  const unregister = registry.register(provider);
+  const open = (documentId: string) => registry.open({providerId: 'kamishibai-dsl4', documentId});
+  const convertedId = 'file:stories/other/opening.k4.yml';
+  try {
+    const existing = open(convertedId);
+    const existingSnapshot = existing.capture();
+    const single = {kind: 'schema-blocks', direction: 'from-source'} as const;
+    const model = await existing.previewRepresentation!(existingSnapshot, single);
+    await existing.commitRepresentation!(
+      existingSnapshot,
+      await existing.prepareRepresentation!(existingSnapshot, single),
+    );
+    const waitId = Object.entries(model.blocks!).find(([, block]) =>
+      String(block.opcode).endsWith('_wait'),
+    )![0];
+    const blocks = f.runtime.targets[0]!.blocks;
+    const waitBlock = blocks.getBlock(waitId)!;
+    editLiteral(blocks, waitBlock, 'SECONDS', 9);
+    const editedPath = 'stories/chapters/opening.k4.yml';
+    const edited = open('file:' + editedPath);
+    const editedSnapshot = edited.capture();
+    const common = {kind: 'yaml-blocks', direction: 'from-source'} as const;
+    const commonModel = await edited.previewRepresentation!(editedSnapshot, common);
+    await edited.commitRepresentation!(
+      editedSnapshot,
+      await edited.prepareRepresentation!(editedSnapshot, common),
+    );
+    edited.dispose();
+    const scalar = Object.keys(commonModel.blocks!)
+      .map((id) => blocks.getBlock(id))
+      .find(
+        (block) => block?.opcode.endsWith('_yamlScalar') && block.fields.TYPE?.value === 'number',
+      );
+    assert.ok(scalar);
+    editLiteral(blocks, scalar, 'VALUE', '6');
+    const batchKind = 'schema-blocks:project';
+    assert.equal(
+      registry.list().filter((item) => item.representations?.some(({kind}) => kind === batchKind))
+        .length,
+      3,
+    );
+    const originalFiles = readEmbeddedYamlSourceGraphRecord(f.component().sourceDocuments).files;
+    const assetBundle = f.component().assets;
+    let changed = 0;
+    f.runtime.on('PROJECT_CHANGED', () => changed++);
+    const selected = open('file:' + entryPath);
+    const snapshot = selected.capture();
+    await selected.previewRepresentation!(snapshot, single);
+    const before = f.vm.toJSON();
+    const prepared = await selected.prepareRepresentation!(snapshot, {
+      kind: batchKind,
+      direction: 'from-source',
+    });
+    assert.equal(f.vm.toJSON(), before);
+    assert.match(prepared.summary, /3 YAML documents/);
+    await selected.commitRepresentation!(snapshot, prepared);
+    assert.equal(changed, 1);
+    assert.equal(f.component().assets, assetBundle);
+    assert.equal(blocks.getBlock(waitId), waitBlock);
+    const resultFiles = readEmbeddedYamlSourceGraphRecord(f.component().sourceDocuments).files;
+    assert.equal(
+      resultFiles[editedPath]?.source,
+      originalFiles[editedPath]?.source.replace('wait: 1', 'wait: 6'),
+    );
+    for (const path of Object.keys(originalFiles)) {
+      if (path !== editedPath) assert.deepEqual(resultFiles[path], originalFiles[path]);
+    }
+    assert.ok(registry.list().every((item) => item.activeRepresentation === 'schema-blocks'));
+    assert.ok(
+      registry.list().every((item) => !item.representations?.some(({kind}) => kind === batchKind)),
+    );
+  } finally {
+    unregister();
+  }
+});

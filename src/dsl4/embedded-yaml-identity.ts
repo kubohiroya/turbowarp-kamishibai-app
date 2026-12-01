@@ -36,3 +36,6 @@ export const dsl4EmbeddedYamlDocumentRelationReference = Object.freeze({
     Object.freeze({channel: dsl4EmbeddedYamlRelationChannel, argument: 'DOCUMENT'}),
   ]),
 });
+
+// Document Editor reserves the :project suffix for an atomic conversion of the whole project.
+export const kamishibaiProjectSchemaRepresentation = 'schema-blocks:project';

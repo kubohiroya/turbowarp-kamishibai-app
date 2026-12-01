@@ -55,10 +55,13 @@ import {
 import {
   dsl4LabeledBlockSourceHatOpcode,
   dsl4ConfigBlockSourceHatOpcode,
+  isDsl4LabeledBlockSourceHat,
+  isDsl4IncludeBlocks,
 } from './block-source-shared.js';
 import {dsl4IncludeBlocksOpcode} from './structured-block-source-codec.js';
 import {
   createKamishibaiIncludeReferenceView,
+  mergeKamishibaiConfigurationDeclarations,
   readKamishibaiIncludeReferenceView,
   createDsl4EmbeddedYamlIncludeDefinition,
   dsl4EmbeddedYamlIncludeOpcode,
@@ -72,6 +75,7 @@ import {
 } from './embedded-yaml-hat.js';
 import {
   kamishibaiEmbeddedYamlProviderId,
+  kamishibaiProjectSchemaRepresentation,
   dsl4EmbeddedYamlHatOpcode,
   dsl4BundledEmbeddedYamlHatOpcode,
   dsl4EmbeddedYamlConfigHatOpcode,
@@ -349,48 +353,54 @@ function descriptorFor(
     maxIncludeDepth: 32,
   };
 }
+function rawModuleDeclaration(
+  selected: ReturnType<typeof selectedOwner>,
+  path: string,
+  prefix: string,
+) {
+  const source = parsed(selected.graph.files[path]!.source);
+  const includes = mapDsl4IncludeEntries(includeValues(source), (value) => {
+    const target = resolveDsl4IncludePath(path, value);
+    if (!selected.graph.files[target] || target === selected.graph.entryPath)
+      fail('VIEW_INCLUDE_UNKNOWN', 'An include must refer to a known module file.');
+    return target;
+  });
+  delete source.include;
+  delete source.invalidate;
+  const declaration = createDsl4StructuredBlockSourceDeclaration({
+    source,
+    form: selected.form === 'bundled' ? 'bundle' : 'runtime',
+    hatId: `${prefix}root`,
+    idPrefix: prefix,
+    label: path === selected.graph.entryPath ? '' : path,
+    includeLabels: includes,
+    version: '4.0',
+    simpleSpeech: false,
+    textSafeLiterals: true,
+  });
+  for (const block of Object.values(declaration))
+    for (const value of Object.values(block.inputs))
+      if (
+        Array.isArray(value) &&
+        Array.isArray(value[1]) &&
+        value[1][0] === 10 &&
+        typeof value[1][1] === 'string' &&
+        /[\r\n]/u.test(value[1][1])
+      )
+        fail(
+          'VIEW_LITERAL_UNSUPPORTED',
+          'Use YAML blocks or raw source for multiline schema fields.',
+        );
+  return declaration;
+}
+
 function rawDeclarations(project: ObjectRecord, reference: SourceDocumentReference) {
   const selected = selectedOwner(project, reference),
     descriptor = descriptorFor(project, reference),
     prefix = uniquePrefix(project);
-  let serial = 0;
   const all: ObjectRecord = {};
-  for (const path of Object.keys(selected.graph.files).sort()) {
-    const source = parsed(selected.graph.files[path]!.source),
-      includes = mapDsl4IncludeEntries(includeValues(source), (v) => {
-        const target = resolveDsl4IncludePath(path, v);
-        if (!selected.graph.files[target] || target === selected.graph.entryPath)
-          fail('VIEW_INCLUDE_UNKNOWN', 'An include must refer to a known module file.');
-        return target;
-      });
-    delete source.include;
-    delete source.invalidate;
-    const declaration = createDsl4StructuredBlockSourceDeclaration({
-      source,
-      form: selected.form === 'bundled' ? 'bundle' : 'runtime',
-      hatId: `${prefix}${serial}_root`,
-      idPrefix: `${prefix}${serial++}_`,
-      label: path === selected.graph.entryPath ? '' : path,
-      includeLabels: includes,
-      version: '4.0',
-      simpleSpeech: false,
-      textSafeLiterals: true,
-    });
-    for (const b of Object.values(declaration))
-      for (const v of Object.values(b.inputs))
-        if (
-          Array.isArray(v) &&
-          Array.isArray(v[1]) &&
-          v[1][0] === 10 &&
-          typeof v[1][1] === 'string' &&
-          /[\r\n]/u.test(v[1][1])
-        )
-          fail(
-            'VIEW_LITERAL_UNSUPPORTED',
-            'Use YAML blocks or raw source for multiline schema fields.',
-          );
-    Object.assign(all, declaration);
-  }
+  for (const [index, path] of Object.keys(selected.graph.files).sort().entries())
+    Object.assign(all, rawModuleDeclaration(selected, path, `${prefix}${index}_`));
   const temporary = {
     targets: [{isStage: true, name: 'Stage', blocks: all}],
   };
@@ -430,6 +440,118 @@ function staticValue(blocks: ObjectRecord, input: unknown): unknown {
     }
   }
   fail('VIEW_LITERAL_INVALID', 'Dynamic reporters cannot supply source literals.');
+}
+
+/** Round-trip only the installed module. The raw graph has already been validated as a whole. */
+function installSchemaModule(
+  project: ObjectRecord,
+  reference: SourceDocumentReference,
+  selected: ReturnType<typeof selectedOwner>,
+  existing: Root | null,
+) {
+  const stage = existing?.target ?? targets(project).find((target) => target.isStage === true);
+  if (!stage) fail('VIEW_PROJECT_INVALID', 'A Stage is required.');
+  const prefix = uniquePrefix(project);
+  const index = Object.keys(selected.graph.files).sort().indexOf(selected.path);
+  const modulePrefix = `${prefix}${index}_`;
+  const hatId = `${modulePrefix}root`;
+  const declaration = rawModuleDeclaration(selected, selected.path, modulePrefix);
+  const temporary = mergeKamishibaiConfigurationDeclarations({
+    targets: [{isStage: true, name: 'Stage', blocks: declaration}],
+  });
+  const blocks = temporary.targets[0]!.blocks as ObjectRecord;
+  const entry = selected.path === selected.graph.entryPath;
+  const read = (values: ObjectRecord, id: string, locations?: SchemaSourceLocation[]) =>
+    parsed(
+      readDsl4StructuredBlockSource(values, id, (input) => staticValue(values, input), {
+        entry,
+        configHatIds: [],
+        resolveInclude: (include) =>
+          String(staticValue(values, (values[include] as {inputs: ObjectRecord}).inputs.LABEL)),
+        ...(locations
+          ? {onSourceLocation: (path, blockId) => locations.push({path, blockId})}
+          : {}),
+      }),
+    );
+  const baseline = read(blocks, hatId);
+  const known = roles(selected.form);
+  for (const merged of Object.values(blocks)) {
+    if (!record(merged)) continue;
+    const story = isDsl4LabeledBlockSourceHat(merged.opcode);
+    if (!story && !isDsl4IncludeBlocks(merged.opcode)) continue;
+    const path = story
+      ? selected.path
+      : String(staticValue(blocks, (merged.inputs as ObjectRecord).LABEL));
+    merged.opcode = story ? known.story : known.include;
+    merged.inputs = {};
+    merged.fields = {
+      DOCUMENT: [
+        key({
+          providerId: reference.providerId,
+          documentId: sourceGraphDocumentId(selected.graph, path),
+        }),
+        null,
+      ],
+    };
+  }
+  translateTrackReferences(temporary, selected.graph, reference, 'to-blocks');
+  const generated = blocks[hatId] as ObjectRecord;
+  const rootId = existing?.id ?? hatId;
+  if (existing) {
+    delete blocks[hatId];
+    if (typeof generated.next === 'string')
+      (blocks[generated.next] as ObjectRecord).parent = rootId;
+    blocks[rootId] = {...existing.block, next: generated.next};
+  }
+  Object.assign(stage.blocks as ObjectRecord, blocks);
+
+  const installed = subtree({id: rootId, block: blocks[rootId] as ObjectRecord, target: stage});
+  const snapshot = {targets: [{isStage: true, blocks: installed}]};
+  translateTrackReferences(snapshot, selected.graph, reference, 'to-source');
+  const story = installed[rootId] as ObjectRecord;
+  story.opcode = dsl4LabeledBlockSourceHatOpcode;
+  story.inputs = {VERSION: [1, [10, '4.0']], LABEL: [1, [10, entry ? '' : selected.path]]};
+  story.fields = {};
+  for (const block of Object.values(installed)) {
+    if (!record(block) || block.opcode !== known.include) continue;
+    const destination = readReference(block, {blocks: installed});
+    if (destination.providerId !== reference.providerId)
+      fail('VIEW_INCLUDE_UNKNOWN', 'An include reference is outside this graph.');
+    block.opcode = dsl4IncludeBlocksOpcode;
+    block.inputs = {
+      LABEL: [1, [10, sourceGraphDocumentPath(selected.graph, destination.documentId)]],
+    };
+    block.fields = {};
+  }
+  const locations: SchemaSourceLocation[] = [];
+  const value = read(installed, rootId, locations);
+  if (!same(baseline, value))
+    fail('VIEW_NOT_EQUIVALENT', 'The module script view changed the source graph meaning.');
+  const lineOpcode = createYamlBlockOpcodes(
+    known.story.slice(0, -'embeddedYaml'.length),
+  ).lineComment;
+  if (typeof lineOpcode !== 'string')
+    fail(
+      'VIEW_SCHEMA_COMMENT_UNSUPPORTED',
+      'The explicit line comment declaration is unavailable.',
+    );
+  return {
+    version: 1,
+    kind: 'graph-schema-blocks',
+    lineComments: addSchemaLineCommentBlocks({
+      source: selected.file.source,
+      blocks: stage.blocks as ObjectRecord,
+      rootIds: [rootId],
+      locations,
+      semanticValue: value,
+      opcode: lineOpcode,
+      idPrefix: prefix + 'comment-',
+    }),
+    reference: clone(reference),
+    form: selected.form,
+    baseSourceRevision: selected.file.integrity,
+    sourceGraphIntegrity: selected.graph.integrity,
+  };
 }
 /** Validate configuration ownership, then flatten only this read clone into its own document. */
 function flattenConfigurations(
@@ -886,6 +1008,136 @@ export function readKamishibaiGraphPreviewSources(
   return sources;
 }
 
+function installLocalizedRootAnchors(
+  project: ObjectRecord,
+  reference: SourceDocumentReference,
+  selected: ReturnType<typeof selectedOwner>,
+) {
+  const known = roles(selected.form);
+  const entry = parsed(selected.graph.files[selected.graph.entryPath]!.source);
+  if (record(entry.localization)) {
+    const stage = targets(project).find((target) => target.isStage === true);
+    if (!stage) fail('VIEW_PROJECT_INVALID', 'A Stage is required.');
+    const stageBlocks = stage.blocks as ObjectRecord;
+    const prefix = uniquePrefix(project);
+    let x = Math.max(
+      32,
+      ...Object.values(stageBlocks)
+        .filter(record)
+        .filter((block) => block.topLevel === true && typeof block.x === 'number')
+        .map((block) => (block.x as number) + 580),
+    );
+    let index = 0;
+    for (const path of [
+      selected.graph.entryPath,
+      ...Object.keys(selected.graph.files)
+        .filter((path) => path !== selected.graph.entryPath)
+        .sort(),
+    ]) {
+      const destination = {
+        providerId: reference.providerId,
+        documentId: sourceGraphDocumentId(selected.graph, path),
+      };
+      if (!root(project, destination, known.story)) {
+        stageBlocks[`${prefix}document_${index++}`] = {
+          opcode: known.story,
+          parent: null,
+          next: null,
+          topLevel: true,
+          shadow: false,
+          inputs: {},
+          fields: {DOCUMENT: [key(destination), null]},
+          x,
+          y: 32,
+        };
+        x += 580;
+      }
+    }
+  }
+}
+
+export function canConvertKamishibaiModuleToSchema(kind: string) {
+  return kind === 'source' || kind === 'yaml-blocks';
+}
+
+/** Prepare the complete batch before a single project patch reaches the VM. */
+export async function buildKamishibaiGraphProjectViewCandidate(
+  {project, source, reference, request}: KamishibaiGraphDocumentViewInput,
+  options: Options,
+) {
+  if (request.kind !== kamishibaiProjectSchemaRepresentation || request.direction !== 'from-source')
+    fail('REPRESENTATION_UNSUPPORTED', 'Choose project script block conversion.');
+  let candidate = cloneKamishibaiDocumentProject(project);
+  let selected = selectedOwner(candidate, reference);
+  if (selected.file.source !== source) fail('PROJECT_CONFLICT', 'This module source changed.');
+  const destinations = [
+    selected.graph.entryPath,
+    ...Object.keys(selected.graph.files)
+      .filter((path) => path !== selected.graph.entryPath)
+      .sort(),
+  ].flatMap((path) => {
+    const destination = {...reference, documentId: sourceGraphDocumentId(selected.graph, path)};
+    const kind = readDocumentViewMetadata(selected.owner, destination)?.activeKind ?? 'source';
+    return canConvertKamishibaiModuleToSchema(kind) ? [{destination, kind}] : [];
+  });
+  if (destinations.length < 2)
+    fail(
+      'REPRESENTATION_UNSUPPORTED',
+      'Choose at least two YAML documents for project conversion.',
+    );
+  for (const {destination, kind} of destinations) {
+    if (kind !== 'yaml-blocks') continue;
+    const current = selectedOwner(candidate, destination);
+    candidate = (
+      await buildKamishibaiGraphDocumentViewCandidate(
+        {
+          project: candidate,
+          source: current.file.source,
+          reference: destination,
+          request: {kind, direction: 'to-source'},
+        },
+        options,
+      )
+    ).project;
+  }
+
+  installDsl4EmbeddedYamlRoot(candidate, {channel: selected.form});
+  selected = selectedOwner(candidate, reference);
+  candidate = (await options.replaceSource(candidate, reference.documentId, selected.file.source))
+    .project;
+  selected = selectedOwner(candidate, reference);
+  installLocalizedRootAnchors(candidate, reference, selected);
+  const known = roles(selected.form);
+  for (const {destination} of destinations) {
+    const current = selectedOwner(candidate, destination);
+    const existing = root(candidate, destination, known.story);
+    if (existing?.block.next)
+      fail('VIEW_OCCUPIED', `The document root already has connected blocks: ${current.path}.`);
+    let descriptor: ReturnType<typeof installSchemaModule>;
+    try {
+      descriptor = installSchemaModule(candidate, destination, current, existing);
+    } catch (cause) {
+      const code =
+        record(cause) && typeof cause.code === 'string' ? cause.code : 'VIEW_CONVERSION_FAILED';
+      throw Object.assign(
+        new Error(`${current.path}: ${cause instanceof Error ? cause.message : String(cause)}`, {
+          cause,
+        }),
+        {code},
+      );
+    }
+    writeDocumentViewMetadata(current.owner, destination, {
+      activeKind: 'schema-blocks',
+      descriptors: {'schema-blocks': descriptor},
+    });
+  }
+  return {
+    project: candidate,
+    source: selectedOwner(candidate, reference).file.source,
+    summary: `Convert ${destinations.length} YAML documents to script blocks in one transaction.`,
+  };
+}
+
 /** Module raw files stay canonical; every candidate owns a caller-created project copy. */
 export async function buildKamishibaiGraphDocumentViewCandidate(
   input: KamishibaiGraphDocumentViewInput,
@@ -921,47 +1173,7 @@ export async function buildKamishibaiGraphDocumentViewCandidate(
     const checked = await options.replaceSource(project, reference.documentId, source);
     project = checked.project;
     selected = selectedOwner(project, reference);
-    // Give every localized destination a visible anchor, including documents still in raw mode.
-    const entry = parsed(selected.graph.files[selected.graph.entryPath]!.source);
-    if (record(entry.localization) && request.kind === 'schema-blocks') {
-      const stage = targets(project).find((target) => target.isStage === true);
-      if (!stage) fail('VIEW_PROJECT_INVALID', 'A Stage is required.');
-      const stageBlocks = stage.blocks as ObjectRecord;
-      const prefix = uniquePrefix(project);
-      let x = Math.max(
-        32,
-        ...Object.values(stageBlocks)
-          .filter(record)
-          .filter((block) => block.topLevel === true && typeof block.x === 'number')
-          .map((block) => (block.x as number) + 580),
-      );
-      let index = 0;
-      for (const path of [
-        selected.graph.entryPath,
-        ...Object.keys(selected.graph.files)
-          .filter((path) => path !== selected.graph.entryPath)
-          .sort(),
-      ]) {
-        const destination = {
-          providerId: reference.providerId,
-          documentId: sourceGraphDocumentId(selected.graph, path),
-        };
-        if (!root(project, destination, known.story)) {
-          stageBlocks[`${prefix}document_${index++}`] = {
-            opcode: known.story,
-            parent: null,
-            next: null,
-            topLevel: true,
-            shadow: false,
-            inputs: {},
-            fields: {DOCUMENT: [key(destination), null]},
-            x,
-            y: 32,
-          };
-          x += 580;
-        }
-      }
-    }
+    if (request.kind === 'schema-blocks') installLocalizedRootAnchors(project, reference, selected);
     const existing = root(project, reference, known.story);
     if (existing?.block.next)
       fail('VIEW_OCCUPIED', 'The document root already has connected blocks.');
@@ -997,54 +1209,7 @@ export async function buildKamishibaiGraphDocumentViewCandidate(
         sourceGraphIntegrity: selected.graph.integrity,
       };
     } else {
-      const baseline = readGraphValues(project, reference),
-        temporary = rawDeclarations(project, reference),
-        stage = existing?.target ?? targets(project).find((t) => t.isStage === true);
-      if (!stage) fail('VIEW_PROJECT_INVALID', 'A Stage is required.');
-      for (const opcode of [known.story, known.config]) {
-        const r = root(temporary, reference, opcode);
-        if (!r) continue;
-        const blocks = subtree(r);
-        if (opcode === known.story && existing) {
-          const generated = blocks[r.id] as ObjectRecord;
-          delete blocks[r.id];
-          if (typeof generated.next === 'string')
-            (blocks[generated.next] as ObjectRecord).parent = existing.id;
-          blocks[existing.id] = {...existing.block, next: generated.next};
-        }
-        Object.assign(stage.blocks as ObjectRecord, blocks);
-      }
-      const details: CommentReadDetails = {};
-      const converted = readGraphValues(project, reference, [{reference, details}]);
-      if (!same(baseline, converted))
-        fail('VIEW_NOT_EQUIVALENT', 'The module script view changed the source graph meaning.');
-      const documentRoot = root(project, reference, known.story)!;
-      const lineOpcode = createYamlBlockOpcodes(
-        known.story.slice(0, -'embeddedYaml'.length),
-      ).lineComment;
-      if (typeof lineOpcode !== 'string')
-        fail(
-          'VIEW_SCHEMA_COMMENT_UNSUPPORTED',
-          'The explicit line comment declaration is unavailable.',
-        );
-      const lineComments = addSchemaLineCommentBlocks({
-        source,
-        blocks: documentRoot.target.blocks as ObjectRecord,
-        rootIds: details.rootIds!,
-        locations: details.locations!,
-        semanticValue: converted[selected.path],
-        opcode: lineOpcode,
-        idPrefix: uniquePrefix(project) + 'comment-',
-      });
-      descriptor = {
-        version: 1,
-        kind: 'graph-schema-blocks',
-        lineComments,
-        reference: clone(reference),
-        form: selected.form,
-        baseSourceRevision: selected.file.integrity,
-        sourceGraphIntegrity: selected.graph.integrity,
-      };
+      descriptor = installSchemaModule(project, reference, selected, existing);
     }
     writeDocumentViewMetadata(selected.owner, reference, {
       activeKind: request.kind,
