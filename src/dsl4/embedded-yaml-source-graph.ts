@@ -406,8 +406,17 @@ export async function composeGraphComponent<T extends ObjectRecord>(
   frontend: Dsl4SourceFrontend,
   options: GraphComponentOptions = {},
 ) {
-  const built = await derive(component, input, frontend, options),
-    assets = component.assets;
+  const built = await derive(component, input, frontend, options);
+  return composeGraphComponentFromProjection(component, built, options);
+}
+
+/** Bind assets using a projection already checked against the same project and source graph. */
+export async function composeGraphComponentFromProjection<T extends ObjectRecord>(
+  component: T,
+  built: Awaited<ReturnType<typeof derive>>,
+  options: GraphComponentOptions,
+) {
+  const assets = component.assets;
   if (!plain(assets))
     fail('K4-SOURCE-DOCUMENTS-ASSETS', 'An existing strict asset bundle is required.');
   const metadata = plain(built.story.metadata) ? built.story.metadata : {};

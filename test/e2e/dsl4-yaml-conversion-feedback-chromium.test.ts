@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
+import {chromium} from 'playwright-core';
+import {test} from 'vitest';
+import type * as conversionFeedback from '../../src/dsl4/embedded-yaml-conversion-feedback.js';
+
+test('YAML conversion paints indeterminate progress and restores the Editor after success and failure', async () => {
+  const bundle = await build({
+    entryPoints: [
+      fileURLToPath(
+        new URL('../../src/dsl4/embedded-yaml-conversion-feedback.ts', import.meta.url),
+      ),
+    ],
+    bundle: true,
+    write: false,
+    format: 'iife',
+    globalName: 'conversionFeedback',
+  });
+  const executablePath = [
+    process.env.CHROME_BIN,
+    process.env.GOOGLE_CHROME_BIN,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+  ].find((path) => path && existsSync(path));
+  const browser = await chromium.launch(executablePath ? {executablePath} : {});
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<html lang="ja"><dialog><button>台本ブロック</button></dialog></html>');
+    await page.addScriptTag({content: bundle.outputFiles[0]!.text});
+    const outcome = await page.evaluate(async () => {
+      const {createKamishibaiDocumentRepresentationAdapter} = (
+        globalThis as unknown as {conversionFeedback: typeof conversionFeedback}
+      ).conversionFeedback;
+      const dialog = document.querySelector('dialog')!;
+      const button = dialog.querySelector('button')!;
+      const request = {kind: 'schema-blocks', direction: 'from-source'} as const;
+      let changed = false;
+      let observedFrame = false;
+      let startedAfterFrame = false;
+      const adapter = createKamishibaiDocumentRepresentationAdapter({
+        vm: {runtime: {}, toJSON: () => JSON.stringify({targets: [], changed})},
+        adapter: {
+          inspect: () => ({available: true}),
+          capture: () => ({source: 'scenes: {}'}),
+          prepare: async (_snapshot, source) => ({source}),
+          commit: async (_snapshot, prepared) => prepared,
+          dispose() {},
+        },
+        reference: {providerId: 'kamishibai-dsl4', documentId: 'story'},
+        buildCandidate: ({project, source}) => ({project, source, summary: 'script blocks'}),
+        buildPreview: ({kind, source}) => {
+          startedAfterFrame = observedFrame;
+          return {kind, source, blocks: {hat: {opcode: 'story', topLevel: true}}, rootIds: ['hat']};
+        },
+      });
+      const snapshot = adapter.capture();
+      dialog.showModal();
+      const preview = adapter.previewRepresentation!(snapshot, request);
+      const duringPreview = await new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          observedFrame = true;
+          resolve({
+            label: dialog.querySelector('progress:indeterminate')?.getAttribute('aria-label'),
+            cursor: getComputedStyle(button).cursor,
+            focused: document.activeElement === button,
+          });
+        });
+      });
+      await preview;
+      const afterPreview = {
+        progress: !!dialog.querySelector('progress'),
+        cursor: getComputedStyle(button).cursor,
+      };
+      const candidate = await adapter.prepareRepresentation(snapshot, request);
+      dialog.close();
+      changed = true;
+      const commit = adapter.commitRepresentation(snapshot, candidate);
+      const duringCommit = {
+        progress: !!document.querySelector('body > [data-dsl4-yaml-conversion] progress'),
+        cursor: getComputedStyle(document.body).cursor,
+      };
+      const error = await commit.catch((cause: {code: string}) => cause.code);
+      const afterCommit = {
+        progress: !!document.querySelector('progress'),
+        cursor: getComputedStyle(document.body).cursor,
+      };
+      return {duringPreview, startedAfterFrame, afterPreview, duringCommit, error, afterCommit};
+    });
+    assert.deepEqual(outcome, {
+      duringPreview: {label: '台本ブロックに変換しています…', cursor: 'wait', focused: true},
+      startedAfterFrame: true,
+      afterPreview: {progress: false, cursor: 'default'},
+      duringCommit: {progress: true, cursor: 'wait'},
+      error: 'PROJECT_CONFLICT',
+      afterCommit: {progress: false, cursor: 'auto'},
+    });
+  } finally {
+    await browser.close();
+  }
+});
