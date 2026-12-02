@@ -19,9 +19,9 @@ invalidate:
         - ryoshi.k4.yml
 scenes:
   opening:
-    - Narration.setText:
+    - narration:
         text: {interpolate: {join: [{constant: suitorName}, 'の場面です']}}
-        style: narration
+        waitFor: advance
 ```
 
 ## 参照できる場所
@@ -34,7 +34,7 @@ scenes:
 | 最上位の`invalidate`（取り込みを囲む区間）の`condition` | 真偽値。その`invalidate`と同じ文書の`constants`に宣言したもの |
 | `if`の`condition`。`all`・`any`・`not`の中を含む | 真偽値 |
 | `if`の`compare`の`left`・`right` | 文字列・数値・真偽値 |
-| 台詞・心の声・字幕の式（`interpolate`）の中 | 文字列・数値・真偽値（真偽値は`true`／`false`の文字） |
+| 台詞・心の声・ナレーション・字幕の式（`interpolate`）の中 | 文字列・数値・真偽値（真偽値は`true`／`false`の文字） |
 | `repeat`・`forEach`の本体の中の、値を書ける引数 | 文字列・数値・真偽値（`{ref}`と同じ位置） |
 
 最上位の命令の引数に`{constant: 名前}`をそのまま書くことはできません。台詞なら`interpolate`の中に書きます。

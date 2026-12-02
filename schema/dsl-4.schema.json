@@ -2917,6 +2917,7 @@
         }
       ]
     },
+    "narrationArgs": {"$ref": "#/$defs/speechArgs"},
     "speechArgs": {
       "type": "object",
       "additionalProperties": false,
@@ -3457,6 +3458,14 @@
         }
       }
     },
+    "narrationAction": {
+      "type": "object",
+      "required": ["narration"],
+      "additionalProperties": false,
+      "properties": {
+        "narration": {"$ref": "#/$defs/narrationArgs"}
+      }
+    },
     "sayAction": {
       "type": "object",
       "minProperties": 1,
@@ -3586,6 +3595,7 @@
         {"$ref": "#/$defs/setTransparencyAction"},
         {"$ref": "#/$defs/moveToAction"},
         {"$ref": "#/$defs/animateAction"},
+        {"$ref": "#/$defs/narrationAction"},
         {"$ref": "#/$defs/sayAction"},
         {"$ref": "#/$defs/thinkAction"},
         {"$ref": "#/$defs/setSkinAction"},

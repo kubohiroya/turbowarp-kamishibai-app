@@ -111,6 +111,9 @@ export const dsl4TurboWarpCoreActionBlockSpecs = Object.freeze([
     argument('VALUE', 'string', ''),
   ]),
   block('wait', 'wait [SECONDS] seconds', [argument('SECONDS', 'number', 1)]),
+  block('narration', 'narration [SPEC]', [
+    argument('SPEC', 'string', '{"text":"むかしむかし","waitFor":"advance"}'),
+  ]),
   block('debugger', 'debugger'),
   block('broadcastMessageAndWait', 'broadcast [MESSAGE] and wait', [
     argument('MESSAGE', 'string', 'message'),
@@ -519,6 +522,7 @@ export function sourceValueForBlock(
         easing: String(args.EASING),
       };
     case 'animate':
+    case 'narration':
     case 'say':
     case 'think':
       return parseJson(args.SPEC, limits);

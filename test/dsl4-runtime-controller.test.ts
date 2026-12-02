@@ -515,6 +515,7 @@ scenes:
       - video: {id: movie, url: 'https://example.com/movie.webm', x: 0, y: 0, width: 320, height: 180, plane: background, zIndex: -2}
       - videoControl: {id: movie, operation: play}
       - wait: 0
+      - narration: {text: 地の文, seconds: 0}
       - debugger:
       - broadcastMessageAndWait: opening-effect
       - setVariable:
@@ -703,6 +704,7 @@ test('dispatches every core action and keeps transition separate from scene move
       'video',
       'videoControl',
       'wait',
+      'narration',
       'broadcastMessageAndWait',
       'transition',
       'show',
@@ -759,6 +761,7 @@ test('dispatches every core action and keeps transition separate from scene move
     storyDocument,
     port,
     speechAdvanceTypewriterEnabled: true,
+    narrationEnabled: true,
     presentationEffectsEnabled: true,
     broadcastMessageAndWaitEnabled: true,
     evaluateCondition(expression, variables) {
@@ -783,6 +786,7 @@ test('dispatches every core action and keeps transition separate from scene move
       'video',
       'videoControl',
       'wait',
+      'narration',
       'broadcastMessageAndWait',
       'transition',
       'show',
@@ -941,8 +945,8 @@ test('dispatches every core action and keeps transition separate from scene move
         requireString(storyPath, 'a trace story path').startsWith('/scenes/'),
       ),
   );
-  assert.equal(trace.filter(({type}) => type === 'action.start').length, 36);
-  assert.equal(trace.filter(({type}) => type === 'action.commit').length, 36);
+  assert.equal(trace.filter(({type}) => type === 'action.start').length, 37);
+  assert.equal(trace.filter(({type}) => type === 'action.commit').length, 37);
   assert.equal(requireDefined(trace.at(-1), 'the last trace event').type, 'runtime.finish');
   const transitions = trace
     .filter(({type}) => type === 'scene.transition')

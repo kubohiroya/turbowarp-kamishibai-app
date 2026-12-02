@@ -1261,6 +1261,30 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
 
   // Speech bubbles and transitions.
   {
+    when: /^K4-NARRATION-(?:DISABLED|RUNTIME-001)$/u,
+    title: ['ナレーションを利用できません', 'Narration is unavailable'],
+    explanation: [
+      'この実行環境ではナレーション命令が有効になっていません。',
+      'Narration actions are not enabled in this runtime.',
+    ],
+    recovery: [
+      'ナレーションに対応したStandard SB3で開き直すか、対応するランタイムで作品を書き出し直してください。',
+      'Reopen the script with a Standard SB3 that supports narration or export the work again with a compatible runtime.',
+    ],
+  },
+  {
+    when: /^K4-NARRATION-PLACEMENT-001$/u,
+    title: ['ナレーションの表示位置を確認してください', 'Check the narration placement'],
+    explanation: [
+      'ナレーションでは、ステージを基準にした配置を使います。',
+      'Narration uses a stage-relative placement.',
+    ],
+    recovery: [
+      '利用している bubbleStyles の placement を HEADER_LIKE、CENTER、FOOTER_LIKE のいずれかにしてください。',
+      'Set placement in the selected bubbleStyles to HEADER_LIKE, CENTER, or FOOTER_LIKE.',
+    ],
+  },
+  {
     when: /^K4-SPEECH-STYLE-001$/u,
     title: ['せりふの設定に足りない項目があります', 'A speech setting needs another field'],
     explanation: [

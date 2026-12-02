@@ -477,7 +477,7 @@ function normalizeAction(
   }
   if (
     !customAction &&
-    (command === 'say' || command === 'think') &&
+    (command === 'say' || command === 'think' || command === 'narration') &&
     Object.hasOwn(args, 'text') &&
     Array.isArray(args.text)
   ) {

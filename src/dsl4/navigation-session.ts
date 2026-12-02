@@ -193,6 +193,7 @@ export function createDsl4NavigationSession({
   cameraPreviewControlsEnabled = false,
   poseNavigationPolicyEnabled = false,
   speechAdvanceTypewriterEnabled = false,
+  narrationEnabled = false,
   turboWarpBubbleAdvancedPresentationEnabled = false,
   broadcastMessageAndWaitEnabled = false,
   crossfadeTransitionsEnabled = false,
@@ -239,6 +240,7 @@ export function createDsl4NavigationSession({
   cameraPreviewControlsEnabled?: boolean;
   poseNavigationPolicyEnabled?: boolean;
   speechAdvanceTypewriterEnabled?: boolean;
+  narrationEnabled?: boolean;
   turboWarpBubbleAdvancedPresentationEnabled?: boolean;
   broadcastMessageAndWaitEnabled?: boolean;
   crossfadeTransitionsEnabled?: boolean;
@@ -569,6 +571,7 @@ export function createDsl4NavigationSession({
       cameraPreviewControlsEnabled,
       poseNavigationPolicyEnabled,
       speechAdvanceTypewriterEnabled,
+      narrationEnabled,
       turboWarpBubbleAdvancedPresentationEnabled,
       broadcastMessageAndWaitEnabled,
       crossfadeTransitionsEnabled,

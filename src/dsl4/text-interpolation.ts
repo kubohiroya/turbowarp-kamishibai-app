@@ -259,7 +259,7 @@ export function dsl4RequiredTextInterpolationRuntimeCapability(story: unknown) {
       if (!record(action) || action.handler === 'custom' || !record(action.args)) continue;
 
       let texts: unknown[];
-      if (['say', 'think', 'setText'].includes(String(action.command))) {
+      if (['say', 'think', 'narration', 'setText'].includes(String(action.command))) {
         texts = [action.args.text];
       } else if (action.command === 'choice' && record(action.args.options)) {
         texts = Object.values(action.args.options).map((option) =>

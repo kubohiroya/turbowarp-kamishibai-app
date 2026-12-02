@@ -4,7 +4,11 @@ import {
   createTurboWarpBubbleComposition,
   type AssetManagerDOMImageCapability,
 } from '@kubohiroya/turbowarp-bubble/turbowarp-adapter';
-import {bubbleStyleNameForStyleIds, composeBubbleStyles} from '../bubble-style.js';
+import {
+  bubbleStyleNameForStyleIds,
+  composeBubbleStyles,
+  dsl4NarrationBubbleDefaults,
+} from '../bubble-style.js';
 import type {Dsl4CompositionMethod, Dsl4ForwardedFactory} from './composition-contract.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -50,6 +54,7 @@ export function createDsl4BubblePlatform(options: {
   storyDocument: unknown;
   assetManager: unknown;
   textCapability: unknown;
+  narrationEnabled?: boolean;
   scheduler?: unknown;
   createComposition?: Dsl4ForwardedFactory;
 }) {
@@ -107,6 +112,13 @@ export function createDsl4BubblePlatform(options: {
         textStyle: 'default',
         visualStyle: 'THINKING',
       });
+      if (options.narrationEnabled) {
+        composition.defineStyle({
+          name: '__dsl4_default_narration__',
+          textStyle: 'default',
+          ...dsl4NarrationBubbleDefaults,
+        });
+      }
       const styles = (storyDocument.bubbleStyles ?? {}) as Record<string, Record<string, unknown>>;
       for (const name of Object.keys(styles)) {
         defineStyle(composition, name, composeBubbleStyles([name], styles));
@@ -114,17 +126,26 @@ export function createDsl4BubblePlatform(options: {
       const definedCompositions = new Set();
       for (const scene of (storyDocument.scenes ?? []) as ReadonlyArray<Record<string, unknown>>) {
         for (const action of (scene.actions ?? []) as ReadonlyArray<Record<string, unknown>>) {
-          if (action.command !== 'say' && action.command !== 'think') continue;
+          const narration = action.command === 'narration';
+          if (!narration && action.command !== 'say' && action.command !== 'think') continue;
           const args = (action.args ?? {}) as Record<string, unknown>;
           if (!Array.isArray(args.styles) || args.styles.length === 0) continue;
           const styleIds = args.styles as string[];
           const localized = typeof args.lineId === 'string';
-          const name = bubbleStyleNameForStyleIds(styleIds, localized);
+          const name = bubbleStyleNameForStyleIds(
+            styleIds,
+            localized,
+            narration ? 'narration' : 'speech',
+          );
           if (definedCompositions.has(name)) continue;
           definedCompositions.add(name);
           const style = composeBubbleStyles(styleIds, styles);
           if (localized && isRecord(style.audio)) delete style.audio.voice;
-          defineStyle(composition, name, style);
+          defineStyle(
+            composition,
+            name,
+            narration ? {...dsl4NarrationBubbleDefaults, ...style} : style,
+          );
         }
       }
       return Object.freeze({composition, releaseAll: () => composition.releaseAll()});

@@ -3796,6 +3796,9 @@
         }
       ]
     },
+    "narrationArgs": {
+      "$ref": "#/$defs/speechArgs"
+    },
     "speechArgs": {
       "type": "object",
       "additionalProperties": false,
@@ -4761,6 +4764,18 @@
         }
       }
     },
+    "narrationAction": {
+      "type": "object",
+      "required": [
+        "narration"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "narration": {
+          "$ref": "#/$defs/narrationArgs"
+        }
+      }
+    },
     "sayAction": {
       "type": "object",
       "minProperties": 1,
@@ -4945,6 +4960,9 @@
         },
         {
           "$ref": "#/$defs/animateAction"
+        },
+        {
+          "$ref": "#/$defs/narrationAction"
         },
         {
           "$ref": "#/$defs/sayAction"
@@ -13497,6 +13515,9 @@
         }
       ]
     },
+    "editorAction_narrationArgs": {
+      "$ref": "#/$defs/editorAction_speechArgs"
+    },
     "editorAction_speechArgs": {
       "type": "object",
       "additionalProperties": false,
@@ -15212,6 +15233,18 @@
         }
       }
     },
+    "editorAction_narrationAction": {
+      "type": "object",
+      "required": [
+        "narration"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "narration": {
+          "$ref": "#/$defs/editorAction_narrationArgs"
+        }
+      }
+    },
     "editorAction_sayAction": {
       "type": "object",
       "minProperties": 1,
@@ -15416,6 +15449,9 @@
         },
         {
           "$ref": "#/$defs/editorAction_animateAction"
+        },
+        {
+          "$ref": "#/$defs/editorAction_narrationAction"
         },
         {
           "$ref": "#/$defs/editorAction_sayAction"

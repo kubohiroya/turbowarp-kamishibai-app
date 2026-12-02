@@ -4,7 +4,7 @@ import {
   dsl4EmptyActionRegistrySnapshot,
   validateDsl4ActionRegistrySnapshot,
 } from './action-registry.js';
-import {composeBubbleStyles} from './bubble-style.js';
+import {composeBubbleStyles, dsl4NarrationPlacements} from './bubble-style.js';
 import {isDsl4VideoUrl} from './video-source.js';
 import {resolveDsl4Viewport} from './viewport.js';
 
@@ -600,15 +600,18 @@ export function validateDsl4Semantics(
             message: `Choice timeout selects an option the choice does not have: ${diagnosticValue(timeout.option)}`,
           });
         }
-      } else if (key.includes('.')) {
+      } else if (key === 'narration' || key.includes('.')) {
         const separator = key.lastIndexOf('.');
-        const actor = key.slice(0, separator);
+        const actor = separator < 0 ? '' : key.slice(0, separator);
         const opcode = key.slice(separator + 1);
-        if (!Object.hasOwn(actors, actor)) {
+        if (separator >= 0 && !Object.hasOwn(actors, actor)) {
           issues.push({code: 'K4-REF-001', path: actionPath, message: `Unknown actor: ${actor}`});
         }
         const text = (value as Record<string, unknown>)?.text;
-        if (['say', 'think', 'setText'].includes(opcode) && isDsl4TextInterpolation(text)) {
+        if (
+          ['say', 'think', 'narration', 'setText'].includes(opcode) &&
+          isDsl4TextInterpolation(text)
+        ) {
           try {
             const declared = (story.variables ?? {}) as Record<string, unknown>;
             // Source validation checks references and the literal part of the size budget. Values
@@ -670,7 +673,7 @@ export function validateDsl4Semantics(
         } else if (opcode === 'setText') {
           const style = (value as Record<string, unknown>).style;
           addReferenceIssue(issues, textStyles, style, undefined, `${actionPath}.style`);
-        } else if (opcode === 'say' || opcode === 'think') {
+        } else if (opcode === 'say' || opcode === 'think' || key === 'narration') {
           const speech = value as Record<string, unknown>;
           addReferenceIssue(
             issues,
@@ -697,6 +700,19 @@ export function validateDsl4Semantics(
               effectivePresentation = null;
             }
             if (effectivePresentation) {
+              if (
+                key === 'narration' &&
+                Object.hasOwn(effectivePresentation, 'placement') &&
+                !dsl4NarrationPlacements.some(
+                  (placement) => placement === effectivePresentation?.placement,
+                )
+              ) {
+                issues.push({
+                  code: 'K4-NARRATION-PLACEMENT-001',
+                  path: `${actionPath}.styles`,
+                  message: 'Narration placement must be HEADER_LIKE, CENTER, or FOOTER_LIKE',
+                });
+              }
               for (const field of speechPresentationFields) {
                 if (Object.hasOwn(speech, field)) effectivePresentation[field] = speech[field];
               }

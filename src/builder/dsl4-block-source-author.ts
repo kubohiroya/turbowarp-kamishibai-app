@@ -17,6 +17,10 @@ import {
   dsl4HasPresentationEffectsRuntime,
   dsl4HasRuntimeCapability,
 } from '../dsl4/presentation-effects-gate.js';
+import {
+  dsl4FirstNarrationStoryPath,
+  dsl4NarrationRuntimeCapability,
+} from '../dsl4/narration-capability.js';
 import {readDsl4SectionAuthoringState} from '../dsl4/block-source-section-state.js';
 import type {Dsl4SectionAuthoringState} from '../dsl4/block-source-section-state.js';
 import {strFromU8, strToU8, unzipSync, zipSync} from 'fflate';
@@ -138,6 +142,7 @@ function writeAuthoredProject(
   presentationEffects = false,
   textInterpolationCapability?: string,
   variableExpressions = false,
+  narration = false,
 ) {
   const archive = unzipSync(baseBytes);
   const projectEntry = archive['project.json'];
@@ -213,6 +218,15 @@ function writeAuthoredProject(
     fail(
       'Story title information requires a current Kamishibai authoring runtime.',
       'K4-TITLE-SCREEN-RUNTIME-001',
+    );
+  }
+  if (
+    narration &&
+    !dsl4HasRuntimeCapability(undefined, runtimeUrl, dsl4NarrationRuntimeCapability)
+  ) {
+    fail(
+      'Narration requires a compatible Kamishibai authoring runtime.',
+      'K4-NARRATION-RUNTIME-001',
     );
   }
   if (presentationEffects && !dsl4HasPresentationEffectsRuntime(undefined, runtimeUrl)) {
@@ -436,6 +450,7 @@ export function authorDsl4BlockSourceSb3({
       (parsed as {storyDocument?: unknown}).storyDocument,
     ),
     dsl4StoryAssignsExpression((parsed as {storyDocument?: unknown}).storyDocument),
+    dsl4FirstNarrationStoryPath((parsed as {storyDocument?: unknown}).storyDocument) !== null,
   );
   const readBack = extractDsl4BlockSourcesFromProject(prepared.authoredProject);
   const reparsed = sourceFrontend.parse(readBack.sources[readBack.entryPath] ?? '', {
@@ -532,6 +547,7 @@ export async function authorDsl4BlockSourceGraphSb3({
       (parsed as {storyDocument?: unknown}).storyDocument,
     ),
     dsl4StoryAssignsExpression((parsed as {storyDocument?: unknown}).storyDocument),
+    dsl4FirstNarrationStoryPath((parsed as {storyDocument?: unknown}).storyDocument) !== null,
   );
   const readBack = extractDsl4BlockSourcesFromProject(prepared.authoredProject);
   const graph = await createDsl4BlockSourceGraph(readBack, sourceGraph.limits);

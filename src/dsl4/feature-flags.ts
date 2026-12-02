@@ -28,6 +28,7 @@ const featureFlagKeys = new Set([
   'dsl4CameraPreviewControls',
   'dsl4UserMediaPermissionGate',
   'dsl4SpeechAdvanceTypewriter',
+  'dsl4Narration',
   'dsl4TurboWarpBubbleAdvancedPresentation',
   'dsl4TurboWarpActionSurface',
   'dsl4TurboWarpStateSurface',
@@ -63,6 +64,7 @@ export const dsl4DefaultFeatureFlags = deepFreeze({
   dsl4CameraPreviewControls: false,
   dsl4UserMediaPermissionGate: false,
   dsl4SpeechAdvanceTypewriter: false,
+  dsl4Narration: false,
   dsl4TurboWarpBubbleAdvancedPresentation: false,
   dsl4TurboWarpActionSurface: false,
   dsl4TurboWarpStateSurface: false,
@@ -104,6 +106,7 @@ export const dsl4StandardProductionFeatureFlags = deepFreeze({
   dsl4AppShell: true,
   dsl4PoseFeedbackModes: true,
   dsl4SpeechAdvanceTypewriter: true,
+  dsl4Narration: true,
   dsl4TurboWarpActionSurface: true,
   dsl4TurboWarpStateSurface: true,
   dsl4ExpressionRuntimeState: true,
@@ -231,6 +234,9 @@ export function resolveDsl4FeatureFlags(input: unknown = {}) {
   // it needs no preview overlay. Only that runtime turns it on; packaged and published works never do.
   if (resolved.dsl4EditorDebugger && (!resolved.dsl4Runtime || !resolved.dsl4AppShell)) {
     throw new TypeError('dsl4EditorDebugger requires dsl4Runtime and dsl4AppShell');
+  }
+  if (resolved.dsl4Narration && !resolved.dsl4SpeechAdvanceTypewriter) {
+    throw new TypeError('dsl4Narration requires dsl4SpeechAdvanceTypewriter');
   }
   if (resolved.dsl4SpeechAdvanceTypewriter && !resolved.dsl4Runtime) {
     throw new TypeError('dsl4SpeechAdvanceTypewriter requires dsl4Runtime');

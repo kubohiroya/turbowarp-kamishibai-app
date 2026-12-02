@@ -13,6 +13,11 @@ import {
 } from './asset-preload-coordinator.js';
 import {createDsl4AssetDependencyIndex} from './asset-dependency-index.js';
 import type {Dsl4LocalizedPlayback} from './localized-playback.js';
+import {
+  dsl4FirstNarrationStoryPath,
+  dsl4NarrationDisabledCode,
+  dsl4NarrationDisabledMessage,
+} from './narration-capability.js';
 import {bubbleStyleNameForStyleIds, composeBubbleStyles} from './bubble-style.js';
 import {deepFreeze, sourceOriginForStoryPath} from './story-document.js';
 import {mapDsl4RuntimeExpressionError} from './expression-diagnostics.js';
@@ -210,6 +215,12 @@ function choiceOptionLabels(args: Readonly<Record<string, unknown>>) {
   return labelled;
 }
 
+function narrationDisabled() {
+  const error = new TypeError(dsl4NarrationDisabledMessage);
+  Object.defineProperty(error, 'code', {value: dsl4NarrationDisabledCode});
+  return error;
+}
+
 export function createDsl4RuntimeController({
   storyDocument,
   port,
@@ -227,6 +238,7 @@ export function createDsl4RuntimeController({
   cameraPreviewControlsEnabled = false,
   poseNavigationPolicyEnabled = false,
   speechAdvanceTypewriterEnabled = false,
+  narrationEnabled = false,
   turboWarpBubbleAdvancedPresentationEnabled = false,
   broadcastMessageAndWaitEnabled = false,
   crossfadeTransitionsEnabled = false,
@@ -264,6 +276,7 @@ export function createDsl4RuntimeController({
   cameraPreviewControlsEnabled?: boolean;
   poseNavigationPolicyEnabled?: boolean;
   speechAdvanceTypewriterEnabled?: boolean;
+  narrationEnabled?: boolean;
   turboWarpBubbleAdvancedPresentationEnabled?: boolean;
   broadcastMessageAndWaitEnabled?: boolean;
   crossfadeTransitionsEnabled?: boolean;
@@ -436,6 +449,15 @@ export function createDsl4RuntimeController({
     throw new TypeError(
       'dsl4TurboWarpBubbleAdvancedPresentation must be enabled for reveal, audio, or Bubble motion',
     );
+  }
+  if (typeof narrationEnabled !== 'boolean') {
+    throw new TypeError('narrationEnabled must be boolean');
+  }
+  if (narrationEnabled && !speechAdvanceTypewriterEnabled) {
+    throw new TypeError('narrationEnabled requires speechAdvanceTypewriterEnabled');
+  }
+  if (!narrationEnabled && dsl4FirstNarrationStoryPath(storyDocument) !== null) {
+    throw narrationDisabled();
   }
   if (!speechAdvanceTypewriterEnabled) {
     const extendedSpeechAction = scenes
@@ -1331,7 +1353,10 @@ export function createDsl4RuntimeController({
     throw error;
   }
 
-  function resolveSpeechStyle(command: 'say' | 'think', args: Record<string, unknown>) {
+  function resolveSpeechStyle(
+    command: 'say' | 'think' | 'narration',
+    args: Record<string, unknown>,
+  ) {
     let resolvedArgs = args;
     if (Object.hasOwn(args, 'closePolicy')) {
       const policyId = args.closePolicy;
@@ -1380,7 +1405,11 @@ export function createDsl4RuntimeController({
         ? {bubbleMotions: resolvedStyle.visibleAnimations}
         : {}),
       ...actionArgs,
-      bubbleStyle: bubbleStyleNameForStyleIds(styleIds, resolvedArgs.localizedSpeech === true),
+      bubbleStyle: bubbleStyleNameForStyleIds(
+        styleIds,
+        resolvedArgs.localizedSpeech === true,
+        command === 'narration' ? 'narration' : 'speech',
+      ),
     };
   }
 
@@ -1586,7 +1615,10 @@ export function createDsl4RuntimeController({
     context: ActionContext,
     options?: {rehearsalSceneSkip?: boolean; sceneEntryStaging?: boolean; navigationSkip?: boolean},
   ): Promise<Dsl4ActionDispatchResult> {
-    if (options?.navigationSkip && ['say', 'think', 'choice'].includes(String(action.command))) {
+    if (
+      options?.navigationSkip &&
+      ['say', 'think', 'narration', 'choice'].includes(String(action.command))
+    ) {
       return runtimeActionDispatcher.dispatch(action, context, options);
     }
     if (
@@ -1654,7 +1686,7 @@ export function createDsl4RuntimeController({
       visibleLabels.delete(action.target);
     if (
       action.handler !== 'custom' &&
-      ['say', 'think', 'setText'].includes(String(action.command)) &&
+      ['say', 'think', 'narration', 'setText'].includes(String(action.command)) &&
       isRecord(action.args) &&
       isDsl4TextInterpolation(action.args.text)
     ) {
@@ -1671,6 +1703,9 @@ export function createDsl4RuntimeController({
           text: action.command === 'setText' ? normalizeDsl4ContentRuns(text) : text,
         },
       });
+    }
+    if (action.handler !== 'custom' && action.command === 'narration' && !narrationEnabled) {
+      throw narrationDisabled();
     }
     // `saveSafe` is the author's promise to save points; the Scratch broadcast takes the message only.
     if (

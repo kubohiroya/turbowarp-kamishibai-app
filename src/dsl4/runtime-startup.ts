@@ -1,4 +1,9 @@
 import {
+  dsl4FirstNarrationStoryPath,
+  dsl4NarrationDisabledCode,
+  dsl4NarrationDisabledMessage,
+} from './narration-capability.js';
+import {
   createDsl4CreationCleanup,
   cleanupDsl4FailedCreation,
   dsl4FailedCreationCleanupSteps,
@@ -70,6 +75,7 @@ export type RuntimeStartupContext = Readonly<{
     dsl4PosePreviewMirroring: boolean;
     dsl4CameraPreviewControls: boolean;
     dsl4SpeechAdvanceTypewriter: boolean;
+    dsl4Narration: boolean;
     dsl4TurboWarpBubbleAdvancedPresentation: boolean;
     dsl4TurboWarpActionSurface: boolean;
     structuredDataIntegrationEnabled: boolean;
@@ -299,6 +305,28 @@ export async function createDsl4RuntimeStartup(
     });
   }
   const component = loaded as unknown as RuntimeStartupComponent;
+  const narrationPath = dsl4FirstNarrationStoryPath(component.storyDocument);
+  if (narrationPath !== null && !featureFlags.dsl4Narration) {
+    const origin = sourceOriginForStoryPath(component.storyDocument, narrationPath);
+    return deepFreeze({
+      ok: false,
+      enabled: true,
+      featureFlags,
+      diagnostics: [
+        {
+          version: 1,
+          code: dsl4NarrationDisabledCode,
+          severity: 'error',
+          message: dsl4NarrationDisabledMessage,
+          sourceId: origin.sourceId,
+          range: origin.range,
+          storyPath: narrationPath,
+          path: narrationPath,
+          related: [],
+        },
+      ],
+    });
+  }
   const crossfadeStoryPath = dsl4FirstCrossfadeStoryPath(component.storyDocument);
   if (crossfadeStoryPath !== null && !featureFlags.dsl4CrossfadeTransitions) {
     const origin = sourceOriginForStoryPath(component.storyDocument, crossfadeStoryPath);
@@ -477,6 +505,7 @@ export async function createDsl4RuntimeStartup(
         featureFlags.dsl4PosePreviewMirroring || cameraMirroringControlEnabled,
       cameraPreviewControlsEnabled: featureFlags.dsl4CameraPreviewControls,
       speechAdvanceTypewriterEnabled: featureFlags.dsl4SpeechAdvanceTypewriter,
+      narrationEnabled: featureFlags.dsl4Narration,
       turboWarpBubbleAdvancedPresentationEnabled:
         featureFlags.dsl4TurboWarpBubbleAdvancedPresentation,
       broadcastMessageAndWaitEnabled: featureFlags.dsl4BroadcastMessageAndWait,

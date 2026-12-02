@@ -13,6 +13,7 @@ import {parse} from 'yaml';
 import {authorDsl4BlockSourceSb3} from '../src/builder/dsl4-block-source-author.js';
 import {exportDsl4BlockSourcesToYaml} from '../src/builder/dsl4-block-source-export.js';
 import {serializeDsl4CanonicalDocument} from '../src/builder/dsl4-validate.js';
+import {dsl4NarrationRuntimeCapability} from '../src/dsl4/narration-capability.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../src/dsl4/presentation-effects-gate.js';
 import {dsl4VariableExpressionRuntimeCapability} from '../src/dsl4/core-action-block-codec.js';
 import {
@@ -215,6 +216,17 @@ test('round-trips motion and presentation effects through actual YAML-authored S
     ),
     parse(original),
   );
+});
+
+test('authors and exports a dedicated narration block and rejects an older runtime', () => {
+  const original = source.replace(
+    'Hero.say: {text: こんにちは, seconds: 1}',
+    'narration: {text: むかしむかし, seconds: 1}',
+  );
+  assert.throws(() => authored(original), {code: 'K4-NARRATION-RUNTIME-001'});
+  const project = authored(original, dsl4NarrationRuntimeCapability + '\n');
+  assert.ok(Object.values(blocksOf(project)).some(({opcode}) => opcode.endsWith('__narration')));
+  assert.deepEqual(parse(extracted(project)), parse(original));
 });
 
 test('rejects an old runner before writing a block script with dialogue interpolation', () => {
@@ -637,7 +649,7 @@ test('exports edits to optional properties, scene ordering and story metadata', 
   assert.equal(yaml.scenes.opening.actions[2]['Hero.moveTo'].easing, 'easeIn');
 });
 
-test('round-trips all 36 core actions using their own opcodes, including scalar/long arguments', () => {
+test('round-trips all 37 core actions using their own opcodes, including scalar/long arguments', () => {
   const actions = [
     {stage: {backdrop: 'Beach', stableId: 'stageId'}},
     {bgm: {sound: 'Music', restart: false, volume: 35}},
@@ -698,6 +710,14 @@ test('round-trips all 36 core actions using their own opcodes, including scalar/
     {audioControl: {id: 'music', operation: 'play'}},
     {presentationEffect: {scope: 'stage', effect: 'zoom', seconds: 1, params: {scale: 2}}},
     {'Hero.animate': {to: {x: 15, y: 20}, seconds: 2}},
+    {
+      narration: {
+        text: '地の文',
+        waitFor: 'advance',
+        stableId: 'introNarration',
+        styles: ['Opening'],
+      },
+    },
   ];
   for (const form of ['runtime', 'bundle'] as const) {
     const blocks = createDsl4StructuredBlockSourceDeclaration({
@@ -708,7 +728,8 @@ test('round-trips all 36 core actions using their own opcodes, including scalar/
     const project = {targets: [{isStage: true, name: 'Stage', blocks}]};
     const decoded = parse(extractDsl4BlockSourcesFromProject(project).sources['Stage.k4.yml']!);
     const output = decoded.scenes.opening;
-    assert.equal(output.length, 36);
+    assert.equal(output.length, 37);
+    assert.deepEqual(output.at(-1), actions.at(-1));
     for (const {command} of dsl4TurboWarpCoreActionBlockSpecs) {
       assert.ok(
         Object.values(blocks).some(({opcode}) =>
@@ -889,11 +910,11 @@ test('ships editor definitions for scenes and option substacks without relying o
     },
   });
   assert.equal(info?.id, dsl4BlockAuthoringExtensionId);
-  assert.equal(editors.length, 15);
+  assert.equal(editors.length, 16);
   assert.equal(editors.filter(({argument}) => argument === 'VALUE').length, 10);
   assert.equal(editors.filter(({argument}) => argument === 'PROPERTIES').length, 1);
   assert.equal(editors.filter(({argument}) => argument === 'STEPS').length, 1);
-  assert.equal(editors.filter(({argument}) => argument === 'SPEC').length, 3);
+  assert.equal(editors.filter(({argument}) => argument === 'SPEC').length, 4);
   const hats = info?.blocks.filter((block) => block.blockType === 'hat');
   assert.equal(hats?.length, 2);
   assert.equal(hats?.[0]?.opcode, 'kamishibai');

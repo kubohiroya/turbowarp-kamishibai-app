@@ -145,7 +145,7 @@ test('projects scene properties without actions while preserving canonical const
 for (const form of ['runtime', 'bundle'] as const) {
   test(`projects the canonical pose steps into a ${form} STEPS editor without relaxing constraints`, () => {
     const editors = createDsl4CoreActionBlockEditorDefinitions(form);
-    assert.equal(editors.length, 4);
+    assert.equal(editors.length, 5);
     const [editor] = editors;
     assert.equal(editor!.apiVersion, 1);
     assert.equal(
@@ -295,7 +295,7 @@ for (const form of ['runtime', 'bundle'] as const) {
   }
 }
 
-test('registers and releases definition, scene, pose, animate, say and think forms together', () => {
+test('registers and releases definition, scene and all core action forms together', () => {
   const expected = [...definitions, ...createDsl4CoreActionBlockEditorDefinitions('bundle')];
   const recorded: unknown[] = [];
   let removed = 0;
@@ -321,7 +321,7 @@ test('registers and releases definition, scene, pose, animate, say and think for
       },
     },
   });
-  assert.equal(recorded.length, 15);
+  assert.equal(recorded.length, 16);
   assert.deepEqual(JSON.parse(JSON.stringify(recorded)), expected);
   extension!.dispose();
   assert.equal(removed, recorded.length);

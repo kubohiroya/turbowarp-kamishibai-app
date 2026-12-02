@@ -1074,6 +1074,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       storyDocument: component.storyDocument,
       assetManager: assetSession.assetManagerComposition,
       textCapability: createSvgTextCompositionCapability(svgTextPlatform.composition),
+      narrationEnabled: featureFlags.dsl4Narration,
       ...(options.actorScheduler === undefined ? {} : {scheduler: options.actorScheduler}),
       ...(options.createBubbleComposition === undefined
         ? {}
@@ -1189,6 +1190,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         ...(featureFlags.dsl4PresentationEffects ? ['animate'] : []),
         ...(component.storyDocument.localization ? [] : ['say']),
         ...(speechAdvanceTypewriterEnabled ? ['think'] : []),
+        ...(featureFlags.dsl4Narration ? ['narration'] : []),
       ],
       'actor action port',
     );

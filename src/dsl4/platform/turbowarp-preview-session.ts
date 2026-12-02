@@ -290,6 +290,7 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
           featureFlags.dsl4PosePreviewMirroring || cameraMirroringControlEnabled,
         cameraPreviewControlsEnabled: featureFlags.dsl4CameraPreviewControls,
         speechAdvanceTypewriterEnabled: featureFlags.dsl4SpeechAdvanceTypewriter,
+        narrationEnabled: featureFlags.dsl4Narration,
         turboWarpBubbleAdvancedPresentationEnabled:
           featureFlags.dsl4TurboWarpBubbleAdvancedPresentation,
         broadcastMessageAndWaitEnabled: featureFlags.dsl4BroadcastMessageAndWait,
