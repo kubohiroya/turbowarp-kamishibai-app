@@ -409,6 +409,8 @@ export const dsl4RuntimePaletteGroups: readonly Dsl4PaletteGroup[] = Object.free
       'goto',
       'branch',
       'broadcastMessageAndWait',
+      'macro',
+      'includeMacro',
       'narrativeIf',
       'narrativeRepeat',
       'narrativeForEach',
