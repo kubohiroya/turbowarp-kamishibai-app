@@ -1032,7 +1032,14 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
     /y="40"[^>]*>TurboWarp紙芝居<\/text>\s*<text[^>]*y="58"[^>]*>Version /u,
   );
   assert.equal(Array.from(localizedTitleSvg.matchAll(/>Version /gu)).length, 1);
-  assert.match(localizedTitleSvg, /Mozilla Public License 2\.0/u);
+  const localizedLicenseLines = Array.from(
+    localizedTitleSvg.matchAll(/<text\b[^>]*font-size="9\.5"[^>]*>([^<]*)<\/text>/gu),
+    (row) => row[1],
+  );
+  assert.deepEqual(localizedLicenseLines, [
+    '本アプリのソースコードはMozilla Public License 2.0（MPL-2.0）で提供されています。',
+    '台本ファイルには、各ファイル記載のライセンス・利用条件が適用されます。',
+  ]);
   assert.match(
     localizedTitleSvg,
     /y="322"[^>]*>千葉商科大学　総合政策学部 　久保 裕也 &lt;hiroya@cuc\.ac\.jp&gt;<\/text>/u,
