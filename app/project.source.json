@@ -36,6 +36,10 @@
         "cloneUiItemsEnabled": [
           "cloneUiItemsEnabled",
           true
+        ],
+        "titleSourceControlsEnabled": [
+          "titleSourceControlsEnabled",
+          0
         ]
       },
       "lists": {
@@ -107,7 +111,8 @@
         "languageChangedMessage": "languageChanged",
         "showLanguageMenuMessage": "showLanguageMenu",
         "uiDeleteClonesMessage": "deleteUiClones",
-        "uiItemActionMessage": "runUiItemAction"
+        "uiItemActionMessage": "runUiItemAction",
+        "showTitleSettingsMessage": "showTitleSettings"
       },
       "blocks": {
         "iM": {
@@ -25248,7 +25253,7 @@
         "uiSetReloadJa": {
           "opcode": "kubohiroyaassetcache_setTextValue",
           "next": "uiSetAboutJa",
-          "parent": "uiFlagDefaultValue5",
+          "parent": "uiSetTitleSettingsCloseJA",
           "inputs": {
             "NAME": [
               1,
@@ -25391,7 +25396,7 @@
         },
         "uiSetOpenEn": {
           "opcode": "kubohiroyaassetcache_setTextValue",
-          "next": "uiSetReloadEn",
+          "next": "uiSetTitleOpenEN",
           "parent": "uiSetInvalidEn",
           "inputs": {
             "NAME": [
@@ -25416,7 +25421,7 @@
         "uiSetReloadEn": {
           "opcode": "kubohiroyaassetcache_setTextValue",
           "next": "uiSetAboutEn",
-          "parent": "uiSetOpenEn",
+          "parent": "uiSetTitleSettingsCloseEN",
           "inputs": {
             "NAME": [
               1,
@@ -25631,7 +25636,7 @@
         },
         "uiFlagDefaultValue5": {
           "opcode": "kubohiroyaassetcache_setTextValue",
-          "next": "uiSetReloadJa",
+          "next": "uiSetTitleOpenJA",
           "parent": "uiFlagDefaultValue4",
           "inputs": {
             "NAME": [
@@ -26264,7 +26269,7 @@
         },
         "uiFlagFont6": {
           "opcode": "kubohiroyaassetcache_setTextStyle",
-          "next": "uiFlagRegisterMenuIconOpen",
+          "next": "uiRegisterTitleOpen",
           "parent": "uiFlagColor6",
           "inputs": {
             "NAME": [
@@ -26296,7 +26301,7 @@
         "uiFlagRegisterMenuIconOpen": {
           "opcode": "kubohiroyaassetcache_registerAsset",
           "next": "uiFlagRegisterMenuIconReload",
-          "parent": "uiFlagFont6",
+          "parent": "uiColorTitleSettingsClose",
           "inputs": {
             "RESOURCE_ID": [
               1,
@@ -28350,6 +28355,408 @@
               [
                 10,
                 "default"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiSetTitleOpenEN": {
+          "opcode": "kubohiroyaassetcache_setTextValue",
+          "next": "uiSetTitleSettingsEN",
+          "parent": "uiSetOpenEn",
+          "inputs": {
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleOpen"
+              ]
+            ],
+            "VALUE": [
+              1,
+              [
+                10,
+                "{{UI_TITLE_OPEN_EN}}"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiSetTitleSettingsEN": {
+          "opcode": "kubohiroyaassetcache_setTextValue",
+          "next": "uiSetTitleSettingsCloseEN",
+          "parent": "uiSetTitleOpenEN",
+          "inputs": {
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleSettings"
+              ]
+            ],
+            "VALUE": [
+              1,
+              [
+                10,
+                "{{UI_TITLE_SETTINGS_EN}}"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiSetTitleSettingsCloseEN": {
+          "opcode": "kubohiroyaassetcache_setTextValue",
+          "next": "uiSetReloadEn",
+          "parent": "uiSetTitleSettingsEN",
+          "inputs": {
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleSettingsClose"
+              ]
+            ],
+            "VALUE": [
+              1,
+              [
+                10,
+                "{{UI_TITLE_SETTINGS_CLOSE_EN}}"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiSetTitleOpenJA": {
+          "opcode": "kubohiroyaassetcache_setTextValue",
+          "next": "uiSetTitleSettingsJA",
+          "parent": "uiFlagDefaultValue5",
+          "inputs": {
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleOpen"
+              ]
+            ],
+            "VALUE": [
+              1,
+              [
+                10,
+                "{{UI_TITLE_OPEN_JA}}"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiSetTitleSettingsJA": {
+          "opcode": "kubohiroyaassetcache_setTextValue",
+          "next": "uiSetTitleSettingsCloseJA",
+          "parent": "uiSetTitleOpenJA",
+          "inputs": {
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleSettings"
+              ]
+            ],
+            "VALUE": [
+              1,
+              [
+                10,
+                "{{UI_TITLE_SETTINGS_JA}}"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiSetTitleSettingsCloseJA": {
+          "opcode": "kubohiroyaassetcache_setTextValue",
+          "next": "uiSetReloadJa",
+          "parent": "uiSetTitleSettingsJA",
+          "inputs": {
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleSettingsClose"
+              ]
+            ],
+            "VALUE": [
+              1,
+              [
+                10,
+                "{{UI_TITLE_SETTINGS_CLOSE_JA}}"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiRegisterTitleOpen": {
+          "opcode": "kubohiroyaassetcache_registerAsset",
+          "next": "uiWidthTitleOpen",
+          "parent": "uiFlagFont6",
+          "inputs": {
+            "RESOURCE_ID": [
+              1,
+              [
+                10,
+                "text"
+              ]
+            ],
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleOpen"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiWidthTitleOpen": {
+          "opcode": "kubohiroyaassetcache_setTextStyle",
+          "next": "uiColorTitleOpen",
+          "parent": "uiRegisterTitleOpen",
+          "inputs": {
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleOpen"
+              ]
+            ],
+            "PROPERTY": [
+              1,
+              [
+                10,
+                "width"
+              ]
+            ],
+            "VALUE": [
+              1,
+              [
+                10,
+                "420"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiColorTitleOpen": {
+          "opcode": "kubohiroyaassetcache_setTextStyle",
+          "next": "uiRegisterTitleSettings",
+          "parent": "uiWidthTitleOpen",
+          "inputs": {
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleOpen"
+              ]
+            ],
+            "PROPERTY": [
+              1,
+              [
+                10,
+                "color"
+              ]
+            ],
+            "VALUE": [
+              1,
+              [
+                10,
+                "#005f50"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiRegisterTitleSettings": {
+          "opcode": "kubohiroyaassetcache_registerAsset",
+          "next": "uiWidthTitleSettings",
+          "parent": "uiColorTitleOpen",
+          "inputs": {
+            "RESOURCE_ID": [
+              1,
+              [
+                10,
+                "text"
+              ]
+            ],
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleSettings"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiWidthTitleSettings": {
+          "opcode": "kubohiroyaassetcache_setTextStyle",
+          "next": "uiColorTitleSettings",
+          "parent": "uiRegisterTitleSettings",
+          "inputs": {
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleSettings"
+              ]
+            ],
+            "PROPERTY": [
+              1,
+              [
+                10,
+                "width"
+              ]
+            ],
+            "VALUE": [
+              1,
+              [
+                10,
+                "250"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiColorTitleSettings": {
+          "opcode": "kubohiroyaassetcache_setTextStyle",
+          "next": "uiRegisterTitleSettingsClose",
+          "parent": "uiWidthTitleSettings",
+          "inputs": {
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleSettings"
+              ]
+            ],
+            "PROPERTY": [
+              1,
+              [
+                10,
+                "color"
+              ]
+            ],
+            "VALUE": [
+              1,
+              [
+                10,
+                "#005f50"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiRegisterTitleSettingsClose": {
+          "opcode": "kubohiroyaassetcache_registerAsset",
+          "next": "uiWidthTitleSettingsClose",
+          "parent": "uiColorTitleSettings",
+          "inputs": {
+            "RESOURCE_ID": [
+              1,
+              [
+                10,
+                "text"
+              ]
+            ],
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleSettingsClose"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiWidthTitleSettingsClose": {
+          "opcode": "kubohiroyaassetcache_setTextStyle",
+          "next": "uiColorTitleSettingsClose",
+          "parent": "uiRegisterTitleSettingsClose",
+          "inputs": {
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleSettingsClose"
+              ]
+            ],
+            "PROPERTY": [
+              1,
+              [
+                10,
+                "width"
+              ]
+            ],
+            "VALUE": [
+              1,
+              [
+                10,
+                "250"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiColorTitleSettingsClose": {
+          "opcode": "kubohiroyaassetcache_setTextStyle",
+          "next": "uiFlagRegisterMenuIconOpen",
+          "parent": "uiWidthTitleSettingsClose",
+          "inputs": {
+            "NAME": [
+              1,
+              [
+                10,
+                "ui.titleSettingsClose"
+              ]
+            ],
+            "PROPERTY": [
+              1,
+              [
+                10,
+                "color"
+              ]
+            ],
+            "VALUE": [
+              1,
+              [
+                10,
+                "#005f50"
               ]
             ]
           },
@@ -34690,7 +35097,7 @@
         },
         "ui_procedures_call_29": {
           "opcode": "procedures_call",
-          "next": null,
+          "next": "uiTitleAuthoringControls",
           "parent": "ui_procedures_call_28",
           "inputs": {
             "uiIdArg": [
@@ -36230,8 +36637,8 @@
         },
         "ui_event_broadcastandwait_90": {
           "opcode": "event_broadcastandwait",
-          "next": "ui_lmsTempVars2_setRuntimeVariable_91",
-          "parent": "ui_control_if_95",
+          "next": null,
+          "parent": "uiHideLegacyMenuBeforePicker",
           "inputs": {
             "BROADCAST_INPUT": [
               1,
@@ -36248,8 +36655,8 @@
         },
         "ui_lmsTempVars2_setRuntimeVariable_91": {
           "opcode": "lmsTempVars2_setRuntimeVariable",
-          "next": "ui_event_broadcast_94",
-          "parent": "ui_event_broadcastandwait_90",
+          "next": "uiStartPickedScript",
+          "parent": "uiHideLegacyMenuBeforePicker",
           "inputs": {
             "VAR": [
               1,
@@ -36309,7 +36716,7 @@
         "ui_event_broadcast_94": {
           "opcode": "event_broadcast",
           "next": null,
-          "parent": "ui_lmsTempVars2_setRuntimeVariable_91",
+          "parent": "uiStartPickedScript",
           "inputs": {
             "BROADCAST_INPUT": [
               1,
@@ -36335,7 +36742,7 @@
             ],
             "SUBSTACK": [
               2,
-              "ui_event_broadcastandwait_90"
+              "uiHideLegacyMenuBeforePicker"
             ]
           },
           "fields": {},
@@ -37051,7 +37458,7 @@
         },
         "ui_control_if_132": {
           "opcode": "control_if",
-          "next": null,
+          "next": "uiHandleTitleSettings",
           "parent": "ui_control_if_127",
           "inputs": {
             "CONDITION": [
@@ -37186,6 +37593,780 @@
               "uiItemIsTemplate"
             ]
           },
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiTitleEmbeddedSource": {
+          "opcode": "data_variable",
+          "next": null,
+          "parent": "uiTitleExternalSource",
+          "inputs": {},
+          "fields": {
+            "VARIABLE": [
+              "__tmpose_embedded_script",
+              "tmposeEmbeddedScript"
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiTitleExternalSource": {
+          "opcode": "operator_equals",
+          "next": null,
+          "parent": "uiTitleCanOpenSource",
+          "inputs": {
+            "OPERAND1": [
+              3,
+              "uiTitleEmbeddedSource",
+              [
+                10,
+                ""
+              ]
+            ],
+            "OPERAND2": [
+              1,
+              [
+                10,
+                ""
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiTitleSourceControlsEnabled": {
+          "opcode": "data_variable",
+          "next": null,
+          "parent": "uiTitleCanOpenSource",
+          "inputs": {},
+          "fields": {
+            "VARIABLE": [
+              "titleSourceControlsEnabled",
+              "titleSourceControlsEnabled"
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiTitleCanOpenSource": {
+          "opcode": "operator_and",
+          "next": null,
+          "parent": "uiTitleAuthoringControls",
+          "inputs": {
+            "OPERAND1": [
+              2,
+              "uiTitleSourceControlsEnabled"
+            ],
+            "OPERAND2": [
+              2,
+              "uiTitleExternalSource"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "titleOpenScriptButton": {
+          "opcode": "procedures_call",
+          "next": "titleSettingsButton",
+          "parent": "uiTitleAuthoringControls",
+          "inputs": {
+            "uiIdArg": [
+              1,
+              [
+                10,
+                "titleOpenScriptButton"
+              ]
+            ],
+            "uiAssetArg": [
+              1,
+              [
+                10,
+                "ui.titleOpen"
+              ]
+            ],
+            "uiActionArg": [
+              1,
+              [
+                10,
+                "open-file"
+              ]
+            ],
+            "uiValueArg": [
+              1,
+              [
+                10,
+                "title"
+              ]
+            ],
+            "uiXArg": [
+              1,
+              [
+                10,
+                "-85"
+              ]
+            ],
+            "uiYArg": [
+              1,
+              [
+                10,
+                "106"
+              ]
+            ],
+            "uiSizeArg": [
+              1,
+              [
+                10,
+                "49"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false,
+          "mutation": {
+            "tagName": "mutation",
+            "children": [],
+            "proccode": "create UI item %s asset %s action %s value %s x %s y %s size %s",
+            "argumentids": "[\"uiIdArg\",\"uiAssetArg\",\"uiActionArg\",\"uiValueArg\",\"uiXArg\",\"uiYArg\",\"uiSizeArg\"]",
+            "warp": "true"
+          }
+        },
+        "titleSettingsButton": {
+          "opcode": "procedures_call",
+          "next": null,
+          "parent": "titleOpenScriptButton",
+          "inputs": {
+            "uiIdArg": [
+              1,
+              [
+                10,
+                "titleSettingsButton"
+              ]
+            ],
+            "uiAssetArg": [
+              1,
+              [
+                10,
+                "ui.titleSettings"
+              ]
+            ],
+            "uiActionArg": [
+              1,
+              [
+                10,
+                "show-title-settings"
+              ]
+            ],
+            "uiValueArg": [
+              1,
+              [
+                10,
+                ""
+              ]
+            ],
+            "uiXArg": [
+              1,
+              [
+                10,
+                "125"
+              ]
+            ],
+            "uiYArg": [
+              1,
+              [
+                10,
+                "106"
+              ]
+            ],
+            "uiSizeArg": [
+              1,
+              [
+                10,
+                "55"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false,
+          "mutation": {
+            "tagName": "mutation",
+            "children": [],
+            "proccode": "create UI item %s asset %s action %s value %s x %s y %s size %s",
+            "argumentids": "[\"uiIdArg\",\"uiAssetArg\",\"uiActionArg\",\"uiValueArg\",\"uiXArg\",\"uiYArg\",\"uiSizeArg\"]",
+            "warp": "true"
+          }
+        },
+        "uiTitleAuthoringControls": {
+          "opcode": "control_if",
+          "next": null,
+          "parent": "ui_procedures_call_29",
+          "inputs": {
+            "CONDITION": [
+              2,
+              "uiTitleCanOpenSource"
+            ],
+            "SUBSTACK": [
+              2,
+              "titleOpenScriptButton"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiShowTitleSettings": {
+          "opcode": "event_whenbroadcastreceived",
+          "next": "uiRenderTitleSettings",
+          "parent": null,
+          "inputs": {},
+          "fields": {
+            "BROADCAST_OPTION": [
+              "showTitleSettings",
+              "showTitleSettingsMessage"
+            ]
+          },
+          "shadow": false,
+          "topLevel": true,
+          "x": 400,
+          "y": 1250
+        },
+        "uiTitleSettingsTemplate": {
+          "opcode": "data_variable",
+          "next": null,
+          "parent": "uiRenderTitleSettings",
+          "inputs": {},
+          "fields": {
+            "VARIABLE": [
+              "uiIsTemplate",
+              "uiItemIsTemplate"
+            ]
+          },
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiClearTitleForSettings": {
+          "opcode": "event_broadcastandwait",
+          "next": "uiClearSkipModeForTitleSettings",
+          "parent": "uiRenderTitleSettings",
+          "inputs": {
+            "BROADCAST_INPUT": [
+              1,
+              [
+                11,
+                "deleteUiClones",
+                "uiDeleteClonesMessage"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiRenderTitleSettings": {
+          "opcode": "control_if",
+          "next": null,
+          "parent": "uiShowTitleSettings",
+          "inputs": {
+            "CONDITION": [
+              2,
+              "uiTitleSettingsTemplate"
+            ],
+            "SUBSTACK": [
+              2,
+              "uiClearTitleForSettings"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiClearSkipModeForTitleSettings": {
+          "opcode": "lmsTempVars2_deleteRuntimeVariable",
+          "next": "titleSettingsHeading",
+          "parent": "uiClearTitleForSettings",
+          "inputs": {
+            "VAR": [
+              1,
+              [
+                10,
+                "skipMode"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "titleSettingsHeading": {
+          "opcode": "procedures_call",
+          "next": "settingsOpenScriptButton",
+          "parent": "uiClearSkipModeForTitleSettings",
+          "inputs": {
+            "uiIdArg": [
+              1,
+              [
+                10,
+                "titleSettingsHeading"
+              ]
+            ],
+            "uiAssetArg": [
+              1,
+              [
+                10,
+                "ui.titleSettings"
+              ]
+            ],
+            "uiActionArg": [
+              1,
+              [
+                10,
+                ""
+              ]
+            ],
+            "uiValueArg": [
+              1,
+              [
+                10,
+                ""
+              ]
+            ],
+            "uiXArg": [
+              1,
+              [
+                10,
+                "0"
+              ]
+            ],
+            "uiYArg": [
+              1,
+              [
+                10,
+                "88"
+              ]
+            ],
+            "uiSizeArg": [
+              1,
+              [
+                10,
+                "90"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false,
+          "mutation": {
+            "tagName": "mutation",
+            "children": [],
+            "proccode": "create UI item %s asset %s action %s value %s x %s y %s size %s",
+            "argumentids": "[\"uiIdArg\",\"uiAssetArg\",\"uiActionArg\",\"uiValueArg\",\"uiXArg\",\"uiYArg\",\"uiSizeArg\"]",
+            "warp": "true"
+          }
+        },
+        "settingsOpenScriptButton": {
+          "opcode": "procedures_call",
+          "next": "titleSettingsCloseButton",
+          "parent": "titleSettingsHeading",
+          "inputs": {
+            "uiIdArg": [
+              1,
+              [
+                10,
+                "settingsOpenScriptButton"
+              ]
+            ],
+            "uiAssetArg": [
+              1,
+              [
+                10,
+                "ui.titleOpen"
+              ]
+            ],
+            "uiActionArg": [
+              1,
+              [
+                10,
+                "open-file"
+              ]
+            ],
+            "uiValueArg": [
+              1,
+              [
+                10,
+                "settings"
+              ]
+            ],
+            "uiXArg": [
+              1,
+              [
+                10,
+                "0"
+              ]
+            ],
+            "uiYArg": [
+              1,
+              [
+                10,
+                "20"
+              ]
+            ],
+            "uiSizeArg": [
+              1,
+              [
+                10,
+                "77"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false,
+          "mutation": {
+            "tagName": "mutation",
+            "children": [],
+            "proccode": "create UI item %s asset %s action %s value %s x %s y %s size %s",
+            "argumentids": "[\"uiIdArg\",\"uiAssetArg\",\"uiActionArg\",\"uiValueArg\",\"uiXArg\",\"uiYArg\",\"uiSizeArg\"]",
+            "warp": "true"
+          }
+        },
+        "titleSettingsCloseButton": {
+          "opcode": "procedures_call",
+          "next": null,
+          "parent": "settingsOpenScriptButton",
+          "inputs": {
+            "uiIdArg": [
+              1,
+              [
+                10,
+                "titleSettingsCloseButton"
+              ]
+            ],
+            "uiAssetArg": [
+              1,
+              [
+                10,
+                "ui.titleSettingsClose"
+              ]
+            ],
+            "uiActionArg": [
+              1,
+              [
+                10,
+                "show-title"
+              ]
+            ],
+            "uiValueArg": [
+              1,
+              [
+                10,
+                ""
+              ]
+            ],
+            "uiXArg": [
+              1,
+              [
+                10,
+                "0"
+              ]
+            ],
+            "uiYArg": [
+              1,
+              [
+                10,
+                "-76"
+              ]
+            ],
+            "uiSizeArg": [
+              1,
+              [
+                10,
+                "60"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false,
+          "mutation": {
+            "tagName": "mutation",
+            "children": [],
+            "proccode": "create UI item %s asset %s action %s value %s x %s y %s size %s",
+            "argumentids": "[\"uiIdArg\",\"uiAssetArg\",\"uiActionArg\",\"uiValueArg\",\"uiXArg\",\"uiYArg\",\"uiSizeArg\"]",
+            "warp": "true"
+          }
+        },
+        "uiActionForTitleSettings": {
+          "opcode": "lmsTempVars2_getRuntimeVariable",
+          "next": null,
+          "parent": "uiMatchesTitleSettingsAction",
+          "inputs": {
+            "VAR": [
+              1,
+              [
+                10,
+                "uiItemAction"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiMatchesTitleSettingsAction": {
+          "opcode": "operator_equals",
+          "next": null,
+          "parent": "uiHandleTitleSettings",
+          "inputs": {
+            "OPERAND1": [
+              3,
+              "uiActionForTitleSettings",
+              [
+                10,
+                ""
+              ]
+            ],
+            "OPERAND2": [
+              1,
+              [
+                10,
+                "show-title-settings"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiRequestTitleSettings": {
+          "opcode": "event_broadcast",
+          "next": null,
+          "parent": "uiHandleTitleSettings",
+          "inputs": {
+            "BROADCAST_INPUT": [
+              1,
+              [
+                11,
+                "showTitleSettings",
+                "showTitleSettingsMessage"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiHandleTitleSettings": {
+          "opcode": "control_if",
+          "next": null,
+          "parent": "ui_control_if_132",
+          "inputs": {
+            "CONDITION": [
+              2,
+              "uiMatchesTitleSettingsAction"
+            ],
+            "SUBSTACK": [
+              2,
+              "uiRequestTitleSettings"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiOpenEntryBeforePicker": {
+          "opcode": "lmsTempVars2_getRuntimeVariable",
+          "next": null,
+          "parent": "uiOpenFromLegacyMenu",
+          "inputs": {
+            "VAR": [
+              1,
+              [
+                10,
+                "uiItemValue"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiOpenFromLegacyMenu": {
+          "opcode": "operator_equals",
+          "next": null,
+          "parent": "uiHideLegacyMenuBeforePicker",
+          "inputs": {
+            "OPERAND1": [
+              3,
+              "uiOpenEntryBeforePicker",
+              [
+                10,
+                ""
+              ]
+            ],
+            "OPERAND2": [
+              1,
+              [
+                10,
+                ""
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiHideLegacyMenuBeforePicker": {
+          "opcode": "control_if",
+          "next": "ui_lmsTempVars2_setRuntimeVariable_91",
+          "parent": "ui_control_if_95",
+          "inputs": {
+            "CONDITION": [
+              2,
+              "uiOpenFromLegacyMenu"
+            ],
+            "SUBSTACK": [
+              2,
+              "ui_event_broadcastandwait_90"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiSelectedScript": {
+          "opcode": "lmsTempVars2_getRuntimeVariable",
+          "next": null,
+          "parent": "uiSelectedScriptEmpty",
+          "inputs": {
+            "VAR": [
+              1,
+              [
+                10,
+                "script"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiSelectedScriptEmpty": {
+          "opcode": "operator_equals",
+          "next": null,
+          "parent": "uiSelectedScriptPresent",
+          "inputs": {
+            "OPERAND1": [
+              3,
+              "uiSelectedScript",
+              [
+                10,
+                ""
+              ]
+            ],
+            "OPERAND2": [
+              1,
+              [
+                10,
+                ""
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiSelectedScriptPresent": {
+          "opcode": "operator_not",
+          "next": null,
+          "parent": "uiShouldStartPickedScript",
+          "inputs": {
+            "OPERAND": [
+              2,
+              "uiSelectedScriptEmpty"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiOpenEntryAfterPicker": {
+          "opcode": "lmsTempVars2_getRuntimeVariable",
+          "next": null,
+          "parent": "uiLegacyPickerCompletes",
+          "inputs": {
+            "VAR": [
+              1,
+              [
+                10,
+                "uiItemValue"
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiLegacyPickerCompletes": {
+          "opcode": "operator_equals",
+          "next": null,
+          "parent": "uiShouldStartPickedScript",
+          "inputs": {
+            "OPERAND1": [
+              3,
+              "uiOpenEntryAfterPicker",
+              [
+                10,
+                ""
+              ]
+            ],
+            "OPERAND2": [
+              1,
+              [
+                10,
+                ""
+              ]
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiShouldStartPickedScript": {
+          "opcode": "operator_or",
+          "next": null,
+          "parent": "uiStartPickedScript",
+          "inputs": {
+            "OPERAND1": [
+              2,
+              "uiSelectedScriptPresent"
+            ],
+            "OPERAND2": [
+              2,
+              "uiLegacyPickerCompletes"
+            ]
+          },
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "uiStartPickedScript": {
+          "opcode": "control_if",
+          "next": null,
+          "parent": "ui_lmsTempVars2_setRuntimeVariable_91",
+          "inputs": {
+            "CONDITION": [
+              2,
+              "uiShouldStartPickedScript"
+            ],
+            "SUBSTACK": [
+              2,
+              "ui_event_broadcast_94"
+            ]
+          },
+          "fields": {},
           "shadow": false,
           "topLevel": false
         }
@@ -37453,6 +38634,31 @@
           },
           "shadow": true,
           "topLevel": false
+        },
+        "officialWebsiteButtonTitleSettingsHat": {
+          "opcode": "event_whenbroadcastreceived",
+          "next": "officialWebsiteButtonTitleSettingsHide",
+          "parent": null,
+          "inputs": {},
+          "fields": {
+            "BROADCAST_OPTION": [
+              "showTitleSettings",
+              "showTitleSettingsMessage"
+            ]
+          },
+          "shadow": false,
+          "topLevel": true,
+          "x": 40,
+          "y": 640
+        },
+        "officialWebsiteButtonTitleSettingsHide": {
+          "opcode": "looks_hide",
+          "next": null,
+          "parent": "officialWebsiteButtonTitleSettingsHat",
+          "inputs": {},
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
         }
       },
       "comments": {},
@@ -37614,6 +38820,31 @@
           "opcode": "looks_hide",
           "next": null,
           "parent": "closeTitleStartStory",
+          "inputs": {},
+          "fields": {},
+          "shadow": false,
+          "topLevel": false
+        },
+        "closeTitleButtonTitleSettingsHat": {
+          "opcode": "event_whenbroadcastreceived",
+          "next": "closeTitleButtonTitleSettingsHide",
+          "parent": null,
+          "inputs": {},
+          "fields": {
+            "BROADCAST_OPTION": [
+              "showTitleSettings",
+              "showTitleSettingsMessage"
+            ]
+          },
+          "shadow": false,
+          "topLevel": true,
+          "x": 40,
+          "y": 640
+        },
+        "closeTitleButtonTitleSettingsHide": {
+          "opcode": "looks_hide",
+          "next": null,
+          "parent": "closeTitleButtonTitleSettingsHat",
           "inputs": {},
           "fields": {},
           "shadow": false,

@@ -853,6 +853,43 @@ test('keeps saved-script menu actions running after their source clones are dele
   assert.equal(uiItemClonesById(harness).size, 0);
 });
 
+test('opens a TXT file from the authoring title or settings and preserves the screen on cancel', async (context) => {
+  const harness = await loadKamishibaiVm({viewerLanguage: 'ja'});
+  context.after(() => harness.quit());
+  harness.setStageVariable('titleSourceControlsEnabled', 1);
+  harness.greenFlag();
+
+  const clones = () => uiItemClonesById(harness);
+  await harness.runUntilAsync(() => clones().has('titleOpenScriptButton'));
+  assert.equal(
+    harness.extensionState.displayedText.get(clones().get('titleOpenScriptButton').id),
+    appShellLocales.ja.ui.titleOpen,
+  );
+  harness.clickTarget(clones().get('titleOpenScriptButton'));
+  await harness.runUntilAsync(() => harness.extensionState.filePickerRequests === 1);
+  assert.equal(clones().has('titleOpenScriptButton'), true);
+
+  harness.clickTarget(clones().get('titleSettingsButton'));
+  await harness.runUntilAsync(() => clones().has('settingsOpenScriptButton'));
+  assert.equal(harness.hasRuntimeVariable('skipMode'), false);
+  assert.equal(harness.getSprite('officialWebsiteButton').visible, false);
+  assert.equal(harness.getSprite('closeTitleButton').visible, false);
+
+  harness.clickTarget(clones().get('settingsOpenScriptButton'));
+  await harness.runUntilAsync(() => harness.extensionState.filePickerRequests === 2);
+  assert.equal(clones().has('settingsOpenScriptButton'), true);
+  harness.clickTarget(clones().get('titleSettingsCloseButton'));
+  await harness.runUntilAsync(() => clones().has('titleOpenScriptButton'));
+  assert.equal(harness.getRuntimeVariable('skipMode'), 'title');
+
+  const source = await readFile(runtimeFixtureUrl, 'utf8');
+  harness.extensionState.filePickerText = source;
+  harness.clickTarget(clones().get('titleOpenScriptButton'));
+  await harness.runUntilAsync(() => harness.getBackdropName() === 'Stars');
+  assert.equal(harness.getRuntimeVariable('script'), source);
+  assert.equal(clones().size, 0);
+});
+
 test('reloads a saved script from a UI clone after deleting the menu clones', async (context) => {
   const savedScript = await readFile(runtimeFixtureUrl, 'utf8');
   const harness = await loadKamishibaiVm({initialLocalStorage: {script: savedScript}});

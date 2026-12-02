@@ -208,7 +208,7 @@ async function stampSvgAsset({
   return Object.freeze({assetId, filename});
 }
 
-async function stampTitleSource(sourceDirectory, faviconPath, metadata) {
+async function stampTitleSource(sourceDirectory, faviconPath, metadata, authoringTitleControls) {
   const projectPath = path.join(sourceDirectory, 'project.source.json');
   const sourceManifestPath = path.join(sourceDirectory, 'sb3-source.json');
   const assetsDirectory = path.join(sourceDirectory, 'assets');
@@ -224,6 +224,9 @@ async function stampTitleSource(sourceDirectory, faviconPath, metadata) {
   const sourceManifest = JSON.parse(sourceManifestSource);
   const stages = project.targets.filter((target) => target.isStage);
   assert.equal(stages.length, 1, 'The app source must contain exactly one Stage target.');
+  if (authoringTitleControls) {
+    stages[0].variables.titleSourceControlsEnabled[1] = 1;
+  }
   const titleCostumes = stages[0].costumes.filter((costume) => costume.name === 'Title');
   assert.equal(
     titleCostumes.length,
@@ -359,6 +362,7 @@ async function stampTitleSource(sourceDirectory, faviconPath, metadata) {
 
 export async function withTitleBuildMetadataSource(
   {
+    authoringTitleControls = false,
     buildDate,
     environment = process.env,
     faviconPath,
@@ -385,7 +389,12 @@ export async function withTitleBuildMetadataSource(
 
   try {
     await cp(sourceDirectory, temporarySource, {recursive: true});
-    const stampedAssets = await stampTitleSource(temporarySource, faviconPath, metadata);
+    const stampedAssets = await stampTitleSource(
+      temporarySource,
+      faviconPath,
+      metadata,
+      authoringTitleControls,
+    );
     return await callback({
       metadata: Object.freeze({...metadata, ...stampedAssets}),
       sourceDirectory: temporarySource,

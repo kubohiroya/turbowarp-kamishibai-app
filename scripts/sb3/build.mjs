@@ -14,6 +14,7 @@ export const defaultKamishibaiOutputPath = path.join(projectRoot, 'tmp', 'kamish
 
 function titleSourceOptions(options) {
   return {
+    authoringTitleControls: options.authoringTitleControls,
     buildDate: options.buildDate,
     environment: options.environment ?? process.env,
     faviconPath: options.faviconPath ?? defaultKamishibaiFaviconPath,
@@ -53,7 +54,11 @@ export async function buildKamishibaiSb3(options = {}) {
 }
 
 async function main() {
-  const result = await buildKamishibaiSb3({yes: true});
+  const authoringTitleControls = process.argv.includes('--authoring-title-controls');
+  const outputPath = authoringTitleControls
+    ? path.join(projectRoot, 'tmp', 'kamishibai-authoring.sb3')
+    : defaultKamishibaiOutputPath;
+  const result = await buildKamishibaiSb3({authoringTitleControls, outputPath, yes: true});
   const action = result.changed ? 'Built' : 'Already up to date';
   console.log(`${action}: ${result.outputPath} (${result.titleBuildMetadata.label})`);
 }

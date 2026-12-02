@@ -90,6 +90,15 @@ test('embeds an initial Title fallback and runtime-localized app-shell text', as
   );
   const expectedLabel = `Version ${packageJson.version} (2026/07/31)`;
 
+  assert.equal(stage.variables.titleSourceControlsEnabled[1], 0);
+  const workshop = await createKamishibaiSb3({
+    authoringTitleControls: true,
+    environment: {[titleBuildDateEnvironmentVariable]: '2026-07-31'},
+  });
+  const workshopProject = JSON.parse(strFromU8(unzipSync(workshop.archive)['project.json']));
+  const workshopStage = workshopProject.targets.find((target) => target.isStage);
+  assert.equal(workshopStage.variables.titleSourceControlsEnabled[1], 1);
+
   assert.equal(built.titleBuildMetadata.label, expectedLabel);
   assert.deepEqual(readTitleBuildMetadataFromSb3(built.archive), {
     buildDate: '2026-07-31',

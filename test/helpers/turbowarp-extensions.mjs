@@ -150,6 +150,7 @@ export function registerKamishibaiTestExtensions(
     displayedAssetHistory: [],
     displayedText: new Map(),
     filePickerRequests: 0,
+    filePickerText: '',
     keyInputBindings: new Map(),
     kamishibaiRuntime: null,
     localStorage: new Map(Object.entries(initialLocalStorage)),
@@ -794,7 +795,7 @@ export function registerKamishibaiTestExtensions(
     setOpenMode() {}
     showPickerExtensionsAs() {
       state.filePickerRequests += 1;
-      return '';
+      return state.filePickerText;
     }
   }
 
