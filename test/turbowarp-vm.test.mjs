@@ -871,7 +871,7 @@ test('opens a TXT file from the authoring title or settings and preserves the sc
 
   harness.clickTarget(clones().get('titleSettingsButton'));
   await harness.runUntilAsync(() => clones().has('settingsOpenScriptButton'));
-  assert.equal(harness.getRuntimeVariable('skipMode'), 'title-settings');
+  assert.equal(harness.hasRuntimeVariable('skipMode'), false);
   assert.equal(harness.getSprite('officialWebsiteButton').visible, false);
   assert.equal(harness.getSprite('closeTitleButton').visible, false);
 

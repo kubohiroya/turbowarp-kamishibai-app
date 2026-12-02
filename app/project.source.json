@@ -37849,7 +37849,7 @@
         },
         "uiClearTitleForSettings": {
           "opcode": "event_broadcastandwait",
-          "next": "uiTitleSettingsMode",
+          "next": "uiClearSkipModeForTitleSettings",
           "parent": "uiRenderTitleSettings",
           "inputs": {
             "BROADCAST_INPUT": [
@@ -37883,8 +37883,8 @@
           "shadow": false,
           "topLevel": false
         },
-        "uiTitleSettingsMode": {
-          "opcode": "lmsTempVars2_setRuntimeVariable",
+        "uiClearSkipModeForTitleSettings": {
+          "opcode": "lmsTempVars2_deleteRuntimeVariable",
           "next": "titleSettingsHeading",
           "parent": "uiClearTitleForSettings",
           "inputs": {
@@ -37893,13 +37893,6 @@
               [
                 10,
                 "skipMode"
-              ]
-            ],
-            "STRING": [
-              1,
-              [
-                10,
-                "title-settings"
               ]
             ]
           },
@@ -37910,7 +37903,7 @@
         "titleSettingsHeading": {
           "opcode": "procedures_call",
           "next": "settingsOpenScriptButton",
-          "parent": "uiTitleSettingsMode",
+          "parent": "uiClearSkipModeForTitleSettings",
           "inputs": {
             "uiIdArg": [
               1,
