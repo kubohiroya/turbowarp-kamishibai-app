@@ -10,6 +10,8 @@ const labels = {
   ja: {
     title: '設定',
     close: '閉じる',
+    openStoryFile: '台本ファイルを開く',
+    sourceFormats: 'DSL 4.0のYAMLまたは作品フォルダー',
     done: {title: '閉じる', playback: '再生に戻る', menu: '閉じる'},
     returnToTitle: 'タイトルに戻る',
     paused: '再生を一時停止しています。閉じると、止めた場面から再開します。',
@@ -60,6 +62,8 @@ const labels = {
   en: {
     title: 'Settings',
     close: 'Close',
+    openStoryFile: 'Open story file',
+    sourceFormats: 'DSL 4.0 YAML or a project folder',
     done: {title: 'Close', playback: 'Back to the story', menu: 'Close'},
     returnToTitle: 'Back to title',
     paused: 'The story is paused. Closing resumes it from where it stopped.',
@@ -196,6 +200,8 @@ export function createDsl4PlaybackSettings(options: {
   mount: unknown;
   preferences: Dsl4PlaybackPreferences;
   onClose: (context: Dsl4PlaybackSettingsContext) => unknown;
+  onOpenStoryFile?: () => unknown;
+  canOpenStoryFile?: () => boolean;
   /** Ends the current playback and opens the title. Offered only during playback. */
   onReturnToTitle?: () => unknown;
   /** Opens the camera settings; offered only while `canOpenCamera` answers true. */
@@ -374,6 +380,16 @@ export function createDsl4PlaybackSettings(options: {
   languageSection.append(languageHeading, ...languageControls.map(({row}) => row), languageNote);
 
   // Saved games: open the list, which saves, loads, deletes and quits.
+  const sourceSection = create('section');
+  sourceSection.setAttribute('data-dsl4-settings-section', 'source');
+  const openStoryFile = create('button');
+  openStoryFile.type = 'button';
+  openStoryFile.setAttribute('data-dsl4-settings-open', 'story-file');
+  openStoryFile.setAttribute('aria-describedby', 'dsl4-settings-source-formats');
+  const sourceFormats = create('p');
+  sourceFormats.id = 'dsl4-settings-source-formats';
+  sourceSection.append(openStoryFile, sourceFormats);
+
   const savesSection = create('section');
   savesSection.setAttribute('data-dsl4-settings-section', 'saves');
   const savesHeading = create('h3');
@@ -406,6 +422,7 @@ export function createDsl4PlaybackSettings(options: {
 
   panel.append(
     header,
+    sourceSection,
     pausedNote,
     savesSection,
     progressSection,
@@ -499,6 +516,12 @@ export function createDsl4PlaybackSettings(options: {
     heading.textContent = text.title;
     close.setAttribute('aria-label', text.close);
     close.setAttribute('title', text.close);
+    sourceSection.hidden =
+      context !== 'title' ||
+      options.onOpenStoryFile === undefined ||
+      options.canOpenStoryFile?.() === false;
+    openStoryFile.textContent = text.openStoryFile;
+    sourceFormats.textContent = text.sourceFormats;
     pausedNote.textContent = text.paused;
     pausedNote.hidden = context !== 'playback' || features.localization !== undefined;
 
@@ -677,6 +700,7 @@ export function createDsl4PlaybackSettings(options: {
       return options.onReturnToTitle?.();
     }),
   );
+  listen(openStoryFile, 'click', run(options.onOpenStoryFile));
   listen(camera, 'click', run(options.onOpenCamera));
   listen(compute, 'click', run(options.onOpenRecognition));
   listen(saveList, 'click', run(options.onOpenSaveList));

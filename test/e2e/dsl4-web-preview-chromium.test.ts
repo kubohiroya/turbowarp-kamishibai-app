@@ -2041,16 +2041,29 @@ test(
         });
         return true;
       })()`);
+      const projectChoice = '[data-dsl4-source-choice=project]';
       await waitForEvaluation(client, titleShown, 'authoring title');
-      await click(client, '[data-dsl4-title-action=start]');
-      await waitForEvaluation(client, menuShown, 'authoring application menu');
-      await click(client, '[data-dsl4-menu-action=open]');
+      await click(client, '[data-dsl4-title-action=open-story-file]');
+      await click(client, '[data-dsl4-source-choice=cancel]');
+      await waitForEvaluation(client, titleShown, 'authoring title restored after cancellation');
+      await click(client, '[data-dsl4-title-action=config]');
+      await waitForEvaluation(client, settingsOpen, 'authoring settings');
+      await client.evaluate(`(() => {
+        const openFolder = globalThis.showDirectoryPicker;
+        globalThis.showDirectoryPicker = () => {
+          globalThis.showDirectoryPicker = openFolder;
+          return Promise.reject(new DOMException('Cancelled', 'AbortError'));
+        };
+      })()`);
+      await click(client, '[data-dsl4-settings-open=story-file]');
+      await click(client, projectChoice);
       await waitForEvaluation(
         client,
-        `Boolean(document.querySelector('[data-dsl4-source-choice=project]'))`,
-        'project source chooser',
+        settingsOpen,
+        'authoring settings restored after picker cancellation',
       );
-      await click(client, '[data-dsl4-source-choice=project]');
+      await click(client, '[data-dsl4-settings-open=story-file]');
+      await click(client, projectChoice);
       await waitForEvaluation(
         client,
         `${menuShown} && document.querySelector('[data-dsl4-menu-action=build]')?.disabled === false`,
@@ -2100,6 +2113,12 @@ test(
       await client.send('Page.navigate', {url: new URL('/play.html', url).href});
       await client.send('Runtime.enable');
       await waitForEvaluation(client, titleShown, 'Player title', {timeoutMs: 20_000});
+      assert.equal(
+        await client.evaluate(
+          `!document.querySelector('[data-dsl4-title-action=open-story-file]')?.getClientRects().length`,
+        ),
+        true,
+      );
       await client.evaluate(
         "Scratch.vm.renderer.canvas.setAttribute('data-dsl4-context-menu-fixture', '')",
       );
