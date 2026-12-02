@@ -46,7 +46,7 @@ export function createDsl4PresentationSavePort({
   finalizePrevious?: () => unknown | Promise<unknown>;
   bindings?: {
     capture(): unknown;
-    validate(input: unknown): void;
+    validate(input: unknown, context: unknown): void | Promise<void>;
     apply(input: unknown): Promise<void>;
   };
   /**
@@ -218,9 +218,9 @@ export function createDsl4PresentationSavePort({
         !Array.isArray(input.videos)
       )
         throw new TypeError('Unknown saved presentation fields');
-      const saved = validate(input.targets),
-        previous = captureTargets();
-      bindings?.validate(input.bindings);
+      const saved = validate(input.targets);
+      await bindings?.validate(input.bindings, context);
+      const previous = captureTargets();
       const previousBindings = bindings?.capture();
       const port = video();
       if (!port && input.videos.length) throw new TypeError('Video restore is unavailable');
