@@ -27,6 +27,7 @@ export {
 export {Sb3BuilderError} from './errors.js';
 export {dsl4CliDefaultLimits} from './dsl4-cli-default-limits.js';
 export {buildDsl4RuntimeComponent, Dsl4BuildError} from './dsl4-build.js';
+export {preparePublishedDsl4PreviewProject} from './dsl4-published-preview.js';
 export {buildDsl4RuntimeComponentFile} from './dsl4-build-output.js';
 export {
   convertDsl4ProjectToCompiledProfile,

@@ -276,6 +276,7 @@
     "scratch-audio": "github:kubohiroya/scratch-audio#aba00cd02e36d95407effafa03f3678e4c669b30",
     "scratch-render": "github:kubohiroya/scratch-render#a67f7c9c07d459582c227d4fd3fae8f59d8fc9ce",
     "scratch-vm": "github:kubohiroya/scratch-vm#c4823421cb7c17d8d8a89878851ce1668c26a21f",
+    "semver": "7.8.6",
     "vite": "^8.3.3",
     "yaml": "2.9.1"
   },
@@ -286,6 +287,7 @@
     "@turbowarp/packager": "3.14.0",
     "@turbowarp/sbdl": "7.0.0",
     "@types/node": "^26.6.11",
+    "@types/semver": "7.8.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.12.0",
     "fake-indexeddb": "6.2.8",
