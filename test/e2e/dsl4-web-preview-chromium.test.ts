@@ -1498,35 +1498,15 @@ test(
         const icon = website?.querySelector('span[aria-hidden=true]');
         const label = website?.querySelector('span:not([aria-hidden])');
         const close = document.querySelector('[data-dsl4-title-action=close]');
-        const closeRect = close?.getBoundingClientRect();
-        const closeLineCenterOffsets = closeRect
-          ? [...close.querySelectorAll('[data-dsl4-close-icon-line=true]')].map((line) => {
-              const lineRect = line.getBoundingClientRect();
-              return {
-                x: lineRect.left + lineRect.width / 2 - (closeRect.left + closeRect.width / 2),
-                y: lineRect.top + lineRect.height / 2 - (closeRect.top + closeRect.height / 2)
-              };
-            })
-          : [];
         return {
           titleWidth: title?.getBoundingClientRect().width ?? 0,
           iconWidth: icon?.getBoundingClientRect().width ?? 0,
           fontSize: label ? Number.parseFloat(getComputedStyle(label).fontSize) : 0,
-          closeLineCenterOffsets
+          closeVisible: Boolean(close?.getBoundingClientRect().width)
         };
       })()`,
       );
-      const closeLineCenterOffsets = requireArray(
-        initialTitleScale.closeLineCenterOffsets,
-        'the close icon line offsets',
-      ).map((offset) => requireRecord(offset, 'a line offset'));
-      assert.equal(closeLineCenterOffsets.length, 2);
-      for (const offset of closeLineCenterOffsets) {
-        assert.ok(
-          Math.hypot(measurement(offset, 'x'), measurement(offset, 'y')) < 0.5,
-          `close icon line must stay at the button center: ${JSON.stringify(offset)}`,
-        );
-      }
+      assert.equal(initialTitleScale.closeVisible, false);
       await client.send('Emulation.setDeviceMetricsOverride', {
         width: 1440,
         height: 1080,
@@ -1590,7 +1570,7 @@ test(
         'restored release title stage',
       );
       await client.evaluate(
-        `document.querySelector('[data-dsl4-title-action=close]').click(); true`,
+        `document.querySelector('[data-dsl4-title-action=start]').click(); true`,
       );
       await waitForEvaluation(
         client,
@@ -1670,9 +1650,22 @@ test(
         `(() => {
         const runtime = globalThis.Scratch.vm.runtime;
         const stage = runtime.getTargetForStage();
+        const close = document.querySelector('[data-dsl4-title-action=close]');
+        const closeRect = close?.getBoundingClientRect();
+        const closeLineCenterOffsets = closeRect
+          ? [...close.querySelectorAll('[data-dsl4-close-icon-line=true]')].map((line) => {
+              const lineRect = line.getBoundingClientRect();
+              return {
+                x: lineRect.left + lineRect.width / 2 - (closeRect.left + closeRect.width / 2),
+                y: lineRect.top + lineRect.height / 2 - (closeRect.top + closeRect.height / 2)
+              };
+            })
+          : [];
         return {
           stageCostume: stage.getCostumes()[stage.currentCostume].name,
-          simplifiedDialogCount: document.querySelectorAll('[data-dsl4-title-shell=true]').length
+          simplifiedDialogCount: document.querySelectorAll('[data-dsl4-title-shell=true]').length,
+          startVisible: Boolean(document.querySelector('[data-dsl4-title-action=start]')?.getBoundingClientRect().width),
+          closeLineCenterOffsets
         };
       })()`,
       );
@@ -1681,6 +1674,18 @@ test(
         /^Title(?:Runtime)?$/u,
       );
       assert.equal(aboutState.simplifiedDialogCount, 0);
+      assert.equal(aboutState.startVisible, false);
+      const closeLineCenterOffsets = requireArray(
+        aboutState.closeLineCenterOffsets,
+        'the close icon line offsets',
+      ).map((offset) => requireRecord(offset, 'a line offset'));
+      assert.equal(closeLineCenterOffsets.length, 2);
+      for (const offset of closeLineCenterOffsets) {
+        assert.ok(
+          Math.hypot(measurement(offset, 'x'), measurement(offset, 'y')) < 0.5,
+          `close icon line must stay at the button center: ${JSON.stringify(offset)}`,
+        );
+      }
       await click(client, '[data-dsl4-title-action=close]');
       await waitForEvaluation(
         client,
@@ -1847,7 +1852,7 @@ test(
         `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`,
         'browser build release title',
       );
-      await click(client, '[data-dsl4-title-action=close]');
+      await click(client, '[data-dsl4-title-action=start]');
       await waitForEvaluation(
         client,
         `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
@@ -2037,7 +2042,7 @@ test(
         return true;
       })()`);
       await waitForEvaluation(client, titleShown, 'authoring title');
-      await click(client, '[data-dsl4-title-action=close]');
+      await click(client, '[data-dsl4-title-action=start]');
       await waitForEvaluation(client, menuShown, 'authoring application menu');
       await click(client, '[data-dsl4-menu-action=open]');
       await waitForEvaluation(
@@ -2434,7 +2439,7 @@ test(
         `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`,
         'diagnostic release title',
       );
-      await click(client, '[data-dsl4-title-action=close]');
+      await click(client, '[data-dsl4-title-action=start]');
       await waitForEvaluation(
         client,
         `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
@@ -4019,7 +4024,9 @@ scenes:
           client,
           `(() => {
             return document.querySelector('[data-dsl4-application-menu="true"]')?.style.display === 'none' &&
-              document.querySelector('[data-dsl4-title-controls="true"]')?.style.display === 'block';
+              document.querySelector('[data-dsl4-title-controls="true"]')?.style.display === 'block' &&
+              document.querySelector('[data-dsl4-title-action="close"]')?.getBoundingClientRect().width > 0 &&
+              document.querySelector('[data-dsl4-title-action="start"]')?.getBoundingClientRect().width === 0;
           })()`,
           'browser-owned application information title',
         );

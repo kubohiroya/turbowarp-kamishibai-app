@@ -21,7 +21,7 @@ function controlsRoot(controls: {element: unknown}): FakeElement {
   return controls.element as unknown as FakeElement;
 }
 
-test('centers the title close icon without relying on font metrics', () => {
+test('shows the centered close icon only in application information', () => {
   const document = createFakeDocument();
   const mount = document.createElement('div');
   document.body.appendChild(mount);
@@ -70,11 +70,26 @@ test('centers the title close icon without relying on font metrics', () => {
     requireDefined(secondLine, 'the second close icon line').style.cssText,
   );
 
+  const start = requireByAttribute(controlsRoot(controls), 'data-dsl4-title-action', 'start');
   controls.show('ja');
+  assert.equal(close.style.display, 'none');
+  close.click();
+  assert.equal(closeCount, 0);
+  controls.show('ja', 'about');
+  assert.equal(close.style.display, 'flex');
+  assert.equal(start.style.display, 'none');
   assert.equal(close.getAttribute('aria-label'), '閉じる');
   assert.equal(close.getAttribute('title'), '閉じる');
+  start.click();
+  assert.equal(closeCount, 0);
   close.click();
   assert.equal(closeCount, 1);
+  controls.show('en');
+  assert.equal(close.getAttribute('aria-label'), 'Close');
+  assert.equal(close.style.display, 'flex');
+  controls.show('en', 'launch');
+  assert.equal(close.style.display, 'none');
+  assert.equal(start.style.display, 'flex');
 });
 
 test('splits the title into a prominent start action and a quieter website action', () => {

@@ -2019,15 +2019,14 @@ test('opens the non-embedded title and menu without validating a packaged story 
       ).getAttribute('aria-label'),
       'Open Official Website',
     );
-    const initialCloseButton = requireFirst(
-      findByAttribute(titleControls, 'data-dsl4-title-action', 'close'),
-      'the queried element',
+    assert.equal(
+      requireByAttribute(titleControls, 'data-dsl4-title-action', 'close').style.display,
+      'none',
     );
-    assert.equal(initialCloseButton.getAttribute('aria-label'), 'Close');
     assert.equal(shellBody(restoreGlobals).style.cursor, 'pointer');
-    initialCloseButton.click();
-    const initialCloseDeadline = Date.now() + 5_000;
-    while (Date.now() < initialCloseDeadline) {
+    requireByAttribute(titleControls, 'data-dsl4-title-action', 'start').click();
+    const initialStartDeadline = Date.now() + 5_000;
+    while (Date.now() < initialStartDeadline) {
       vm.runtime._step();
       if ((await extensionReporter(vm, 'statusReporter')) === 'menu') break;
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -2120,10 +2119,7 @@ test('opens the non-embedded title and menu without validating a packaged story 
     }
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
     assert.equal(titleControls.style.display, 'block');
-    const closeButton = requireFirst(
-      findByAttribute(titleControls, 'data-dsl4-title-action', 'close'),
-      'the queried element',
-    );
+    const startButton = requireByAttribute(titleControls, 'data-dsl4-title-action', 'start');
     const originalStartHats = vm.runtime.startHats.bind(vm.runtime);
     let closeBroadcastStarts = 0;
     vm.runtime.startHats = (opcode: string, fields: Record<string, unknown>, target: unknown) => {
@@ -2132,7 +2128,7 @@ test('opens the non-embedded title and menu without validating a packaged story 
       }
       return originalStartHats(opcode, fields, target);
     };
-    closeButton.click();
+    startButton.click();
     const closeDeadline = Date.now() + 5_000;
     while (Date.now() < closeDeadline) {
       vm.runtime._step();
@@ -3181,7 +3177,7 @@ test('localizes the Stage title using the host language ahead of the browser lan
     );
     assert.doesNotMatch(requireString(websiteIcon.style.cssText, 'its inline style'), /clamp|px/u);
     assert.doesNotMatch(requireString(websiteLabel.style.cssText, 'its inline style'), /clamp|px/u);
-    assert.equal(close.getAttribute('aria-label'), '閉じる');
+    assert.equal(close.style.display, 'none');
     assert.equal(
       findByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-shell', 'true').length,
       0,
