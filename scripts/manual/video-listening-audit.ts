@@ -387,7 +387,7 @@ export function installAudit({caseId, label, index, total}: SpeakerAuditOptions)
       }
       if (!started) return;
       if (!titleClosed && state.status === 'title') {
-        const button = document.querySelector('[data-dsl4-title-action=close]');
+        const button = document.querySelector('[data-dsl4-title-action=start]');
         if (visible(button)) {
           titleClosed = true;
           step('close-title');

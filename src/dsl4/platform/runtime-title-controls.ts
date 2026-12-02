@@ -99,6 +99,8 @@ function childElements(element: Dsl4RuntimeUiElement) {
   return Array.from(element.children ?? []);
 }
 
+export type Dsl4RuntimeTitleMode = 'launch' | 'about';
+
 /**
  * Render title actions above the Stage without adding Scratch sprites or clones.
  * Pointer events pass through the empty overlay so the Stage itself remains clickable.
@@ -159,6 +161,7 @@ export function createDsl4RuntimeTitleControls(options: {
   }
 
   let locale = options.initialLocale ?? resolveAppShellLocale();
+  let mode: Dsl4RuntimeTitleMode = 'launch';
   const controls = createAppShellTitleControls({
     document: document as unknown as Document,
     mount: mount as unknown as HTMLElement,
@@ -166,6 +169,7 @@ export function createDsl4RuntimeTitleControls(options: {
     initialLocale: locale,
     fallbackLocale: 'en',
     ariaLabel: 'Kamishibai title controls',
+    closeVisible: false,
     websiteIcon: options.websiteIconUrl
       ? {url: options.websiteIconUrl}
       : {text: '🌐', fontSize: '3.75cqw'},
@@ -240,6 +244,7 @@ export function createDsl4RuntimeTitleControls(options: {
   start.style.cssText = titleStartButtonCss;
   const onStart = options.onStart ?? options.onClose;
   const onStartClick = () => {
+    if (mode !== 'launch') return;
     try {
       void Promise.resolve(onStart()).catch((error: unknown) => options.onError?.(error));
     } catch (error) {
@@ -301,7 +306,10 @@ export function createDsl4RuntimeTitleControls(options: {
   }
 
   const renderStart = () => {
-    const offered = saveList !== null && saveListVisible;
+    const launching = mode === 'launch';
+    const offered = launching && saveList !== null && saveListVisible;
+    start.hidden = !launching;
+    start.style.display = launching ? 'flex' : 'none';
     const label = offered
       ? (options.locales[locale].restart ?? titleRestartLabels[locale])
       : (options.locales[locale].start ?? titleStartLabels[locale]);
@@ -328,8 +336,12 @@ export function createDsl4RuntimeTitleControls(options: {
 
   return Object.freeze({
     element: controls.element,
-    show(nextLocale?: 'en' | 'ja') {
+    show(nextLocale?: 'en' | 'ja', nextMode: Dsl4RuntimeTitleMode = mode) {
       if (nextLocale !== undefined) locale = nextLocale === 'ja' ? 'ja' : 'en';
+      if (mode !== nextMode) {
+        mode = nextMode;
+        controls.setActionState('close', {visible: mode === 'about'});
+      }
       renderStart();
       renderCredits();
       return controls.show(nextLocale === undefined ? undefined : locale);

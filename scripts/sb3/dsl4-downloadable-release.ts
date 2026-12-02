@@ -384,7 +384,7 @@ function stageTarget(
         shadow: false,
         topLevel: false,
       },
-      // The Stage click and the DOM close button both run the same `closeTitle` command. The
+      // Clicking the Stage still invokes the same `closeTitle` command as Start. The
       // version shown on the title lives in the Title backdrop, which the build stamps and reads.
       titleStageClick: {
         opcode: 'event_whenstageclicked',

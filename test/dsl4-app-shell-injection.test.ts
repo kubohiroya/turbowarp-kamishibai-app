@@ -112,6 +112,7 @@ test('title controls invoke injected actions and report their failures', async (
     },
   });
 
+  controls.show('en', 'about');
   requireByAttribute(asFake(controls.element), 'data-dsl4-title-action', 'close').click();
   requireByAttribute(asFake(controls.element), 'data-dsl4-title-action', 'website').click();
   await Promise.resolve();

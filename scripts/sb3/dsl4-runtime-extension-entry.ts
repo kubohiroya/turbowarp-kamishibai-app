@@ -78,7 +78,10 @@ import {runtimeErrorCauses} from '../../dist/dsl4/runtime-error-context.js';
 import {normalizeDsl4VmProjectSnapshot} from '../../dist/dsl4/platform/vm-project-snapshot.js';
 import type {Dsl4BlockErrorHost} from '../../dist/dsl4/platform/block-error-location.js';
 import {createDsl4RuntimeApplicationMenu} from '../../dist/dsl4/platform/runtime-application-menu.js';
-import {createDsl4RuntimeTitleControls} from '../../dist/dsl4/platform/runtime-title-controls.js';
+import {
+  createDsl4RuntimeTitleControls,
+  type Dsl4RuntimeTitleMode,
+} from '../../dist/dsl4/platform/runtime-title-controls.js';
 import {createDsl4RuntimeWarningIndicator} from '../../dist/dsl4/platform/runtime-warning-indicator.js';
 import {
   createDsl4SessionBackingFatalDiagnostic,
@@ -2386,7 +2389,7 @@ class KamishibaiDsl4RuntimeExtension {
       },
     };
     this.status = 'title';
-    this.showScratchTitle(this.titleLocale);
+    this.showScratchTitle(this.titleLocale, 'about');
     return undefined;
   }
 
@@ -2419,7 +2422,7 @@ class KamishibaiDsl4RuntimeExtension {
     this.setTargetCostume(stage, locale === 'ja' ? 'TitleRuntime' : 'Title');
   }
 
-  showScratchTitle(locale: RuntimeEntryLocale) {
+  showScratchTitle(locale: RuntimeEntryLocale, mode: Dsl4RuntimeTitleMode = 'launch') {
     this.previewShell?.setReloadVisible(false);
     this.shell?.hideTitle();
     this.hideScratchMenu();
@@ -2428,7 +2431,7 @@ class KamishibaiDsl4RuntimeExtension {
     titleControls?.setStoryTitleScreen(
       (this.shell?.runtimeHost ?? this.previewLiveReload)?.getTitleScreen?.(),
     );
-    titleControls?.show(locale);
+    titleControls?.show(locale, mode);
     void this.refreshTitleSaveOffer();
     this.ensureCameraPermissionGate(locale);
     this.setStageCursor('pointer');
