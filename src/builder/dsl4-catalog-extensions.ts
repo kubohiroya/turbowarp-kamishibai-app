@@ -20,7 +20,8 @@ export function createDsl4BlockAuthoringProjectExtensionSource(
   {
     sourceSections,
     narrativeControlEnabled,
-  }: {sourceSections: boolean; narrativeControlEnabled: boolean},
+    actionMacrosEnabled = false,
+  }: {sourceSections: boolean; narrativeControlEnabled: boolean; actionMacrosEnabled?: boolean},
 ): string {
   return createDsl4BlockAuthoringExtensionSource(
     [
@@ -29,7 +30,7 @@ export function createDsl4BlockAuthoringProjectExtensionSource(
       }),
       ...createDsl4CoreActionBlockEditorDefinitions(form, {narrativeControlEnabled}),
     ],
-    {sourceSections, narrativeControlEnabled},
+    {sourceSections, narrativeControlEnabled, actionMacrosEnabled},
   );
 }
 
@@ -81,13 +82,15 @@ export function dsl4CatalogBlockAuthoringVariants(): Dsl4CatalogArtifact[] {
   for (const narrativeControlEnabled of [true, false])
     for (const form of ['bundle', 'runtime'] as const)
       for (const sourceSections of [false, true])
-        variants.push({
-          path: `${dsl4CatalogBlockAuthoringDirectory}/${form}${narrativeControlEnabled ? '-narrative' : ''}${sourceSections ? '-sections' : ''}.js`,
-          source: createDsl4BlockAuthoringProjectExtensionSource(form, {
-            sourceSections,
-            narrativeControlEnabled,
-          }),
-        });
+        for (const actionMacrosEnabled of [false, true])
+          variants.push({
+            path: `${dsl4CatalogBlockAuthoringDirectory}/${form}${narrativeControlEnabled ? '-narrative' : ''}${sourceSections ? '-sections' : ''}${actionMacrosEnabled ? '-macros' : ''}.js`,
+            source: createDsl4BlockAuthoringProjectExtensionSource(form, {
+              sourceSections,
+              narrativeControlEnabled,
+              actionMacrosEnabled,
+            }),
+          });
   return variants;
 }
 

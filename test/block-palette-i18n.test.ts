@@ -52,6 +52,7 @@ describe('palette groups', () => {
     const info = createDsl4BlockAuthoringInfo({
       sourceSections: true,
       narrativeControlEnabled: true,
+      actionMacrosEnabled: true,
     });
     const opcodes = info.blocks.map((block) => block.opcode);
     const grouped = dsl4AuthoringPaletteGroups.flatMap((group) => group.opcodes);

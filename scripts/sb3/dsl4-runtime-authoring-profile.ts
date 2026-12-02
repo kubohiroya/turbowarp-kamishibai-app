@@ -664,7 +664,10 @@ export function installDsl4RuntimeAuthoringProfile(
         // The audience needs no editing tools, so the work carries the smaller playback runtime.
         // Without it the work is still complete, only larger, so a failed fetch is not fatal.
         let runtimeExtensionSource: string | undefined;
-        if (playbackRuntime) {
+        if (
+          playbackRuntime &&
+          (distributionProfile !== 'source' || !prepared.sourceResult.usesActionMacros)
+        ) {
           try {
             const source = await fetchDsl4PlaybackRuntime(playbackRuntime, {
               fetch: globalThis.fetch?.bind(globalThis),

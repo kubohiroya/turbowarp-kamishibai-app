@@ -164,7 +164,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.70';
+const extensionVersion = '4.0.71';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -354,7 +354,7 @@ interface RuntimeEntryPreviewShell extends RuntimeEntryDisposable {
   prepareDistributionBuild(): Promise<
     Readonly<{
       integrity: unknown;
-      sourceResult: Readonly<{storyDocument: unknown}>;
+      sourceResult: Readonly<{storyDocument: unknown; usesActionMacros?: true}>;
       projectRoot: unknown;
     }>
   >;
@@ -630,6 +630,7 @@ function loggedError(failure: unknown) {
 const productionFeatureFlags = resolveDsl4FeatureFlags({
   ...dsl4StandardProductionFeatureFlags,
   dsl4NarrativeControl: DSL4_NARRATIVE_CONTROL,
+  dsl4ActionMacros: DSL4_ACTION_MACROS,
   dsl4LocalizedStory: DSL4_LOCALIZED_STORY,
   dsl4CompletedSceneNavigation: true,
 });
@@ -640,6 +641,7 @@ declare const DSL4_APPLICATION_MENU_ICONS: Readonly<Record<string, string>>;
 declare const DSL4_OFFICIAL_WEBSITE_ICON: string;
 declare const DSL4_AUTHORING_PROFILE: boolean;
 declare const DSL4_NARRATIVE_CONTROL: boolean;
+declare const DSL4_ACTION_MACROS: boolean;
 declare const DSL4_LOCALIZED_STORY: boolean;
 declare const DSL4_TM_RUNTIME: Dsl4TMRuntimeSite;
 /** The playback runtime of this release, set only in the authoring profile. */
@@ -731,6 +733,9 @@ class KamishibaiDsl4RuntimeExtension {
   readonly narrativeControlCapability = DSL4_NARRATIVE_CONTROL
     ? '// Kamishibai capabilities: narrative-control-v1'
     : undefined;
+  readonly actionMacrosCapability = DSL4_ACTION_MACROS
+    ? '// Kamishibai capabilities: action-macros-v1'
+    : undefined;
   readonly invalidationSourceCapability = DSL4_NARRATIVE_CONTROL
     ? '// Kamishibai capabilities: invalidate-source-v1'
     : undefined;
@@ -812,6 +817,7 @@ class KamishibaiDsl4RuntimeExtension {
       createDsl4ProductionSourceFrontend(schema, {
         runtimeStateExpressionsEnabled: productionFeatureFlags.dsl4ExpressionRuntimeState,
         narrativeControlEnabled: productionFeatureFlags.dsl4NarrativeControl,
+        actionMacrosEnabled: productionFeatureFlags.dsl4ActionMacros,
         localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
       }),
     );
@@ -945,6 +951,7 @@ class KamishibaiDsl4RuntimeExtension {
     const declarations = createDsl4BlockAuthoringInfo({
       sourceSections: this.sectionBlocksVisible,
       narrativeControlEnabled: productionFeatureFlags.dsl4NarrativeControl,
+      actionMacrosEnabled: productionFeatureFlags.dsl4ActionMacros,
       referenceViews: true,
       localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
     });

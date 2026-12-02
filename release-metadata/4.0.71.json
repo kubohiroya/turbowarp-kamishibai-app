@@ -1,0 +1,27 @@
+{
+  "formatVersion": 1,
+  "series": "4.0",
+  "version": "4.0.71",
+  "channel": "latest",
+  "buildDate": "2026-12-02",
+  "state": "frozen",
+  "sourceIdentity": "sha256:4ec0f969325f9fbd1a59d4bee1c5df1a1b8d95680e8e28257fc33b07f2b20d31",
+  "artifact": {
+    "filename": "kamishibai-4.0.71.sb3",
+    "sha256": "b88f8d66817bb59b469c424c45edcd824c00ca17171c765132996a2d14abac4d",
+    "size": 1646250,
+    "url": "https://github.com/kubohiroya/turbowarp-kamishibai-app/releases/download/v4.0.71/kamishibai-4.0.71.sb3"
+  },
+  "publication": {
+    "npm": {
+      "distTag": "latest"
+    },
+    "github": {
+      "prerelease": false,
+      "tag": "v4.0.71"
+    },
+    "pages": {
+      "recommended": true
+    }
+  }
+}

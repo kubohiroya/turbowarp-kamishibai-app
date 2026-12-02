@@ -1,3 +1,12 @@
+import {
+  bindDsl4ActionMacro,
+  findDsl4ActionMacroPath,
+  isDsl4MacroParameter,
+  readDsl4ActionMacros,
+  resolveDsl4MacroParameter,
+} from './action-macros.js';
+import type {Dsl4ActionMacro, Dsl4MacroArguments} from './action-macros.js';
+import {readDsl4StoryConstants} from './story-constants.js';
 import {isDsl4TextInterpolation} from './text-interpolation.js';
 import {isDsl4RecognitionSourceCommand} from './recognition-actions.js';
 
@@ -5,8 +14,11 @@ import {isDsl4RecognitionSourceCommand} from './recognition-actions.js';
 export type NarrativePath = (string | number)[];
 type RecordValue = Record<string, unknown>;
 type Scalar = string | number | boolean;
+type Scopes = Map<string, Record<string, Scalar>>;
+type Invocation = {args: Dsl4MacroArguments; id: number};
 export interface NarrativeOrigin {
   path: NarrativePath;
+  callPath?: NarrativePath;
   frames: {scope: string; index: number; number: number}[];
   guards: {id: string; expected: boolean}[];
   boundary?: true;
@@ -107,20 +119,29 @@ function actions(value: unknown, path: NarrativePath): RecordValue[] {
 }
 
 /** Inspect only action positions; never resolve the contents of an OFF draft. */
-function containsRecognitionAction(list: RecordValue[]): boolean {
+function containsRecognitionAction(
+  list: unknown,
+  macros: ReadonlyMap<string, Dsl4ActionMacro>,
+  depth: number,
+  visited = new Map<Dsl4ActionMacro, number>(),
+): boolean {
+  if (!Array.isArray(list) || depth < 0) return false;
+  const contains = (body: unknown) => containsRecognitionAction(body, macros, depth - 1, visited);
   return list.some((action) => {
+    if (!record(action)) return false;
     const command = Object.keys(action)[0]!;
     if (isDsl4RecognitionSourceCommand(command)) return true;
     const value = action[command];
     if (!record(value)) return false;
-    if (command === 'if')
-      return (
-        containsRecognitionAction(value.then as RecordValue[]) ||
-        containsRecognitionAction((value.else ?? []) as RecordValue[])
-      );
-    if (command === 'repeat' || command === 'forEach')
-      return containsRecognitionAction(value.do as RecordValue[]);
-    return command === 'invalidate' && containsRecognitionAction(value.then as RecordValue[]);
+    if (command === 'include' && typeof value.macro === 'string' && depth > 0) {
+      const macro = macros.get(value.macro);
+      if (!macro || (visited.get(macro) ?? -1) >= depth) return false;
+      visited.set(macro, depth);
+      return contains(macro.body);
+    }
+    if (command === 'if') return contains(value.then) || contains(value.else);
+    if (command === 'repeat' || command === 'forEach') return contains(value.do);
+    return command === 'invalidate' && contains(value.then);
   });
 }
 
@@ -210,7 +231,54 @@ export function compileDsl4NarrativeSource(
       body: actions(Array.isArray(scene) ? scene : scene.actions, path),
     };
   });
+  const usesMacros = findDsl4ActionMacroPath(input) !== undefined;
+  const macros = readDsl4ActionMacros(input, maxNesting);
+  const constants = usesMacros ? readDsl4StoryConstants(input) : {};
   let hasInvalidation = false;
+  function loopCount(each: boolean, value: RecordValue, at: NarrativePath) {
+    keys(value, each ? ['as', 'items', 'do'] : ['as', 'times', 'do'], at);
+    if (each || value.as !== undefined) scopeName(value.as, [...at, 'as']);
+    const times = each ? (Array.isArray(value.items) ? value.items.length : -1) : value.times;
+    if (
+      typeof times !== 'number' ||
+      !Number.isSafeInteger(times) ||
+      times < 0 ||
+      times > maxIterations
+    ) {
+      fail(`Iteration count must be an integer from 0 through ${maxIterations}`, at, true);
+    }
+    if (each) {
+      let columns: string | undefined;
+      for (const [rowIndex, row] of (value.items as unknown[]).entries()) {
+        if (!record(row)) fail('Each narrative row must be a mapping', [...at, 'items', rowIndex]);
+        if (Object.keys(row).length > 32)
+          fail('Narrative rows exceed 32 columns', [...at, 'items', rowIndex], true);
+        for (const [name, field] of Object.entries(row)) {
+          scopeName(name, [...at, 'items', rowIndex, name]);
+          if (
+            !['string', 'number', 'boolean'].includes(typeof field) ||
+            (typeof field === 'number' && !Number.isFinite(field))
+          ) {
+            fail('Narrative row values must be finite scalar values', [
+              ...at,
+              'items',
+              rowIndex,
+              name,
+            ]);
+          }
+        }
+        const shape = JSON.stringify(
+          Object.entries(row)
+            .map(([name, field]) => [name, typeof field])
+            .sort(),
+        );
+        if (columns !== undefined && shape !== columns)
+          fail('Narrative row column names and types must match', [...at, 'items', rowIndex]);
+        columns = shape;
+      }
+    }
+    return times;
+  }
   // Count bounded control boundaries as well as both arms before allocating an expanded sequence.
   function cost(body: RecordValue[], path: NarrativePath, depth: number): number {
     if (depth > maxNesting) fail(`Narrative nesting exceeds ${maxNesting}`, path, true);
@@ -235,51 +303,9 @@ export function compileDsl4NarrativeSource(
             cost(actions(value.then, [...at, 'then']), [...at, 'then'], depth + 1) +
             cost(actions(value.else ?? [], [...at, 'else']), [...at, 'else'], depth + 1);
         } else {
-          const each = command === 'forEach';
-          keys(value, each ? ['as', 'items', 'do'] : ['as', 'times', 'do'], at);
-          if (each || value.as !== undefined) scopeName(value.as, [...at, 'as']);
-          const times = each ? (Array.isArray(value.items) ? value.items.length : -1) : value.times;
-          if (
-            typeof times !== 'number' ||
-            !Number.isSafeInteger(times) ||
-            times < 0 ||
-            times > maxIterations
-          ) {
-            fail(`Iteration count must be an integer from 0 through ${maxIterations}`, at, true);
-          }
+          const times = loopCount(command === 'forEach', value, at);
           const inner = cost(actions(value.do, [...at, 'do']), [...at, 'do'], depth + 1);
           count += 1 + times * (1 + inner);
-          if (each) {
-            let columns: string | undefined;
-            for (const [rowIndex, row] of (value.items as unknown[]).entries()) {
-              if (!record(row))
-                fail('Each narrative row must be a mapping', [...at, 'items', rowIndex]);
-              if (Object.keys(row).length > 32)
-                fail('Narrative rows exceed 32 columns', [...at, 'items', rowIndex], true);
-              for (const [name, field] of Object.entries(row)) {
-                scopeName(name, [...at, 'items', rowIndex, name]);
-                if (
-                  !['string', 'number', 'boolean'].includes(typeof field) ||
-                  (typeof field === 'number' && !Number.isFinite(field))
-                ) {
-                  fail('Narrative row values must be finite scalar values', [
-                    ...at,
-                    'items',
-                    rowIndex,
-                    name,
-                  ]);
-                }
-              }
-              const shape = JSON.stringify(
-                Object.entries(row)
-                  .map(([name, field]) => [name, typeof field])
-                  .sort(),
-              );
-              if (columns !== undefined && shape !== columns)
-                fail('Narrative row column names and types must match', [...at, 'items', rowIndex]);
-              columns = shape;
-            }
-          }
         }
       } else count += 1;
       if (count > Math.min(maxActionsPerScene, maxTotalActions))
@@ -288,7 +314,7 @@ export function compileDsl4NarrativeSource(
     return count;
   }
   let total = 0;
-  for (const entry of sourceBodies) {
+  for (const entry of usesMacros ? [] : sourceBodies) {
     total += cost(entry.body, entry.path, 0);
     if (total > maxTotalActions)
       fail('Expanded story exceeds the total action limit', entry.path, true);
@@ -298,31 +324,45 @@ export function compileDsl4NarrativeSource(
   const scenes: RecordValue = Object.create(null);
   const invalidatedRecognitionScenes = new Set<string>();
   let sequence = 0;
-  for (const {sceneId, scene, path, body} of sourceBodies) {
+  let invocationSequence = 0;
+  let expansionVisits = 0;
+  function compileScene(
+    {sceneId, scene, path, body}: (typeof sourceBodies)[number],
+    estimate: boolean,
+  ) {
     const expanded: RecordValue[] = [];
-    origins[sceneId] = [];
-    validation[sceneId] = [];
+    let sceneCost = 0;
+    let validationCost = 0;
+    if (!estimate) {
+      origins[sceneId] = [];
+      validation[sceneId] = [];
+    }
     function resolve(
       value: unknown,
-      scopes: Map<string, Record<string, Scalar>>,
+      scopes: Scopes,
       at: NarrativePath,
+      params?: Dsl4MacroArguments,
+      readReferences = true,
     ): unknown {
-      if (Array.isArray(value)) return value.map((child, i) => resolve(child, scopes, [...at, i]));
+      if (Array.isArray(value))
+        return value.map((child, i) => resolve(child, scopes, [...at, i], params, readReferences));
       if (!record(value)) return value;
+      if (params && isDsl4MacroParameter(value))
+        return resolveDsl4MacroParameter(value, params, at);
       // Dialogue/caption interpolation has its own allowlist. A scoped narrative ref must not
       // turn into a literal inside it before the ordinary-action schema has validated it.
       const owner = at.at(-2);
       const choiceLabel = owner === 'label' && at.at(-4) === 'options' && at.at(-5) === 'choice';
-      if (
+      const interpolation =
         at.at(-1) === 'text' &&
         typeof owner === 'string' &&
         (/\.(?:say|think|setText)$/u.test(owner) || choiceLabel) &&
-        isDsl4TextInterpolation(value)
-      )
-        return value;
+        isDsl4TextInterpolation(value);
+      if (interpolation && !params) return value;
 
-      if (Object.keys(value).length === 1 && Object.hasOwn(value, 'ref')) {
-        const match = typeof value.ref === 'string' ? value.ref.split('.') : [];
+      if (readReferences && Object.keys(value).length === 1 && Object.hasOwn(value, 'ref')) {
+        const {ref} = value as RecordValue;
+        const match = typeof ref === 'string' ? ref.split('.') : [];
         const [scope, name] = match;
         if (
           match.length !== 2 ||
@@ -338,19 +378,26 @@ export function compileDsl4NarrativeSource(
       return Object.fromEntries(
         Object.entries(value).map(([key, child]) => {
           if (forbidden.has(key)) fail('Forbidden mapping key', [...at, key]);
-          return [key, resolve(child, scopes, [...at, key])];
+          return [
+            key,
+            resolve(child, scopes, [...at, key], params, readReferences && !interpolation),
+          ];
         }),
       );
     }
     function resolveCondition(
       value: unknown,
-      scopes: Map<string, Record<string, Scalar>>,
+      scopes: Scopes,
       at: NarrativePath,
+      params: Dsl4MacroArguments | undefined,
       operand = false,
     ): unknown {
       if (!record(value)) return value;
-      if (Object.keys(value).length === 1 && Object.hasOwn(value, 'ref')) {
-        const resolved = resolve(value, scopes, at);
+      if (
+        (Object.keys(value).length === 1 && Object.hasOwn(value, 'ref')) ||
+        (params && isDsl4MacroParameter(value))
+      ) {
+        const resolved = resolve(value, scopes, at, params);
         if (!operand && typeof resolved !== 'boolean')
           fail('Condition reference must be boolean', at);
         return resolved;
@@ -359,22 +406,49 @@ export function compileDsl4NarrativeSource(
         return {
           compare: {
             ...value.compare,
-            left: resolveCondition(value.compare.left, scopes, [...at, 'compare', 'left'], true),
-            right: resolveCondition(value.compare.right, scopes, [...at, 'compare', 'right'], true),
+            left: resolveCondition(
+              value.compare.left,
+              scopes,
+              [...at, 'compare', 'left'],
+              params,
+              true,
+            ),
+            right: resolveCondition(
+              value.compare.right,
+              scopes,
+              [...at, 'compare', 'right'],
+              params,
+              true,
+            ),
           },
         };
       if (Object.hasOwn(value, 'not'))
-        return {not: resolveCondition(value.not, scopes, [...at, 'not'])};
+        return {not: resolveCondition(value.not, scopes, [...at, 'not'], params)};
       for (const kind of ['all', 'any'])
         if (Array.isArray(value[kind]))
           return {
             [kind]: (value[kind] as unknown[]).map((child, i) =>
-              resolveCondition(child, scopes, [...at, kind, i]),
+              resolveCondition(child, scopes, [...at, kind, i], params),
             ),
           };
       return value;
     }
     function emit(action: RecordValue, origin: NarrativeOrigin, active: boolean) {
+      if (estimate) {
+        if (++validationCost > maxTotalActions)
+          fail(
+            'Validation action count exceeds the host limit',
+            origin.callPath ?? origin.path,
+            true,
+          );
+        if (active && (++sceneCost > maxActionsPerScene || ++total > maxTotalActions))
+          fail(
+            'Expanded action count exceeds the host limit',
+            origin.callPath ?? origin.path,
+            true,
+          );
+        return;
+      }
       if (validation[sceneId]!.length >= maxTotalActions)
         fail('Validation action count exceeds the host limit', origin.path, true);
       validation[sceneId]!.push({action, origin});
@@ -386,40 +460,83 @@ export function compileDsl4NarrativeSource(
     function walk(
       list: RecordValue[],
       at: NarrativePath,
-      scopes: Map<string, Record<string, Scalar>>,
+      scopes: Scopes,
       parent: Omit<NarrativeOrigin, 'path'>,
       active: boolean,
+      depth: number,
+      invocation?: Invocation,
     ) {
+      if (estimate && depth > maxNesting)
+        fail(`Narrative nesting exceeds ${maxNesting}`, parent.callPath ?? at, true);
       list.forEach((action, index) => {
         const [command] = Object.keys(action);
         const path = [...at, index];
         const value = action[command!];
+        if (estimate && ++expansionVisits > maxTotalActions * (maxNesting + 1))
+          fail('Macro expansion work exceeds the host limit', parent.callPath ?? path, true);
         const origin: NarrativeOrigin = {
+          ...(parent.callPath ? {callPath: parent.callPath} : {}),
           path,
           frames: [...parent.frames],
           guards: [...parent.guards],
         };
-        if (command === 'invalidate') {
+        const params = invocation?.args;
+        if (command === 'include') {
+          const callPath = [...path, 'include'];
+          const {macro, args} = bindDsl4ActionMacro(
+            value,
+            callPath,
+            macros,
+            constants,
+            (argument, at) => resolve(argument, scopes, at, params),
+          );
+          walk(
+            macro.body,
+            [...macro.path, 'actions'],
+            new Map(),
+            {...parent, callPath: parent.callPath ?? callPath},
+            active,
+            depth + 1,
+            {args, id: invocationSequence++},
+          );
+        } else if (command === 'invalidate') {
+          hasInvalidation = true;
           const args = value as RecordValue;
+          const condition = isDsl4MacroParameter(args.condition)
+            ? resolveDsl4MacroParameter(args.condition, params, [
+                ...path,
+                'invalidate',
+                'condition',
+              ])
+            : args.condition;
+          if (typeof condition !== 'boolean')
+            fail('Invalidation condition must be a static boolean', [
+              ...path,
+              'invalidate',
+              'condition',
+            ]);
           emit({wait: 0}, {...origin, boundary: true}, active);
           // Disabled authoring content remains in YAML, but is neither resolved nor dispatched.
-          if (args.condition === true)
+          if (condition)
             walk(
               args.then as RecordValue[],
               [...path, 'invalidate', 'then'],
               scopes,
               parent,
               active,
+              depth + 1,
+              invocation,
             );
-          else if (containsRecognitionAction(args.then as RecordValue[]))
+          else if (!estimate && containsRecognitionAction(args.then, macros, maxNesting))
             invalidatedRecognitionScenes.add(sceneId);
         } else if (command === 'if') {
           const args = value as RecordValue;
-          const resolvedCondition = resolveCondition(args.condition, scopes, [
-            ...path,
-            'if',
-            'condition',
-          ]);
+          const resolvedCondition = resolveCondition(
+            args.condition,
+            scopes,
+            [...path, 'if', 'condition'],
+            params,
+          );
           const condition = compileDsl4NarrativeCondition(
             resolvedCondition,
             record(input.variables) ? input.variables : {},
@@ -448,13 +565,26 @@ export function compileDsl4NarrativeSource(
               scopes,
               {...parent, guards: [...parent.guards, {id, expected}]},
               active,
+              depth + 1,
+              invocation,
             );
           }
         } else if (command === 'repeat' || command === 'forEach') {
-          const args = value as RecordValue;
-          emit({wait: 0}, {...origin, boundary: true}, active);
+          const rawArgs = value as RecordValue;
           const each = command === 'forEach';
-          const count = each ? (args.items as unknown[]).length : (args.times as number);
+          const field = each ? 'items' : 'times';
+          const args = params
+            ? {
+                ...rawArgs,
+                [field]: resolve(rawArgs[field], scopes, [...path, command, field], params),
+              }
+            : rawArgs;
+          const count = estimate
+            ? loopCount(each, args, [...path, command])
+            : each
+              ? (args.items as unknown[]).length
+              : (args.times as number);
+          emit({wait: 0}, {...origin, boundary: true}, active);
           for (let i = 0; i < Math.max(1, count); i += 1) {
             const scoped = new Map(scopes);
             if (typeof args.as === 'string')
@@ -474,23 +604,40 @@ export function compileDsl4NarrativeSource(
               scoped,
               context,
               active && count > 0,
+              depth + 1,
+              invocation,
             );
           }
         } else {
-          const resolved = resolve(action, scopes, path) as RecordValue;
+          if (estimate) {
+            emit(action, origin, active);
+            return;
+          }
+          const resolved = resolve(action, scopes, path, params) as RecordValue;
           const args = resolved[command!];
-          if (record(args) && typeof args.stableId === 'string' && parent.frames.length) {
-            args.stableId += `__iteration_${parent.frames.map((frame) => frame.index).join('_')}`;
+          if (record(args) && typeof args.stableId === 'string') {
+            if (invocation) args.stableId += `__macro_${invocation.id}`;
+            if (parent.frames.length)
+              args.stableId += `__iteration_${parent.frames.map((frame) => frame.index).join('_')}`;
           }
           emit(resolved, origin, active);
         }
       });
     }
-    walk(body, path, new Map(), {frames: [], guards: []}, true);
-    scenes[sceneId] = Array.isArray(scene) ? expanded : {...scene, actions: expanded};
+    walk(body, path, new Map(), {frames: [], guards: []}, true, 0);
+    if (!estimate)
+      scenes[sceneId] = Array.isArray(scene) ? expanded : {...scene, actions: expanded};
   }
+  // Parameterized controls may have a different size in each iteration. Count their actual
+  // boundaries and emitted actions without storing the expanded sequence.
+  if (usesMacros) for (const entry of sourceBodies) compileScene(entry, true);
+  sequence = 0;
+  invocationSequence = 0;
+  for (const entry of sourceBodies) compileScene(entry, false);
+  const story: RecordValue = {...input, kamishibai: '4.0', scenes};
+  delete story.macros;
   return {
-    story: {...input, kamishibai: '4.0', scenes},
+    story,
     hasInvalidation,
     invalidatedRecognitionScenes: [...invalidatedRecognitionScenes],
     origins,
