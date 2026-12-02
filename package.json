@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-kamishibai-app",
-  "version": "4.0.74",
+  "version": "4.0.75",
   "private": false,
   "type": "module",
   "description": "TurboWarp-Kamishibai — an AI-powered interactive storytelling system built on the TurboWarp ecosystem, using Teachable Machine recognition as story input",
@@ -248,7 +248,7 @@
     "@kubohiroya/turbowarp-app-shell": "^0.6.1",
     "@kubohiroya/turbowarp-asset-cache": "^0.10.1",
     "@kubohiroya/turbowarp-async-input": "^0.15.0",
-    "@kubohiroya/turbowarp-bubble": "^0.22.3",
+    "@kubohiroya/turbowarp-bubble": "^0.22.4",
     "@kubohiroya/turbowarp-camera-source": "^0.26.0",
     "@kubohiroya/turbowarp-document-data": "0.8.2",
     "@kubohiroya/turbowarp-document-source": "0.4.1",
