@@ -164,7 +164,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.71';
+const extensionVersion = '4.0.72';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -2414,12 +2414,16 @@ class KamishibaiDsl4RuntimeExtension {
     }
   }
 
+  setScratchTitleBackdrop(locale: RuntimeEntryLocale) {
+    const stage = this.turboWarpHost.getStageTarget() as RuntimeEntryStageTarget | null;
+    this.setTargetCostume(stage, locale === 'ja' ? 'TitleRuntime' : 'Title');
+  }
+
   showScratchTitle(locale: RuntimeEntryLocale) {
     this.previewShell?.setReloadVisible(false);
-    const stage = this.turboWarpHost.getStageTarget() as RuntimeEntryStageTarget | null;
     this.shell?.hideTitle();
     this.hideScratchMenu();
-    this.setTargetCostume(stage, locale === 'ja' ? 'TitleRuntime' : 'Title');
+    this.setScratchTitleBackdrop(locale);
     const titleControls = this.ensureTitleControls();
     titleControls?.setStoryTitleScreen(
       (this.shell?.runtimeHost ?? this.previewLiveReload)?.getTitleScreen?.(),
@@ -2869,6 +2873,8 @@ class KamishibaiDsl4RuntimeExtension {
 
     const Scratch = this.Scratch;
     const turboWarpHost = this.turboWarpHost;
+    // Put the title backdrop back before preparing the new story, which may wait for assets or a URL.
+    if (showTitle) this.setScratchTitleBackdrop(applicationLocale(Scratch));
     const packagedProject = normalizeDsl4VmProjectSnapshot(
       JSON.parse(
         // Editor diagnostics must refer to live block IDs, before TurboWarp's save optimization.

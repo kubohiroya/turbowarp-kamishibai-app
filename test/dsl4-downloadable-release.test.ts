@@ -1027,8 +1027,11 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   ]);
   const localizedTitle = costumeOf(stage, 'TitleRuntime');
   const localizedTitleSvg = strFromU8(entryOf(archive, localizedTitle.md5ext));
-  assert.match(localizedTitleSvg, />TurboWarp紙芝居</u);
-  assert.match(localizedTitleSvg, /y="342"[^>]*>Version /u);
+  assert.match(
+    localizedTitleSvg,
+    /y="40"[^>]*>TurboWarp紙芝居<\/text>\s*<text[^>]*y="58"[^>]*>Version /u,
+  );
+  assert.equal(Array.from(localizedTitleSvg.matchAll(/>Version /gu)).length, 1);
   assert.match(localizedTitleSvg, /Mozilla Public License 2\.0/u);
   assert.match(
     localizedTitleSvg,

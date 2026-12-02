@@ -317,13 +317,13 @@ function titleAssets(): readonly [
   <metadata>locale:ja</metadata>
   <rect width="480" height="360" fill="#f4fffb"/>
   <text x="240" y="40" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="#005f50">{{ABOUT_TITLE}}</text>
+  <text x="240" y="58" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">Version {{VERSION}} ({{BUILD_DATE}})</text>
   <line x1="27" y1="244" x2="453" y2="244" stroke="#b9ddd2" stroke-width="1"/>
   <text x="240" y="264" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_LICENSE_APP_LINE_1}}</text>
   <text x="240" y="277" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_LICENSE_APP_LINE_2}}</text>
   <text x="240" y="292" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_LICENSE_STORY_LINE_1}}</text>
   <text x="240" y="305" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_LICENSE_STORY_LINE_2}}</text>
   <text x="240" y="322" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_AUTHOR_ORGANIZATION_LINE_1}} {{ABOUT_AUTHOR_ORGANIZATION_LINE_2}}　{{ABOUT_AUTHOR_NAME}} &lt;{{ABOUT_AUTHOR_EMAIL}}&gt;</text>
-  <text x="240" y="342" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">Version {{VERSION}} ({{BUILD_DATE}})</text>
 </svg>`,
     240,
     180,
