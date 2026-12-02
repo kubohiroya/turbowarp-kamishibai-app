@@ -762,6 +762,9 @@ class KamishibaiDsl4RuntimeExtension {
   titleLocale: RuntimeEntryLocale;
   selectedProject: Readonly<Record<string, unknown>> | null;
   previewShell: RuntimeEntryPreviewShell | null;
+  previewNavigationSnackbar: ReturnType<
+    typeof import('../../dist/dsl4/platform/navigation-snackbar.js').createDsl4NavigationSnackbar
+  > | null = null;
   previewLiveReload: (RuntimeEntryRuntimeInvoker & RuntimeEntryDisposable) | null;
   previewDebugExecution: RuntimeEntryDisposable | null;
   previewGenerationComponents: RuntimeEntryGenerationComponents | null;
@@ -2840,6 +2843,8 @@ class KamishibaiDsl4RuntimeExtension {
     this.cameraControls?.dispose();
     this.cameraControls = null;
     this.cameraPermission.release();
+    this.previewNavigationSnackbar?.dispose();
+    this.previewNavigationSnackbar = null;
     const previewShell = this.previewShell;
     const previewLiveReload = this.previewLiveReload;
     const previewDebugExecution = this.previewDebugExecution;

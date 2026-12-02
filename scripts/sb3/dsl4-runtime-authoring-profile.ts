@@ -10,6 +10,7 @@ import {
 import {createDsl4DebugExecutionCoordinator} from '../../dist/dsl4/debug-execution.js';
 import {dsl4NonEmbeddedDevelopmentFeatureFlags} from '../../dist/dsl4/feature-flags.js';
 import {readDsl4BrowserPreferredLanguages} from '../../dist/dsl4/platform/browser-language-preferences.js';
+import {createDsl4NavigationSnackbar} from '../../dist/dsl4/platform/navigation-snackbar.js';
 import {createDsl4LiveReloadSession} from '../../dist/dsl4/live-reload-session.js';
 import {
   createDsl4BrowserDistributionFilename,
@@ -62,6 +63,7 @@ type AuthoringDropEvent = Readonly<{
 type AuthoringRuntimeEvent = Readonly<{
   type?: unknown;
   diagnostic?: unknown;
+  details?: Readonly<Record<string, unknown>>;
 }>;
 
 type AuthoringSourceResult = Parameters<
@@ -279,6 +281,28 @@ export function installDsl4RuntimeAuthoringProfile(
         subtleCrypto: globalThis.crypto?.subtle,
         onEvent: (event: AuthoringRuntimeEvent) => {
           if (this.previewLiveReload !== liveReload) return;
+          if (event.type === 'navigation.input' && event.details) {
+            const document = globalThis.document;
+            const mount = resolveRuntimeMount(Scratch);
+            if (document && mount && !Array.isArray(document.scripts)) {
+              try {
+                this.previewNavigationSnackbar ??= createDsl4NavigationSnackbar(
+                  document as unknown as Parameters<typeof createDsl4NavigationSnackbar>[0],
+                  mount as unknown as Parameters<typeof createDsl4NavigationSnackbar>[1],
+                );
+                this.previewNavigationSnackbar.show(event.details, this.titleLocale);
+              } catch {
+                // Feedback must not interrupt the preview.
+              }
+            }
+          } else if (
+            event.type === 'runtime.start' ||
+            event.type === 'runtime.stop' ||
+            event.type === 'runtime.finish' ||
+            event.type === 'runtime.fail'
+          ) {
+            this.previewNavigationSnackbar?.hide();
+          }
           if (event.type === 'runtime.start' || event.type === 'runtime.resume') {
             this.previewHasCurrent = true;
             this.pendingStart = null;

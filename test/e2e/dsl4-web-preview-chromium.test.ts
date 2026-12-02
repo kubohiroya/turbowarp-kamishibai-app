@@ -2172,6 +2172,29 @@ test(
         `${storyStatus} === 'running' && ${actionNumber} === 2`,
         'the long wait action',
       );
+      const snackbar = 'document.querySelector("[data-dsl4-navigation-snackbar]")?.textContent';
+      const rewind = {key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37};
+      const advance = {key: ' ', code: 'Space', windowsVirtualKeyCode: 32};
+      const wentBack = `/Went back|戻りました/u.test(${snackbar})`;
+      const resumed = `/Resumed playback|再生を再開/u.test(${snackbar})`;
+      await pressKey(client, rewind);
+      await waitForEvaluation(client, wentBack, 'keyboard rewind snackbar');
+      await pressKey(client, advance);
+      await waitForEvaluation(client, resumed, 'keyboard resume snackbar');
+      await client.send('Emulation.setTouchEmulationEnabled', {enabled: true});
+      const leftEdge = await pointIn(client, stageSelector, {x: 0.02, y: 0.5});
+      for (let tap = 0; tap < 2; tap += 1) {
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [leftEdge],
+        });
+        await client.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      }
+      await waitForEvaluation(client, wentBack, 'double-tap rewind snackbar');
+      await client.send('Emulation.setTouchEmulationEnabled', {enabled: false});
+      await pressKey(client, advance);
+      await waitForEvaluation(client, resumed, 'resumed playback before opening settings');
+
       assert.deepEqual(await client.evaluate('globalThis.__dsl4MotionPermission'), [true]);
       await pressKey(client, escape);
       await waitForEvaluation(client, settingsOpen, 'settings opened with Esc');
