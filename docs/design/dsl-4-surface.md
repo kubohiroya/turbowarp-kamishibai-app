@@ -962,7 +962,7 @@ iconへ反映します。
 `transition`は見た目の効果だけを実行し、scene遷移を暗黙に行いません。scene移動には別の`goto`、
 `branch`または入力actionを使います。
 
-台本を複数のファイルに分けるときは`include`で取り込み、場面の移動は`goto`で行います。取り込んだ
+台本を複数のファイルに分けるときはトップレベルの`include`で取り込み、場面の移動は`goto`で行います。取り込んだ
 ファイルの場面も同じ名前空間に入るため、ファイルをまたぐ移動に別の命令は要りません。章（segment）と
 `publication.json`は廃止しました（[経緯](dsl-4-segment-retirement.md)）。
 
@@ -1480,6 +1480,9 @@ JSON Schemaは型、必須項目、未知key、actionの引数形を検証しま
 
 開発中の4.0 RC構造Schemaは`schema/dsl-4-narrative-control.schema.json`です。固定行・回数・条件構造を先に
 検証し、参照解決・有限展開後の通常命令は既存4.0 Schemaで検証します。rc.44の通常CLIでは追加flagが不要です。
+
+同じ台本内や別ファイルで定義した命令列を引数付きで再利用する構文は、
+[引数付き命令マクロの仕様](dsl-4-narrative-control.md#引数付き命令マクロ)で定めます。
 
 ### 台詞・字幕・選択肢への台本変数の埋め込み
 

@@ -42,6 +42,8 @@ function configuredLimit(name: string) {
 
 const narrativeControlEnabled =
   globalThis.document?.documentElement?.dataset?.dsl4NarrativeControl === 'true';
+const actionMacrosEnabled =
+  globalThis.document?.documentElement?.dataset?.dsl4ActionMacros === 'true';
 const presentationEffectsEnabled =
   globalThis.document?.documentElement?.dataset?.dsl4PresentationEffects === 'true';
 const localizedStoryEnabled =
@@ -50,6 +52,7 @@ const client = createDsl4LocalPreviewBrowserBootstrap({
   globalObject: globalThis,
   sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
     narrativeControlEnabled,
+    actionMacrosEnabled,
     localizedStoryEnabled,
   }),
   featureFlags: {

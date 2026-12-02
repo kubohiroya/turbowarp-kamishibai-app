@@ -9,6 +9,13 @@
     "kamishibai": {
       "const": "4.0"
     },
+    "macros": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {"actions": {"$ref": "#/$defs/actions"}}
+      }
+    },
     "scenes": {
       "type": "object",
       "minProperties": 1,
@@ -31,6 +38,12 @@
     }
   },
   "$defs": {
+    "parameter": {
+      "type": "object",
+      "required": ["param"],
+      "additionalProperties": false,
+      "properties": {"param": {"type": "string", "minLength": 1}}
+    },
     "reference": {
       "type": "object",
       "additionalProperties": false,
@@ -72,6 +85,7 @@
     },
     "operand": {
       "oneOf": [
+        {"$ref": "#/$defs/parameter"},
         {
           "oneOf": [
             {
@@ -98,6 +112,7 @@
     },
     "condition": {
       "oneOf": [
+        {"$ref": "#/$defs/parameter"},
         {
           "type": "boolean"
         },
@@ -193,6 +208,7 @@
         },
         "additionalProperties": {
           "oneOf": [
+            {"$ref": "#/$defs/parameter"},
             {
               "type": "string"
             },
@@ -235,9 +251,10 @@
       "required": ["times", "do"],
       "properties": {
         "times": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 1024
+          "oneOf": [
+            {"type": "integer", "minimum": 0, "maximum": 1024},
+            {"$ref": "#/$defs/parameter"}
+          ]
         },
         "as": {
           "type": "string",
@@ -341,6 +358,7 @@
       "properties": {
         "condition": {
           "oneOf": [
+            {"$ref": "#/$defs/parameter"},
             {
               "type": "boolean"
             },

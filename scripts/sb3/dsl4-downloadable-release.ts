@@ -551,6 +551,7 @@ export async function createDsl4RuntimeExtensionSource({
   profile = 'authoring',
   narrativeControlEnabled = dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
   localizedStoryEnabled = dsl4StandardProductionFeatureFlags.dsl4LocalizedStory,
+  actionMacrosEnabled = false,
 } = {}) {
   if (!runtimeProfiles.has(profile)) {
     throw new TypeError('DSL 4.0 runtime profile must be authoring or playback');
@@ -559,10 +560,17 @@ export async function createDsl4RuntimeExtensionSource({
     throw new TypeError('narrativeControlEnabled must be boolean');
   if (typeof localizedStoryEnabled !== 'boolean')
     throw new TypeError('localizedStoryEnabled must be boolean');
-  const key = `${profile}:${narrativeControlEnabled}:${localizedStoryEnabled}`;
+  if (typeof actionMacrosEnabled !== 'boolean')
+    throw new TypeError('actionMacrosEnabled must be boolean');
+  const key = `${profile}:${narrativeControlEnabled}:${localizedStoryEnabled}:${actionMacrosEnabled}`;
   const pending =
     pendingRuntimeExtensionSources.get(key) ??
-    buildDsl4RuntimeExtensionSource(profile, narrativeControlEnabled, localizedStoryEnabled);
+    buildDsl4RuntimeExtensionSource(
+      profile,
+      narrativeControlEnabled,
+      localizedStoryEnabled,
+      actionMacrosEnabled,
+    );
   pendingRuntimeExtensionSources.set(key, pending);
   return Buffer.from(await pending);
 }
@@ -571,6 +579,7 @@ async function buildDsl4RuntimeExtensionSource(
   profile: string,
   narrativeControlEnabled: boolean,
   localizedStoryEnabled: boolean,
+  actionMacrosEnabled: boolean,
 ) {
   const [officialWebsiteFavicon, ...applicationMenuIconFiles] = await Promise.all([
     readFile(officialWebsiteFaviconPath),
@@ -608,6 +617,7 @@ async function buildDsl4RuntimeExtensionSource(
       ),
       DSL4_AUTHORING_PROFILE: JSON.stringify(profile === 'authoring'),
       DSL4_NARRATIVE_CONTROL: JSON.stringify(narrativeControlEnabled),
+      DSL4_ACTION_MACROS: JSON.stringify(actionMacrosEnabled),
       DSL4_LOCALIZED_STORY: JSON.stringify(localizedStoryEnabled),
       DSL4_TM_RUNTIME: JSON.stringify(await readDsl4TeachableMachineRuntimeSite()),
       DSL4_PLAYBACK_RUNTIME: JSON.stringify(playbackRuntime),
@@ -688,9 +698,15 @@ export async function createDsl4RuntimeBundleSource({
   profile = 'authoring',
   narrativeControlEnabled = dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
   localizedStoryEnabled = dsl4StandardProductionFeatureFlags.dsl4LocalizedStory,
+  actionMacrosEnabled = false,
 } = {}) {
   const [runtimeExtensionSource, externalExtensionSources] = await Promise.all([
-    createDsl4RuntimeExtensionSource({profile, narrativeControlEnabled, localizedStoryEnabled}),
+    createDsl4RuntimeExtensionSource({
+      profile,
+      narrativeControlEnabled,
+      localizedStoryEnabled,
+      actionMacrosEnabled,
+    }),
     loadExternalExtensionSources(),
   ]);
   const extensions = extensionSourceDescriptors(externalExtensionSources);
@@ -714,7 +730,11 @@ export async function createDsl4RuntimeBundleSource({
   assert(source, 'The DSL 4.0 runtime bundle source was not generated.');
   const text = String(source)
     .replace(/^ +(?=\t)/gmu, '')
-    .replace('\n// ID:', '\n// Kamishibai capabilities: simple-speech-v1\n// ID:');
+    .replace('\n// ID:', '\n// Kamishibai capabilities: simple-speech-v1\n// ID:')
+    .replace(
+      '\n// ID:',
+      actionMacrosEnabled ? '\n// Kamishibai capabilities: action-macros-v1\n// ID:' : '\n// ID:',
+    );
   return Buffer.from(
     narrativeControlEnabled
       ? text.replace(

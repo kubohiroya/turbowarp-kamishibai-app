@@ -61,12 +61,19 @@ export function createDsl4BlockAuthoringExtensionSource(
   {
     sourceSections = dsl4BlockAuthoringDefaultFeatureFlags.sourceSections,
     narrativeControlEnabled = false,
+    actionMacrosEnabled = false,
     referenceViews = true,
-  }: {sourceSections?: boolean; narrativeControlEnabled?: boolean; referenceViews?: boolean} = {},
+  }: {
+    sourceSections?: boolean;
+    narrativeControlEnabled?: boolean;
+    actionMacrosEnabled?: boolean;
+    referenceViews?: boolean;
+  } = {},
 ): string {
   const info = createDsl4BlockAuthoringInfo({
     sourceSections,
     narrativeControlEnabled,
+    actionMacrosEnabled,
     referenceViews,
   });
   const definitions = info.blocks;

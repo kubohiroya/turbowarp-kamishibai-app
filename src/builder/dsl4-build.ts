@@ -1,3 +1,4 @@
+import {dsl4ActionMacrosRuntimeCapability} from '../dsl4/action-macros.js';
 import {dsl4RequiredTextInterpolationRuntimeCapability} from '../dsl4/text-interpolation.js';
 import {
   dsl4FirstPresentationEffectStoryPath,
@@ -209,6 +210,7 @@ async function createDsl4VirtualBlockSourceGraph(
 interface Dsl4BuildParseResult {
   readonly ok: boolean;
   readonly canonicalSource: string;
+  readonly usesActionMacros?: true;
   readonly storyDocument: Readonly<Record<string, unknown>> & {
     readonly sourceOrigins?: unknown;
   };
@@ -494,8 +496,12 @@ export async function buildDsl4RuntimeComponent(options: {
   const needsPresentationEffects = dsl4FirstPresentationEffectStoryPath(storyDocument) !== null;
   const textInterpolationCapability = dsl4RequiredTextInterpolationRuntimeCapability(storyDocument);
   const needsTitleScreen = storyDocument.titleScreen !== undefined;
+  const needsMacroSource = parsed.usesActionMacros && distributionProfile === 'source';
   if (
-    (needsPresentationEffects || textInterpolationCapability || needsTitleScreen) &&
+    (needsPresentationEffects ||
+      textInterpolationCapability ||
+      needsTitleScreen ||
+      needsMacroSource) &&
     !localPreviewRuntime
   ) {
     const project = readSb3(baseSb3Bytes).project;
@@ -504,6 +510,19 @@ export async function buildDsl4RuntimeComponent(options: {
           channel === 'bundled' ? 'kubohiroyakamishibai4' : 'kubohiroyakamishibairuntime4'
         ]
       : undefined;
+    if (
+      needsMacroSource &&
+      !dsl4HasRuntimeCapability(
+        runtimeExtensionSource,
+        runtimeUrl,
+        dsl4ActionMacrosRuntimeCapability,
+      )
+    ) {
+      throw new Dsl4BuildError(
+        'Source playback of action macros requires an opt-in runtime. Use --distribution-profile compiled with a Standard runtime.',
+        {stage: 'dsl4-runtime-capability', code: 'K4-MACRO-RUNTIME-001'},
+      );
+    }
     if (
       needsPresentationEffects &&
       !dsl4HasPresentationEffectsRuntime(runtimeExtensionSource, runtimeUrl)

@@ -188,7 +188,7 @@ export const dsl4AuthoringPaletteGroups: readonly Dsl4PaletteGroup[] = Object.fr
     badge: {color: '#98683d', glyph: 'M6 3v18M6 12h5l7-7M11 12l7 7'},
     name: {en: 'Story\nflow', ja: '流れの\n制御'},
     ...narrativeColors,
-    opcodes: ['narrativeIf', 'narrativeRepeat', 'narrativeForEach'],
+    opcodes: ['narrativeIf', 'narrativeRepeat', 'narrativeForEach', 'macro', 'includeMacro'],
   },
   {
     id: 'values',
@@ -230,6 +230,8 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       textStyle: '文字の書式 [NAME] = JSON [VALUE]',
       variable: '変数 [NAME] = JSON [VALUE]',
       constant: '定数 [NAME] = JSON [VALUE]',
+      macro: '命令マクロ [NAME] = JSON [VALUE]',
+      includeMacro: '命令マクロ [MACRO] を呼ぶ 引数 JSON [ARGS]',
       titleScreen: '起動画面の作品情報 = JSON [VALUE]',
       cover: '表紙 = JSON [VALUE]',
       loading: '読み込み画面 = JSON [VALUE]',
