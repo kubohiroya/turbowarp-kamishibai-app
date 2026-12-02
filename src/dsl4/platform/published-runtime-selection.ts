@@ -1,9 +1,6 @@
 import {rcompare, satisfies, valid, validRange} from 'semver';
 
-import {
-  fetchDsl4PlaybackRuntimeBytes,
-  type Dsl4PlaybackRuntimeSite,
-} from './playback-runtime-remote.js';
+import {fetchDsl4PlaybackRuntime, type Dsl4PlaybackRuntimeSite} from './playback-runtime-remote.js';
 
 const releasesApi = 'https://api.github.com/repos/kubohiroya/turbowarp-kamishibai-app/releases';
 const runtimeSite = 'https://kubohiroya.github.io/turbowarp-kamishibai-app/runtime/';
@@ -132,10 +129,15 @@ export async function loadPublishedDsl4Runtime(
 ) {
   const fetchImpl = options.fetch ?? globalThis.fetch;
   const site = await resolvePublishedDsl4Runtime(range, options);
-  const bytes = await fetchDsl4PlaybackRuntimeBytes(site, {
-    fetch: (url, init) =>
-      fetchImpl(url, {...init, redirect: 'error', signal: options.signal ?? null}),
+  const response = await fetchImpl(site.url, {
+    credentials: 'omit',
+    redirect: 'error',
+    signal: options.signal ?? null,
+  });
+  // The existing verifier checks the same response while the preview retains its exact bytes.
+  await fetchDsl4PlaybackRuntime(site, {
+    fetch: async () => (response.ok ? response.clone() : response),
     subtleCrypto: globalThis.crypto.subtle,
   });
-  return {site, bytes};
+  return {site, bytes: new Uint8Array(await response.arrayBuffer())};
 }

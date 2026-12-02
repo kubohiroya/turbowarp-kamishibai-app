@@ -47,16 +47,16 @@ function requireSite(site: unknown): Dsl4PlaybackRuntimeSite {
 }
 
 /**
- * Fetch the playback runtime from the site and return its bytes once its size and SHA-256 match
+ * Fetch the playback runtime from the site and return its source once its size and SHA-256 match
  * the recorded ones. Any other outcome throws `K4-PLAYBACK-RUNTIME-001`.
  */
-export async function fetchDsl4PlaybackRuntimeBytes(
+export async function fetchDsl4PlaybackRuntime(
   site: Dsl4PlaybackRuntimeSite,
   {
     fetch: fetchImpl,
     subtleCrypto,
   }: {fetch: typeof globalThis.fetch | undefined; subtleCrypto: Dsl4SubtleCrypto | undefined},
-): Promise<Uint8Array> {
+): Promise<string> {
   const {url, sha256, size, version} = requireSite(site);
   if (typeof fetchImpl !== 'function' || typeof subtleCrypto?.digest !== 'function') {
     throw new Dsl4PlaybackRuntimeError('This browser cannot fetch and verify the playback runtime');
@@ -78,13 +78,5 @@ export async function fetchDsl4PlaybackRuntimeBytes(
   if (hex(await subtleCrypto.digest('SHA-256', bytes)) !== sha256) {
     throw new Dsl4PlaybackRuntimeError(`The playback runtime ${version} has an unexpected digest`);
   }
-  return new Uint8Array(bytes);
-}
-
-export async function fetchDsl4PlaybackRuntime(
-  site: Dsl4PlaybackRuntimeSite,
-  options: Parameters<typeof fetchDsl4PlaybackRuntimeBytes>[1],
-): Promise<string> {
-  const bytes = await fetchDsl4PlaybackRuntimeBytes(site, options);
   return new TextDecoder('utf-8', {fatal: true}).decode(bytes);
 }
