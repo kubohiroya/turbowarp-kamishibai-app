@@ -22,6 +22,7 @@ const namedDeclarationNamespaces = new Set([
   'bubbleStyles',
   'variables',
   'constants',
+  'macros',
   'branches',
   'scenes',
 ]);
@@ -473,27 +474,25 @@ function projectStoryOrigins(
 
   const rootOrigin = knownOrigins['/'];
   const actionOrigins = new Map<string, StoryOrigin & {order: number}>();
-  if ((storyDocument.metadata as Record<string, unknown> | undefined)?.narrativeControl === true) {
-    const sceneSources = new Map<string, string>();
-    for (const declaration of graph.declarations) {
-      if (declaration.namespace === 'scenes' && !sceneSources.has(declaration.name))
-        sceneSources.set(declaration.name, declaration.sourcePath);
-    }
-    let order = 0;
-    for (const scene of storyDocument.scenes) {
-      const sourceId = sceneSources.get(scene.id) ?? graph.entryPath;
-      const parsed = parsedNodes.get(sourceId);
-      if (!parsed) continue;
-      for (const action of scene.actions) {
-        const narrative = (action as unknown as Record<string, unknown>).narrative as
-          import('./narrative-control.js').NarrativeOrigin | undefined;
-        if (!narrative) continue;
-        const range = sourceRangeForNode(
-          parsed.document.getIn(narrative.path, true),
-          parsed.lineCounter,
-        );
-        actionOrigins.set(action.id, {sourceId, range, order: order++});
-      }
+  const sceneSources = new Map<string, string>();
+  for (const declaration of graph.declarations) {
+    if (declaration.namespace === 'scenes' && !sceneSources.has(declaration.name))
+      sceneSources.set(declaration.name, declaration.sourcePath);
+  }
+  let order = 0;
+  for (const scene of storyDocument.scenes) {
+    const sourceId = sceneSources.get(scene.id) ?? graph.entryPath;
+    const parsed = parsedNodes.get(sourceId);
+    if (!parsed) continue;
+    for (const action of scene.actions) {
+      const narrative = (action as unknown as Record<string, unknown>).narrative as
+        import('./narrative-control.js').NarrativeOrigin | undefined;
+      if (!narrative) continue;
+      const range = sourceRangeForNode(
+        parsed.document.getIn(narrative.callPath ?? narrative.path, true),
+        parsed.lineCounter,
+      );
+      actionOrigins.set(action.id, {sourceId, range, order: order++});
     }
   }
   const sourceMap: Record<string, unknown> = {};

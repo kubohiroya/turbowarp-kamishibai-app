@@ -28,14 +28,22 @@ const spellings = {
   bundle: 'kubohiroyakamishibai4_kubohiroyakamishibairuntime4__',
 };
 
-test('the declaration list matches the Block Script and localization declarations are opt-in', () => {
-  const opcodes = (localizedStoryEnabled: boolean) =>
-    createDsl4BlockAuthoringInfo({narrativeControlEnabled: true, localizedStoryEnabled}).blocks.map(
-      (block) => block.opcode,
-    );
+test('the declaration list matches the Block Script and both optional sets are opt-in', () => {
+  const opcodes = (localizedStoryEnabled: boolean, actionMacrosEnabled = false) =>
+    createDsl4BlockAuthoringInfo({
+      narrativeControlEnabled: true,
+      localizedStoryEnabled,
+      actionMacrosEnabled,
+    }).blocks.map((block) => block.opcode);
   const standard = new Set(opcodes(false));
   const enabled = opcodes(true);
-  assert.deepEqual([...enabled].sort(), [...dsl4AuthoringBlockNames].sort());
+  assert.deepEqual(opcodes(true, true).sort(), [...dsl4AuthoringBlockNames].sort());
+  assert.deepEqual(
+    opcodes(false, true)
+      .filter((name) => !standard.has(name))
+      .sort(),
+    ['includeMacro', 'macro'],
+  );
   assert.deepEqual(enabled.filter((name) => !standard.has(name)).sort(), [
     'localizationSettings',
     'localizationTrack',

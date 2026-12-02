@@ -102,6 +102,12 @@ const definitionSpecs: readonly DefinitionSpec[] = [
   {opcode: 'textStyle', path: ['textStyles'], defaultName: 'title', defaultValue: '{"size":24}'},
   {opcode: 'variable', path: ['variables'], defaultName: 'score', defaultValue: '0'},
   {opcode: 'constant', path: ['constants'], defaultName: 'useScene', defaultValue: 'true'},
+  {
+    opcode: 'macro',
+    path: ['macros'],
+    defaultName: 'commonEffect',
+    defaultValue: '{"params":{},"actions":[]}',
+  },
   {opcode: 'titleScreen', path: ['titleScreen'], defaultValue: '{}'},
   {opcode: 'cover', path: ['cover'], defaultValue: '{"backdrop":"Backdrop"}'},
   {
@@ -313,11 +319,13 @@ function decodeLocalizedBlockText(text: string) {
 export function createDsl4BlockAuthoringInfo({
   sourceSections = dsl4BlockAuthoringDefaultFeatureFlags.sourceSections,
   narrativeControlEnabled = false,
+  actionMacrosEnabled = false,
   referenceViews = true,
   localizedStoryEnabled = false,
 }: {
   sourceSections?: boolean;
   narrativeControlEnabled?: boolean;
+  actionMacrosEnabled?: boolean;
   referenceViews?: boolean;
   localizedStoryEnabled?: boolean;
 } = {}) {
@@ -357,16 +365,18 @@ export function createDsl4BlockAuthoringInfo({
       text: 'story property [PATH] = JSON [VALUE]',
       arguments: {PATH: stringArgument('["kamishibai"]'), VALUE: stringArgument('"4.0"')},
     },
-    ...definitionSpecs.map((spec) => ({
-      opcode: spec.opcode,
-      blockType: 'command',
-      blockIconURI: dsl4BlockAuthoringEditorIcon,
-      text: `${spec.opcode}${spec.defaultName === undefined ? '' : ' [NAME]'} = JSON [VALUE]`,
-      arguments: {
-        ...(spec.defaultName === undefined ? {} : {NAME: stringArgument(spec.defaultName)}),
-        VALUE: stringArgument(spec.defaultValue),
-      },
-    })),
+    ...definitionSpecs
+      .filter((spec) => spec.opcode !== 'macro' || actionMacrosEnabled)
+      .map((spec) => ({
+        opcode: spec.opcode,
+        blockType: 'command',
+        blockIconURI: dsl4BlockAuthoringEditorIcon,
+        text: `${spec.opcode}${spec.defaultName === undefined ? '' : ' [NAME]'} = JSON [VALUE]`,
+        arguments: {
+          ...(spec.defaultName === undefined ? {} : {NAME: stringArgument(spec.defaultName)}),
+          VALUE: stringArgument(spec.defaultValue),
+        },
+      })),
     {
       opcode: 'scene',
       blockType: 'command',
@@ -504,6 +514,16 @@ export function createDsl4BlockAuthoringInfo({
         STABLEID: stringArgument(''),
       },
     },
+    ...(actionMacrosEnabled
+      ? [
+          {
+            opcode: 'includeMacro',
+            blockType: 'command',
+            text: 'include macro [MACRO] arguments JSON [ARGS]',
+            arguments: {MACRO: stringArgument('commonEffect'), ARGS: stringArgument('')},
+          },
+        ]
+      : []),
   ];
   return withDsl4PaletteGroups(
     {
@@ -617,6 +637,14 @@ export function createDsl4StructuredBlockSourceDeclaration({
     const command = sourceCommand.slice(separator + 1);
     const target = separator < 0 ? null : sourceCommand.slice(0, separator);
     const value = sourceAction[sourceCommand];
+    if (sourceCommand === 'include') {
+      if (!isRecord(value) || typeof value.macro !== 'string')
+        fail('Action include requires a macro name');
+      return add(`${prefix}includeMacro`, {
+        MACRO: value.macro,
+        ARGS: Object.hasOwn(value, 'args') ? json(value.args) : '',
+      });
+    }
     if (command === 'invalidate') {
       if (
         version !== '4.0' ||
@@ -1491,6 +1519,7 @@ export function readDsl4StructuredBlockSource(
       [`${prefix}localizedLabel`]: ['LABEL', 'TEXT'],
       [`${prefix}setTextLabel`]: ['TARGET', 'LABEL', 'STYLE', 'STABLEID'],
       [`${prefix}customAction`]: ['TARGET', 'COMMAND', 'ARGUMENTS', 'STABLEID'],
+      [`${prefix}includeMacro`]: ['MACRO', 'ARGS'],
       [dsl4IncludeBlocksOpcode]: ['LABEL'],
       ...Object.fromEntries(
         Object.entries(dsl4NarrativeBlockInputs).map(([name, inputs]) => [
@@ -1806,6 +1835,13 @@ export function readDsl4StructuredBlockSource(
           },
         };
         if (enabled) actions.push(located(value, id));
+      } else if (block.opcode === `${prefix}includeMacro`) {
+        const macro = String(input(block, 'MACRO'));
+        const args = String(input(block, 'ARGS'));
+        if (enabled)
+          actions.push(
+            located({include: {macro, ...(args ? {args: parseJson(args, id)} : {})}}, id),
+          );
       } else if (
         ['narrativeIf', 'narrativeRepeat', 'narrativeForEach'].some(
           (name) => block.opcode === `${prefix}${name}`,

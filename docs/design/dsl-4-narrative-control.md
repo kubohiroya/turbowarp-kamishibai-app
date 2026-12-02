@@ -200,3 +200,80 @@ lockfile固定で依存を用意して`pnpm build:lib`後の`bin/turbowarp-kamis
 汎用ifの未選択側も意味検証する契約とは異なります。専用C型ブロックのon/offと相互変換します。
 [書式・保存往復の契約](../dsl4-invalidate.md)を参照してください。既存作品へ自動適用せず、DSL 4.0系列の対応版でのみ使用します。
 実行用の構造Schemaと、それから生成する編集支援Schemaを同時に更新・同期検証します。
+
+## 引数付き命令マクロ
+
+共通の命令列を `macros` に名前付きで定義し、シーンの命令位置に `include: {macro: 名前, args: {...}}`
+と書いて呼び出します。同じ台本内でも、トップレベルの `include` で取り込んだ別ファイルでも、呼び出し方は共通です。
+この構文は既定OFFの機能フラグ `dsl4ActionMacros` で段階導入します。 [Issue #1302](https://github.com/kubohiroya/turbowarp-kamishibai-app/issues/1302)
+
+```yaml
+kamishibai: "4.0"
+macros:
+  swayWallShadow:
+    params: {x: number, y: number}
+    actions:
+      - WallShadows.setTransparency: 0
+      - WallShadows.animate:
+          to: {x: {param: x}, y: {param: y}, transparency: 22}
+          seconds: 3.2
+          repeat: 20
+          alternate: true
+          background: true
+
+scenes:
+  confession:
+    - include: {macro: swayWallShadow, args: {x: 49.4, y: 0.6}}
+  confessionWithSubtitles:
+    - include: {macro: swayWallShadow, args: {x: 49.4, y: 14}}
+```
+
+例の `WallShadows` は作品の登場人物です。`macros` を `common-effects.k4.yml` に移した場合、
+主台本には次のように書きます。
+
+```yaml
+kamishibai: "4.0"
+include: common-effects.k4.yml
+scenes:
+  confession:
+    - include: {macro: swayWallShadow, args: {x: 49.4, y: 0.6}}
+  confessionWithSubtitles:
+    - include: {macro: swayWallShadow, args: {x: 49.4, y: 14}}
+```
+
+### 宣言と引数
+
+- トップレベルの `include` は台本のファイルを合成します。`macros` は合成後の作品内で名前を共有し、
+  同じ名前に複数の定義があれば既存の宣言重複の規則で診断します。
+- 各マクロは `params` と `actions` を持ちます。`params` は必須引数名から型へのマッピングです。
+  型は有限値の `number`、`string`、`boolean` です。引数のない定義では `params: {}` と書き、呼び出し側の `args` を省略できます。
+- 命令位置の `include` は `macro` に静的な名前を取り、`args` は引数名から値へのマッピングです。
+  シーンのほか、`if` の分岐、`repeat`・`forEach` の本体、マクロの `actions` に書けます。
+- 値の位置に置く `{param: 名前}` は、そのマクロの呼び出しに渡された値に置き換わります。
+  `args` にはリテラル、台本定数（`{constant: 名前}`）、呼び出し位置の反復の参照（`{ref: 行.列}`）、
+  マクロから別のマクロに渡す `{param: 名前}` を指定できます。呼び出し元の行の値は明示的な引数で渡します。
+
+### 展開と診断
+
+共通フロントエンドが呼び出しごとに引数を型検査し、命令列を記述順に展開します。展開後は通常命令の検証と
+成果物生成の経路を使用します。固定反復の展開と `if` の上演時の評価には、既存の物語制御の規則を適用します。
+
+未定義のマクロ、未知・不足引数、型違い、直接・間接の循環呼び出しは診断します。診断には呼び出し位置と、
+取得できる場合は定義位置を添えます。入れ子と展開命令数は既存の上限を共用し、展開配列の確保前に検査します。
+マクロ本体の `stableId` は、呼び出し位置と反復回次から決定的に修飾し、作品全体で一意になるよう検査します。
+
+### 編集・互換性・切り戻し
+
+YAMLと編集用ブロック台本の往復では、`macros` の定義、命令位置の呼び出しと引数、トップレベルの
+`include` のファイル境界を保持します。編集ブロックでは定義の `params` と `actions`、呼び出しの `args` を
+JSON欄で編集できます。台本と編集用ハットのバージョンは `4.0` です。
+
+CLIの `validate-dsl4`、`author-block-dsl`、`export-block-dsl`、`preview-dsl4`、
+`build-dsl4` では `--action-macros` で有効にします。
+通常のStandardランタイムで上演する作品は `build-dsl4 --action-macros --distribution-profile compiled`
+で生成します。編集用SB3とsourceプロファイルのSB3を直接再生する場合は、
+`createDsl4RuntimeBundleSource({actionMacrosEnabled: true})` で生成した対応ランタイムをベースに使用します。
+対応ランタイムのないsourceプロファイルのビルドは `K4-MACRO-RUNTIME-001` で診断します。
+
+切り戻しは実装コミットをrevertします。旧版でマクロを使う作品を扱う場合は、呼び出しを通常命令に展開した台本を使います。
+作品への適用とAppの配布は別作業です。

@@ -270,6 +270,7 @@ DSL 3.1/3.2 build-sb3 options:
 
 Standard DSL 4.0 narrative controls (enabled by default):
   --narrative-control            Compatibility alias for the Standard narrative capability
+  --action-macros                Enable DSL 4.0 action macros (default OFF)
 
 DSL 4.0 build-dsl4 options:
   --localized-story             Build a localized story using a compatible base runtime
@@ -1714,17 +1715,24 @@ function parseCliArgumentsBase(arguments_: string[]):
 }
 
 /** Standard DSL 4.0 commands enable narrative controls; an explicit opt-out is retained. */
-export function parseCliArguments(
-  arguments_: string[],
-): ReturnType<typeof parseCliArgumentsBase> & {narrativeControlEnabled?: boolean} {
+export function parseCliArguments(arguments_: string[]): ReturnType<
+  typeof parseCliArgumentsBase
+> & {
+  narrativeControlEnabled?: boolean;
+  actionMacrosEnabled?: boolean;
+} {
   const switches = ['--narrative-control', '--no-narrative-control'];
+  const macroSwitch = '--action-macros';
+  const macroSwitches = arguments_.filter((argument) => argument === macroSwitch);
+  if (macroSwitches.length > 1)
+    throw new Sb3BuilderError(`Duplicate option: ${macroSwitch}`, {stage: 'cli'});
   const selected = arguments_.filter((argument) => switches.includes(argument));
   if (selected.length > 1)
     throw new Sb3BuilderError('Duplicate or conflicting option: --narrative-control', {
       stage: 'cli',
     });
   const result = parseCliArgumentsBase(
-    arguments_.filter((argument) => !switches.includes(argument)),
+    arguments_.filter((argument) => argument !== macroSwitch && !switches.includes(argument)),
   );
   const supported = [
     'validate-dsl4',
@@ -1739,12 +1747,16 @@ export function parseCliArguments(
     'convert-dsl4-assets',
   ].includes(result.action);
   if (!supported) {
-    if (selected.length)
-      throw new Sb3BuilderError(`${selected[0]} requires a DSL4 authoring command`, {stage: 'cli'});
+    const requested = selected[0] ?? macroSwitches[0];
+    if (requested)
+      throw new Sb3BuilderError(`${requested} requires a DSL4 authoring command`, {stage: 'cli'});
     return result;
   }
-  if (!selected.length) return result;
-  return {...result, narrativeControlEnabled: selected[0] === '--narrative-control'};
+  return {
+    ...result,
+    ...(selected.length ? {narrativeControlEnabled: selected[0] === '--narrative-control'} : {}),
+    ...(macroSwitches.length ? {actionMacrosEnabled: true} : {}),
+  };
 }
 
 export async function runCli(
@@ -1765,6 +1777,7 @@ export async function runCli(
   const stdout = io.stdout ?? process.stdout;
   const stderr = io.stderr ?? process.stderr;
   const parsed = parseCliArguments(arguments_);
+  const actionMacrosEnabled = parsed.actionMacrosEnabled ?? false;
   const narrativeControlEnabled =
     parsed.narrativeControlEnabled ?? dsl4StandardProductionFeatureFlags.dsl4NarrativeControl;
   if ('options' in parsed && ['build-dsl4', 'preview-dsl4'].includes(parsed.action)) {
@@ -1772,6 +1785,7 @@ export async function runCli(
     options.featureFlags = {
       ...options.featureFlags,
       dsl4NarrativeControl: narrativeControlEnabled,
+      dsl4ActionMacros: actionMacrosEnabled,
     };
   }
   if (parsed.action === 'help') {
@@ -1837,6 +1851,7 @@ export async function runCli(
       ...(mapping === undefined ? {} : {documentPaths: mapping}),
       narrativeControlEnabled,
       sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+        actionMacrosEnabled,
         narrativeControlEnabled,
         limits: {maxCanonicalSourceBytes: dsl4CliDefaultLimits.maxSourceBytes},
       }),
@@ -1936,6 +1951,7 @@ export async function runCli(
     const result = await runAssetConverter({
       ...parsed.options,
       sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+        actionMacrosEnabled,
         narrativeControlEnabled: narrativeControlEnabled,
         limits: {maxCanonicalSourceBytes: parsed.options.maxSourceBytes},
       }),
@@ -1951,6 +1967,7 @@ export async function runCli(
       ...parsed.options,
       schema,
       sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+        actionMacrosEnabled,
         narrativeControlEnabled,
         limits: {maxCanonicalSourceBytes: parsed.options.maxSourceBytes},
       }),
@@ -1965,7 +1982,9 @@ export async function runCli(
   if (parsed.action === 'validate-dsl4') {
     const result = await validateDsl4SourceFile({
       ...parsed.options,
+      actionMacrosEnabled,
       sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+        actionMacrosEnabled,
         narrativeControlEnabled: narrativeControlEnabled,
         localizedStoryEnabled: parsed.options.localizedStoryEnabled ?? false,
         limits: {maxCanonicalSourceBytes: parsed.options.maxSourceBytes},
@@ -2023,6 +2042,7 @@ export async function runCli(
       sourceGraph,
       sourceSections: parsed.options.sourceSections,
       sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+        actionMacrosEnabled,
         narrativeControlEnabled: narrativeControlEnabled,
         limits: {maxCanonicalSourceBytes: parsed.options.maxSourceBytes},
       }),
@@ -2047,6 +2067,7 @@ export async function runCli(
       const result = await runBlockDslExport({
         ...parsed.options,
         sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+          actionMacrosEnabled,
           narrativeControlEnabled:
             parsed.narrativeControlEnabled ??
             dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
@@ -2090,6 +2111,7 @@ export async function runCli(
     const result = await runAssetAudit({
       ...parsed.options,
       sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+        actionMacrosEnabled,
         narrativeControlEnabled: narrativeControlEnabled,
         limits: {
           maxCanonicalSourceBytes:
@@ -2110,6 +2132,7 @@ export async function runCli(
     const result = await runAssetLock({
       ...parsed.options,
       sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+        actionMacrosEnabled,
         narrativeControlEnabled: narrativeControlEnabled,
         limits: {
           maxCanonicalSourceBytes:
@@ -2135,6 +2158,7 @@ export async function runCli(
       {
         ...parsed.options,
         sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+          actionMacrosEnabled,
           localizedStoryEnabled: resolveDsl4LocalPreviewFeatureFlags(parsed.options.featureFlags)
             .dsl4LocalizedStory,
           narrativeControlEnabled:
@@ -2152,6 +2176,7 @@ export async function runCli(
   const result = await buildDsl4RuntimeComponentFile({
     ...parsed.options,
     sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+      actionMacrosEnabled,
       narrativeControlEnabled: narrativeControlEnabled,
       localizedStoryEnabled:
         typeof parsed.options.featureFlags === 'object' &&

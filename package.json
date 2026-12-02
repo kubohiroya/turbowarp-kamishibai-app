@@ -121,7 +121,15 @@
           "dist/extensions/kubohiroyakamishibaiauthoring4/bundle.js",
           "dist/extensions/kubohiroyakamishibaiauthoring4/bundle-sections.js",
           "dist/extensions/kubohiroyakamishibaiauthoring4/runtime.js",
-          "dist/extensions/kubohiroyakamishibaiauthoring4/runtime-sections.js"
+          "dist/extensions/kubohiroyakamishibaiauthoring4/runtime-sections.js",
+          "dist/extensions/kubohiroyakamishibaiauthoring4/bundle-narrative-macros.js",
+          "dist/extensions/kubohiroyakamishibaiauthoring4/bundle-narrative-sections-macros.js",
+          "dist/extensions/kubohiroyakamishibaiauthoring4/runtime-narrative-macros.js",
+          "dist/extensions/kubohiroyakamishibaiauthoring4/runtime-narrative-sections-macros.js",
+          "dist/extensions/kubohiroyakamishibaiauthoring4/bundle-macros.js",
+          "dist/extensions/kubohiroyakamishibaiauthoring4/bundle-sections-macros.js",
+          "dist/extensions/kubohiroyakamishibaiauthoring4/runtime-macros.js",
+          "dist/extensions/kubohiroyakamishibaiauthoring4/runtime-sections-macros.js"
         ],
         "resourceDeclaration": {
           "schemaVersion": 1,

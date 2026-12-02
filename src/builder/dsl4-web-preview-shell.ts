@@ -163,6 +163,7 @@ interface WebPreviewSourceSnapshot {
 }
 
 interface WebPreviewSourceResult {
+  usesActionMacros?: true;
   readonly ok?: unknown;
   readonly canonicalSource?: unknown;
   readonly diagnostics?: readonly WebPreviewDiagnostic[];

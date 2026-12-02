@@ -839,6 +839,57 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-MACRO-(?:FLAG|RUNTIME)-001$/u,
+    title: ['命令マクロを読み込めません', 'Action macros are unavailable'],
+    explanation: [
+      'この台本の命令マクロを読み込むには、マクロを有効にした実行環境が必要です。',
+      'This script needs a runtime with action macros enabled.',
+    ],
+    recovery: [
+      '対応ランタイムで作品を開いてください。CLIでは --action-macros を指定し、通常のランタイム向けの配布には --distribution-profile compiled を使ってください。',
+      'Open the project with a compatible runtime. Pass --action-macros to the CLI and use --distribution-profile compiled for a standard playback runtime.',
+    ],
+  },
+  {
+    when: /^K4-MACRO-CYCLE-001$/u,
+    title: ['命令マクロが循環しています', 'Action macro calls form a cycle'],
+    explanation: [
+      'あるマクロが、直接または別のマクロを経由して自分を呼び出しています。',
+      'A macro calls itself directly or through other macros.',
+    ],
+    recovery: [
+      '診断に示された呼び出しをたどり、同じマクロに戻る include を外してください。',
+      'Follow the calls shown in the diagnostic and remove the include that leads back to the same macro.',
+    ],
+  },
+  {
+    when: /^K4-MACRO-(?:CALL|UNDEFINED)-001$/u,
+    title: ['呼び出す命令マクロが見つかりません', 'The action macro call has no valid target'],
+    explanation: [
+      '命令位置の include には、作品内で定義したマクロの名前が必要です。',
+      'An include at an action position needs the name of a macro defined in this story.',
+    ],
+    recovery: [
+      'include の macro に宣言した名前を書き、別ファイルの定義は台本のトップレベルの include で読み込んでください。',
+      'Set macro in the action include to a declared name. Load definitions from another file with a top-level include.',
+    ],
+  },
+  {
+    when: /^K4-MACRO-(?:ARGUMENT|DECLARATION|PARAMETER)-001$/u,
+    title: [
+      '命令マクロの定義や引数を確認してください',
+      'Check the action macro definition and arguments',
+    ],
+    explanation: [
+      'マクロには引数の型を記す params と命令列の actions があり、呼び出しの args は定義に従います。',
+      'A macro declares parameter types in params and its steps in actions. The call supplies args that match the declaration.',
+    ],
+    recovery: [
+      '定義の params と呼び出しの args の名前と型を照合し、{param: 名前} には宣言した引数名を書いてください。',
+      'Match the names and types in args to params, and use a declared parameter name in {param: name}.',
+    ],
+  },
+  {
     when: /^K4-CONSTANT-001$/u,
     title: ['台本定数を使えません', 'A story constant cannot be used here'],
     explanation: [
