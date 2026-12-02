@@ -6,6 +6,7 @@ import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {strFromU8, strToU8, unzipSync, zipSync} from 'fflate';
 import {test} from 'vitest';
 import {chromium} from 'playwright-core';
 
@@ -516,3 +517,161 @@ test(
     }
   },
 );
+
+test('restores an actual actor at the previous action boundary', {timeout: 180_000}, async () => {
+  const executablePath = await chromeExecutable();
+  const projectDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-rewind-actor-story-'));
+  const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-rewind-actor-package-'));
+  try {
+    await writeFile(
+      path.join(projectDirectory, 'hero.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="#22ee44"/></svg>',
+    );
+    await writeFile(
+      path.join(projectDirectory, 'story.k4.yml'),
+      `kamishibai: '4.0'
+assets:
+  HeroSkin: {kind: costume, target: Hero, file: hero.svg}
+  EarlierBase: {kind: costume, target: Earlier, file: hero.svg}
+  EarlierSkin: {kind: costume, target: Earlier, file: hero.svg, loading: lazy, retention: scene}
+actors:
+  Hero: HeroSkin
+  Earlier: EarlierBase
+scenes:
+  intro:
+    - Earlier.show: {skin: EarlierSkin, x: 0, y: 0, scale: 100}
+    - wait: 0.2
+  opening:
+    - Hero.show: {skin: HeroSkin, x: 80, y: 20, scale: 100}
+    - wait: 1.5
+    - Hero.hide: {}
+    - wait: 60
+`,
+    );
+    const entries = unzipSync(await buildReleaseBase());
+    const projectEntry = entries['project.json'];
+    assert(projectEntry);
+    const project = JSON.parse(strFromU8(projectEntry));
+    project.targets.push({
+      isStage: false,
+      name: 'Hero',
+      variables: {},
+      lists: {},
+      broadcasts: {},
+      blocks: {},
+      comments: {},
+      currentCostume: 0,
+      costumes: [project.targets[0].costumes[0]],
+      sounds: [],
+      volume: 100,
+      layerOrder: 1,
+      visible: false,
+      x: 0,
+      y: 0,
+      size: 100,
+      direction: 90,
+      draggable: false,
+      rotationStyle: 'all around',
+    });
+    project.targets.push({...project.targets.at(-1), name: 'Earlier', layerOrder: 2});
+    entries['project.json'] = strToU8(JSON.stringify(project));
+    const built = await buildDsl4RuntimeComponent({
+      baseSb3Bytes: zipSync(entries),
+      projectRoot: projectDirectory,
+      sourceManifest: {formatVersion: 1, mode: 'external', sourceId: 'main', path: 'story.k4.yml'},
+      sourceFrontend,
+      controlProfile: 'production',
+      channel: 'bundled',
+      maxSourceBytes: 64 * 1024,
+      maxAssetFileBytes: 4096,
+      maxAssetFiles: 8,
+      maxTotalAssetBytes: 16 * 1024,
+      subtleCrypto: webcrypto.subtle,
+      replaceExisting: true,
+      historyNavigationAvailable: true,
+    });
+    const packager = new TurboWarpPackager.Packager();
+    packager.project = await TurboWarpPackager.loadProject(Uint8Array.from(built.bytes));
+    excludeEmbeddedProjectExtensionsFromPackagerPreload(packager);
+    packager.options.autoplay = true;
+    await writeFile(path.join(fixtureDirectory, 'index.html'), (await packager.package()).data);
+    const {server, origin} = await startFixtureServer(fixtureDirectory);
+    try {
+      const browser = await chromium.launch({
+        executablePath,
+        headless: true,
+        args: ['--no-sandbox'],
+      });
+      try {
+        const page = await browser.newPage({viewport: {width: 900, height: 700}});
+        const messages: string[] = [];
+        page.on('console', (message) =>
+          messages.push(message.text().split('\n', 1).join('').slice(0, 300)),
+        );
+        page.on('pageerror', (error) => messages.push(String(error)));
+        await page.goto(`${origin}/index.html`);
+        await page.click('[data-dsl4-title-action=start]');
+        const diagnostics = `JSON.parse(Scratch.vm.runtime._primitives['kubohiroyakamishibai4_kubohiroyakamishibairuntime4__runtimeDiagnosticsReporter']({}, {}))`;
+        const at = (status: string, index: number) =>
+          `(() => { const state = ${diagnostics}.runtime; return state?.status === '${status}' && state?.sceneId === 'opening' && state?.actionIndex === ${index}; })()`;
+        const hero = `Scratch.vm.runtime.targets.find(target => target.sprite.name === 'Hero')`;
+        const waitFor = async (predicate: string) => {
+          try {
+            await page.waitForFunction(predicate, null, {timeout: 5000});
+          } catch (error) {
+            throw new Error(
+              JSON.stringify({
+                predicate,
+                runtime: await page.evaluate(`${diagnostics}.runtime`),
+                hero: await page.evaluate(
+                  `(() => { const actor = ${hero}; return actor && {visible: actor.visible, x: actor.x, costume: actor.sprite.costumes[actor.currentCostume]?.name}; })()`,
+                ),
+                messages: messages.slice(-15),
+              }),
+              {cause: error},
+            );
+          }
+        };
+        const heroIsDrawn = `(() => {
+          const renderer = Scratch.vm.renderer;
+          renderer.draw();
+          const {canvas, _gl: gl} = renderer;
+          const pixel = new Uint8Array(4);
+          gl.readPixels(Math.floor(canvas.width * 2 / 3), Math.floor(canvas.height * 5 / 9),
+            1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          return pixel[1] > 2 * pixel[0] && pixel[1] > 2 * pixel[2];
+        })()`;
+        await waitFor(at('running', 1));
+        await waitFor(heroIsDrawn);
+        await waitFor(at('running', 3));
+        assert.equal(await page.evaluate(heroIsDrawn), false);
+        await page.keyboard.press('ArrowLeft');
+        await waitFor(at('paused', 3));
+        await page.keyboard.press('ArrowLeft');
+        await waitFor(at('paused', 2));
+        await waitFor(heroIsDrawn);
+        assert.equal(await page.evaluate(`${hero}.visible && ${hero}.x === 80`), true);
+
+        // The scene-entry snapshot predates the release of the earlier scene's costume.
+        await page.keyboard.press('ArrowUp');
+        await waitFor(at('paused', 0));
+        await page.keyboard.press('ArrowRight');
+        await waitFor(at('running', 1));
+        await waitFor(heroIsDrawn);
+        assert.deepEqual(
+          messages.filter((message) => message.includes('playback command')),
+          [],
+        );
+      } finally {
+        await browser.close();
+      }
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  } finally {
+    await Promise.all([
+      rm(projectDirectory, {recursive: true, force: true}),
+      rm(fixtureDirectory, {recursive: true, force: true}),
+    ]);
+  }
+});
