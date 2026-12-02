@@ -790,6 +790,7 @@ class KamishibaiDsl4RuntimeExtension {
 
   titleControls: ReturnType<typeof createDsl4RuntimeTitleControls> | null;
   sourceChooser: RuntimeEntrySourceChooser | null;
+  sourceChoiceReturn: 'title' | 'settings' | null = null;
   /** The camera the person granted on the title, held for as long as the story runs. */
   cameraPermission: ReturnType<typeof createCameraPermissionOwner>;
   cameraPermissionGate: ReturnType<typeof createDsl4UserMediaGate> | null;
@@ -1830,6 +1831,7 @@ class KamishibaiDsl4RuntimeExtension {
         mount: resolveRuntimeMount(this.Scratch),
         preferences: this.playbackPreferences,
         onClose: (context) => this.closePlaybackSettings(context),
+        ...(DSL4_AUTHORING_PROFILE ? {onOpenStoryFile: () => this.openStoryFile()} : {}),
         onReturnToTitle: () =>
           this.enqueue(
             () => this.restart({previousLocalization: this.playbackFeatures().localization}),
@@ -2321,6 +2323,7 @@ class KamishibaiDsl4RuntimeExtension {
         onWebsite: () => this.openOfficialWebsite(),
         onClose: () => this.closeTitle(),
         onConfig: () => this.openPlaybackSettings('title'),
+        ...(DSL4_AUTHORING_PROFILE ? {onOpenStoryFile: () => this.openStoryFile()} : {}),
         onSaveList: () => this.openSaveList('title'),
         onError: (error) => this.reportFailure(error, 'title-controls'),
       });
@@ -2430,6 +2433,9 @@ class KamishibaiDsl4RuntimeExtension {
     const titleControls = this.ensureTitleControls();
     titleControls?.setStoryTitleScreen(
       (this.shell?.runtimeHost ?? this.previewLiveReload)?.getTitleScreen?.(),
+    );
+    titleControls?.setOpenStoryFileVisible(
+      DSL4_AUTHORING_PROFILE && mode === 'launch' && this.pendingStart?.shell === null,
     );
     titleControls?.show(locale, mode);
     void this.refreshTitleSaveOffer();
@@ -2730,6 +2736,7 @@ class KamishibaiDsl4RuntimeExtension {
       ? appShellLocales[locale].ui.invalidScript
       : runtimeErrorTitles[locale];
     this.status = 'error';
+    this.sourceChoiceReturn = null;
     this.lastError = message;
     this.hideScratchTitle();
     this.hideScratchMenu();
@@ -2802,6 +2809,9 @@ class KamishibaiDsl4RuntimeExtension {
     this.blockErrorLocation = null;
     this.runtimeBlockDiagnosticLocator = null;
     this.pendingStart = null;
+    this.sourceChoiceReturn = null;
+    this.fileInput?.remove?.();
+    this.fileInput = null;
     this.hideScratchTitle();
     this.hideScratchMenu();
     this.sourceChooser?.hide();

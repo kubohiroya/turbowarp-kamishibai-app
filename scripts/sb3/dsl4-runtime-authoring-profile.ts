@@ -281,6 +281,8 @@ export function installDsl4RuntimeAuthoringProfile(
           if (this.previewLiveReload !== liveReload) return;
           if (event.type === 'runtime.start' || event.type === 'runtime.resume') {
             this.previewHasCurrent = true;
+            this.pendingStart = null;
+            this.sourceChoiceReturn = null;
             this.hideScratchTitle();
             this.hideScratchMenu();
             this.status = 'running';
@@ -389,7 +391,13 @@ export function installDsl4RuntimeAuthoringProfile(
     },
 
     openStoryFile() {
-      if (this.status !== 'menu') return undefined;
+      if (this.status !== 'title' && this.status !== 'menu') return undefined;
+      if (this.status === 'title') {
+        this.sourceChoiceReturn = this.playbackSettings?.isOpen() ? 'settings' : 'title';
+        this.hideScratchTitle();
+        this.status = 'menu';
+      }
+      this.playbackSettings?.hide();
       const projectSupported = inspectDsl4BrowserPreviewSupport({
         globalObject: globalThis,
       }).supported;
@@ -404,7 +412,7 @@ export function installDsl4RuntimeAuthoringProfile(
           });
           return undefined;
         }
-        this.showScratchMenu(this.titleLocale);
+        if (!this.sourceChoiceReturn) this.showScratchMenu(this.titleLocale);
       }
       return this.openOneShotStoryFile();
     },
@@ -495,7 +503,14 @@ export function installDsl4RuntimeAuthoringProfile(
 
     cancelSourceChoice() {
       this.sourceChooser?.hide();
-      if (this.status !== 'error') {
+      const returnTo = this.sourceChoiceReturn;
+      this.sourceChoiceReturn = null;
+      if (this.status === 'error') return;
+      if (returnTo && this.pendingStart) {
+        this.status = 'title';
+        this.showScratchTitle(this.titleLocale);
+        if (returnTo === 'settings') this.openPlaybackSettings('title');
+      } else {
         this.status = 'menu';
         this.showScratchMenu(this.titleLocale);
       }
@@ -519,12 +534,26 @@ export function installDsl4RuntimeAuthoringProfile(
       input.multiple = false;
       if (input.style) input.style.display = 'none';
       input.addEventListener(
+        'cancel',
+        () => {
+          if (this.fileInput !== input) return;
+          input.remove?.();
+          this.fileInput = null;
+          this.cancelSourceChoice();
+        },
+        {once: true},
+      );
+      input.addEventListener(
         'change',
         () => {
+          if (this.fileInput !== input) return;
           const selectedFiles = input.files ?? [];
           input.remove?.();
           this.fileInput = null;
-          if (selectedFiles.length === 0) return;
+          if (selectedFiles.length === 0) {
+            this.cancelSourceChoice();
+            return;
+          }
           this.enqueue(() => {
             if (selectedFiles.length > limits.maxSelectedEntries) {
               throw new TypeError(
