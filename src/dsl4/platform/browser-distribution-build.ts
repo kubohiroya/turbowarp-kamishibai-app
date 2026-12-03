@@ -1,3 +1,7 @@
+import {
+  dsl4FirstNarrationStoryPath,
+  dsl4NarrationRuntimeCapability,
+} from '../narration-capability.js';
 import {dsl4RequiredTextInterpolationRuntimeCapability} from '../text-interpolation.js';
 import {strFromU8, strToU8, zipSync} from 'fflate';
 
@@ -464,6 +468,21 @@ export async function createDsl4BrowserDistributionSb3(options: {
     component,
     (artifactResult as unknown as Dsl4BrowserDistributionArtifactResult).artifact,
   );
+  if (
+    dsl4FirstNarrationStoryPath(component.storyDocument) !== null &&
+    !dsl4HasRuntimeCapability(
+      options.runtimeExtensionSource,
+      isRecord(outputProject.extensionURLs)
+        ? outputProject.extensionURLs.kubohiroyakamishibai4
+        : undefined,
+      dsl4NarrationRuntimeCapability,
+    )
+  ) {
+    fail(
+      'K4-NARRATION-RUNTIME-001',
+      'Narration requires a compatible Kamishibai playback runtime.',
+    );
+  }
   if (
     component.storyDocument.titleScreen !== undefined &&
     !dsl4HasRuntimeCapability(

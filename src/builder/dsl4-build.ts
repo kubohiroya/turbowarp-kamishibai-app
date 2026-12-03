@@ -1,3 +1,7 @@
+import {
+  dsl4FirstNarrationStoryPath,
+  dsl4NarrationRuntimeCapability,
+} from '../dsl4/narration-capability.js';
 import {dsl4ActionMacrosRuntimeCapability} from '../dsl4/action-macros.js';
 import {dsl4RequiredTextInterpolationRuntimeCapability} from '../dsl4/text-interpolation.js';
 import {
@@ -493,12 +497,14 @@ export async function buildDsl4RuntimeComponent(options: {
       );
     }
   }
+  const needsNarration = dsl4FirstNarrationStoryPath(storyDocument) !== null;
   const needsPresentationEffects = dsl4FirstPresentationEffectStoryPath(storyDocument) !== null;
   const textInterpolationCapability = dsl4RequiredTextInterpolationRuntimeCapability(storyDocument);
   const needsTitleScreen = storyDocument.titleScreen !== undefined;
   const needsMacroSource = parsed.usesActionMacros && distributionProfile === 'source';
   if (
-    (needsPresentationEffects ||
+    (needsNarration ||
+      needsPresentationEffects ||
       textInterpolationCapability ||
       needsTitleScreen ||
       needsMacroSource) &&
@@ -510,6 +516,15 @@ export async function buildDsl4RuntimeComponent(options: {
           channel === 'bundled' ? 'kubohiroyakamishibai4' : 'kubohiroyakamishibairuntime4'
         ]
       : undefined;
+    if (
+      needsNarration &&
+      !dsl4HasRuntimeCapability(runtimeExtensionSource, runtimeUrl, dsl4NarrationRuntimeCapability)
+    ) {
+      throw new Dsl4BuildError('Narration requires a compatible Kamishibai playback runtime.', {
+        stage: 'dsl4-runtime-capability',
+        code: 'K4-NARRATION-RUNTIME-001',
+      });
+    }
     if (
       needsMacroSource &&
       !dsl4HasRuntimeCapability(

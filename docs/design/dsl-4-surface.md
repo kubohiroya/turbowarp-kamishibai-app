@@ -1384,6 +1384,32 @@ optionの順に描きます。描く先は`label.actor`、省略するとそのo
       Digit2: ending
 ```
 
+### ナレーション
+
+`narration` は話者を指定せずに、地の文やト書きを Bubble で表示します。既定の配置はステージ下部
+（`FOOTER_LIKE`）、見た目は `NARRATION` です。台本の `kamishibai` は `'4.0'` のままです。
+
+```yaml
+bubbleStyles:
+  StoryOpening:
+    placement: HEADER_LIKE
+    characterIntervalSeconds: 0.06
+scenes:
+  opening:
+    - narration:
+        text: 夜が更け、森の奥から物音がしました。
+        styles: [StoryOpening]
+        waitFor: advance
+```
+
+`styles` で既存の名前付き Bubble スタイルを指定できます。ステージ上部、中央、下部への配置や、
+文字送り、ルビ、名前付き終了条件をセリフと同じ要領で使えます。`seconds` と `waitFor: advance` を両方
+書いた場合は先に成立した条件で終了します。停止・シーン移動時も表示と待機を解除します。
+
+ブロック台本では `narration [SPEC]` のフォームに本文、終了条件、必要なスタイル名を入力します。
+上演と書き出しには `narration-v1` に対応するランタイムを使います。組み込み時の機能フラグは
+`dsl4Narration` です。既定は OFF で、Standard ランタイムの構成で有効にします。
+
 ## 8. Custom action
 
 Custom actionは作品固有の工夫をScratch blockで加える任意機能です。標準作品はAction Registryが空でも

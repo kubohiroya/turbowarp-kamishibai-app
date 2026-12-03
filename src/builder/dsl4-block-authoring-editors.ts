@@ -318,6 +318,15 @@ export function createDsl4CoreActionBlockEditorDefinitions(
       format: 'json',
       schema: editorSchema(animateArgsWithTitles(), 'アニメーション'),
     },
+    {
+      apiVersion: 1,
+      extensionId,
+      editorId: 'action-narration-spec',
+      opcodes: [`${opcodePrefix}narration`],
+      argument: 'SPEC',
+      format: 'json',
+      schema: speechSchema('ナレーション'),
+    },
     ...(['say', 'think'] as const).map((command) => ({
       apiVersion: 1,
       extensionId,

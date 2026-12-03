@@ -223,6 +223,7 @@ test('defaults OFF and does not inspect runtime inputs or adapters', async () =>
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
     dsl4SpeechAdvanceTypewriter: false,
+    dsl4Narration: false,
     dsl4TurboWarpBubbleAdvancedPresentation: false,
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
@@ -308,6 +309,39 @@ test('enables crossfade syntax in the Standard profile and preserves explicit ro
   requireSession(enabled).dispose();
 });
 
+test('requires the narration flag before creating a host and accepts the action when enabled', async () => {
+  const component = await packagedProject(
+    'production',
+    false,
+    sourceText.replace('- wait: 0', '- narration: {text: 地の文, seconds: 0}'),
+  );
+  const received: unknown[] = [];
+  const createRuntimeEnvironment = () => ({
+    port: {narration: (payload: unknown) => void received.push(payload)},
+    dispose() {},
+  });
+  const disabled = await createDsl4RuntimeStartup(
+    enabledOptions(component.project, {
+      port: undefined,
+      createRuntimeEnvironment: () => assert.fail('Narration was not enabled'),
+    }),
+  );
+  assert.equal(firstDiagnostic(disabled).code, 'K4-NARRATION-DISABLED');
+  assert.equal(firstDiagnostic(disabled).storyPath, '/scenes/opening/actions/0');
+
+  const enabled = await createDsl4RuntimeStartup(
+    enabledOptions(component.project, {
+      port: undefined,
+      createRuntimeEnvironment,
+      featureFlags: {dsl4Runtime: true, dsl4SpeechAdvanceTypewriter: true, dsl4Narration: true},
+    }),
+  );
+  const session = requireSession(enabled);
+  assert.equal((await session.start()).status, 'finished');
+  assert.deepEqual(received, [{text: '地の文', seconds: 0}]);
+  session.dispose();
+});
+
 test('DSL 4.0 presentation effects fail closed before host creation unless opted in', async () => {
   const component = await packagedProject(
     'production',
@@ -370,6 +404,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4AppShell: true,
     dsl4PoseFeedbackModes: true,
     dsl4SpeechAdvanceTypewriter: true,
+    dsl4Narration: true,
     dsl4TurboWarpActionSurface: true,
     dsl4TurboWarpStateSurface: true,
     dsl4ExpressionRuntimeState: true,
@@ -400,6 +435,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4AppShell: true,
     dsl4PoseFeedbackModes: true,
     dsl4SpeechAdvanceTypewriter: true,
+    dsl4Narration: true,
     dsl4TurboWarpActionSurface: true,
     dsl4TurboWarpStateSurface: true,
     dsl4ExpressionRuntimeState: true,
@@ -458,6 +494,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
     dsl4SpeechAdvanceTypewriter: false,
+    dsl4Narration: false,
     dsl4TurboWarpBubbleAdvancedPresentation: false,
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
@@ -491,6 +528,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
     dsl4SpeechAdvanceTypewriter: false,
+    dsl4Narration: false,
     dsl4TurboWarpBubbleAdvancedPresentation: false,
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
@@ -525,6 +563,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
     dsl4SpeechAdvanceTypewriter: false,
+    dsl4Narration: false,
     dsl4TurboWarpBubbleAdvancedPresentation: false,
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
@@ -559,6 +598,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
     dsl4SpeechAdvanceTypewriter: false,
+    dsl4Narration: false,
     dsl4TurboWarpBubbleAdvancedPresentation: false,
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
@@ -593,6 +633,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
     dsl4SpeechAdvanceTypewriter: false,
+    dsl4Narration: false,
     dsl4TurboWarpBubbleAdvancedPresentation: false,
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
@@ -633,6 +674,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
       dsl4CameraPreviewControls: false,
       dsl4UserMediaPermissionGate: false,
       dsl4SpeechAdvanceTypewriter: true,
+      dsl4Narration: false,
       dsl4TurboWarpBubbleAdvancedPresentation: false,
       dsl4TurboWarpActionSurface: false,
       dsl4TurboWarpStateSurface: false,
@@ -777,6 +819,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
       dsl4CameraPreviewControls: false,
       dsl4UserMediaPermissionGate: false,
       dsl4SpeechAdvanceTypewriter: false,
+      dsl4Narration: false,
       dsl4TurboWarpBubbleAdvancedPresentation: false,
       dsl4TurboWarpActionSurface: false,
       dsl4TurboWarpStateSurface: false,
@@ -878,6 +921,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
     dsl4SpeechAdvanceTypewriter: false,
+    dsl4Narration: false,
     dsl4TurboWarpBubbleAdvancedPresentation: false,
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
@@ -1064,6 +1108,7 @@ test('enables internal Structured Data independently without exposing a generic 
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
     dsl4SpeechAdvanceTypewriter: false,
+    dsl4Narration: false,
     dsl4TurboWarpBubbleAdvancedPresentation: false,
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
@@ -1159,6 +1204,7 @@ test('creates a component-aware asset lifecycle after validation and releases it
       dsl4CameraPreviewControls: false,
       dsl4UserMediaPermissionGate: false,
       dsl4SpeechAdvanceTypewriter: false,
+      dsl4Narration: false,
       dsl4TurboWarpBubbleAdvancedPresentation: false,
       dsl4TurboWarpActionSurface: false,
       dsl4TurboWarpStateSurface: false,
@@ -1315,6 +1361,7 @@ test('creates an atomic runtime environment only after component validation', as
       dsl4CameraPreviewControls: false,
       dsl4UserMediaPermissionGate: false,
       dsl4SpeechAdvanceTypewriter: false,
+      dsl4Narration: false,
       dsl4TurboWarpBubbleAdvancedPresentation: false,
       dsl4TurboWarpActionSurface: false,
       dsl4TurboWarpStateSurface: false,

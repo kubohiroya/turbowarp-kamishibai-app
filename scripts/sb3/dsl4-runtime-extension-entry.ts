@@ -87,6 +87,7 @@ import {
   createDsl4SessionBackingFatalDiagnostic,
   createDsl4SessionBackingWarningDiagnostic,
 } from '../../dist/dsl4/platform/session-backing-diagnostic.js';
+import {dsl4NarrationRuntimeCapability} from '../../dist/dsl4/narration-capability.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../../dist/dsl4/presentation-effects-gate.js';
 import {
   dsl4TextFormattingBlocksRuntimeCapability,
@@ -167,7 +168,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.75';
+const extensionVersion = '4.0.76';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -741,6 +742,9 @@ class KamishibaiDsl4RuntimeExtension {
     : undefined;
   readonly invalidationSourceCapability = DSL4_NARRATIVE_CONTROL
     ? '// Kamishibai capabilities: invalidate-source-v1'
+    : undefined;
+  readonly narrationCapability = productionFeatureFlags.dsl4Narration
+    ? dsl4NarrationRuntimeCapability
     : undefined;
   readonly presentationEffectsCapability = dsl4PresentationEffectsRuntimeCapability;
   readonly textInterpolationCapability = dsl4TextInterpolationRuntimeCapability;
@@ -1587,6 +1591,10 @@ class KamishibaiDsl4RuntimeExtension {
 
   animate(args: ScratchBlockArguments) {
     return this.invokeCoreActionBlock('animate', args);
+  }
+
+  narration(args: ScratchBlockArguments) {
+    return this.invokeCoreActionBlock('narration', args);
   }
 
   say(args: ScratchBlockArguments) {

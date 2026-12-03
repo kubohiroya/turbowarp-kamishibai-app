@@ -25,7 +25,7 @@ test('defines one distinct public block for every manifest core action', () => {
     dsl4TurboWarpCoreActionBlockSpecs.map(({command}) => command),
     commands,
   );
-  assert.equal(new Set(commands).size, 36);
+  assert.equal(new Set(commands).size, 37);
 
   const enabled = createDsl4TurboWarpCoreActionBlockSurface(Scratch, {visible: true});
   const standard = createDsl4TurboWarpCoreActionBlockSurface(Scratch, {

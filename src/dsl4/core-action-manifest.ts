@@ -47,6 +47,7 @@ export const dsl4CoreActionManifest = Object.freeze([
   defineCoreAction('video', 'global', 'videoAction', 'cancel-replay-safe', 'port'),
   defineCoreAction('videoControl', 'global', 'videoControlAction', 'cancel-replay-safe', 'port'),
   defineCoreAction('wait', 'global', 'waitAction', 'cancel-replay-safe', 'port'),
+  defineCoreAction('narration', 'global', 'narrationAction', 'cancel-replay-safe', 'port'),
   defineCoreAction('debugger', 'global', 'debuggerAction', 'cancel-replay-safe', 'debug'),
   defineCoreAction(
     'broadcastMessageAndWait',

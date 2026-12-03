@@ -4305,7 +4305,7 @@ function assertRenderedSpeechBubble(
 }
 
 test(
-  'renders and clears say, think, and ruby speech bubbles through the Bubble composition in real Chromium',
+  'renders and clears say, think, ruby, and Stage narration through Bubble in real Chromium',
   {timeout: 60_000},
   async () => {
     const chromeExecutable = await resolveChromeExecutable();
@@ -4318,7 +4318,9 @@ test(
     const sayText = 'こんにちは';
     const englishSayText = 'Hello';
     const thinkText = 'ひみつです';
-    // Both speeches wait for input, so the bubble each one renders is observable without racing a
+    const narrationText = '海辺にもどりました。';
+    const upperNarration = '日が暮れました。';
+    // Each presentation waits for input, so the bubble is observable without racing a
     // deadline, and the advance that ends them exercises the renderer's terminal cleanup.
     const source = `kamishibai: '4.0'
 assets:
@@ -4330,6 +4332,10 @@ controls:
   keymaps:
     production:
       Space: navigation.nextAction
+bubbleStyles:
+  UpperNarration:
+    placement: HEADER_LIKE
+    characterIntervalSeconds: 0.05
 scenes:
   opening:
     - Hero.show:
@@ -4350,6 +4356,13 @@ scenes:
           - がいた
         waitFor: advance
         characterIntervalSeconds: 0.25
+    - narration:
+        text: ${narrationText}
+        waitFor: advance
+    - narration:
+        text: ${upperNarration}
+        styles: [UpperNarration]
+        seconds: 3
 `;
     const localizedSource = source
       .replace(
@@ -4639,6 +4652,31 @@ scenes:
         await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
         await waitForEvaluation(
           client,
+          `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(narrationText)})`,
+          'browser-owned Stage narration',
+        );
+        const narration = await evaluateRecord(client, speechBubbleSnapshotExpression);
+        assertRenderedSpeechBubble(narration, {text: narrationText, label: 'The narration bubble'});
+        const stagePosition = (text: string) => `(() => {
+          const caption = [...document.querySelectorAll('svg text')].find(
+            (element) => element.textContent.trim() === ${JSON.stringify(text)},
+          )?.getBoundingClientRect();
+          const stage = document.querySelector('canvas')?.getBoundingClientRect();
+          return caption && stage ? (caption.top - stage.top) / stage.height : null;
+        })()`;
+        const lowerPosition = await client.evaluate(stagePosition(narrationText));
+        assert.equal(typeof lowerPosition === 'number' && lowerPosition > 0.5, true);
+
+        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
+        await waitForEvaluation(
+          client,
+          `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(upperNarration)})`,
+          'the styled Stage narration reveals its full text',
+        );
+        const upperPosition = await client.evaluate(stagePosition(upperNarration));
+        assert.equal(typeof upperPosition === 'number' && upperPosition < 0.5, true);
+        await waitForEvaluation(
+          client,
           `(() => {
             const snapshot = ${speechBubbleSnapshotExpression};
             return snapshot !== null && snapshot.bubbleTexts.length === 0;
@@ -4670,6 +4708,8 @@ scenes:
           '/scenes/opening/actions/1',
           '/scenes/opening/actions/2',
           '/scenes/opening/actions/3',
+          '/scenes/opening/actions/4',
+          '/scenes/opening/actions/5',
         ]);
         assert.deepEqual(observed.errors, []);
 
