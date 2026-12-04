@@ -72,6 +72,22 @@ const forwardCommands = new Set([
   'rehearsal.skipScene',
 ]);
 
+const inputMovement = new Map<string, 'forward' | 'back'>([
+  ['navigation.nextAction', 'forward'],
+  ['navigation.nextScene', 'forward'],
+  ['history.nextScene', 'forward'],
+  ['history.previousScene', 'back'],
+  ['history.previousAction', 'back'],
+  ['rehearsal.skipAction', 'forward'],
+  ['rehearsal.skipScene', 'forward'],
+]);
+const sceneMovement = new Set([
+  'navigation.nextScene',
+  'history.nextScene',
+  'history.previousScene',
+  'rehearsal.skipScene',
+]);
+
 interface NavigationDebugExecution {
   beforeAction(
     action: Readonly<{
@@ -752,8 +768,68 @@ export function createDsl4NavigationSession({
         () => dispatchInputCommand(command),
       );
     }
+    const direction = inputMovement.get(command);
+    const before = direction && onEvent ? controller.getState() : null;
+    const beforeVisit = historyState?.currentVisitId;
     const result = dispatchCommand(command);
-    return navigationOperation ?? result;
+    // Dispatch may start an async move or restore its destination after this synchronous call.
+    const operation = navigationOperation as Promise<unknown> | null;
+    if (!direction || !before || !result.ok || !result.changed) return operation ?? result;
+
+    const report = () => {
+      const after = controller.getState();
+      if (disposed || !after.sceneId || (after.status !== 'running' && after.status !== 'paused')) {
+        return;
+      }
+      const changedScene =
+        before.sceneId !== after.sceneId || beforeVisit !== historyState?.currentVisitId;
+      const resumed =
+        before.status === 'paused' &&
+        after.status === 'running' &&
+        command === 'navigation.nextAction';
+      const restarted =
+        direction === 'back' && before.status === 'running' && after.status === 'paused';
+      if (!changedScene && before.actionPath === after.actionPath && !resumed && !restarted) return;
+      const sceneIndex = scenes.findIndex(({id}) => id === after.sceneId);
+      const scene = scenes[sceneIndex];
+      if (!scene) return;
+      const actions = scene.actions as readonly Readonly<Record<string, unknown>>[];
+      const movement = resumed
+        ? 'resume'
+        : changedScene
+          ? 'scene'
+          : sceneMovement.has(command)
+            ? 'sceneStart'
+            : restarted && before.actionPath === after.actionPath
+              ? 'actionStart'
+              : 'action';
+      try {
+        onEvent?.(
+          deepFreeze({
+            type: 'navigation.input',
+            sceneId: after.sceneId,
+            actionPath: after.actionPath,
+            details: {
+              direction,
+              movement,
+              sceneNumber: sceneIndex + 1,
+              actionNumber: after.actionIndex + 1,
+              actionCommand: actions[after.actionIndex]?.command,
+            },
+          }),
+        );
+      } catch {
+        // Feedback cannot change how playback moves.
+      }
+    };
+    // Edge double taps dispatch the same keyboard events and share this feedback path.
+    if (operation)
+      return operation.then((value) => {
+        report();
+        return value;
+      });
+    report();
+    return result;
   }
 
   function dispatchCommand(command: string) {

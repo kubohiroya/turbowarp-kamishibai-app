@@ -1125,6 +1125,118 @@ scenes:
   await session.dispose();
 });
 
+test('reports the destination of accepted navigation keys after playback moves', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      ArrowRight: navigation.nextAction
+      ArrowLeft: history.previousAction
+      ArrowDown: navigation.nextScene
+      ArrowUp: history.previousScene
+scenes:
+  opening:
+    - wait: 1
+    - wait: 2
+    - wait: 3
+  ending:
+    - wait: 4
+`);
+  const shown: unknown[] = [];
+  let active = 0;
+  let unlocked = false;
+  const session = requireSession(
+    createDsl4NavigationSession({
+      storyDocument,
+      controlProfile: 'production',
+      historyNavigationAvailable: true,
+      historyLimits: {maxActionEntries: 20, maxSceneVisits: 10},
+      playbackNavigationBoundariesEnabled: true,
+      sceneProgress: {
+        hasCompleted: () => unlocked,
+        complete() {},
+        onBlocked() {},
+      },
+      onEvent(event) {
+        if (event.type === 'navigation.input') shown.push(event.details);
+      },
+      port: {
+        wait({seconds}: {seconds: number}, {signal}: {signal: AbortSignal}) {
+          active = seconds;
+          return new Promise<void>((resolve) =>
+            signal.addEventListener('abort', () => resolve(), {once: true}),
+          );
+        },
+      },
+    }),
+  );
+  const running = session.start();
+  await waitFor(() => active === 1, 'the first action did not start');
+  assert.deepEqual(shown, []);
+  async function press(code: string) {
+    assert.equal(session.handleKeyDown(keyEvent(code)), true);
+    await session.whenInputIdle();
+  }
+  await press('ArrowRight');
+  assert.deepEqual(shown, [], 'A blocked key must not announce a move.');
+  await press('ArrowLeft');
+  await press('ArrowLeft');
+  assert.equal(shown.length, 1, 'Rewinding an already paused first action does not move.');
+  unlocked = true;
+  for (const code of [
+    'ArrowRight',
+    'ArrowRight',
+    'ArrowLeft',
+    'ArrowLeft',
+    'ArrowDown',
+    'ArrowUp',
+  ]) {
+    await press(code);
+  }
+  assert.deepEqual(shown, [
+    {
+      direction: 'back',
+      movement: 'actionStart',
+      sceneNumber: 1,
+      actionNumber: 1,
+      actionCommand: 'wait',
+    },
+    {
+      direction: 'forward',
+      movement: 'resume',
+      sceneNumber: 1,
+      actionNumber: 1,
+      actionCommand: 'wait',
+    },
+    {
+      direction: 'forward',
+      movement: 'action',
+      sceneNumber: 1,
+      actionNumber: 2,
+      actionCommand: 'wait',
+    },
+    {
+      direction: 'back',
+      movement: 'actionStart',
+      sceneNumber: 1,
+      actionNumber: 2,
+      actionCommand: 'wait',
+    },
+    {direction: 'back', movement: 'action', sceneNumber: 1, actionNumber: 1, actionCommand: 'wait'},
+    {
+      direction: 'forward',
+      movement: 'scene',
+      sceneNumber: 2,
+      actionNumber: 1,
+      actionCommand: 'wait',
+    },
+    {direction: 'back', movement: 'scene', sceneNumber: 1, actionNumber: 1, actionCommand: 'wait'},
+  ]);
+  await session.dispose();
+  await running;
+});
+
 test('records authored scene transitions only after playback from the scene start', async () => {
   const storyDocument = parseStory(`
 kamishibai: '4.0'

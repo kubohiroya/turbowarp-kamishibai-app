@@ -10,6 +10,7 @@ import {resolveDsl4FeatureFlags} from '../feature-flags.js';
 import {deepFreeze} from '../story-document.js';
 import {createDsl4IndeterminateProgressIndicator} from './indeterminate-progress-indicator.js';
 import {createDsl4LoadingScreenPresenter} from './loading-screen-presenter.js';
+import {createDsl4NavigationSnackbar} from './navigation-snackbar.js';
 import {createDsl4TurboWarpRuntimeHost} from './turbowarp-runtime-host.js';
 
 const optionKeys = new Set([
@@ -217,6 +218,7 @@ export async function createDsl4StandardAppShell(
   let disposePromise: Promise<Readonly<Record<string, unknown>>> | null = null;
   let progressIndicator: ReturnType<typeof createDsl4IndeterminateProgressIndicator> | null = null;
   let loadingPresenter: ReturnType<typeof createDsl4LoadingScreenPresenter> | null = null;
+  let navigationSnackbar: ReturnType<typeof createDsl4NavigationSnackbar> | null = null;
 
   function ensureTitleMount() {
     if (disposed || titleOptions === null || titleMount) return titleMount;
@@ -478,6 +480,16 @@ export async function createDsl4StandardAppShell(
     return loadingPresenter;
   }
 
+  function showNavigationSnackbar(details: Readonly<Record<string, unknown>>) {
+    if (disposed || options.document === undefined) return;
+    const document = requireDocument(options.document);
+    if (Array.isArray(document.scripts)) return;
+    const mount = options.mount ?? document.body;
+    if (!mount) return;
+    navigationSnackbar ??= createDsl4NavigationSnackbar(document, requireElement(mount, 'mount'));
+    navigationSnackbar.show(details, titleOptions?.initialLocale ?? resolveAppShellLocale());
+  }
+
   function setLoading(
     payload: Readonly<Record<string, unknown>>,
     context: Readonly<Record<string, unknown>>,
@@ -551,6 +563,10 @@ export async function createDsl4StandardAppShell(
       restorePauseMount?.();
       restorePauseMount = null;
     },
+    () => {
+      navigationSnackbar?.dispose();
+      navigationSnackbar = null;
+    },
     async () => {
       await disposeTitle?.();
       disposeTitle = null;
@@ -594,6 +610,15 @@ export async function createDsl4StandardAppShell(
         }
         try {
           const details = isRecord(event.details) ? event.details : {};
+          if (event.type === 'navigation.input') {
+            showNavigationSnackbar(details);
+          } else if (
+            ['runtime.start', 'runtime.stop', 'runtime.finish', 'runtime.fail'].includes(
+              String(event.type),
+            )
+          ) {
+            navigationSnackbar?.hide();
+          }
           if (
             event.type === 'runtime.quiesce' ||
             (event.type === 'navigation.reposition' && details.transient !== true)

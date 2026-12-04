@@ -13,6 +13,7 @@ import {
   dsl4RuntimeApplicationMenuDefaultIcons,
 } from '../dsl4/platform/runtime-application-menu.js';
 import {createDsl4RuntimeErrorIndicator} from '../dsl4/platform/runtime-error-indicator.js';
+import {createDsl4NavigationSnackbar} from '../dsl4/platform/navigation-snackbar.js';
 import {createDsl4AudioMixer} from '../dsl4/platform/audio-mixer.js';
 import {createDsl4PlaybackSettings} from '../dsl4/platform/playback-settings.js';
 import {createDsl4PlaybackPreferences} from '../dsl4/platform/playback-preferences.js';
@@ -260,6 +261,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
   let playbackSettings: ReturnType<typeof createDsl4PlaybackSettings> | null = null;
   let titleControls: ReturnType<typeof createDsl4RuntimeTitleControls> | null = null;
   let errorIndicator: ReturnType<typeof createDsl4RuntimeErrorIndicator> | null = null;
+  let navigationSnackbar: ReturnType<typeof createDsl4NavigationSnackbar> | null = null;
   let applicationLocale = resolveAppShellLocale(globalObject.navigator);
   let removeLocaleListener: (() => void) | undefined;
   let restoreScratchCompatibility: (() => void) | null = null;
@@ -311,6 +313,10 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
       async () => {
         await errorIndicator?.dispose();
         errorIndicator = null;
+      },
+      () => {
+        navigationSnackbar?.dispose();
+        navigationSnackbar = null;
       },
       {
         isPending: () => bridge?.hasPendingCleanup() ?? false,
@@ -589,12 +595,25 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
           historyNavigationAvailable: options.historyNavigationAvailable,
           onEvent(event: Readonly<Record<string, unknown>>) {
             if (disposeRequested || disposed) return;
-            if (event?.type === 'runtime.finish') {
+            if (event?.type === 'navigation.input' && isRecord(event.details)) {
+              try {
+                navigationSnackbar ??= createDsl4NavigationSnackbar(
+                  options.document,
+                  presentationMount,
+                );
+                navigationSnackbar.show(event.details, applicationLocale);
+              } catch {
+                // The snackbar cannot interrupt playback.
+              }
+            } else if (event?.type === 'runtime.finish') {
+              navigationSnackbar?.hide();
               showApplicationMenu();
             } else if (event?.type === 'runtime.fail') {
+              navigationSnackbar?.hide();
               showRuntimeFailure(event.diagnostic);
-            } else if (event?.type === 'runtime.start') {
-              errorIndicator?.hide();
+            } else if (event?.type === 'runtime.start' || event?.type === 'runtime.stop') {
+              navigationSnackbar?.hide();
+              if (event.type === 'runtime.start') errorIndicator?.hide();
             }
             options.onRuntimeEvent?.(event);
           },
