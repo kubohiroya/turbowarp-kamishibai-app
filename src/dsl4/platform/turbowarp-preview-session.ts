@@ -316,7 +316,9 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         navigationSession.attach(options.inputTarget);
       }
       if (
-        (featureFlags.dsl4SpeechAdvanceTypewriter || featureFlags.dsl4StageEdgeDoubleTap) &&
+        (featureFlags.dsl4SpeechAdvanceTypewriter ||
+          featureFlags.dsl4StageEdgeDoubleTap ||
+          featureFlags.dsl4PlaybackNavigationBoundaries) &&
         options.stagePointerTarget !== undefined
       ) {
         navigationSession.attachStagePointer(options.stagePointerTarget);
