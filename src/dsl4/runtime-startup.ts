@@ -476,6 +476,7 @@ export async function createDsl4RuntimeStartup(
       defaultNavigationKeysEnabled: featureFlags.dsl4DefaultNavigationKeys,
       stageEdgeDoubleTapEnabled: featureFlags.dsl4StageEdgeDoubleTap,
       playbackNavigationBoundariesEnabled: featureFlags.dsl4PlaybackNavigationBoundaries,
+      playbackTextNavigationEnabled: featureFlags.dsl4PlaybackTextNavigation,
       ...(options.historyLimits === undefined ? {} : {historyLimits: options.historyLimits}),
       port: runtimeEnvironment?.port ?? (options.port as Dsl4RuntimePort),
       ...(resolvedAssetLifecycle === undefined ? {} : {assetLifecycle: resolvedAssetLifecycle}),

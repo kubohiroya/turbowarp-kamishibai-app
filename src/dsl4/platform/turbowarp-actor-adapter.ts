@@ -794,6 +794,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
           }
         });
       },
+      whenVisible: () => presentationTail,
       finish(reason?: string) {
         if (
           reason === 'advance' &&

@@ -238,6 +238,7 @@ function validatePresentationOperation(
   return value as unknown as {
     start: () => unknown;
     startBackground?: () => void;
+    whenVisible?: () => Promise<unknown>;
     finish: (reason?: string) => unknown;
   };
 }
@@ -570,21 +571,31 @@ export function createDsl4ActorActionPort(options: {
       requireAudioAsset(bubbleReveal.sound);
     }
     const actionContext = context as unknown as Readonly<Record<string, unknown>>;
-    const spec = Object.freeze({
-      text,
-      ...(value.subtitleHidden === true ? {subtitleHidden: true} : {}),
-      ...(seconds === undefined ? {} : {seconds}),
-      ...(characterIntervalSeconds === undefined ? {} : {characterIntervalSeconds}),
-      ...(startSound === undefined ? {} : {startSound}),
-      ...(characterSound === undefined ? {} : {characterSound}),
-      ...(noSoundCharacters === undefined ? {} : {noSoundCharacters}),
-      ...(restCharacters === undefined ? {} : {restCharacters}),
-      ...(restCharacterIntervalSeconds === undefined ? {} : {restCharacterIntervalSeconds}),
-      ...(bubbleStyle === undefined ? {} : {bubbleStyle}),
-      ...(bubbleReveal === undefined ? {} : {bubbleReveal}),
-      ...(bubbleMotions === undefined ? {} : {bubbleMotions}),
-      ...(waitFor === undefined ? {} : {waitFor}),
-    });
+    const previewNavigationText = actionContext.previewNavigationText === true;
+    const spec = Object.freeze(
+      previewNavigationText
+        ? {
+            text,
+            waitFor: 'advance',
+            ...(value.subtitleHidden === true ? {subtitleHidden: true} : {}),
+            ...(bubbleStyle === undefined ? {} : {bubbleStyle}),
+          }
+        : {
+            text,
+            ...(value.subtitleHidden === true ? {subtitleHidden: true} : {}),
+            ...(seconds === undefined ? {} : {seconds}),
+            ...(characterIntervalSeconds === undefined ? {} : {characterIntervalSeconds}),
+            ...(startSound === undefined ? {} : {startSound}),
+            ...(characterSound === undefined ? {} : {characterSound}),
+            ...(noSoundCharacters === undefined ? {} : {noSoundCharacters}),
+            ...(restCharacters === undefined ? {} : {restCharacters}),
+            ...(restCharacterIntervalSeconds === undefined ? {} : {restCharacterIntervalSeconds}),
+            ...(bubbleStyle === undefined ? {} : {bubbleStyle}),
+            ...(bubbleReveal === undefined ? {} : {bubbleReveal}),
+            ...(bubbleMotions === undefined ? {} : {bubbleMotions}),
+            ...(waitFor === undefined ? {} : {waitFor}),
+          },
+    );
     let presentation;
     if (target === null) {
       if (typeof host.createNarration !== 'function') {
@@ -600,6 +611,12 @@ export function createDsl4ActorActionPort(options: {
       );
     }
     const operation = validatePresentationOperation(presentation, command);
+    if (previewNavigationText) {
+      // Keep the selected line visible until navigation or playback disposes of the preview.
+      const running = runPresentationOperation(operation, signal);
+      await Promise.race([operation.whenVisible?.() ?? Promise.resolve(), running]);
+      return;
+    }
     let cursorSource;
     if (waitFor === 'advance') {
       speechCursorId += 1;

@@ -1567,3 +1567,120 @@ scenes:
   await session.dispose();
   await run;
 });
+
+test.each(['navigation.nextAction', 'rehearsal.skipAction'])(
+  'one playback key moves between readable text and commits intervening state with %s',
+  async (forwardCommand) => {
+    const storyDocument = parseStory(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      ArrowRight: ${forwardCommand}
+      ArrowLeft: history.previousAction
+assets:
+  HeroIdle: costume:Hero
+actors: {Hero: HeroIdle}
+textStyles: {body: {}}
+variables: {score: 0}
+scenes:
+  opening:
+    - Hero.say: {text: first, waitFor: advance}
+    - changeVariable: {name: score, by: 2}
+    - wait: 1
+    - Hero.setText: {text: second, style: body}
+    - wait: 2
+  ending:
+    - changeVariable: {name: score, by: 3}
+    - wait: 3
+    - Hero.say: {text: third, waitFor: advance}
+`);
+    const moves: Readonly<Record<string, unknown>>[] = [];
+    const rendered: string[] = [];
+    const waits: number[] = [];
+    const session = requireSession(
+      createDsl4NavigationSession({
+        storyDocument,
+        controlProfile: 'production',
+        historyNavigationAvailable: true,
+        historyLimits: {maxActionEntries: 20, maxSceneVisits: 10},
+        playbackNavigationBoundariesEnabled: true,
+        playbackTextNavigationEnabled: true,
+        speechAdvanceTypewriterEnabled: true,
+        onEvent(event) {
+          if (event.type === 'navigation.input')
+            moves.push(requireRecord(event.details, 'navigation feedback'));
+        },
+        port: {
+          say(
+            {text}: {text: string},
+            context: {signal: AbortSignal; previewNavigationText?: boolean},
+          ) {
+            rendered.push(text);
+            if (context.previewNavigationText) return;
+            return new Promise<void>((resolve) =>
+              context.signal.addEventListener('abort', () => resolve(), {once: true}),
+            );
+          },
+          setText() {
+            rendered.push('second');
+          },
+          wait({seconds}: {seconds: number}, {signal}: {signal: AbortSignal}) {
+            waits.push(seconds);
+            return new Promise<void>((resolve) =>
+              signal.addEventListener('abort', () => resolve(), {once: true}),
+            );
+          },
+        },
+      }),
+    );
+    const running = session.start();
+    async function press(code: string) {
+      assert.equal(session.handleKeyDown(keyEvent(code)), true);
+      await session.whenInputIdle();
+    }
+
+    try {
+      await waitFor(() => rendered.includes('first'), 'first line did not start');
+      await press('ArrowRight');
+      await waitFor(() => waits.includes(2), 'the wait after the subtitle did not start');
+      assert.deepEqual(rendered, ['first', 'second']);
+      assert.deepEqual(waits, [2]);
+      assert.equal(runtimeStateOf(session.getState()).variables.score, 2);
+      await press('ArrowRight');
+      assert.deepEqual(rendered, ['first', 'second', 'third']);
+      assert.equal(runtimeStateOf(session.getState()).variables.score, 5);
+      await press('ArrowLeft');
+      assert.equal(rendered.at(-1), 'second');
+      assert.equal(runtimeStateOf(session.getState()).status, 'paused');
+      await press('ArrowLeft');
+      assert.equal(rendered.at(-1), 'first');
+      await press('ArrowLeft');
+      await press('ArrowRight');
+      await waitFor(
+        () => waits.filter((seconds) => seconds === 2).length === 2,
+        'subtitle wait did not resume',
+      );
+      await press('ArrowLeft');
+      assert.equal(rendered.at(-1), 'first', 'the subtitle still being displayed is excluded');
+      assert.deepEqual(
+        moves.map(({direction, sceneNumber, actionCommand}) => [
+          direction,
+          sceneNumber,
+          actionCommand,
+        ]),
+        [
+          ['forward', 1, 'setText'],
+          ['forward', 2, 'say'],
+          ['back', 1, 'setText'],
+          ['back', 1, 'say'],
+          ['forward', 1, 'setText'],
+          ['back', 1, 'say'],
+        ],
+      );
+    } finally {
+      await session.dispose();
+      await running;
+    }
+  },
+);

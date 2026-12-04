@@ -1,3 +1,4 @@
+import {isPlaybackChoiceAction, isPlaybackTextAction} from './playback-text-boundary.js';
 import {resolveDsl4PlaybackFeatures} from './playback-features.js';
 import {createDsl4SessionSavePort} from './session-save.js';
 import type {Dsl4SaveIdentity, Dsl4SaveDataV1} from './save-data.js';
@@ -81,6 +82,7 @@ const inputMovement = new Map<string, 'forward' | 'back'>([
   ['rehearsal.skipAction', 'forward'],
   ['rehearsal.skipScene', 'forward'],
 ]);
+const textForwardCommands = new Set(['navigation.nextAction', 'rehearsal.skipAction']);
 const sceneMovement = new Set([
   'navigation.nextScene',
   'history.nextScene',
@@ -193,6 +195,7 @@ export function createDsl4NavigationSession({
   defaultNavigationKeysEnabled = false,
   stageEdgeDoubleTapEnabled = false,
   playbackNavigationBoundariesEnabled = false,
+  playbackTextNavigationEnabled = false,
   historyLimits,
   port,
   debugExecution,
@@ -231,6 +234,7 @@ export function createDsl4NavigationSession({
   defaultNavigationKeysEnabled?: boolean;
   stageEdgeDoubleTapEnabled?: boolean;
   playbackNavigationBoundariesEnabled?: boolean;
+  playbackTextNavigationEnabled?: boolean;
   historyLimits?: {maxActionEntries: number; maxSceneVisits: number} | undefined;
   port: Dsl4RuntimePort;
   debugExecution?: NavigationDebugExecution | undefined;
@@ -365,6 +369,13 @@ export function createDsl4NavigationSession({
 
   let historyReducer: HistoryReducer | null = null;
   let historyState: HistoryState | null = null;
+  const scenes = storyDocument.scenes as ReadonlyArray<Readonly<Record<string, unknown>>>;
+  const textNavigationEnabled =
+    playbackTextNavigationEnabled &&
+    scenes.some(({actions}) =>
+      (actions as readonly Readonly<Record<string, unknown>>[]).some(isPlaybackTextAction),
+    );
+
   if (historyEnabled) {
     if (
       !navigationHistoryLimits ||
@@ -383,6 +394,16 @@ export function createDsl4NavigationSession({
       ...navigationHistoryLimits,
       dropOldestOnLimit: !profile.historyEnabled,
       completedBoundaries: playbackNavigationBoundariesEnabled,
+      ...(textNavigationEnabled
+        ? {
+            matchesPreviousText: (sceneId, actionIndex) => {
+              const scene = scenes.find(({id}) => id === sceneId);
+              const actions = scene?.actions as
+                readonly Readonly<Record<string, unknown>>[] | undefined;
+              return isPlaybackTextAction(actions?.[actionIndex]);
+            },
+          }
+        : {}),
     });
     historyState = historyReducer.initialState();
   }
@@ -417,7 +438,6 @@ export function createDsl4NavigationSession({
   let previousVisits: readonly string[] = [];
   let currentVisits: readonly string[] = [];
   let visitsBeforeRewind: readonly string[] = [];
-  const scenes = storyDocument.scenes as ReadonlyArray<Readonly<Record<string, unknown>>>;
   const branchesSceneOrder =
     playbackNavigationBoundariesEnabled &&
     scenes.some((scene, index) =>
@@ -666,15 +686,43 @@ export function createDsl4NavigationSession({
     };
   }
 
-  function restoreBoundary(sceneId: string, actionIndex: number, command: string) {
+  function displayedTextIndex(runtime: ReturnType<typeof controller.getState>) {
+    if (runtime.status !== 'running') return undefined;
+    const scene = scenes.find(({id}) => id === runtime.sceneId);
+    const actions = scene?.actions as readonly Readonly<Record<string, unknown>>[] | undefined;
+    if (!actions) return undefined;
+    if (isPlaybackTextAction(actions[runtime.actionIndex])) return runtime.actionIndex;
+    // A caption drawn by setText stays visible past the action, typically during a wait.
+    const intervening = actions.slice(0, runtime.actionIndex + 1);
+    const index = intervening.findLastIndex(isPlaybackTextAction);
+    const caption = intervening[index];
+    if (caption?.command !== 'setText') return undefined;
+    const replaced = intervening
+      .slice(index + 1)
+      .some(
+        (action) =>
+          action.target === caption.target &&
+          ['hide', 'show', 'setSkin', 'loop', 'setText'].includes(String(action.command)),
+      );
+    return replaced ? undefined : index;
+  }
+
+  function restoreBoundary(
+    sceneId: string,
+    actionIndex: number,
+    command: string,
+    showText = false,
+  ) {
     const staleRun = controller.getRunPromise();
     controller.reposition(sceneId, {actionIndex, reason: command});
     if (
       !playbackNavigationBoundariesEnabled ||
       !historyState ||
       typeof port.prepareRestorePresentation !== 'function'
-    )
+    ) {
+      if (showText) trackNavigation(controller.previewRepositionedText());
       return;
+    }
     const visit = historyState.sceneVisits[historyState.sceneVisitCursor];
     const prior = historyState.actionEntries[historyState.actionCursor - 1];
     const sequence =
@@ -682,7 +730,10 @@ export function createDsl4NavigationSession({
         ? prior?.committedSequence
         : visit?.enteredSequence;
     const presentation = presentations.get(Number(sequence));
-    if (!presentation) return;
+    if (!presentation) {
+      if (showText) trackNavigation(controller.previewRepositionedText());
+      return;
+    }
     const prepare = port.prepareRestorePresentation;
     const restore = new AbortController();
     presentationRestore = restore;
@@ -704,6 +755,7 @@ export function createDsl4NavigationSession({
           if (restore.signal.aborted) return;
           await transaction.finalize();
           finalized = true;
+          if (showText && !restore.signal.aborted) await controller.previewRepositionedText();
         } finally {
           if (presentationRestore === restore) presentationRestore = null;
           if (transaction && !finalized) await transaction.rollback();
@@ -794,15 +846,21 @@ export function createDsl4NavigationSession({
       const scene = scenes[sceneIndex];
       if (!scene) return;
       const actions = scene.actions as readonly Readonly<Record<string, unknown>>[];
-      const movement = resumed
-        ? 'resume'
-        : changedScene
-          ? 'scene'
-          : sceneMovement.has(command)
-            ? 'sceneStart'
-            : restarted && before.actionPath === after.actionPath
-              ? 'actionStart'
-              : 'action';
+      const textMovement =
+        textNavigationEnabled &&
+        (textForwardCommands.has(command) || command === 'history.previousAction') &&
+        isPlaybackTextAction(actions[after.actionIndex]);
+      const movement = textMovement
+        ? 'action'
+        : resumed
+          ? 'resume'
+          : changedScene
+            ? 'scene'
+            : sceneMovement.has(command)
+              ? 'sceneStart'
+              : restarted && before.actionPath === after.actionPath
+                ? 'actionStart'
+                : 'action';
       try {
         onEvent?.(
           deepFreeze({
@@ -862,6 +920,42 @@ export function createDsl4NavigationSession({
     const paused = runtime.status === 'paused';
     const unchanged = () =>
       deepFreeze({ok: true, changed: false, state: snapshot(), diagnostics: []});
+    if (textNavigationEnabled && textForwardCommands.has(command)) {
+      if (!paused && runtime.status !== 'running') return unchanged();
+      if (!paused) {
+        if (command === 'rehearsal.skipAction' && !controller.canRehearsalSkip(command))
+          return unchanged();
+        if (
+          command === 'navigation.nextAction' &&
+          poseNavigationPolicyEnabled &&
+          !controller.canAdvance(command)
+        )
+          return unchanged();
+      }
+      const sceneIndex = scenes.findIndex(({id}) => id === runtime.sceneId);
+      const actions = scenes[sceneIndex]?.actions as
+        readonly Readonly<Record<string, unknown>>[] | undefined;
+      if (!actions || isPlaybackChoiceAction(actions[runtime.actionIndex])) return unchanged();
+      const hasLaterText = actions.slice(runtime.actionIndex + 1).some(isPlaybackTextAction);
+      const hasTextInAnotherScene = scenes
+        .slice(branchesSceneOrder ? 0 : sceneIndex + 1)
+        .some(
+          (scene) =>
+            scene.id !== runtime.sceneId &&
+            (scene.actions as readonly Readonly<Record<string, unknown>>[]).some(
+              isPlaybackTextAction,
+            ),
+        );
+      if (!hasLaterText && !hasTextInAnotherScene) return unchanged();
+      const failure = resumeHistory();
+      if (failure) return commandFailure(failure.code, failure.message);
+      trackNavigation(
+        controller.fastForward(command, undefined, {
+          canSkipScene: (sceneId) => !sceneProgress || sceneProgress.hasCompleted(sceneId),
+        }),
+      );
+      return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
+    }
     if (command === 'navigation.nextAction') {
       if (historyState?.mode === 'history' || (playbackNavigationBoundariesEnabled && paused)) {
         const failure = resumeHistory();
@@ -937,6 +1031,9 @@ export function createDsl4NavigationSession({
     const result = historyReducer.reduce(historyState, {
       type: command,
       current: historyCurrentPosition(historyState),
+      ...(textNavigationEnabled && command === 'history.previousAction'
+        ? {displayedTextIndex: displayedTextIndex(runtime)}
+        : {}),
     });
     if (!result.ok) {
       const failure = historyFailure(result);
@@ -963,7 +1060,12 @@ export function createDsl4NavigationSession({
     if (!result.changed || !result.destination) {
       return deepFreeze({ok: true, changed: false, state: snapshot(), diagnostics: []});
     }
-    restoreBoundary(result.destination.sceneId, result.destination.actionIndex, command);
+    restoreBoundary(
+      result.destination.sceneId,
+      result.destination.actionIndex,
+      command,
+      textNavigationEnabled && command === 'history.previousAction',
+    );
     return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
   }
 
@@ -1060,6 +1162,8 @@ export function createDsl4NavigationSession({
             if (
               command !== undefined &&
               ((sceneProgress && forwardCommands.has(command)) ||
+                (textNavigationEnabled &&
+                  (textForwardCommands.has(command) || command === 'history.previousAction')) ||
                 (defaultNavigationKeysEnabled &&
                   (command.startsWith('history.') || command === 'navigation.nextScene')))
             )
@@ -1090,7 +1194,8 @@ export function createDsl4NavigationSession({
       if (sceneProgress && blockedForwardCommand(command)) return true;
       if (
         playbackNavigationBoundariesEnabled &&
-        command === 'navigation.nextAction' &&
+        (command === 'navigation.nextAction' ||
+          (textNavigationEnabled && textForwardCommands.has(command))) &&
         controller.getState().status === 'paused'
       )
         return true;
