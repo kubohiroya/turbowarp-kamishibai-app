@@ -518,7 +518,7 @@ test(
   },
 );
 
-test('restores an actual actor at the previous action boundary', {timeout: 180_000}, async () => {
+test('restores an actor at the previous dialogue boundary', {timeout: 180_000}, async () => {
   const executablePath = await chromeExecutable();
   const projectDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-rewind-actor-story-'));
   const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-rewind-actor-package-'));
@@ -578,7 +578,12 @@ scenes:
     const built = await buildDsl4RuntimeComponent({
       baseSb3Bytes: zipSync(entries),
       projectRoot: projectDirectory,
-      sourceManifest: {formatVersion: 1, mode: 'external', sourceId: 'main', path: 'story.k4.yml'},
+      sourceManifest: {
+        formatVersion: 1,
+        mode: 'external',
+        sourceId: 'main',
+        path: 'story.k4.yml',
+      },
       sourceFrontend,
       controlProfile: 'production',
       channel: 'bundled',
@@ -659,10 +664,9 @@ scenes:
         await page.keyboard.press('Space');
         await waitFor(at('running', 3));
         await expect.poll(heroIsDrawn, {timeout: 10_000}).toBe(false);
+        // Returning crosses the wait and the hide action to show the previous dialogue.
         await page.keyboard.press('ArrowLeft');
-        await waitFor(at('paused', 3));
-        await page.keyboard.press('ArrowLeft');
-        await waitFor(at('paused', 2));
+        await waitFor(at('paused', 1));
         await expect.poll(heroIsDrawn, {timeout: 10_000}).toBe(true);
         assert.equal(await page.evaluate(`${hero}.visible && ${hero}.x === 80`), true);
 
