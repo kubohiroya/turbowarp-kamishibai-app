@@ -1,3 +1,5 @@
+import {dsl4PlainTextFromContentRuns, normalizeDsl4ContentRuns} from './content-run.js';
+import {evaluateDsl4TextInterpolation, isDsl4TextInterpolation} from './text-interpolation.js';
 import {isPlaybackChoiceAction, isPlaybackTextAction} from './playback-text-boundary.js';
 import {resolveDsl4PlaybackFeatures} from './playback-features.js';
 import {createDsl4SessionSavePort} from './session-save.js';
@@ -634,9 +636,10 @@ export function createDsl4NavigationSession({
     return (
       forwardCommands.has(command) &&
       !(
-        command === 'navigation.nextAction' &&
-        (historyState?.mode === 'history' ||
-          (playbackNavigationBoundariesEnabled && controller.getState().status === 'paused'))
+        (playbackNavigationBoundariesEnabled &&
+          textForwardCommands.has(command) &&
+          controller.getState().status === 'paused') ||
+        (command === 'navigation.nextAction' && historyState?.mode === 'history')
       ) &&
       sceneAdvanceBlocked()
     );
@@ -813,6 +816,30 @@ export function createDsl4NavigationSession({
     return index >= 0 ? (scenes[index + 1]?.id as string | undefined) : undefined;
   }
 
+  function destinationText(
+    sceneId: string,
+    action: Readonly<Record<string, unknown>> | undefined,
+    variables: unknown,
+  ) {
+    if (!action || !isPlaybackTextAction(action)) return undefined;
+    const {labelId, lineId, text} = action.args as Readonly<Record<string, unknown>>;
+    try {
+      if (typeof lineId === 'string')
+        return localizedPlayback?.resolveLine(sceneId, lineId).subtitle;
+      if (typeof labelId === 'string') return localizedPlayback?.resolveLabel(sceneId, labelId);
+      if (isDsl4TextInterpolation(text)) {
+        const values = variables as Readonly<Record<string, unknown>>;
+        return evaluateDsl4TextInterpolation(text, (name) => values[name], undefined, {
+          locale: localizedPlayback?.getFormattingLocale(),
+        });
+      }
+      return dsl4PlainTextFromContentRuns(normalizeDsl4ContentRuns(text));
+    } catch {
+      // The position remains available when the text cannot be resolved.
+      return undefined;
+    }
+  }
+
   function dispatchInputCommand(command: string): unknown {
     if (navigationOperation) {
       return navigationOperation.then(
@@ -838,7 +865,7 @@ export function createDsl4NavigationSession({
       const resumed =
         before.status === 'paused' &&
         after.status === 'running' &&
-        command === 'navigation.nextAction';
+        textForwardCommands.has(command);
       const restarted =
         direction === 'back' && before.status === 'running' && after.status === 'paused';
       if (!changedScene && before.actionPath === after.actionPath && !resumed && !restarted) return;
@@ -846,10 +873,11 @@ export function createDsl4NavigationSession({
       const scene = scenes[sceneIndex];
       if (!scene) return;
       const actions = scene.actions as readonly Readonly<Record<string, unknown>>[];
+      const action = actions[after.actionIndex];
       const textMovement =
         textNavigationEnabled &&
         (textForwardCommands.has(command) || command === 'history.previousAction') &&
-        isPlaybackTextAction(actions[after.actionIndex]);
+        isPlaybackTextAction(action);
       const movement = textMovement
         ? 'action'
         : resumed
@@ -861,6 +889,9 @@ export function createDsl4NavigationSession({
               : restarted && before.actionPath === after.actionPath
                 ? 'actionStart'
                 : 'action';
+      const text = textMovement
+        ? destinationText(after.sceneId, action, after.variables)
+        : undefined;
       try {
         onEvent?.(
           deepFreeze({
@@ -872,7 +903,8 @@ export function createDsl4NavigationSession({
               movement,
               sceneNumber: sceneIndex + 1,
               actionNumber: after.actionIndex + 1,
-              actionCommand: actions[after.actionIndex]?.command,
+              actionCommand: action?.command,
+              ...(text ? {text} : {}),
             },
           }),
         );
@@ -920,7 +952,10 @@ export function createDsl4NavigationSession({
     const paused = runtime.status === 'paused';
     const unchanged = () =>
       deepFreeze({ok: true, changed: false, state: snapshot(), diagnostics: []});
-    if (textNavigationEnabled && textForwardCommands.has(command)) {
+    if (
+      textForwardCommands.has(command) &&
+      (textNavigationEnabled || (playbackTextNavigationEnabled && paused))
+    ) {
       if (!paused && runtime.status !== 'running') return unchanged();
       if (!paused) {
         if (command === 'rehearsal.skipAction' && !controller.canRehearsalSkip(command))
@@ -935,7 +970,9 @@ export function createDsl4NavigationSession({
       const sceneIndex = scenes.findIndex(({id}) => id === runtime.sceneId);
       const actions = scenes[sceneIndex]?.actions as
         readonly Readonly<Record<string, unknown>>[] | undefined;
-      if (!actions || isPlaybackChoiceAction(actions[runtime.actionIndex])) return unchanged();
+      if (!actions) return unchanged();
+      const atChoice = isPlaybackChoiceAction(actions[runtime.actionIndex]);
+      if (atChoice && !paused) return unchanged();
       const hasLaterText = actions.slice(runtime.actionIndex + 1).some(isPlaybackTextAction);
       const hasTextInAnotherScene = scenes
         .slice(branchesSceneOrder ? 0 : sceneIndex + 1)
@@ -946,14 +983,27 @@ export function createDsl4NavigationSession({
               isPlaybackTextAction,
             ),
         );
-      if (!hasLaterText && !hasTextInAnotherScene) return unchanged();
+      const hasTextDestination = !atChoice && (hasLaterText || hasTextInAnotherScene);
+      if (!hasTextDestination && !paused) return unchanged();
       const failure = resumeHistory();
       if (failure) return commandFailure(failure.code, failure.message);
-      trackNavigation(
-        controller.fastForward(command, undefined, {
-          canSkipScene: (sceneId) => !sceneProgress || sceneProgress.hasCompleted(sceneId),
-        }),
-      );
+      if (atChoice || (textNavigationEnabled && !hasTextDestination)) {
+        void controller.resume(command);
+      } else {
+        trackNavigation(
+          controller.fastForward(command, undefined, {
+            resumeFromPause: paused,
+            ...(hasTextDestination
+              ? {
+                  canSkipScene: (sceneId: string) =>
+                    !sceneProgress ||
+                    (paused && sceneId === runtime.sceneId) ||
+                    sceneProgress.hasCompleted(sceneId),
+                }
+              : {}),
+          }),
+        );
+      }
       return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
     }
     if (command === 'navigation.nextAction') {
@@ -1195,7 +1245,7 @@ export function createDsl4NavigationSession({
       if (
         playbackNavigationBoundariesEnabled &&
         (command === 'navigation.nextAction' ||
-          (textNavigationEnabled && textForwardCommands.has(command))) &&
+          (playbackTextNavigationEnabled && textForwardCommands.has(command))) &&
         controller.getState().status === 'paused'
       )
         return true;

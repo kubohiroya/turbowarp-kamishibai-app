@@ -12,7 +12,7 @@ const actionLabels = new Map<string, readonly [string, string]>([
 ]);
 
 function navigationMessage(details: Readonly<Record<string, unknown>>, locale: 'ja' | 'en') {
-  const {direction, movement, sceneNumber, actionNumber, actionCommand} = details;
+  const {direction, movement, sceneNumber, actionNumber, actionCommand, text} = details;
   if (
     (direction !== 'forward' && direction !== 'back') ||
     typeof sceneNumber !== 'number' ||
@@ -39,6 +39,16 @@ function navigationMessage(details: Readonly<Record<string, unknown>>, locale: '
   }
   if (movement !== 'action') return undefined;
   const labels = actionLabels.get(String(actionCommand));
+  if (typeof text === 'string') {
+    const characters = Array.from(text.replace(/\s+/gu, ' ').trim());
+    if (characters.length) {
+      const excerpt =
+        characters.length > 32 ? characters.slice(0, 32).join('') + '…' : characters.join('');
+      if (ja)
+        return `${labels?.[0] ?? '表示'}「${excerpt}」に${back ? '戻りました' : '進みました'}`;
+      return `${back ? 'Went back' : 'Advanced'} to ${labels?.[1].toLowerCase() ?? 'text'} “${excerpt}”`;
+    }
+  }
   if (ja) {
     const position = `${scene}・${actionNumber}番目${labels ? `（${labels[0]}）` : ''}`;
     return back ? `${position}に戻りました` : `${position}に進みました`;

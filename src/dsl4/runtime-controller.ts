@@ -2721,10 +2721,20 @@ export function createDsl4RuntimeController({
   function fastForward(
     reason: string,
     destination?: {sceneId: string | null; paused: boolean},
-    toNextText?: {canSkipScene: (sceneId: string) => boolean},
+    {
+      canSkipScene,
+      resumeFromPause = false,
+    }: {
+      canSkipScene?: (sceneId: string) => boolean;
+      resumeFromPause?: boolean;
+    } = {},
   ) {
+    const toNextText = canSkipScene ? {canSkipScene} : undefined;
     const scene = currentScene();
-    if (!scene || (status !== 'running' && !((destination || toNextText) && status === 'paused'))) {
+    if (
+      !scene ||
+      (status !== 'running' && !((destination || resumeFromPause) && status === 'paused'))
+    ) {
       return Promise.resolve(snapshot());
     }
     if (navigationSkip) return navigationSkip.completion.promise;
@@ -2736,7 +2746,7 @@ export function createDsl4RuntimeController({
       currentActionIndex + (status === 'running' && !actionAbortController ? 1 : 0),
     );
     const movedPastCompletedAction = status === 'running' && !actionAbortController;
-    const resumingTextPreview = Boolean(toNextText && status === 'paused');
+    const resumingFromPause = resumeFromPause && status === 'paused';
     const staleRun = runPromise;
     const position = reposition(String(scene.id), {
       actionIndex: actionIndex < actions.length ? actionIndex : 0,
@@ -2760,7 +2770,7 @@ export function createDsl4RuntimeController({
         if (staleRun) await staleRun;
         if (navigationSkip === skip && runId === expectedRun && status === 'paused') {
           currentActionIndex = actionIndex;
-          void resume(reason, !resumingTextPreview);
+          void resume(reason, !resumingFromPause);
         } else {
           settleNavigationSkip(skip);
         }
