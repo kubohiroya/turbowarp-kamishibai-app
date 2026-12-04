@@ -2736,6 +2736,7 @@ export function createDsl4RuntimeController({
       currentActionIndex + (status === 'running' && !actionAbortController ? 1 : 0),
     );
     const movedPastCompletedAction = status === 'running' && !actionAbortController;
+    const resumingTextPreview = Boolean(toNextText && status === 'paused');
     const staleRun = runPromise;
     const position = reposition(String(scene.id), {
       actionIndex: actionIndex < actions.length ? actionIndex : 0,
@@ -2759,7 +2760,7 @@ export function createDsl4RuntimeController({
         if (staleRun) await staleRun;
         if (navigationSkip === skip && runId === expectedRun && status === 'paused') {
           currentActionIndex = actionIndex;
-          void resume(reason, true);
+          void resume(reason, !resumingTextPreview);
         } else {
           settleNavigationSkip(skip);
         }
@@ -2823,7 +2824,8 @@ export function createDsl4RuntimeController({
       actionIndex = 0,
       reason = 'navigation.reposition',
       transient = false,
-    }: {actionIndex?: number; reason?: string; transient?: boolean} = {},
+      textPreview = false,
+    }: {actionIndex?: number; reason?: string; transient?: boolean; textPreview?: boolean} = {},
   ): Readonly<Record<string, unknown>> {
     if (status !== 'running' && status !== 'paused' && status !== 'finished') return snapshot();
     clearNavigationTextPreview();
@@ -2881,6 +2883,7 @@ export function createDsl4RuntimeController({
       fromStoryPath,
       toStoryPath: storyPathAt(currentSceneIndex, currentActionIndex),
       reason,
+      ...(textPreview ? {textPreview} : {}),
       ...(transient ? {transient} : {}),
     });
     return snapshot();

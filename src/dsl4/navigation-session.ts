@@ -714,7 +714,7 @@ export function createDsl4NavigationSession({
     showText = false,
   ) {
     const staleRun = controller.getRunPromise();
-    controller.reposition(sceneId, {actionIndex, reason: command});
+    controller.reposition(sceneId, {actionIndex, reason: command, textPreview: showText});
     if (
       !playbackNavigationBoundariesEnabled ||
       !historyState ||
