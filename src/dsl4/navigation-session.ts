@@ -637,7 +637,8 @@ export function createDsl4NavigationSession({
       forwardCommands.has(command) &&
       !(
         (playbackNavigationBoundariesEnabled &&
-          textForwardCommands.has(command) &&
+          (command === 'navigation.nextAction' ||
+            (textNavigationEnabled && textForwardCommands.has(command))) &&
           controller.getState().status === 'paused') ||
         (command === 'navigation.nextAction' && historyState?.mode === 'history')
       ) &&
@@ -952,10 +953,7 @@ export function createDsl4NavigationSession({
     const paused = runtime.status === 'paused';
     const unchanged = () =>
       deepFreeze({ok: true, changed: false, state: snapshot(), diagnostics: []});
-    if (
-      textForwardCommands.has(command) &&
-      (textNavigationEnabled || (playbackTextNavigationEnabled && paused))
-    ) {
+    if (textNavigationEnabled && textForwardCommands.has(command)) {
       if (!paused && runtime.status !== 'running') return unchanged();
       if (!paused) {
         if (command === 'rehearsal.skipAction' && !controller.canRehearsalSkip(command))
@@ -987,20 +985,15 @@ export function createDsl4NavigationSession({
       if (!hasTextDestination && !paused) return unchanged();
       const failure = resumeHistory();
       if (failure) return commandFailure(failure.code, failure.message);
-      if (atChoice || (textNavigationEnabled && !hasTextDestination)) {
+      if (!hasTextDestination) {
         void controller.resume(command);
       } else {
         trackNavigation(
           controller.fastForward(command, undefined, {
-            resumeFromPause: paused,
-            ...(hasTextDestination
-              ? {
-                  canSkipScene: (sceneId: string) =>
-                    !sceneProgress ||
-                    (paused && sceneId === runtime.sceneId) ||
-                    sceneProgress.hasCompleted(sceneId),
-                }
-              : {}),
+            canSkipScene: (sceneId) =>
+              !sceneProgress ||
+              (paused && sceneId === runtime.sceneId) ||
+              sceneProgress.hasCompleted(sceneId),
           }),
         );
       }
@@ -1245,7 +1238,7 @@ export function createDsl4NavigationSession({
       if (
         playbackNavigationBoundariesEnabled &&
         (command === 'navigation.nextAction' ||
-          (playbackTextNavigationEnabled && textForwardCommands.has(command))) &&
+          (textNavigationEnabled && textForwardCommands.has(command))) &&
         controller.getState().status === 'paused'
       )
         return true;

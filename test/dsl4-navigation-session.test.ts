@@ -1153,6 +1153,7 @@ scenes:
       historyNavigationAvailable: true,
       historyLimits: {maxActionEntries: 20, maxSceneVisits: 10},
       playbackNavigationBoundariesEnabled: true,
+      playbackTextNavigationEnabled: true,
       sceneProgress: {
         hasCompleted: () => unlocked,
         complete() {},
