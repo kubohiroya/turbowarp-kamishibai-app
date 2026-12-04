@@ -1598,6 +1598,7 @@ scenes:
     const moves: Readonly<Record<string, unknown>>[] = [];
     const rendered: string[] = [];
     const waits: number[] = [];
+    let completed = true;
     const session = requireSession(
       createDsl4NavigationSession({
         storyDocument,
@@ -1607,6 +1608,11 @@ scenes:
         playbackNavigationBoundariesEnabled: true,
         playbackTextNavigationEnabled: true,
         speechAdvanceTypewriterEnabled: true,
+        sceneProgress: {
+          hasCompleted: () => completed,
+          complete() {},
+          onBlocked() {},
+        },
         onEvent(event) {
           if (event.type === 'navigation.input')
             moves.push(requireRecord(event.details, 'navigation feedback'));
@@ -1656,26 +1662,29 @@ scenes:
       await press('ArrowLeft');
       assert.equal(rendered.at(-1), 'first');
       await press('ArrowLeft');
+      completed = false;
       await press('ArrowRight');
       await waitFor(
         () => waits.filter((seconds) => seconds === 2).length === 2,
         'subtitle wait did not resume',
       );
+      assert.equal(runtimeStateOf(session.getState()).status, 'running');
       await press('ArrowLeft');
       assert.equal(rendered.at(-1), 'first', 'the subtitle still being displayed is excluded');
       assert.deepEqual(
-        moves.map(({direction, sceneNumber, actionCommand}) => [
+        moves.map(({direction, sceneNumber, actionCommand, text}) => [
           direction,
           sceneNumber,
           actionCommand,
+          text,
         ]),
         [
-          ['forward', 1, 'setText'],
-          ['forward', 2, 'say'],
-          ['back', 1, 'setText'],
-          ['back', 1, 'say'],
-          ['forward', 1, 'setText'],
-          ['back', 1, 'say'],
+          ['forward', 1, 'setText', 'second'],
+          ['forward', 2, 'say', 'third'],
+          ['back', 1, 'setText', 'second'],
+          ['back', 1, 'say', 'first'],
+          ['forward', 1, 'setText', 'second'],
+          ['back', 1, 'say', 'first'],
         ],
       );
     } finally {
