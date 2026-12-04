@@ -464,7 +464,9 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
     const outgoing = currentVoice;
     const crossfade = transition.effect === 'crossfade';
     const targetGain = bgmGain(volume);
-    const candidateVoice = await createAudioVoice(assetId, {gain: crossfade ? 0 : targetGain});
+    // The factory starts playback before it returns. Keep cuts silent until the previous voice stops.
+    const initialGain = crossfade || outgoing ? 0 : targetGain;
+    const candidateVoice = await createAudioVoice(assetId, {gain: initialGain});
     if (
       !isRecord(candidateVoice) ||
       !isRecord(candidateVoice.ended) ||
@@ -484,7 +486,7 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
       error.name = 'AbortError';
       throw error;
     }
-    const next = {assetId, voice, gain: crossfade ? 0 : targetGain, targetGain};
+    const next = {assetId, voice, gain: initialGain, targetGain};
     currentVoice = next;
     void voice.ended.then(
       () => {
@@ -497,6 +499,8 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
     );
     if (!crossfade) {
       outgoing?.voice.stop();
+      if (initialGain !== targetGain) voice.setGain(targetGain);
+      next.gain = targetGain;
       return;
     }
     const curve = String(transition.curve ?? 'equalPower');

@@ -314,6 +314,51 @@ scenes:
   ]);
 });
 
+test('cuts BGM at a resumed navigation position and honors later authored crossfades', async () => {
+  const calls: unknown[] = [];
+  const controller = createDsl4RuntimeController({
+    storyDocument: parseStory(`
+kamishibai: '4.0'
+audio:
+  bgm: {transition: 0.75}
+assets:
+  OpeningSound: sound
+  BattleSound: sound
+  EndingSound: sound
+scenes:
+  opening:
+    - bgm: OpeningSound
+    - wait: 30
+    - bgm: BattleSound
+    - bgm: EndingSound
+`),
+    crossfadeTransitionsEnabled: true,
+    port: {
+      bgm({sound, transition}: PortPayload) {
+        calls.push([sound, transition]);
+      },
+      wait(_payload: PortPayload, context: ActionContext) {
+        const signal = signalOf(context);
+        return new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve(), {once: true}),
+        );
+      },
+    },
+  });
+  const originalRun = controller.start();
+  await waitFor(() => controller.getState().actionIndex === 1, 'the wait did not start');
+  controller.reposition('opening', {actionIndex: 2, reason: 'history.previousAction'});
+  await originalRun;
+  await controller.resume('navigation.nextAction');
+
+  const crossfade = {effect: 'crossfade', seconds: 0.75, curve: 'equalPower'};
+  assert.deepEqual(calls, [
+    ['OpeningSound', crossfade],
+    ['BattleSound', {effect: 'cut'}],
+    ['EndingSound', crossfade],
+  ]);
+});
+
 test('starts a scene crossfade even when the destination has no staging prefix', async () => {
   const storyDocument = parseStory(`
 kamishibai: '4.0'

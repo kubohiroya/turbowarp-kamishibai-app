@@ -3153,7 +3153,8 @@ class KamishibaiDsl4RuntimeExtension {
     if (
       stageCanvas &&
       (productionFeatureFlags.dsl4SpeechAdvanceTypewriter ||
-        productionFeatureFlags.dsl4StageEdgeDoubleTap)
+        productionFeatureFlags.dsl4StageEdgeDoubleTap ||
+        productionFeatureFlags.dsl4PlaybackNavigationBoundaries)
     ) {
       shell.runtimeHost.attachStagePointer?.(stageCanvas);
     }

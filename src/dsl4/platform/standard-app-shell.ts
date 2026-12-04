@@ -391,7 +391,7 @@ export async function createDsl4StandardAppShell(
     return titleMount;
   }
 
-  function showPauseButton(visible: boolean, textPreview = false) {
+  function showPauseButton(visible: boolean, navigation = false) {
     if (disposed || !featureFlags.dsl4PlaybackNavigationBoundaries) return;
     if (visible && !pauseButton && runtimeOwner?.resumePlayback) {
       const document = requireDocument(options.document);
@@ -405,13 +405,13 @@ export async function createDsl4StandardAppShell(
       button.setAttribute('title', label);
       button.style.cssText =
         'position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2147481900;' +
-        'display:none;align-items:center;justify-content:center;gap:.55rem;width:4.25rem;height:4.25rem;' +
-        'padding:0;border:0;border-radius:50%;color:rgba(255,255,255,.85);background:rgba(0,0,0,.55);cursor:pointer;';
+        'display:none;align-items:center;justify-content:center;gap:.8rem;width:6.5rem;height:6.5rem;' +
+        'padding:0;border:0;border-radius:50%;color:rgba(255,255,255,.48);background:rgba(0,0,0,.24);cursor:pointer;';
       for (let barIndex = 0; barIndex < 2; barIndex += 1) {
         const bar = document.createElement('span');
         bar.setAttribute('aria-hidden', 'true');
         bar.style.cssText =
-          'display:block;width:.42rem;height:1.6rem;border-radius:.1rem;background:currentColor;';
+          'display:block;width:.65rem;height:2.45rem;border-radius:.15rem;background:currentColor;';
         button.appendChild(bar);
       }
       if (mount !== document.body && (!mount.style.position || mount.style.position === 'static')) {
@@ -440,28 +440,7 @@ export async function createDsl4StandardAppShell(
     }
     if (!pauseButton) return;
     pauseButton.style.display = visible ? 'flex' : 'none';
-    if (visible) {
-      Object.assign(
-        pauseButton.style,
-        textPreview
-          ? {
-              top: '.5rem',
-              right: '.5rem',
-              left: 'auto',
-              transform: 'none',
-              width: '2.75rem',
-              height: '2.75rem',
-            }
-          : {
-              top: '50%',
-              right: 'auto',
-              left: '50%',
-              transform: 'translate(-50%,-50%)',
-              width: '4.25rem',
-              height: '4.25rem',
-            },
-      );
-    }
+    pauseButton.style.pointerEvents = navigation ? 'none' : 'auto';
   }
 
   function ensurePoseFeedbackMount() {
@@ -646,17 +625,14 @@ export async function createDsl4StandardAppShell(
             event.type === 'runtime.quiesce' ||
             (event.type === 'navigation.reposition' && details.transient !== true)
           ) {
-            showPauseButton(
-              true,
-              event.type === 'navigation.reposition' && details.textPreview === true,
-            );
+            showPauseButton(true, event.type === 'navigation.reposition');
           } else if (event.type === 'runtime.restore') {
             showPauseButton(details.status === 'paused');
           } else if (
             event.type === 'navigation.advanceScene' &&
             typeof details.paused === 'boolean'
           ) {
-            showPauseButton(details.paused);
+            showPauseButton(details.paused, true);
           } else if (
             ['runtime.start', 'runtime.finish', 'runtime.fail', 'runtime.stop'].includes(
               String(event.type),

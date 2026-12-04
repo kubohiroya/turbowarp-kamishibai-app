@@ -1618,7 +1618,12 @@ export function createDsl4RuntimeController({
   function dispatch(
     action: Readonly<Record<string, unknown>>,
     context: ActionContext,
-    options?: {rehearsalSceneSkip?: boolean; sceneEntryStaging?: boolean; navigationSkip?: boolean},
+    options?: {
+      rehearsalSceneSkip?: boolean;
+      sceneEntryStaging?: boolean;
+      navigationSkip?: boolean;
+      navigationBgmCut?: boolean;
+    },
   ): Promise<Dsl4ActionDispatchResult> {
     if (
       options?.navigationSkip &&
@@ -1780,7 +1785,8 @@ export function createDsl4RuntimeController({
     }
     const args = action.args;
     const transition =
-      options?.navigationSkip || (options?.sceneEntryStaging && transitionKey !== 'bgm')
+      options?.navigationSkip ||
+      (transitionKey === 'bgm' ? options?.navigationBgmCut : options?.sceneEntryStaging)
         ? dsl4CutTransition
         : (args.transition ?? transitionDefaults[transitionKey]);
     return runtimeActionDispatcher.dispatch(
@@ -2051,7 +2057,7 @@ export function createDsl4RuntimeController({
     return entered && !destination.paused;
   }
 
-  async function run(activeRunId: number) {
+  async function run(activeRunId: number, resumedAtNavigationBoundary = false) {
     try {
       while (status === 'running') {
         const scene = currentScene();
@@ -2265,9 +2271,12 @@ export function createDsl4RuntimeController({
           const stagingTransition = pendingSceneCrossfade;
           const dispatchedAction = currentAction();
           if (!dispatchedAction) break;
+          const navigationBgmCut = resumedAtNavigationBoundary || pendingSkip !== null;
+          resumedAtNavigationBoundary = false;
           transition = await dispatch(dispatchedAction, context, {
             rehearsalSceneSkip: applyingRehearsalSceneState,
             navigationSkip: fastForwarding,
+            navigationBgmCut,
             sceneEntryStaging:
               stagingTransition?.sceneId === scene.id &&
               currentActionIndex < (stagingTransition?.prefixEnd ?? 0),
@@ -2907,8 +2916,10 @@ export function createDsl4RuntimeController({
     currentActionIndex = targetActionIndex - 1;
     const activeRunId = ++runId;
     const resumePresentation = port.resumeNavigationPresentation;
+    const resumedAtNavigationBoundary =
+      reason === 'navigation.resume' || reason === 'navigation.nextAction';
     if (typeof resumePresentation !== 'function') {
-      runPromise = run(activeRunId);
+      runPromise = run(activeRunId, resumedAtNavigationBoundary);
       return runPromise;
     }
     runPromise = (async () => {
@@ -2919,7 +2930,7 @@ export function createDsl4RuntimeController({
         return snapshot();
       }
       if (runId !== activeRunId || status !== 'running') return snapshot();
-      return run(activeRunId);
+      return run(activeRunId, resumedAtNavigationBoundary);
     })();
     return runPromise;
   }

@@ -437,6 +437,7 @@ export function createDsl4NavigationSession({
     (navigationHistoryLimits?.maxSceneVisits ?? 0);
   let presentationRestore: AbortController | null = null;
   let navigationOperation: Promise<unknown> | null = null;
+  let pausedForNavigation = false;
   let previousVisits: readonly string[] = [];
   let currentVisits: readonly string[] = [];
   let visitsBeforeRewind: readonly string[] = [];
@@ -517,7 +518,29 @@ export function createDsl4NavigationSession({
   }
   loadSceneOrder();
 
-  function handleRuntimeEvent(event: Readonly<Record<string, unknown>>) {
+  function handleRuntimeEvent(event: RuntimeEvent & Readonly<Record<string, unknown>>) {
+    if (playbackNavigationBoundariesEnabled) {
+      if (event.type === 'navigation.reposition' && event.details.transient !== true) {
+        pausedForNavigation = true;
+      } else if (
+        event.type === 'navigation.advanceScene' &&
+        typeof event.details.paused === 'boolean'
+      ) {
+        pausedForNavigation = event.details.paused;
+      } else if (
+        [
+          'runtime.start',
+          'runtime.stop',
+          'runtime.finish',
+          'runtime.fail',
+          'runtime.restore',
+          'runtime.quiesce',
+        ].includes(event.type) ||
+        (event.type === 'runtime.resume' && event.details.transient !== true)
+      ) {
+        pausedForNavigation = false;
+      }
+    }
     if (
       playbackNavigationBoundariesEnabled &&
       event.type === 'scene.enter' &&
@@ -588,8 +611,8 @@ export function createDsl4NavigationSession({
               context: ActionContext,
             ) => unknown,
           }),
-      onEvent: (event: RuntimeEvent) =>
-        handleRuntimeEvent(event as unknown as Readonly<Record<string, unknown>>),
+      onEvent: (event) =>
+        handleRuntimeEvent(event as RuntimeEvent & Readonly<Record<string, unknown>>),
       ...(sceneProgress
         ? {
             onSceneCompleted: (sceneId: string) => {
@@ -1196,6 +1219,29 @@ export function createDsl4NavigationSession({
           },
         }
       : {}),
+    ...(speechAdvanceTypewriterEnabled || playbackNavigationBoundariesEnabled
+      ? {
+          consumePointer({pointerType}) {
+            if (persistence.isBusy()) return false;
+            if (pausedForNavigation && controller.getState().status === 'paused') {
+              // Edge double taps dispatch their navigation key before this single-tap handler.
+              void resumePlayback()
+                .catch((error: unknown) =>
+                  onInputError?.(error, {
+                    command: 'navigation.resume',
+                    code: `Pointer:${pointerType}`,
+                  }),
+                )
+                .catch(() => {});
+              return true;
+            }
+            return (
+              speechAdvanceTypewriterEnabled &&
+              controller.consumeAdvanceInput({kind: 'pointer', pointerType})
+            );
+          },
+        }
+      : {}),
     ...(speechAdvanceTypewriterEnabled
       ? {
           consumeAnyKey({code}): boolean {
@@ -1212,10 +1258,6 @@ export function createDsl4NavigationSession({
             )
               return false;
             return controller.consumeAdvanceInput({kind: 'key', code});
-          },
-          consumePointer({pointerType}) {
-            if (persistence.isBusy()) return false;
-            return controller.consumeAdvanceInput({kind: 'pointer', pointerType});
           },
           ...(arbitration
             ? {

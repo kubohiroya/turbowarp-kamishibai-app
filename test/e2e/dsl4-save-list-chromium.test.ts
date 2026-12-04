@@ -394,6 +394,8 @@ test(
         `(() => { const d = ${diagnostics}; return d.status === 'running' && d.runtime?.sceneId === ${JSON.stringify(sceneId)} && d.runtime?.actionIndex === ${actionIndex}; })()`;
       const playingAt = (sceneId: string, actionIndex: number) =>
         `(${at(sceneId, actionIndex)} && ${diagnostics}.runtime?.status === 'running')`;
+      const pausedAt = (sceneId: string, actionIndex: number) =>
+        `(${at(sceneId, actionIndex)} && ${diagnostics}.runtime?.status === 'paused')`;
       const titleShown = `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`;
       const press = async (key: string, sceneId: string, actionIndex: number) => {
         await page.keyboard.press(key);
@@ -414,10 +416,21 @@ test(
       await page.waitForFunction(playingAt('opening', 2), null, {timeout: 30_000});
       await page.waitForFunction(playingAt('second', 0), null, {timeout: 10_000});
       await press('ArrowUp', 'second', 0);
+      const pauseButton = page.locator('[data-dsl4-pause-indicator]');
+      await pauseButton.waitFor({state: 'visible'});
+      const stage = pauseButton.locator('..').locator('canvas');
+      const bounds = await stage.boundingBox();
+      assert(bounds, 'the stage must be visible');
+      const tapEdgeTwice = async (x: number, y: number) => {
+        await page.touchscreen.tap(x, y);
+        await page.touchscreen.tap(x, y);
+      };
+      await tapEdgeTwice(bounds.x + bounds.width / 2, bounds.y + 8);
+      await page.waitForFunction(pausedAt('opening', 0), null, {timeout: 10_000});
+      await tapEdgeTwice(bounds.x + bounds.width / 2, bounds.y + bounds.height - 8);
+      await page.waitForFunction(pausedAt('second', 0), null, {timeout: 10_000});
       await press('ArrowUp', 'opening', 0);
-      await press('ArrowDown', 'second', 0);
-      await press('ArrowUp', 'opening', 0);
-      await page.keyboard.press('Space');
+      await page.touchscreen.tap(bounds.x + bounds.width / 4, bounds.y + bounds.height / 4);
       await page.waitForFunction(playingAt('opening', 2), null, {timeout: 10_000});
       // Each rewind pauses at a completed visual state before the next action starts.
       const stagePixel = `(() => {
@@ -434,25 +447,32 @@ test(
         {timeout: 10_000},
       );
       await press('ArrowLeft', 'opening', 2);
-      await press('ArrowLeft', 'opening', 1);
+      await tapEdgeTwice(bounds.x + 8, bounds.y + bounds.height / 2);
+      await page.waitForFunction(pausedAt('opening', 1), null, {timeout: 10_000});
       await page.waitForFunction(
         `(() => { const [r,,b] = ${stagePixel}; return r > 2 * b; })()`,
         null,
         {timeout: 10_000},
       );
-      const pauseButton = page.locator('[data-dsl4-pause-indicator]');
       await pauseButton.waitFor({state: 'visible'});
-      const centered = await pauseButton.evaluate((button) => {
+      const appearance = await pauseButton.evaluate((button) => {
         const icon = button.getBoundingClientRect();
         const stage = button.parentElement?.querySelector('canvas')?.getBoundingClientRect();
-        return (
-          !!stage &&
-          Math.abs((icon.left + icon.right) / 2 - (stage.left + stage.right) / 2) < 2 &&
-          Math.abs((icon.top + icon.bottom) / 2 - (stage.top + stage.bottom) / 2) < 2
-        );
+        return {
+          centered:
+            !!stage &&
+            Math.abs((icon.left + icon.right) / 2 - (stage.left + stage.right) / 2) < 2 &&
+            Math.abs((icon.top + icon.bottom) / 2 - (stage.top + stage.bottom) / 2) < 2,
+          widthInRem: icon.width / parseFloat(getComputedStyle(document.documentElement).fontSize),
+          background: getComputedStyle(button).backgroundColor,
+        };
       });
-      assert.equal(centered, true, 'the pause button is centered on the stage');
-      await pauseButton.click();
+      assert.deepEqual(appearance, {
+        centered: true,
+        widthInRem: 6.5,
+        background: 'rgba(0, 0, 0, 0.24)',
+      });
+      await page.mouse.click(bounds.x + bounds.width * 0.75, bounds.y + bounds.height * 0.75);
       await pauseButton.waitFor({state: 'hidden'});
       await page.waitForFunction(playingAt('opening', 2), null, {timeout: 10_000});
       await press('ArrowDown', 'second', 0);
@@ -501,7 +521,7 @@ test(
       );
       await press('KeyB', 'opening', 2);
       await press('KeyB', 'opening', 1);
-      await pauseButton.tap();
+      await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
       await pauseButton.waitFor({state: 'hidden'});
       await page.waitForFunction(playingAt('opening', 2), null, {timeout: 10_000});
       await press('ArrowDown', 'second', 0);
