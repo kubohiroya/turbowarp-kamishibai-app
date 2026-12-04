@@ -251,6 +251,7 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         defaultNavigationKeysEnabled: featureFlags.dsl4DefaultNavigationKeys,
         stageEdgeDoubleTapEnabled: featureFlags.dsl4StageEdgeDoubleTap,
         playbackNavigationBoundariesEnabled: featureFlags.dsl4PlaybackNavigationBoundaries,
+        playbackTextNavigationEnabled: featureFlags.dsl4PlaybackTextNavigation,
         historyLimits: options.historyLimits,
         ...(options.skipOverride === undefined ? {} : {skipOverride: options.skipOverride}),
         port: environment.port,

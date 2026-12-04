@@ -205,6 +205,43 @@ function moveToPreviousCompletion(
   });
 }
 
+type HistoryActionFilter = (sceneId: string, actionIndex: number) => boolean;
+
+function moveToPreviousText(
+  state: Readonly<HistoryState>,
+  command: string,
+  matches: HistoryActionFilter,
+  displayedTextIndex: unknown,
+) {
+  // A selection starts at its action. Looking strictly before the cursor makes repeated
+  // presses move to earlier text even when a scene is visited more than once.
+  for (let cursor = state.actionCursor - 1; cursor >= 0; cursor -= 1) {
+    const entry = state.actionEntries[cursor];
+    if (!entry) continue;
+    const actionPath = typeof entry.actionPath === 'string' ? entry.actionPath : null;
+    const actionIndex = actionIndexFromPath(actionPath ?? '');
+    const sceneId = entry.sceneId;
+    if (typeof sceneId !== 'string' || actionIndex === null || !matches(sceneId, actionIndex))
+      continue;
+    const visitId = Number(entry.visitId);
+    if (visitId === state.currentVisitId && actionIndex === displayedTextIndex) continue;
+    const sceneVisitCursor = visitIndexById(state, visitId);
+    if (sceneVisitCursor < 0) continue;
+    return success(
+      deepFreeze({
+        ...state,
+        mode: 'history' as const,
+        actionCursor: cursor,
+        sceneVisitCursor,
+        currentVisitId: visitId,
+      }),
+      true,
+      {visitId, sceneId, actionPath, actionIndex, reason: command},
+    );
+  }
+  return success(state, false);
+}
+
 function move(
   state: Readonly<HistoryState>,
   command: string,
@@ -295,11 +332,13 @@ export function createDsl4HistoryReducer({
   maxSceneVisits,
   dropOldestOnLimit = false,
   completedBoundaries = false,
+  matchesPreviousText,
 }: {
   maxActionEntries: number;
   maxSceneVisits: number;
   dropOldestOnLimit?: boolean;
   completedBoundaries?: boolean;
+  matchesPreviousText?: HistoryActionFilter;
 }) {
   if (!Number.isInteger(maxActionEntries) || maxActionEntries < 1) {
     throw new TypeError('maxActionEntries must be a positive integer');
@@ -334,6 +373,8 @@ export function createDsl4HistoryReducer({
         true,
       );
     }
+    if (event.type === 'history.previousAction' && matchesPreviousText)
+      return moveToPreviousText(state, event.type, matchesPreviousText, event.displayedTextIndex);
     if (historyCommands.has(event.type))
       return move(state, event.type, readCurrentPosition(event.current), completedBoundaries);
     if (event.type !== 'scene.enter' && event.type !== 'action.commit') {

@@ -391,7 +391,7 @@ export async function createDsl4StandardAppShell(
     return titleMount;
   }
 
-  function showPauseButton(visible: boolean) {
+  function showPauseButton(visible: boolean, textPreview = false) {
     if (disposed || !featureFlags.dsl4PlaybackNavigationBoundaries) return;
     if (visible && !pauseButton && runtimeOwner?.resumePlayback) {
       const document = requireDocument(options.document);
@@ -438,7 +438,30 @@ export async function createDsl4StandardAppShell(
       mount.appendChild(button);
       pauseButton = button;
     }
-    if (pauseButton) pauseButton.style.display = visible ? 'flex' : 'none';
+    if (!pauseButton) return;
+    pauseButton.style.display = visible ? 'flex' : 'none';
+    if (visible) {
+      Object.assign(
+        pauseButton.style,
+        textPreview
+          ? {
+              top: '.5rem',
+              right: '.5rem',
+              left: 'auto',
+              transform: 'none',
+              width: '2.75rem',
+              height: '2.75rem',
+            }
+          : {
+              top: '50%',
+              right: 'auto',
+              left: '50%',
+              transform: 'translate(-50%,-50%)',
+              width: '4.25rem',
+              height: '4.25rem',
+            },
+      );
+    }
   }
 
   function ensurePoseFeedbackMount() {
@@ -623,7 +646,10 @@ export async function createDsl4StandardAppShell(
             event.type === 'runtime.quiesce' ||
             (event.type === 'navigation.reposition' && details.transient !== true)
           ) {
-            showPauseButton(true);
+            showPauseButton(
+              true,
+              event.type === 'navigation.reposition' && details.textPreview === true,
+            );
           } else if (event.type === 'runtime.restore') {
             showPauseButton(details.status === 'paused');
           } else if (

@@ -1,3 +1,4 @@
+import {isPlaybackChoiceAction, isPlaybackTextAction} from './playback-text-boundary.js';
 import {normalizeDsl4ContentRuns} from './content-run.js';
 import {evaluateDsl4TextInterpolation, isDsl4TextInterpolation} from './text-interpolation.js';
 import {
@@ -94,6 +95,7 @@ export interface ActionContext {
   fastForward?: boolean;
   /** Text actors the input port can look through when picking a touch target. */
   localizedLabelActors?: readonly string[];
+  previewNavigationText?: boolean;
   generation: number;
   sceneId: string;
   actionIndex: number;
@@ -582,10 +584,12 @@ export function createDsl4RuntimeController({
     reason: string;
     sceneIndex: number;
     destination?: {sceneId: string | null; paused: boolean};
+    toNextText?: {canSkipScene: (sceneId: string) => boolean};
     committed: boolean;
     completion: ReturnType<typeof deferred>;
   };
   let navigationSkip: NavigationSkip | null = null;
+  let navigationTextPreview: AbortController | null = null;
 
   function settleNavigationSkip(skip: NavigationSkip | null = navigationSkip) {
     if (!skip || navigationSkip !== skip) return;
@@ -915,6 +919,7 @@ export function createDsl4RuntimeController({
       type === 'runtime.stop' ||
       (navigationSkip &&
         !navigationSkip.destination &&
+        !navigationSkip.toNextText &&
         navigationSkip.committed &&
         (type === 'action.start' || type === 'scene.enter'))
     ) {
@@ -2074,13 +2079,24 @@ export function createDsl4RuntimeController({
         }
         const actions = scene.actions as ReadonlyArray<Readonly<Record<string, unknown>>>;
         if (pauseAtDispatchBoundary()) break;
-        const skip = navigationSkip?.sceneIndex === currentSceneIndex ? navigationSkip : null;
+        if (
+          navigationSkip?.toNextText &&
+          !navigationSkip.toNextText.canSkipScene(String(scene.id))
+        ) {
+          settleNavigationSkip();
+        }
+        const skip = navigationSkip;
+        const sceneSkip = skip?.sceneIndex === currentSceneIndex ? skip : null;
+        const pendingSkip = skip?.toNextText ? skip : sceneSkip;
         if (currentActionIndex + 1 >= actions.length) {
-          if (skip?.destination?.sceneId) {
-            if (!(await enterNavigationDestination(skip, activeRunId))) break;
+          if (pendingSkip?.destination?.sceneId) {
+            if (!(await enterNavigationDestination(pendingSkip, activeRunId))) break;
             continue;
           }
-          if (currentSceneIndex + 1 >= scenes.length || skip?.destination?.sceneId === null) {
+          if (
+            currentSceneIndex + 1 >= scenes.length ||
+            pendingSkip?.destination?.sceneId === null
+          ) {
             try {
               if (presentationEffectsEnabled) finishPresentationTransitions('runtime-finished');
               endStructuredStory('runtime-finished');
@@ -2210,7 +2226,17 @@ export function createDsl4RuntimeController({
         const actionGeneration = generation;
         actionAbortController = new AbortController();
         const normalContext = actionContext(actionGeneration, actionAbortController.signal);
-        const fastForwarding = skip !== null && !skip.committed;
+        if (
+          pendingSkip?.toNextText &&
+          (isPlaybackChoiceAction(currentAction() ?? undefined) ||
+            (pendingSkip.committed && isPlaybackTextAction(currentAction() ?? undefined)))
+        ) {
+          settleNavigationSkip(pendingSkip);
+        }
+        const fastForwarding =
+          pendingSkip !== null &&
+          navigationSkip === pendingSkip &&
+          (Boolean(pendingSkip.toNextText) || !pendingSkip.committed);
         const context = fastForwarding ? {...normalContext, fastForward: true} : normalContext;
         if (debugExecution && !fastForwarding) {
           try {
@@ -2263,9 +2289,9 @@ export function createDsl4RuntimeController({
         nestedNavigationCommand = null;
         try {
           releaseStructuredAction('action-complete');
-          if (fastForwarding && skip) {
-            finishPresentationTransitions(skip.reason);
-            if (!skip.destination) skip.committed = true;
+          if (fastForwarding && pendingSkip) {
+            finishPresentationTransitions(pendingSkip.reason);
+            if (!pendingSkip.destination) pendingSkip.committed = true;
           }
         } catch (error) {
           fail(error);
@@ -2288,9 +2314,9 @@ export function createDsl4RuntimeController({
           if (runId !== activeRunId || status !== 'running') break;
         }
         if (transition) {
-          if (fastForwarding && skip?.destination) {
-            if (skip.destination.sceneId) {
-              if (!(await enterNavigationDestination(skip, activeRunId))) break;
+          if (fastForwarding && pendingSkip?.destination) {
+            if (pendingSkip.destination.sceneId) {
+              if (!(await enterNavigationDestination(pendingSkip, activeRunId))) break;
             } else {
               currentActionIndex = actions.length - 1;
             }
@@ -2388,7 +2414,29 @@ export function createDsl4RuntimeController({
     return runPromise;
   }
 
+  function clearNavigationTextPreview() {
+    navigationTextPreview?.abort();
+    navigationTextPreview = null;
+  }
+
+  async function previewRepositionedText() {
+    const action = currentAction() ?? undefined;
+    if (status !== 'paused' || !action || !isPlaybackTextAction(action)) return;
+    clearNavigationTextPreview();
+    const preview = new AbortController();
+    navigationTextPreview = preview;
+    try {
+      await dispatch(action, {
+        ...actionContext(generation, preview.signal),
+        previewNavigationText: true,
+      });
+    } catch (error) {
+      if (!preview.signal.aborted) throw error;
+    }
+  }
+
   function stop(reason: string = 'stop'): Readonly<Record<string, unknown>> {
+    clearNavigationTextPreview();
     abandonQuiesce(reason);
     finishPresentationTransitions(reason);
     if (status !== 'running' && status !== 'paused') {
@@ -2670,17 +2718,25 @@ export function createDsl4RuntimeController({
   }
 
   /** Finish actions through the normal commit loop without waiting for transient effects. */
-  function fastForward(reason: string, destination?: {sceneId: string | null; paused: boolean}) {
+  function fastForward(
+    reason: string,
+    destination?: {sceneId: string | null; paused: boolean},
+    toNextText?: {canSkipScene: (sceneId: string) => boolean},
+  ) {
     const scene = currentScene();
-    if (!scene || (status !== 'running' && !(destination && status === 'paused'))) {
+    if (!scene || (status !== 'running' && !((destination || toNextText) && status === 'paused'))) {
       return Promise.resolve(snapshot());
     }
     if (navigationSkip) return navigationSkip.completion.promise;
+    if (toNextText && isPlaybackChoiceAction(currentAction() ?? undefined))
+      return Promise.resolve(snapshot());
     const actions = scene.actions as readonly unknown[];
     const actionIndex = Math.max(
       0,
       currentActionIndex + (status === 'running' && !actionAbortController ? 1 : 0),
     );
+    const movedPastCompletedAction = status === 'running' && !actionAbortController;
+    const resumingTextPreview = Boolean(toNextText && status === 'paused');
     const staleRun = runPromise;
     const position = reposition(String(scene.id), {
       actionIndex: actionIndex < actions.length ? actionIndex : 0,
@@ -2693,7 +2749,8 @@ export function createDsl4RuntimeController({
       reason,
       sceneIndex: currentSceneIndex,
       ...(destination ? {destination} : {}),
-      committed: false,
+      ...(toNextText ? {toNextText} : {}),
+      committed: Boolean(toNextText && movedPastCompletedAction),
       completion: deferred(),
     };
     navigationSkip = skip;
@@ -2703,7 +2760,7 @@ export function createDsl4RuntimeController({
         if (staleRun) await staleRun;
         if (navigationSkip === skip && runId === expectedRun && status === 'paused') {
           currentActionIndex = actionIndex;
-          void resume(reason, true);
+          void resume(reason, !resumingTextPreview);
         } else {
           settleNavigationSkip(skip);
         }
@@ -2767,9 +2824,11 @@ export function createDsl4RuntimeController({
       actionIndex = 0,
       reason = 'navigation.reposition',
       transient = false,
-    }: {actionIndex?: number; reason?: string; transient?: boolean} = {},
+      textPreview = false,
+    }: {actionIndex?: number; reason?: string; transient?: boolean; textPreview?: boolean} = {},
   ): Readonly<Record<string, unknown>> {
     if (status !== 'running' && status !== 'paused' && status !== 'finished') return snapshot();
+    clearNavigationTextPreview();
     const target = resolvePosition(sceneId, actionIndex);
     if (!target) {
       fail(
@@ -2824,6 +2883,7 @@ export function createDsl4RuntimeController({
       fromStoryPath,
       toStoryPath: storyPathAt(currentSceneIndex, currentActionIndex),
       reason,
+      ...(textPreview ? {textPreview} : {}),
       ...(transient ? {transient} : {}),
     });
     return snapshot();
@@ -2835,6 +2895,7 @@ export function createDsl4RuntimeController({
     transient = false,
   ): Promise<Readonly<Record<string, unknown>>> {
     if (status !== 'paused') return Promise.resolve(snapshot());
+    clearNavigationTextPreview();
     const targetActionIndex = currentActionIndex;
     generation += 1;
     status = 'running';
@@ -3284,6 +3345,7 @@ export function createDsl4RuntimeController({
     skipScene,
     advanceScene,
     fastForward,
+    previewRepositionedText,
     prepareRepositionedScene,
     navigate,
     reposition,

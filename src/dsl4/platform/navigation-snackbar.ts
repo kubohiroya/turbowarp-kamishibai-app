@@ -3,7 +3,7 @@ import type {Dsl4PreviewDocument, Dsl4PreviewElement} from '../preview-dom.js';
 const actionLabels = new Map<string, readonly [string, string]>([
   ['say', ['台詞', 'Dialogue']],
   ['think', ['心の声', 'Thought']],
-  ['setText', ['文字表示', 'On-screen text']],
+  ['setText', ['字幕', 'On-screen text']],
   ['narration', ['ナレーション', 'Narration']],
   ['wait', ['待ち時間', 'Wait']],
   ['stage', ['背景', 'Backdrop']],
