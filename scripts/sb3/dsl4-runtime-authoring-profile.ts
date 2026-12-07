@@ -715,8 +715,10 @@ export function installDsl4RuntimeAuthoringProfile(
           throw error;
         }
         // The audience needs no editing tools, so the work carries the smaller playback runtime.
-        // Without it the work is still complete, only larger, so a failed fetch is not fatal.
+        // Without it the work is still complete, only larger, so a failed fetch is not fatal: the
+        // build goes on and the author is told once the file is saved.
         let runtimeExtensionSource: string | undefined;
+        let playbackRuntimeFailure: unknown = null;
         if (
           playbackRuntime &&
           (distributionProfile !== 'source' || !prepared.sourceResult.usesActionMacros)
@@ -733,6 +735,7 @@ export function installDsl4RuntimeAuthoringProfile(
               runtimeExtensionSource = source;
             }
           } catch (error) {
+            playbackRuntimeFailure = error;
             log.warn(
               'distribution-build keeps the authoring runtime: the playback runtime is unavailable.',
               loggedError(error),
@@ -777,6 +780,10 @@ export function installDsl4RuntimeAuthoringProfile(
             ? ui.buildSaved
             : ui.buildDone;
         this.showScratchMenu(this.titleLocale);
+        if (playbackRuntimeFailure !== null) {
+          this.setStageCursor('pointer');
+          this.showFailure(playbackRuntimeFailure, {phase: 'distribution-build'});
+        }
         return built;
       } catch (error) {
         if (this.status !== 'error') this.status = 'menu';

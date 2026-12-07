@@ -15,6 +15,11 @@ export interface Dsl4ErrorRemedy {
   readonly title: Dsl4ErrorText;
   readonly explanation: Dsl4ErrorText;
   readonly recovery: Dsl4ErrorText;
+  /**
+   * What the failure left done, for a failure that did not interrupt the story. Without it the
+   * screen says that the error interrupted starting or playing the story.
+   */
+  readonly impact?: Dsl4ErrorText;
 }
 
 export interface Dsl4ErrorSignals {
@@ -1727,12 +1732,16 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'The playback runtime could not be fetched',
     ],
     explanation: [
-      '配布用SB3を作るときに、紙芝居アプリのサイトから再生用のランタイムを取得できないか、中身を確かめられませんでした。作品は制作用のランタイムのまま作られ、動きは同じですが大きくなります。',
-      'While building the distribution SB3, the playback runtime could not be fetched from the Kamishibai site or verified. The work keeps the authoring runtime: it plays the same but is larger.',
+      '配布用SB3を作るときに、再生用のランタイムをnpmパッケージの配信元（jsDelivr）から取得できないか、中身を確かめられませんでした。',
+      'While building the distribution SB3, the playback runtime could not be fetched from the npm package CDN (jsDelivr) or verified.',
+    ],
+    impact: [
+      '配布用SB3は、制作用のランタイムを積んだまま作りました。作品の動きは同じですが、ファイルが大きくなります。',
+      'The distribution SB3 was built with the authoring runtime. The work plays the same but the file is larger.',
     ],
     recovery: [
-      'ネットワークにつながっていることを確かめてから、配布用SB3をもう一度作ってください。',
-      'Check the network connection, then build the distribution SB3 again.',
+      'そのまま使えます。小さくしたいときは、ネットワークにつながっていることを確かめてから、配布用SB3をもう一度作ってください。',
+      'The file can be used as it is. To make it smaller, check the network connection and build the distribution SB3 again.',
     ],
   },
   {
@@ -1766,6 +1775,7 @@ export function dsl4RuntimeErrorRemedy(
         title: entry.title,
         explanation: entry.explanation,
         recovery: entry.recovery,
+        ...(entry.impact ? {impact: entry.impact} : {}),
       };
   }
   return null;

@@ -339,3 +339,15 @@ test('every diagnostic code the runtime raises resolves to a correction', () => 
   );
   assert.deepEqual(missing, [], `codes without a correction: ${missing.join(', ')}`);
 });
+
+test('the playback runtime fallback reports a finished build, not an interrupted story', () => {
+  for (const locale of ['ja', 'en'] as const) {
+    const view = createRuntimeErrorPresentation({code: 'K4-PLAYBACK-RUNTIME-001'}, locale);
+    assert.equal(view.interrupted, false);
+    assert.match(view.impact, locale === 'ja' ? /制作用のランタイム/u : /authoring runtime/u);
+    assert.match(view.explanation, /jsDelivr/u);
+  }
+  const fatal = createRuntimeErrorPresentation({code: 'K4-HOST-PORT-MISSING'}, 'ja');
+  assert.equal(fatal.interrupted, true);
+  assert.match(fatal.impact, /中断しました/u);
+});
