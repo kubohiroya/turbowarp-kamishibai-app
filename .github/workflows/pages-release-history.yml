@@ -1,4 +1,4 @@
-name: Verify published release history
+name: Verify the published release site
 
 on:
   page_build:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - name: Verify deployed versioned SB3 and Players over public URLs
+      - name: Verify the deployed SB3s and Player over public URLs
         env:
           GH_TOKEN: ${{ github.token }}
           PAGES_DEPLOYED_SHA: ${{ github.event.build.commit }}

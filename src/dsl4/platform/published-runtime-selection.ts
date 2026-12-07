@@ -3,13 +3,28 @@ import {rcompare, satisfies, valid, validRange} from 'semver';
 import {fetchDsl4PlaybackRuntime, type Dsl4PlaybackRuntimeSite} from './playback-runtime-remote.js';
 
 const releasesApi = 'https://api.github.com/repos/kubohiroya/turbowarp-kamishibai-app/releases';
-const runtimeSite = 'https://kubohiroya.github.io/turbowarp-kamishibai-app/runtime/';
-const extensionId = 'kubohiroyakamishibai4';
+const packageName = '@kubohiroya/turbowarp-kamishibai-app';
+// npm keeps every release's package unchanged, and this CDN serves its files to browsers. Its data
+// API lists each file's SHA-256 and size, which the fetched bytes are then checked against.
+const packageCdn = 'https://cdn.jsdelivr.net/npm/';
+const packageFiles = 'https://data.jsdelivr.com/v1/packages/npm/';
 const filenames = {
-  playback: 'kamishibai-playback.js',
-  authoring: 'kamishibai-authoring.js',
+  playback: 'dist/builder/generated/dsl4-narrative-playback-runtime-extension.js',
+  authoring: 'dist/builder/generated/dsl4-narrative-authoring-runtime-extension.js',
 } as const;
 type RuntimeProfile = keyof typeof filenames;
+
+function base64ToHex(value: string) {
+  if (!/^[A-Za-z0-9+/]{43}=$/u.test(value)) return null;
+  return Array.from(atob(value), (character) =>
+    character.charCodeAt(0).toString(16).padStart(2, '0'),
+  ).join('');
+}
+
+/** The package at one exact version, as the CDN and its data API name it. */
+function packageAt(version: string) {
+  return [packageName, version].join('@');
+}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -82,42 +97,41 @@ export async function resolvePublishedDsl4Runtime(
   if (!filename) throw new Error(`Unknown paper theater runtime profile: ${profile}`);
   const versions = await publishedVersions(range, fetchImpl, signal);
   for (const version of versions) {
-    const base = new URL(`${version}/`, runtimeSite);
-    const response = await fetchImpl(new URL('manifest.json', base), {
+    const listing = new URL(packageAt(version), packageFiles);
+    listing.searchParams.set('structure', 'flat');
+    const response = await fetchImpl(listing, {
       credentials: 'omit',
       redirect: 'error',
       signal: signal ?? null,
     });
-    // Release metadata can become public before its Pages deployment.
+    // A GitHub Release becomes public before its npm package.
     if (response.status === 404) continue;
     if (!response.ok) {
-      throw new Error(`App ${version} runtime manifest returned HTTP ${response.status}`);
+      throw new Error(`App ${version} package listing returned HTTP ${response.status}`);
     }
-    const manifest = asRecord(await response.json());
+    const listed = asRecord(await response.json());
     if (
-      manifest?.version !== version ||
-      manifest.extension !== extensionId ||
-      !Array.isArray(manifest.runtimes)
+      listed?.name !== packageName ||
+      listed.version !== version ||
+      !Array.isArray(listed.files)
     ) {
-      throw new Error(`Invalid runtime manifest for App ${version}`);
+      throw new Error(`Invalid package listing for App ${version}`);
     }
-    const entries = manifest.runtimes.map(asRecord).filter((entry) => entry?.profile === profile);
+    const entries = listed.files.map(asRecord).filter((entry) => entry?.name === `/${filename}`);
     if (entries.length === 0) continue;
     const [entry] = entries;
-    const url = new URL(filename, base).href;
+    const sha256 = typeof entry?.hash === 'string' ? base64ToHex(entry.hash) : null;
     if (
       entries.length !== 1 ||
-      entry?.file !== filename ||
-      entry.url !== url ||
-      typeof entry.sha256 !== 'string' ||
-      !/^[a-f0-9]{64}$/u.test(entry.sha256) ||
-      typeof entry.size !== 'number' ||
+      sha256 === null ||
+      typeof entry?.size !== 'number' ||
       !Number.isSafeInteger(entry.size) ||
       entry.size < 1
     ) {
       throw new Error(`Invalid ${profile} runtime entry for App ${version}`);
     }
-    return {version, url, sha256: entry.sha256, size: entry.size};
+    const url = new URL(`${packageAt(version)}/${filename}`, packageCdn).href;
+    return {version, url, sha256, size: entry.size};
   }
   throw new Error(`No published stable App version has a ${profile} runtime matching ${range}`);
 }

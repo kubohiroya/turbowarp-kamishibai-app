@@ -244,7 +244,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build:lib
-      - name: Publish the verified current release site with history retained
+      - name: Publish the verified current release site
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

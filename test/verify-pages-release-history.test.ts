@@ -8,17 +8,17 @@ import {parse} from 'yaml';
 
 import {verifyPagesReleaseHistory} from '../scripts/verify-pages-release-history.ts';
 
-const oldSb3 = 'downloads/kamishibai-4.0.0-rc.38.sb3';
-const oldPlayer = 'players/4.0.0-rc.38/index.html';
-const oldAsset = 'players/4.0.0-rc.38/assets/audio data.bin';
-const newSb3 = 'downloads/kamishibai-4.0.0-rc.39.sb3';
-const newPlayer = 'players/4.0.0-rc.39/index.html';
+const sb3 = 'downloads/kamishibai-4.0.82.sb3';
+const seriesSb3 = 'downloads/kamishibai-3.2.sb3';
+const player = 'player/index.html';
+const playerAsset = 'player/assets/audio data.bin';
+const page = 'index.html';
 const files = new Map([
-  [oldSb3, 'old SB3 bytes'],
-  [oldPlayer, 'old Player'],
-  [oldAsset, 'asset'],
-  [newSb3, 'new SB3 bytes'],
-  [newPlayer, 'new Player'],
+  [sb3, 'SB3 bytes'],
+  [seriesSb3, 'series SB3 bytes'],
+  [player, 'Player'],
+  [playerAsset, 'asset'],
+  [page, 'top page'],
 ]);
 const response = (body: string, status = 200) =>
   new Response(new TextEncoder().encode(body), {status});
@@ -31,21 +31,15 @@ const request = async (url: string) => {
   return contents === undefined ? response('missing', 404) : response(contents);
 };
 
-async function fixture(
-  run: (context: {
-    repository: string;
-    initial: string;
-    commit: string;
-    git: (...args: string[]) => string;
-  }) => Promise<void>,
-) {
+async function fixture(run: (context: {repository: string; commit: string}) => Promise<void>) {
   const repository = await mkdtemp(path.join(os.tmpdir(), 'pages-public-verification-'));
   const git = (...args: string[]) =>
     execFileSync('git', args, {cwd: repository, encoding: 'utf8'}).trim();
-  async function save(filenames: string[]) {
-    for (const filename of filenames) {
+  try {
+    git('init', '--initial-branch=gh-pages');
+    for (const [filename, contents] of files) {
       await mkdir(path.dirname(path.join(repository, filename)), {recursive: true});
-      await writeFile(path.join(repository, filename), files.get(filename)!);
+      await writeFile(path.join(repository, filename), contents);
     }
     git('add', '.');
     git(
@@ -57,20 +51,14 @@ async function fixture(
       '-m',
       'publication',
     );
-    return git('rev-parse', 'HEAD');
-  }
-  try {
-    git('init', '--initial-branch=gh-pages');
-    const initial = await save([oldSb3, oldPlayer, oldAsset]);
-    const commit = await save([newSb3, newPlayer]);
-    await run({repository, initial, commit, git});
+    await run({repository, commit: git('rev-parse', 'HEAD')});
   } finally {
     await rm(repository, {recursive: true, force: true});
   }
 }
 
-test('checks all old and new versioned URLs, canonical Player URLs and attached assets', async () => {
-  await fixture(async ({repository, initial, commit}) => {
+test('checks the SB3s, the canonical Player URL and its assets, and nothing else', async () => {
+  await fixture(async ({repository, commit}) => {
     const report = await verifyPagesReleaseHistory({
       repository,
       commit,
@@ -78,33 +66,12 @@ test('checks all old and new versioned URLs, canonical Player URLs and attached 
       request,
     });
     assert.equal(report.success, true);
-    assert.equal(report.previousCommit, initial);
-    assert.equal(report.records.length, 5);
-    assert.equal(report.records.find((record) => record.path === oldSb3)?.expectedCommit, initial);
-    assert.equal(report.records.find((record) => record.path === newSb3)?.expectedCommit, commit);
-    assert.ok(report.records.some((record) => record.url.endsWith('/players/4.0.0-rc.38/')));
+    assert.deepEqual(
+      report.records.map((record) => record.path),
+      [seriesSb3, sb3, playerAsset, player],
+    );
+    assert.ok(report.records.some((record) => record.url.endsWith('/app/player/')));
     assert.ok(report.records.some((record) => record.url.endsWith('/assets/audio%20data.bin')));
-    const repeated = await verifyPagesReleaseHistory({
-      repository,
-      commit,
-      baseUrl: 'https://example.invalid/app/',
-      request,
-    });
-    assert.deepEqual(repeated.records, report.records);
-  });
-});
-
-test('checks an initial publication without inventing a previous commit', async () => {
-  await fixture(async ({repository, initial}) => {
-    const report = await verifyPagesReleaseHistory({
-      repository,
-      commit: initial,
-      baseUrl: 'https://example.invalid/app/',
-      request,
-    });
-    assert.equal(report.previousCommit, null);
-    assert.equal(report.records.length, 3);
-    assert.equal(report.success, true);
   });
 });
 
@@ -116,54 +83,18 @@ test.each(['missing', 'size', 'hash'])('fails for a public %s mismatch', async (
       baseUrl: 'https://example.invalid/app/',
       maxAttempts: 1,
       request: async (url) =>
-        filenameForUrl(url) === oldSb3
-          ? response(
-              failure === 'size' ? 'short' : 'bad SB3 bytes',
-              failure === 'missing' ? 404 : 200,
-            )
+        filenameForUrl(url) === sb3
+          ? response(failure === 'size' ? 'short' : 'SB3 bytez', failure === 'missing' ? 404 : 200)
           : request(url),
     });
     assert.equal(report.success, false);
     assert.equal(report.records.filter((record) => record.errors.length > 0).length, 1);
     assert.match(
-      report.records.find((record) => record.path === oldSb3)!.errors.join(' '),
+      report.records.find((record) => record.path === sb3)!.errors.join(' '),
       failure === 'missing' ? /HTTP 404/u : failure === 'size' ? /byte size/u : /SHA-256/u,
     );
   });
 });
-
-test.each(['removed', 'changed'])(
-  'detects a %s Git artifact even if a stale CDN serves the original bytes',
-  async (failure) => {
-    await fixture(async ({repository, git}) => {
-      if (failure === 'removed') git('rm', oldSb3);
-      else {
-        await writeFile(path.join(repository, oldSb3), 'changed bytes');
-        git('add', oldSb3);
-      }
-      git(
-        '-c',
-        'user.name=Pages Test',
-        '-c',
-        'user.email=pages@example.invalid',
-        'commit',
-        '-m',
-        failure,
-      );
-      const report = await verifyPagesReleaseHistory({
-        repository,
-        commit: git('rev-parse', 'HEAD'),
-        baseUrl: 'https://example.invalid/app/',
-        request,
-      });
-      const record = report.records.find((record) => record.path === oldSb3)!;
-      assert.equal(report.success, false);
-      assert.equal(record.status, 200);
-      assert.equal(record.sha256, record.expectedSha256);
-      assert.match(record.errors.join(' '), new RegExp(failure, 'u'));
-    });
-  },
-);
 
 test('retries a transient CDN response and retains the final matching hash', async () => {
   await fixture(async ({repository, commit}) => {
@@ -174,12 +105,10 @@ test('retries a transient CDN response and retains the final matching hash', asy
       baseUrl: 'https://example.invalid/app/',
       retryDelayMs: 0,
       request: async (url) =>
-        filenameForUrl(url) === oldSb3 && ++attempts === 1
-          ? response('pending', 404)
-          : request(url),
+        filenameForUrl(url) === sb3 && ++attempts === 1 ? response('pending', 404) : request(url),
     });
     assert.equal(report.success, true);
-    assert.equal(report.records.find((record) => record.path === oldSb3)?.attempts, 2);
+    assert.equal(report.records.find((record) => record.path === sb3)?.attempts, 2);
   });
 });
 
