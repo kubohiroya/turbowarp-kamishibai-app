@@ -36,7 +36,7 @@ Version 4.0.83 is a frozen build for YAML authoring and the 4.0 APIs. Check its 
 
 ## Try It First
 
-Open the [published Web app](https://sqs.prof.cuc.ac.jp/kamishibai/) or the [Urashima Taro sample](https://kubohiroya.github.io/turbowarp-kamishibai-samples/stories/urashima/web/) to try a story in your browser. Allow camera access, then follow the on-screen instructions and perform the requested poses.
+Open the [published Web app](https://sqs.prof.cuc.ac.jp/kamishibai/) or the Web edition from the [Urashima Taro work page](https://kubohiroya.github.io/turbowarp-kamishibai-samples-urashima/) to try a story in your browser. Allow camera access, then follow the on-screen instructions and perform the requested poses.
 
 To open a project in TurboWarp, download an SB3 for the series you need from the [downloads page][downloads]. Materials for running an event are organized on the [workshops page](https://kubohiroya.github.io/turbowarp-kamishibai-docs/workshops/).
 

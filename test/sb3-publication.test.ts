@@ -48,8 +48,7 @@ function releaseFetch(
 }
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
-const urashimaWebUrl =
-  'https://kubohiroya.github.io/turbowarp-kamishibai-samples/stories/urashima/web/';
+const urashimaWorkUrl = 'https://kubohiroya.github.io/turbowarp-kamishibai-samples-urashima/';
 const releasePins = JSON.parse(
   await readFile(new URL('fixtures/dsl4/release-pins.json', import.meta.url), 'utf8'),
 );
@@ -413,7 +412,7 @@ test('renders the top-page version from the recommended download catalog entry',
 
 test('opens the Urashima web sample from the top-page Web card', async () => {
   const siteIndex = await readFile(path.join(projectRoot, 'site/index.html'), 'utf8');
-  const webCardHrefPosition = siteIndex.indexOf(`href="${urashimaWebUrl}"`);
+  const webCardHrefPosition = siteIndex.indexOf(`href="${urashimaWorkUrl}"`);
   const webCardStart = siteIndex.lastIndexOf('<a', webCardHrefPosition);
   const webCardEnd = siteIndex.indexOf('</a>', webCardHrefPosition);
   const webCard = siteIndex.slice(webCardStart, webCardEnd + '</a>'.length);
