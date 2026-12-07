@@ -520,7 +520,8 @@ export function createDsl4BlockAuthoringInfo({
             opcode: 'includeMacro',
             blockType: 'command',
             text: 'include macro [MACRO] arguments JSON [ARGS]',
-            arguments: {MACRO: stringArgument('commonEffect'), ARGS: stringArgument('')},
+            // An empty object keeps the argument readable by the JSON form editor; it means no args.
+            arguments: {MACRO: stringArgument('commonEffect'), ARGS: stringArgument('{}')},
           },
         ]
       : []),
@@ -642,7 +643,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
         fail('Action include requires a macro name');
       return add(`${prefix}includeMacro`, {
         MACRO: value.macro,
-        ARGS: Object.hasOwn(value, 'args') ? json(value.args) : '',
+        ARGS: Object.hasOwn(value, 'args') ? json(value.args) : '{}',
       });
     }
     if (command === 'invalidate') {
@@ -1837,10 +1838,13 @@ export function readDsl4StructuredBlockSource(
         if (enabled) actions.push(located(value, id));
       } else if (block.opcode === `${prefix}includeMacro`) {
         const macro = String(input(block, 'MACRO'));
-        const args = String(input(block, 'ARGS'));
+        const source = String(input(block, 'ARGS'));
+        // Blank and {} both mean no args; older blocks were saved blank.
+        const args: unknown = source.trim() ? parseJson(source, id) : undefined;
+        const empty = isRecord(args) && Object.keys(args).length === 0;
         if (enabled)
           actions.push(
-            located({include: {macro, ...(args ? {args: parseJson(args, id)} : {})}}, id),
+            located({include: {macro, ...(args === undefined || empty ? {} : {args})}}, id),
           );
       } else if (
         ['narrativeIf', 'narrativeRepeat', 'narrativeForEach'].some(
