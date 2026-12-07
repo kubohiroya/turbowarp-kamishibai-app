@@ -1,8 +1,8 @@
 name: Publish Pages for a published release
 
 # The Pages stage of a release, on its own. `release.yml` skips it whenever the next version cut
-# reaches main while the release is still running, which leaves npm published and the versioned
-# playback runtime a 404. Run this with that release's tag to finish the stage; it refuses anything
+# reaches main while the release is still running, which leaves npm published and the site still
+# offering the previous release. Run this with that release's tag to finish the stage; it refuses anything
 # but the newest published release, so it cannot bury a newer site. See docs/releases/README.md.
 
 on:
@@ -61,7 +61,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build:lib
       - run: pnpm run build:site
-      - name: Publish the published release's site with history retained
+      - name: Publish the published release's site
         env:
           GH_TOKEN: ${{ github.token }}
           PAGES_RELEASE_TAG: ${{ inputs.tag }}

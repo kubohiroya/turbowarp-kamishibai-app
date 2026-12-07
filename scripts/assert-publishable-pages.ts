@@ -19,8 +19,7 @@ const settledStates = new Set(['frozen', 'published']);
  * before this was written ended with npm published and Pages skipped, each recovered by hand. The
  * guard in `assertCurrentRelease` is right to stop those runs — main carrying a newer cut means the
  * tag no longer describes what main publishes — but it leaves no way to finish the stage afterwards,
- * and the versioned playback runtime a work built in that release fetches stays a 404 until someone
- * deploys the site by hand.
+ * and the download page keeps offering the previous release until someone deploys the site by hand.
  *
  * This is that way, for one published release at a time. It does not ask whether main still matches
  * the release; it asks whether publishing this release's site is still the right thing to do:

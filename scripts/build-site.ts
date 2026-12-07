@@ -12,7 +12,6 @@ import {renderSiteVersion} from './site-version.ts';
 import {buildReleasePlayer} from './build-release-player.ts';
 import {preparePublishedSite} from './sb3/dsl4-published-assets.ts';
 import {writePoseNetSiteAssets} from './sb3/posenet-site-assets.ts';
-import {writeRuntimeSiteAssets} from './sb3/playback-runtime-site-assets.ts';
 import {writeTMRuntimeSiteAssets} from './sb3/tm-runtime-site-assets.ts';
 
 await preparePublishedSite();
@@ -130,9 +129,6 @@ console.log(
 console.log(
   `Published Teachable Machine runtimes: ${JSON.stringify(await writeTMRuntimeSiteAssets(outputPath))}`,
 );
-console.log(
-  `Published versioned runtimes: ${JSON.stringify(await writeRuntimeSiteAssets(outputPath))}`,
-);
 const releaseBuilds = await Promise.all(
   downloadableReleases.map(async (release) => {
     const build = await buildDownloadableReleaseSb3(release, {
@@ -145,10 +141,11 @@ const releaseBuilds = await Promise.all(
 await addFaviconLinks();
 await verifyBuild({releaseBuilds});
 // Standalone players own their document and must not receive the site's header or styles.
+// The site carries only the current release; earlier ones stay on their GitHub Releases.
 for (const release of downloadableReleases.filter(({series}) => series === '4.0')) {
   const player = await buildReleasePlayer(
     path.join(outputPath, 'downloads', release.filename),
-    path.join(outputPath, 'players', release.version, 'index.html'),
+    path.join(outputPath, 'player', 'index.html'),
   );
   console.log(`Packaged release HTML: ${JSON.stringify(player)}`);
 }

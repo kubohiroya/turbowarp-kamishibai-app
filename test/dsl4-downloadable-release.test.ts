@@ -13,7 +13,7 @@ import {buildSb3, importSb3} from '@kubohiroya/sb3-toolchain';
 import {readCameraSourceRuntime} from '@kubohiroya/turbowarp-camera-source/runtime';
 
 import {createKamishibaiSb3} from '../scripts/sb3/build.ts';
-import {dsl4PlaybackRuntimeSitePath} from '../scripts/sb3/playback-runtime-site.ts';
+import {dsl4RuntimeUrl} from '../scripts/sb3/playback-runtime-site.ts';
 import {readDsl4TeachableMachineRuntimeSite} from '../scripts/sb3/teachable-machine-runtime.ts';
 import {authorDsl4BlockSourceSb3} from '../src/builder/dsl4-block-source-author.js';
 import {
@@ -2745,12 +2745,9 @@ scenes:
       },
     };
     const restorePreviewGlobals = installPreviewBrowserGlobals(project.root, {saveFileHandle});
-    // An unpublished version cannot be fetched from Pages. Exercise the real authoring
+    // An unpublished version cannot be fetched from the CDN. Exercise the real authoring
     // fallback deterministically, without waiting for a remote 404 in this filesystem test.
-    const playbackUrl = new URL(
-      dsl4PlaybackRuntimeSitePath(releasePins.release.version),
-      'https://kubohiroya.github.io/turbowarp-kamishibai-app/',
-    ).href;
+    const playbackUrl = dsl4RuntimeUrl(releasePins.release.version);
     const originalFetch = globalThis.fetch;
     const fetchDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
     let playbackRequests = 0;
