@@ -275,8 +275,9 @@ scenes:
       },
     });
     assert.equal(extension!.getInfo().id, dsl4BlockAuthoringExtensionId);
-    assert.equal(recorded.length, 16);
-    assert.equal(recorded.filter(({argument}) => argument === 'VALUE').length, 10);
+    assert.equal(recorded.length, 18);
+    // Ten declaration values and the action macro declaration.
+    assert.equal(recorded.filter(({argument}) => argument === 'VALUE').length, 11);
     const sceneEditor = recorded.find(({argument}) => argument === 'PROPERTIES')!;
     assert.deepEqual(sceneEditor.opcodes, [`${dsl4BlockAuthoringExtensionId}_scene`]);
     const scene = Object.values(requireRecord(stage.blocks, 'the Stage blocks')).find(
