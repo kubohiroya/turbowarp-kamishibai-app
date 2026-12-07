@@ -416,6 +416,43 @@ test('still previews finish earlier moves instantly and retain the selected spee
   }
 });
 
+test('previews a story containing narration without requiring an extra feature flag', async () => {
+  const document = await story(
+    fixture({
+      ...source,
+      scenes: {
+        opening: [{narration: {text: 'むかしむかし', seconds: 0}}, {stage: 'Beach'}],
+        ending: [{wait: 0}],
+      },
+    }).project,
+  );
+  const narrations: unknown[] = [];
+  let staged = false;
+  const preview = createDsl4BlockIconPreviewSession({
+    storyDocument: document,
+    sceneId: 'opening',
+    actionPath: '/scenes/opening/actions/1',
+    mode: 'scene',
+    signal: new AbortController().signal,
+    port: {
+      narration(args: unknown) {
+        narrations.push(args);
+      },
+      stage() {
+        staged = true;
+      },
+      wait() {},
+    },
+  });
+  try {
+    await withDeadline(preview.start(), 'narration preview', 2000);
+    assert.equal(narrations.length, 1);
+    assert.equal(staged, true);
+  } finally {
+    await preview.dispose();
+  }
+});
+
 test('abort cancels the active action and disposal releases the session once', async () => {
   const document = await story();
   const abort = new AbortController();

@@ -330,6 +330,7 @@ export function createDsl4BlockIconPreviewSession(options: {
       },
     },
     speechAdvanceTypewriterEnabled: true,
+    narrationEnabled: true,
     turboWarpBubbleAdvancedPresentationEnabled: true,
     broadcastMessageAndWaitEnabled: true,
     crossfadeTransitionsEnabled: true,
