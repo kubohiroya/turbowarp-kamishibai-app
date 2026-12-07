@@ -18,7 +18,10 @@ const Ajv2020 = require('ajv/dist/2020.js');
 const definitions = createDsl4BlockAuthoringEditorDefinitions(dsl4BlockAuthoringExtensionId);
 
 test('projects the canonical schema into self-contained draft-07 VALUE editors', () => {
-  const valueEditors = definitions.filter(({argument}) => argument === 'VALUE');
+  // The macro declaration has its own structural form, tested below.
+  const valueEditors = definitions.filter(
+    ({argument, editorId}) => argument === 'VALUE' && editorId !== 'definition-macro',
+  );
   assert.equal(valueEditors.length, 10);
   const roots = [
     'asset',
@@ -321,7 +324,7 @@ test('registers and releases definition, scene and all core action forms togethe
       },
     },
   });
-  assert.equal(recorded.length, 16);
+  assert.equal(recorded.length, 18);
   assert.deepEqual(JSON.parse(JSON.stringify(recorded)), expected);
   extension!.dispose();
   assert.equal(removed, recorded.length);
@@ -467,4 +470,65 @@ test('capability-enabled aggregate speech forms retain references while default 
     assert(validate({text: 'literal', seconds: 0}));
     assert(!validate({text: {ref: 'invalid reference'}, seconds: 0}));
   }
+});
+
+test('edits a macro declaration with the same structure the macro reader accepts', () => {
+  const editor = definitions.find(({editorId}) => editorId === 'definition-macro')!;
+  assert.deepEqual(editor.opcodes, [`${dsl4BlockAuthoringExtensionId}_macro`]);
+  assert.equal(editor.argument, 'VALUE');
+  assert.equal(editor.format, 'json');
+  assert.equal(editor.schema.$schema, 'http://json-schema.org/draft-07/schema#');
+  assert.ok(!JSON.stringify(editor.schema).includes('#/$defs/'));
+  const validate = new Ajv({strict: false}).compile(editor.schema);
+  const cases: [unknown, boolean][] = [
+    [{params: {}, actions: []}, true],
+    [{params: {time: 'number', 名前: 'string', on: 'boolean'}, actions: [{wait: 0}]}, true],
+    [{params: {time: 'number'}, actions: [{wait: {seconds: {param: 'time'}}}]}, true],
+    [{params: {}, actions: [{include: {macro: 'other'}}]}, true],
+    [{params: {}, actions: [{if: {condition: true, then: [{wait: 0}]}}]}, true],
+    [{params: {}, actions: [{'Hero.say': {text: 'こんにちは'}}]}, true],
+    [{actions: []}, false],
+    [{params: {}}, false],
+    [{params: {}, actions: [], extra: 1}, false],
+    [{params: {time: 'integer'}, actions: []}, false],
+    [{params: {'1time': 'number'}, actions: []}, false],
+    [{params: {}, actions: [{wait: 0, hide: {}}]}, false],
+    [{params: {}, actions: [{}]}, false],
+    [[], false],
+    [null, false],
+  ];
+  for (const [sample, expected] of cases)
+    assert.equal(validate(sample), expected, JSON.stringify(sample));
+  const titles = (
+    editor.schema.definitions as Record<string, {oneOf: {title: string}[]}>
+  ).action!.oneOf.map(({title}) => title);
+  assert.equal(new Set(titles).size, 5);
+});
+
+test('edits include macro arguments as scalars or references, reached by $ref for RJSF', () => {
+  const editor = definitions.find(({editorId}) => editorId === 'macro-include-args')!;
+  assert.deepEqual(editor.opcodes, [`${dsl4BlockAuthoringExtensionId}_includeMacro`]);
+  assert.equal(editor.argument, 'ARGS');
+  assert.equal(editor.format, 'json');
+  // RJSF forces type object on an additionalProperties oneOf unless it is reached by $ref.
+  assert.deepEqual(editor.schema.additionalProperties, {$ref: '#/definitions/macroArgument'});
+  const validate = new Ajv({strict: false}).compile(editor.schema);
+  const cases: [unknown, boolean][] = [
+    [{}, true],
+    [{time: 0.25, label: '朝', on: false}, true],
+    [{time: {constant: 'long'}}, true],
+    [{name: {ref: 'row.名前'}}, true],
+    [{time: {param: 'time'}}, true],
+    [{time: null}, false],
+    [{time: [1]}, false],
+    [{time: {}}, false],
+    [{time: {param: ''}}, false],
+    [{time: {constant: 'long', param: 'x'}}, false],
+    [{'1time': 1}, false],
+    [{__proto__: null, constructor: 1}, false],
+    [[], false],
+    ['', false],
+  ];
+  for (const [sample, expected] of cases)
+    assert.equal(validate(sample), expected, JSON.stringify(sample));
 });
