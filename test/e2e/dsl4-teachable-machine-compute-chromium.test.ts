@@ -256,6 +256,57 @@ test('recognizes a real pose model with selectable WebGPU, WASM, and JavaScript 
     await page.waitForFunction('globalThis.kamishibaiComputeProbe !== undefined');
     assert.equal(await page.evaluate('globalThis.kamishibaiComputeProbe.getPreference()'), 'wasm');
 
+    // The recognition input can be turned round from the playback settings, and only the frames
+    // handed to the model change: the preview keeps the style the preview setting gave it.
+    const mirroring = (await page.evaluate(
+      'globalThis.kamishibaiRecognitionMirroringProbe.run()',
+    )) as {
+      offered: {value: string; label: string}[];
+      mirrored: {chosen: string; value: string; preview: string; frames: number; reverses: number};
+      unmirrored: {
+        chosen: string;
+        value: string;
+        preview: string;
+        frames: number;
+        reverses: number;
+      };
+      restored: {chosen: string; value: string; frames: number; reverses: number};
+    };
+    assert.deepEqual(
+      mirroring.offered.map(({value}) => value),
+      ['mirrored', 'unmirrored'],
+    );
+    assert.deepEqual(
+      mirroring.offered.map(({label}) => label),
+      ['左右反転（インカメラ）', 'そのまま（通常カメラ）'],
+    );
+    assert.equal(mirroring.mirrored.chosen, 'mirrored', 'the self-view stays the default');
+    assert.equal(mirroring.mirrored.value, 'mirrored');
+    assert.equal(mirroring.unmirrored.chosen, 'unmirrored');
+    assert.equal(mirroring.unmirrored.value, 'unmirrored');
+    assert.equal(mirroring.restored.chosen, 'mirrored');
+    assert(mirroring.mirrored.frames > 0 && mirroring.unmirrored.frames > 0);
+    // Mirrored frames are reversed along the width for every recognized frame; unmirrored ones
+    // reach the model as the camera took them.
+    assert(
+      mirroring.mirrored.reverses > 0,
+      `mirrored recognition reversed no frame: ${JSON.stringify(mirroring.mirrored)}`,
+    );
+    assert.equal(
+      mirroring.unmirrored.reverses,
+      0,
+      `unmirrored recognition still reversed frames: ${JSON.stringify(mirroring.unmirrored)}`,
+    );
+    assert(
+      mirroring.restored.reverses > 0,
+      `the default orientation did not come back: ${JSON.stringify(mirroring.restored)}`,
+    );
+    assert.equal(
+      mirroring.mirrored.preview,
+      mirroring.unmirrored.preview,
+      'the preview moved with the recognition input',
+    );
+
     const withoutSimd = await context.newPage();
     withoutSimd.on('pageerror', (error) => errors.push(error.message));
     await withoutSimd.goto(origin);

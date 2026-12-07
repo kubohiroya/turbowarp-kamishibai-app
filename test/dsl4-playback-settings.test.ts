@@ -11,7 +11,10 @@ import {
   createDsl4PlaybackPreferences,
   dsl4PlaybackPreferencesStorageKey,
 } from '../src/dsl4/platform/playback-preferences.js';
-import {createDsl4PlaybackSettings} from '../src/dsl4/platform/playback-settings.js';
+import {
+  createDsl4PlaybackSettings,
+  type Dsl4RecognitionMirroring,
+} from '../src/dsl4/platform/playback-settings.js';
 import {createDsl4RuntimeTitleControls} from '../src/dsl4/platform/runtime-title-controls.js';
 import {
   createFakeDocument,
@@ -202,12 +205,25 @@ test('the mixer scales authored gains and applies slider changes to live playbac
   mixer.dispose();
 });
 
-function mountSettings(options: {canOpenCamera?: boolean; onOpenRecognition?: boolean} = {}) {
+function mountSettings(
+  options: {
+    canOpenCamera?: boolean;
+    onOpenRecognition?: boolean;
+    /**
+     * The recognition input the runtime reports, or null for a runtime that cannot turn it round.
+     * Leaving it out offers no such control at all, as a host that never wired one.
+     */
+    recognitionMirroring?: Dsl4RecognitionMirroring | null;
+    /** A runtime that refuses the change, the way a released composition does. */
+    refuseRecognitionMirroring?: boolean;
+  } = {},
+) {
   const document = createFakeDocument();
   const mount = document.createElement('div');
   document.body.appendChild(mount);
   const preferences = createDsl4PlaybackPreferences();
   const calls: string[] = [];
+  let recognitionMirroring = options.recognitionMirroring ?? null;
   const settings = createDsl4PlaybackSettings({
     document,
     mount,
@@ -219,9 +235,27 @@ function mountSettings(options: {canOpenCamera?: boolean; onOpenRecognition?: bo
     ...(options.onOpenRecognition === false
       ? {}
       : {onOpenRecognition: () => calls.push('recognition')}),
+    ...(options.recognitionMirroring === undefined
+      ? {}
+      : {
+          getRecognitionMirroring: () => recognitionMirroring,
+          setRecognitionMirroring: (mode: Dsl4RecognitionMirroring) => {
+            calls.push(`recognition-input:${mode}`);
+            if (options.refuseRecognitionMirroring) throw new Error('composition released');
+            recognitionMirroring = mode;
+          },
+        }),
   });
   const root = settings.element as unknown as FakeElement;
-  return {document, mount, preferences, settings, root, calls};
+  return {
+    document,
+    mount,
+    preferences,
+    settings,
+    root,
+    calls,
+    readRecognitionMirroring: () => recognitionMirroring,
+  };
 }
 
 function section(root: FakeElement, name: string) {
@@ -309,6 +343,80 @@ test('camera and Teachable Machine open their own panels when the story recogniz
     true,
   );
   assert.deepEqual(other.calls, ['camera']);
+});
+
+test('the recognition input is offered only by a runtime that can turn it round', () => {
+  const {settings, root, calls, readRecognitionMirroring} = mountSettings({
+    recognitionMirroring: 'mirrored',
+  });
+  settings.show({features: allFeatures, locale: 'ja', context: 'playback'});
+  const row = requireByAttribute(root, 'data-dsl4-settings-recognition-input-row', 'true');
+  const select = requireByAttribute(
+    root,
+    'data-dsl4-settings-recognition-input',
+    'true',
+  ) as FakeElement & {value: string};
+  assert.equal(row.hidden, false);
+  assert.equal(select.value, 'mirrored');
+  assert.deepEqual(
+    select.children.map((option) => (option as FakeElement).textContent),
+    ['左右反転（インカメラ）', 'そのまま（通常カメラ）'],
+  );
+
+  select.value = 'unmirrored';
+  select.dispatch('change');
+  assert.deepEqual(calls, ['recognition-input:unmirrored']);
+  assert.equal(readRecognitionMirroring(), 'unmirrored');
+  assert.equal(select.value, 'unmirrored', 'the screen shows what the runtime now holds');
+
+  // A story that does not recognize keeps the whole section out, control and all.
+  settings.show({
+    features: {...allFeatures, recognition: false},
+    locale: 'ja',
+    context: 'playback',
+  });
+  assert.equal(section(root, 'recognition').hidden, true);
+  assert.equal(
+    requireByAttribute(root, 'data-dsl4-settings-recognition-input-row', 'true').hidden,
+    true,
+  );
+});
+
+test('a runtime without the recognition input block is not offered one', () => {
+  const absent = mountSettings();
+  absent.settings.show({features: allFeatures, locale: 'en', context: 'playback'});
+  assert.equal(
+    requireByAttribute(absent.root, 'data-dsl4-settings-recognition-input-row', 'true').hidden,
+    true,
+    'no host wiring, no control',
+  );
+
+  // Wired, but no Teachable Machine composition in reach yet: the getter answers null.
+  const pending = mountSettings({recognitionMirroring: null});
+  pending.settings.show({features: allFeatures, locale: 'en', context: 'playback'});
+  assert.equal(
+    requireByAttribute(pending.root, 'data-dsl4-settings-recognition-input-row', 'true').hidden,
+    true,
+  );
+  // The panels the section already offered are untouched by the missing control.
+  assert.equal(section(pending.root, 'recognition').hidden, false);
+});
+
+test('a refused recognition input change leaves the screen showing what the runtime holds', () => {
+  const {settings, root, readRecognitionMirroring} = mountSettings({
+    recognitionMirroring: 'mirrored',
+    refuseRecognitionMirroring: true,
+  });
+  settings.show({features: allFeatures, locale: 'en', context: 'playback'});
+  const select = requireByAttribute(
+    root,
+    'data-dsl4-settings-recognition-input',
+    'true',
+  ) as FakeElement & {value: string};
+  select.value = 'unmirrored';
+  select.dispatch('change');
+  assert.equal(readRecognitionMirroring(), 'mirrored', 'the runtime kept its own mode');
+  assert.equal(select.value, 'mirrored', 'and the screen followed it back');
 });
 
 test('closing reports the context it was opened in, from the button, backdrop, or Esc', () => {

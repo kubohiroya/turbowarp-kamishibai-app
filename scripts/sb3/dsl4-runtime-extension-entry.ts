@@ -30,7 +30,10 @@ import {
 import {createDsl4PlaybackPreferences} from '../../dist/dsl4/platform/playback-preferences.js';
 import {createDsl4AudioMixer} from '../../dist/dsl4/platform/audio-mixer.js';
 import {createDsl4PlaybackSettings} from '../../dist/dsl4/platform/playback-settings.js';
-import type {Dsl4PlaybackSettingsContext} from '../../dist/dsl4/platform/playback-settings.js';
+import type {
+  Dsl4PlaybackSettingsContext,
+  Dsl4RecognitionMirroring,
+} from '../../dist/dsl4/platform/playback-settings.js';
 import {createDsl4PlaybackShake} from '../../dist/dsl4/platform/playback-shake.js';
 import {createDsl4SaveList} from '../../dist/dsl4/platform/save-list.js';
 import type {Dsl4SaveListContext, Dsl4SaveListEntry} from '../../dist/dsl4/platform/save-list.js';
@@ -168,7 +171,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.78';
+const extensionVersion = '4.0.79';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -778,6 +781,23 @@ class KamishibaiDsl4RuntimeExtension {
   playbackPreferences = createDsl4PlaybackPreferences({globalObject: globalThis});
   audioMixer = createDsl4AudioMixer(this.playbackPreferences);
   playbackSettings: ReturnType<typeof createDsl4PlaybackSettings> | null = null;
+  /**
+   * Which way round the camera frame reaches the recognition model, and the Teachable Machine
+   * composition it is set on.
+   *
+   * `mirrored` is what every story saw before this setting existed, and stays the default: a
+   * Teachable Machine model is trained on the self-view the capture page shows. A work whose model
+   * was trained on the camera's own frames needs `unmirrored`, or its left-right asymmetric poses
+   * never match. The preview and the skeleton are drawn from a setting of their own and do not move.
+   *
+   * The composition, not the Scratch primitive `kubohiroyatm_setRecognitionMirroring`, is what the
+   * story's recognition actually runs on: `createTMComposition` builds a Teachable Machine
+   * extension instance of its own, so the one the VM registers for the palette's blocks is a
+   * different object with a mirroring flag of its own. The choice lives as long as the page does and
+   * is handed to each composition a restart creates.
+   */
+  recognitionMirroring: Dsl4RecognitionMirroring = 'mirrored';
+  tmComposition: ReturnType<typeof createTMComposition> | null = null;
   playbackShake: ReturnType<typeof createDsl4PlaybackShake>;
   /** The story stopped at an action boundary while the settings are open. */
   settingsPause: {
@@ -1684,13 +1704,47 @@ class KamishibaiDsl4RuntimeExtension {
       compute,
       computeMode: this.computePreferences.getMode(),
       // Preview factories outlive a story generation; read the current preference at creation.
-      createTMComposition: (options: TMCompositionOptions) =>
-        createTMComposition({
+      createTMComposition: (options: TMCompositionOptions) => {
+        const composition = createTMComposition({
           ...options,
           compute,
           computeMode: this.computePreferences.getMode(),
-        }),
+        });
+        this.tmComposition = composition;
+        this.applyRecognitionMirroring();
+        return composition;
+      },
     };
+  }
+
+  /**
+   * The composition whose recognition input can be turned round, or null while no Teachable Machine
+   * runtime in reach carries the block that does it — a work packaged against an extension older
+   * than 4.5.0, or a page where no story has started yet.
+   */
+  recognitionMirroringPort(): {
+    setRecognitionMirroring(mode: Dsl4RecognitionMirroring): void;
+  } | null {
+    const composition = this.tmComposition;
+    if (!composition) return null;
+    // A runtime older than 4.5.0 of the extension has no such method, so ask before declaring it.
+    const setter = (composition as {setRecognitionMirroring?: unknown}).setRecognitionMirroring;
+    return typeof setter === 'function'
+      ? (composition as unknown as {setRecognitionMirroring(mode: Dsl4RecognitionMirroring): void})
+      : null;
+  }
+
+  /** Hand the current choice to the live composition; a released one simply has nothing to tell. */
+  applyRecognitionMirroring() {
+    const port = this.recognitionMirroringPort();
+    if (!port) return false;
+    try {
+      port.setRecognitionMirroring(this.recognitionMirroring);
+      return true;
+    } catch (error) {
+      kamishibaiLog.warn('recognition-mirroring failed.', loggedError(error));
+      return false;
+    }
   }
 
   ensureComputeSettings() {
@@ -1851,6 +1905,14 @@ class KamishibaiDsl4RuntimeExtension {
         canOpenCamera: () => this.runtimeDockCameraButton() !== null,
         onOpenCamera: () => this.runtimeDockCameraButton()?.click(),
         onOpenRecognition: () => this.ensureComputeSettings()?.show(this.titleLocale),
+        getRecognitionMirroring: () =>
+          this.recognitionMirroringPort() ? this.recognitionMirroring : null,
+        setRecognitionMirroring: (mode) => {
+          const previous = this.recognitionMirroring;
+          this.recognitionMirroring = mode;
+          // Keep what the composition actually holds, so a refused change shows as refused.
+          if (!this.applyRecognitionMirroring()) this.recognitionMirroring = previous;
+        },
         onOpenSaveList: () => this.openSaveList(this.status === 'menu' ? 'menu' : 'playback'),
         getKeymaps: () => this.shell?.runtimeHost.getKeymaps?.() ?? null,
         canOpenSaveList: () =>
