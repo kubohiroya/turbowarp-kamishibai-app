@@ -151,3 +151,79 @@ test('splits the title into a prominent start action and a quieter website actio
   controls.dispose();
   assert.equal(findByAttribute(mount, 'data-dsl4-title-action', 'start').length, 0);
 });
+
+test('paints a busy start action and wait cursor before the start work blocks the page', async () => {
+  const document = createFakeDocument();
+  const frames: (() => void)[] = [];
+  document.defaultView = {
+    requestAnimationFrame(callback: () => void) {
+      frames.push(callback);
+      return frames.length;
+    },
+  };
+  const pageStyle: Record<string, string> = {cursor: 'crosshair'};
+  Object.assign(document, {documentElement: {style: pageStyle}});
+  const mount = document.createElement('div');
+  document.body.appendChild(mount);
+  let starts = 0;
+  let finishStart: () => void = () => {};
+  const controls = createDsl4RuntimeTitleControls({
+    document,
+    mount,
+    locales: {
+      en: {website: 'Open Official Website', close: 'Close'},
+      ja: {website: '公式Webサイトを開く', close: '閉じる'},
+    },
+    onWebsite() {},
+    onClose() {},
+    onStart() {
+      starts += 1;
+      return new Promise<void>((resolve) => {
+        finishStart = resolve;
+      });
+    },
+  });
+  const root = controlsRoot(controls);
+  // The fake does not parse cssText, so an unset property reads back as empty after restoring.
+  const pointerEvents = root.style.pointerEvents ?? '';
+  const start = requireByAttribute(root, 'data-dsl4-title-action', 'start');
+  controls.show('ja');
+
+  start.click();
+  // Nothing starts until the busy state has had two frames to reach the screen.
+  assert.equal(starts, 0);
+  assert.equal(start.disabled, true);
+  assert.equal(start.getAttribute('aria-busy'), 'true');
+  assert.equal(start.textContent, '準備しています…');
+  assert.equal(root.style.cursor, 'wait');
+  assert.equal(root.style.pointerEvents, 'auto');
+  assert.equal(pageStyle.cursor, 'wait');
+  start.click();
+  frames.shift()!();
+  assert.equal(starts, 0);
+  frames.shift()!();
+  assert.equal(starts, 1);
+
+  // Hiding the title for the story keeps the wait until frames run again after the preparation.
+  controls.hide();
+  assert.equal(pageStyle.cursor, 'wait');
+  frames.shift()!();
+  frames.shift()!();
+  assert.equal(pageStyle.cursor, 'crosshair');
+  assert.equal(root.style.pointerEvents, pointerEvents);
+  assert.equal(start.disabled, false);
+  assert.equal(start.getAttribute('aria-busy'), 'false');
+
+  controls.show('ja');
+  assert.equal(start.textContent, '紙芝居を始める');
+  start.click();
+  frames.shift()!();
+  frames.shift()!();
+  assert.equal(starts, 2);
+  // A start that settles while the title stays up (for instance a failed preparation) ends the wait.
+  finishStart();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(pageStyle.cursor, 'crosshair');
+  assert.equal(start.textContent, '紙芝居を始める');
+  controls.dispose();
+});

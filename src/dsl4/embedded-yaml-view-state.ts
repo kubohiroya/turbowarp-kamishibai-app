@@ -1,9 +1,10 @@
 import {decodeSourceDocumentReference} from '@kubohiroya/turbowarp-document-data/composition';
 import {readKamishibaiDocumentViewSource} from './embedded-yaml-project-views.js';
-import {readKamishibaiGraphDocumentViewSource} from './embedded-yaml-graph-views.js';
+import {readKamishibaiGraphPreviewSources} from './embedded-yaml-graph-views.js';
 import {kamishibaiDocumentOwner} from './embedded-yaml-document-owner.js';
 import {
   readEmbeddedYamlSourceGraphRecord,
+  sourceGraphDocumentId,
   sourceGraphDocumentPath,
 } from './embedded-yaml-source-graph.js';
 import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
@@ -33,17 +34,29 @@ export function assertKamishibaiDocumentSourceReady(
       selected.owner.sourceDocuments === undefined
         ? null
         : readEmbeddedYamlSourceGraphRecord(selected.owner.sourceDocuments);
-    for (const [encoded, view] of active) {
+    const references = active.map(([encoded, view]) => {
       if (!record(view) || !['yaml-blocks', 'schema-blocks'].includes(String(view.activeKind)))
         throw new Error('An active document representation is unknown.');
-      const reference = decodeSourceDocumentReference(encoded);
+      return decodeSourceDocumentReference(encoded);
+    });
+    // Every script view reads the whole project, so a story with many modules must read them in
+    // one pass: checking each module on its own repeats that work per module and can stall the
+    // page for tens of seconds when the story starts.
+    const visibleSources = graph
+      ? readKamishibaiGraphPreviewSources(project, {
+          providerId: references[0]!.providerId,
+          documentId: sourceGraphDocumentId(graph, graph.entryPath),
+        })
+      : null;
+    for (const reference of references) {
+      const path = graph ? sourceGraphDocumentPath(graph, reference.documentId) : '';
       const expected = graph
-        ? graph.files[sourceGraphDocumentPath(graph, reference.documentId)]!.source
+        ? graph.files[path]!.source
         : record(selected.owner.source)
           ? selected.owner.source.text
           : undefined;
-      const visible = graph
-        ? readKamishibaiGraphDocumentViewSource(project, reference)
+      const visible = visibleSources
+        ? visibleSources[path]
         : readKamishibaiDocumentViewSource(project, reference, options.sourceFrontend);
       if (typeof expected !== 'string' || visible !== expected)
         throw new Error('The visible document differs from its canonical source.');

@@ -50,6 +50,7 @@ function requireDocument(value: unknown) {
 }
 
 const titleStartLabels = Object.freeze({en: 'Start Kamishibai', ja: '紙芝居を始める'});
+const titlePreparingLabels = Object.freeze({en: 'Preparing…', ja: '準備しています…'});
 const titleConfigLabels = Object.freeze({en: 'Config', ja: '設定'});
 /** With saves to offer, the start action says it begins again rather than continuing. */
 const titleRestartLabels = Object.freeze({en: 'Play from the beginning', ja: '最初から再生'});
@@ -245,13 +246,66 @@ export function createDsl4RuntimeTitleControls(options: {
   start.setAttribute('data-dsl4-title-action', 'start');
   start.style.cssText = titleStartButtonCss;
   const onStart = options.onStart ?? options.onClose;
-  const onStartClick = () => {
-    if (mode !== 'launch') return;
+  // Preparing a story can hold the page for seconds. The busy state must be painted before that
+  // work begins, so in a browser the start waits two frames; without frames it starts at once.
+  const view = (document as {defaultView?: unknown}).defaultView as
+    {requestAnimationFrame?: (callback: () => void) => unknown} | null | undefined;
+  const nextFrame =
+    typeof view?.requestAnimationFrame === 'function'
+      ? (callback: () => void) => view.requestAnimationFrame!.call(view, callback)
+      : null;
+  const pageStyle = (document as {documentElement?: {style?: Record<string, string>}})
+    .documentElement?.style;
+  let busy = false;
+  let restoreBusyStyles: (() => void) | null = null;
+  const setBusy = (next: boolean) => {
+    if (busy === next) return;
+    busy = next;
+    start.disabled = next;
+    start.setAttribute('aria-busy', next ? 'true' : 'false');
+    if (next) {
+      const previous = {
+        rootPointerEvents: root.style.pointerEvents ?? '',
+        rootCursor: root.style.cursor ?? '',
+        startCursor: start.style.cursor ?? '',
+        pageCursor: pageStyle?.cursor ?? '',
+      };
+      // The overlay normally lets pointer events through to the Stage. While busy it covers the
+      // Stage so the wait cursor shows there too and a second click cannot reach the story.
+      root.style.pointerEvents = 'auto';
+      root.style.cursor = 'wait';
+      start.style.cursor = 'wait';
+      if (pageStyle) pageStyle.cursor = 'wait';
+      restoreBusyStyles = () => {
+        root.style.pointerEvents = previous.rootPointerEvents;
+        root.style.cursor = previous.rootCursor;
+        start.style.cursor = previous.startCursor;
+        if (pageStyle) pageStyle.cursor = previous.pageCursor;
+      };
+    } else {
+      restoreBusyStyles?.();
+      restoreBusyStyles = null;
+    }
+    renderStart();
+  };
+  const runStart = () => {
     try {
-      void Promise.resolve(onStart()).catch((error: unknown) => options.onError?.(error));
+      void Promise.resolve(onStart())
+        .catch((error: unknown) => options.onError?.(error))
+        .finally(() => setBusy(false));
     } catch (error) {
+      setBusy(false);
       options.onError?.(error);
     }
+  };
+  const onStartClick = () => {
+    if (mode !== 'launch' || busy) return;
+    if (!nextFrame) {
+      runStart();
+      return;
+    }
+    setBusy(true);
+    nextFrame(() => nextFrame(() => (busy ? runStart() : undefined)));
   };
   start.addEventListener('click', onStartClick);
   root.appendChild(start);
@@ -332,9 +386,11 @@ export function createDsl4RuntimeTitleControls(options: {
     const offered = launching && saveList !== null && saveListVisible;
     start.hidden = !launching;
     start.style.display = launching ? 'flex' : 'none';
-    const label = offered
-      ? (options.locales[locale].restart ?? titleRestartLabels[locale])
-      : (options.locales[locale].start ?? titleStartLabels[locale]);
+    const label = busy
+      ? titlePreparingLabels[locale]
+      : offered
+        ? (options.locales[locale].restart ?? titleRestartLabels[locale])
+        : (options.locales[locale].start ?? titleStartLabels[locale]);
     start.textContent = label;
     start.setAttribute('aria-label', label);
     start.setAttribute('data-dsl4-title-start-mode', offered ? 'restart' : 'start');
@@ -370,11 +426,19 @@ export function createDsl4RuntimeTitleControls(options: {
         mode = nextMode;
         controls.setActionState('close', {visible: mode === 'about'});
       }
+      // Coming back to the title (a failed start, the end of the story) ends any wait.
+      setBusy(false);
       renderStart();
       renderCredits();
       return controls.show(nextLocale === undefined ? undefined : locale);
     },
-    hide: () => controls.hide(),
+    hide: () => {
+      // The title can be hidden just before the story's preparation blocks the page, so the wait
+      // ends only once frames run again rather than here.
+      if (busy && nextFrame) nextFrame(() => nextFrame(() => setBusy(false)));
+      else setBusy(false);
+      return controls.hide();
+    },
     setStoryTitleScreen(value: unknown) {
       storyCredits = isRecord(value) ? value : {};
       renderCredits();
@@ -390,6 +454,7 @@ export function createDsl4RuntimeTitleControls(options: {
       renderStart();
     },
     dispose: () => {
+      setBusy(false);
       openStoryFile?.removeEventListener('click', onOpenStoryFileClick);
       openStoryFile?.remove();
       start.removeEventListener('click', onStartClick);
