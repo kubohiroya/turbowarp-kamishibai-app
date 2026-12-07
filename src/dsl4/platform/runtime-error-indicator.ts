@@ -448,7 +448,7 @@ export function createDsl4RuntimeErrorIndicator(options: {
       const view = createRuntimeErrorPresentation(diagnostic, locale);
       heading.textContent = view.title;
       message.textContent = view.explanation;
-      impact.textContent = `${view.impact} ${text.stopped}`;
+      impact.textContent = view.interrupted ? `${view.impact} ${text.stopped}` : view.impact;
       where.textContent = view.place;
       recovery.textContent = view.recovery;
       generated.hidden = !view.generated;

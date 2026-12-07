@@ -1875,12 +1875,36 @@ test(
         'enabled browser distribution build action',
       );
       await click(client, '[data-dsl4-menu-action=build]');
+      // Until this version's npm package is out, the playback runtime cannot be fetched: the work
+      // is saved with the authoring runtime and the shared error dialog says so.
       await waitForEvaluation(
         client,
         `globalThis.__dsl4SavedDistribution instanceof Uint8Array &&
-          document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
+          (document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block' ||
+            document.querySelector('[data-dsl4-runtime-error=true]')?.style.display === 'flex')`,
         'saved browser distribution SB3',
       );
+      const impact = await evaluateRecord(
+        client,
+        `(() => {
+          const dialog = document.querySelector('[data-dsl4-runtime-error=true]');
+          if (dialog?.style.display !== 'flex') return {shown: false};
+          const impact = dialog.querySelector('[data-dsl4-runtime-error-impact=true]')?.textContent ?? '';
+          dialog.querySelector('[data-dsl4-runtime-error-action=menu]')?.click();
+          return {shown: true, impact};
+        })()`,
+      );
+      if (impact.shown === true) {
+        assert.match(
+          requireString(impact.impact, 'the dialog impact'),
+          /制作用のランタイムを積んだまま作りました|authoring runtime/u,
+        );
+        await waitForEvaluation(
+          client,
+          `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
+          'application menu after the runtime fallback dialog',
+        );
+      }
       const built = await evaluateRecord(
         client,
         `(() => {

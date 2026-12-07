@@ -2860,13 +2860,35 @@ scenes:
       const buildDeadline = Date.now() + 7_000;
       while (Date.now() < buildDeadline) {
         vm.runtime._step();
-        if (savedDistribution && (await extensionReporter(vm, 'statusReporter')) === 'menu') {
+        if (savedDistribution && (await extensionReporter(vm, 'statusReporter')) === 'error') {
           break;
         }
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
       assert(savedDistribution, await extensionReporter(vm, 'lastErrorReporter'));
       assert.equal(playbackRequests, 1);
+      // The work is saved with the authoring runtime, and the shared error dialog says so.
+      assert.equal(await extensionReporter(vm, 'statusReporter'), 'error');
+      assert.match(
+        String(await extensionReporter(vm, 'lastErrorReporter')),
+        /playback runtime .* could not be loaded/u,
+      );
+      const runtimeErrorDialog = requireFirst(
+        findByAttribute(shellBody(restoreGlobals), 'data-dsl4-runtime-error', 'true'),
+        'the runtime error dialog',
+      );
+      assert.match(
+        requireFirst(
+          findByAttribute(runtimeErrorDialog, 'data-dsl4-runtime-error-impact', 'true'),
+          'the dialog impact',
+        ).textContent ?? '',
+        /制作用のランタイムを積んだまま作りました|built with the authoring runtime/u,
+      );
+      requireFirst(
+        findByAttribute(runtimeErrorDialog, 'data-dsl4-runtime-error-action', 'menu'),
+        'the back-to-menu button',
+      ).click();
+      assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
       const distributionArchive = unzipSync(savedDistribution);
       const distributionProject = projectOf(
         JSON.parse(strFromU8(entryOf(distributionArchive, 'project.json'))),
