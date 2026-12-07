@@ -320,6 +320,20 @@ test('CLI validates, builds compiled playback, and round-trips both YAML layouts
         quiet,
       );
       assert.ok(authored && 'ok' in authored && authored.ok);
+      // A call without args is written as {}, which the JSON form editor can open.
+      const authoredProject = JSON.parse(
+        strFromU8(unzipSync(await readFile(output))['project.json']!),
+      ) as {
+        targets: {blocks: Record<string, {opcode?: string; inputs?: Record<string, unknown>}>}[];
+      };
+      const callArgs = authoredProject.targets
+        .flatMap(({blocks}) => Object.values(blocks))
+        .filter(({opcode}) => opcode?.endsWith('includeMacro'))
+        .map(({inputs}) => JSON.parse(JSON.stringify(inputs!.ARGS))[1][1] as string);
+      assert.deepEqual(
+        callArgs.map((value) => JSON.parse(value)),
+        [{}, {time: 0.25}, {time: {constant: 'long'}}],
+      );
       const exported = path.join(exportDirectory, String(index));
       await mkdir(exported, {recursive: true});
       const result = await runCli(

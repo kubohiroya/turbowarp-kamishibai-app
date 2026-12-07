@@ -910,8 +910,10 @@ test('ships editor definitions for scenes and option substacks without relying o
     },
   });
   assert.equal(info?.id, dsl4BlockAuthoringExtensionId);
-  assert.equal(editors.length, 16);
-  assert.equal(editors.filter(({argument}) => argument === 'VALUE').length, 10);
+  assert.equal(editors.length, 18);
+  // Ten declaration values and the action macro declaration.
+  assert.equal(editors.filter(({argument}) => argument === 'VALUE').length, 11);
+  assert.equal(editors.filter(({argument}) => argument === 'ARGS').length, 1);
   assert.equal(editors.filter(({argument}) => argument === 'PROPERTIES').length, 1);
   assert.equal(editors.filter(({argument}) => argument === 'STEPS').length, 1);
   assert.equal(editors.filter(({argument}) => argument === 'SPEC').length, 4);
