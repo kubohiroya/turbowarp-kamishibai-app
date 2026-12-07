@@ -1408,7 +1408,8 @@ scenes:
 
 ブロック台本では `narration [SPEC]` のフォームに本文、終了条件、必要なスタイル名を入力します。
 上演と書き出しには `narration-v1` に対応するランタイムを使います。組み込み時の機能フラグは
-`dsl4Narration` です。既定は OFF で、Standard ランタイムの構成で有効にします。
+`dsl4Narration` です。文字送り（`dsl4SpeechAdvanceTypewriter`）が有効な構成では既定で ON になり、
+Standard ランタイムと編集ダイアログのプレビューでは常に有効です。
 
 ## 8. Custom action
 

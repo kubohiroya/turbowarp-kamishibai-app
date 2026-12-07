@@ -214,7 +214,8 @@ export function createDsl4NavigationSession({
   cameraPreviewControlsEnabled = false,
   poseNavigationPolicyEnabled = false,
   speechAdvanceTypewriterEnabled = false,
-  narrationEnabled = false,
+  // Narration is on wherever its prerequisite, the speech-advance typewriter, is on.
+  narrationEnabled = speechAdvanceTypewriterEnabled,
   turboWarpBubbleAdvancedPresentationEnabled = false,
   broadcastMessageAndWaitEnabled = false,
   crossfadeTransitionsEnabled = false,
