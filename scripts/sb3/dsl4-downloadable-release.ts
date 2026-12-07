@@ -153,7 +153,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyatm',
       name: 'Teachable Machine',
       package: '@kubohiroya/turbowarp-teachable-machine',
-      version: '4.4.3',
+      version: '4.5.0',
       // The lightweight extension: the Kamishibai site serves the TensorFlow.js runtime it loads.
       artifact: 'dist/teachable-machine.js',
       sourcePath: fileURLToPath(
