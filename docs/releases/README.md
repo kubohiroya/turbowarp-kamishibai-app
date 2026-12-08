@@ -113,8 +113,8 @@ sourceのmetadataを公開後に書き換えるrecord PRは通常経路に含め
 
 ## 4. Docs・Samplesを追従させる
 
-DocsとSamplesは、それぞれの公開版解決スクリプトと`app-release.json`に従います。Docsのsource内の記録は`sources/dsl4/app-release.json`です。SamplesのCLI・ベースSB3・生成成果物の対応版とcommitを一式で揃え、作品別の重複した版固定設定を追加しません。
+Docsは公開版解決スクリプトと`sources/dsl4/app-release.json`に従います。作品は作品別リポジトリ（`turbowarp-kamishibai-samples-<作品>`）がそれぞれの`app-release.json`で対応版を固定し、CLI・ベースSB3・生成成果物の対応版とcommitを一式で揃えます。カタログの`turbowarp-kamishibai-samples`はApp版を固定せず、共有の`app-release.json`も持ちません。作品別の重複した版固定設定を追加しません。
 
 AppのReleaseだけで他repositoryへ自動通知されるとは仮定しません。対応Appの公開を確認した後、承認済みのmain更新・手動起動・明示的なrepository_dispatchという各repositoryの既存経路で追従させます。未公開候補を「最新公開版」として選びません。
 
-Docsの対応版・Schema・仕様・導線と、SamplesのSB3・Web・生成lockを検証し、公開URLのmanifestと成果物でも照合します。3.2安定版の説明・作品は保持します。追従に失敗した系列は直前の検証済み参照と公開物を保持し、同じ公開版を別のbytesで上書きしません。
+Docsの対応版・Schema・仕様・導線と、各作品リポジトリのSB3・Web・生成lockを検証し、公開URLのmanifestと成果物でも照合します。カタログは、作品の新しい版で再生・編集・ダウンロードを確認してから参照を切り替えます。3.2安定版の説明・作品は保持します。追従に失敗した系列は直前の検証済み参照と公開物を保持し、同じ公開版を別のbytesで上書きしません。
