@@ -1986,11 +1986,11 @@ test(
     const chromeExecutable = await resolveChromeExecutable();
     const profileDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-playback-settings-'));
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-playback-settings-package-'));
-    const packageSb3 = async (archive: Uint8Array, title: string) => {
+    const packageSb3 = async (archive: Uint8Array, title: string, autoplay = true) => {
       const packager = new TurboWarpPackager.Packager();
       packager.project = await TurboWarpPackager.loadProject(archive);
       excludeEmbeddedProjectExtensionsFromPackagerPreload(packager);
-      packager.options.autoplay = true;
+      packager.options.autoplay = autoplay;
       packager.options.app.title = title;
       return (await packager.package()).data;
     };
@@ -2020,6 +2020,10 @@ test(
       `globalThis.Scratch.vm.runtime._primitives['kubohiroyakamishibai4_kubohiroyakamishibairuntime4__${name}']({}, {})`;
     const storyStatus = reporter('storyStatusReporter');
     const actionNumber = reporter('currentActionNumberReporter');
+    const appStatus = `JSON.parse(${reporter('runtimeDiagnosticsReporter')}).status`;
+    const settingsSections = `[...document.querySelectorAll('[data-dsl4-settings-section]')]
+      .filter(section => !section.hidden)
+      .map(section => section.getAttribute('data-dsl4-settings-section'))`;
     const settingsOpen = `document.querySelector('[data-dsl4-playback-settings=true]')?.hidden === false`;
     const titleShown = `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`;
     const menuShown = `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`;
@@ -2113,6 +2117,7 @@ test(
       const player = await packageSb3(
         new Uint8Array(distribution),
         'DSL 4.0 playback settings Player',
+        false,
       );
       const playbackInputProbe = `<script>
           globalThis.__dsl4MotionPermission = [];
@@ -2156,6 +2161,17 @@ test(
         )`);
       await stageMenu('mouse');
       assert.equal(await client.evaluate(settingsOpen), false, 'title ignores stage right-clicks');
+      await waitForEvaluation(
+        client,
+        `${appStatus} === 'ready' && document.getElementById('launch')?.hidden === false`,
+        'Player ready before the green flag',
+      );
+      // Model an Editor with an already running VM by removing the Packager's launch screen
+      // without running the green-flag blocks that prepare the story.
+      await client.evaluate(`(() => {
+        globalThis.Scratch.vm.start();
+        document.getElementById('launch').hidden = true;
+      })()`);
 
       // The Player keeps no always-visible Tools Dock; the settings are the entry point.
       assert.equal(
@@ -2167,6 +2183,7 @@ test(
       // Title: Config opens the settings over the title, and closing leaves the title up.
       await click(client, '[data-dsl4-title-action=config]');
       await waitForEvaluation(client, settingsOpen, 'settings opened from the title');
+      assert.equal(await client.evaluate(appStatus), 'title');
       const fromTitle = await evaluateRecord(
         client,
         `(() => {
@@ -2177,14 +2194,39 @@ test(
             empty: root.querySelector('[data-dsl4-settings-empty]') !== null,
             volumeControls: root.querySelectorAll('[data-dsl4-settings-volume]').length,
             returnToTitle: root.querySelector('[data-dsl4-settings-return-to-title]').hidden,
+            closeLabelMatches: root.querySelector('[data-dsl4-settings-done]').textContent ===
+              root.querySelector('[data-dsl4-settings-close]').getAttribute('aria-label'),
           };
         })()`,
       );
       assert.deepEqual(
         fromTitle,
-        {context: 'title', pausedNote: true, empty: false, volumeControls: 2, returnToTitle: true},
+        {
+          context: 'title',
+          pausedNote: true,
+          empty: false,
+          volumeControls: 2,
+          returnToTitle: true,
+          closeLabelMatches: true,
+        },
         'a story with only waits still offers audio preferences',
       );
+      const titleSections = await client.evaluate(settingsSections);
+      assert.deepEqual(titleSections, ['saves', 'audio', 'keys']);
+      await click(client, '[data-dsl4-settings-open=save-list]');
+      await waitForEvaluation(
+        client,
+        `document.querySelector('[data-dsl4-save-list-context="title"]')?.hidden === false`,
+        'saved games opened over the title settings',
+      );
+      assert.equal(
+        await client.evaluate(
+          `document.querySelector('[data-dsl4-save-list-action="save"]').hidden`,
+        ),
+        true,
+      );
+      await click(client, '[data-dsl4-save-list-close]');
+      assert.equal(await client.evaluate(settingsOpen), true);
       await pressKey(client, escape);
       await waitForEvaluation(client, `!(${settingsOpen})`, 'settings closed with Esc');
       assert.equal(await client.evaluate(titleShown), true, 'closing must not start the story');
@@ -2222,6 +2264,7 @@ test(
       assert.deepEqual(await client.evaluate('globalThis.__dsl4MotionPermission'), [true]);
       await pressKey(client, escape);
       await waitForEvaluation(client, settingsOpen, 'settings opened with Esc');
+      assert.deepEqual(await client.evaluate(settingsSections), titleSections);
       await waitForEvaluation(client, `${storyStatus} === 'paused'`, 'paused story');
       const paused = await evaluateRecord(
         client,

@@ -456,7 +456,7 @@ test('the title offers the saved games, and says the start begins again, only wh
   assert.equal(findByAttribute(mount, 'data-dsl4-title-action', 'save-list').length, 0);
 });
 
-test('the playback and menu settings offer the saved games for a savable story', () => {
+test('settings offer the saved games for a savable story in every context', () => {
   const document = createFakeDocument();
   const mount = document.createElement('div');
   document.body.appendChild(mount);
@@ -482,7 +482,7 @@ test('the playback and menu settings offer the saved games for a savable story',
   assert.equal(section.hidden, false);
 
   settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'title'});
-  assert.equal(section.hidden, true, 'the title has its own saved games action');
+  assert.equal(section.hidden, false);
 
   savable = false;
   settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'playback'});
