@@ -213,7 +213,8 @@ test('Esc settings list the story commands with their keys, and move one to a pr
   assert.equal(codes('navigation.nextAction'), '→ / スペース');
 
   settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'title'});
-  assert.equal(section.hidden, true, 'the title has no story keys to show');
+  assert.equal(section.hidden, false, 'the title lists the same story keys');
+  assert.equal(codes('navigation.nextAction'), '→ / スペース');
 });
 
 test('a story without a keymap shows no key controls', () => {

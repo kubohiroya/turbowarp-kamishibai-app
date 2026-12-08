@@ -2995,14 +2995,6 @@ class KamishibaiDsl4RuntimeExtension {
     const turboWarpHost = this.turboWarpHost;
     // Put the title backdrop back before preparing the new story, which may wait for assets or a URL.
     if (showTitle) this.setScratchTitleBackdrop(applicationLocale(Scratch));
-    const packagedProject = normalizeDsl4VmProjectSnapshot(
-      JSON.parse(
-        // Editor diagnostics must refer to live block IDs, before TurboWarp's save optimization.
-        DSL4_AUTHORING_PROFILE
-          ? Scratch.vm.toJSON(undefined, {allowOptimization: false})
-          : Scratch.vm.toJSON(),
-      ),
-    );
     // A URL script is read again here, so playback never replays a cached remote copy.
     const sourceProject = await resolveKamishibaiDocumentSourceProject(
       (projectOverride ?? this.selectedProject ?? this.readPackagedProject()) as Record<
