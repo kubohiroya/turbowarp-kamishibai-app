@@ -1793,10 +1793,15 @@ class KamishibaiDsl4RuntimeExtension {
         canOpenCamera: () => this.runtimeDockCameraButton() !== null,
         onOpenCamera: () => this.runtimeDockCameraButton()?.click(),
         onOpenRecognition: () => this.ensureComputeSettings()?.show(this.titleLocale),
-        onOpenSaveList: () => this.openSaveList(this.status === 'menu' ? 'menu' : 'playback'),
+        onOpenSaveList: () => {
+          const context = this.playbackSettings?.getContext();
+          if (context) return this.openSaveList(context);
+        },
         getKeymaps: () => this.shell?.runtimeHost.getKeymaps?.() ?? null,
         canOpenSaveList: () =>
-          this.currentSaveIdentity() !== null && this.ensureSaveSlotStore() !== null,
+          (this.status !== 'title' || typeof this.pendingStart?.startFromSave === 'function') &&
+          this.currentSaveIdentity() !== null &&
+          this.ensureSaveSlotStore() !== null,
         onError: (error) => kamishibaiLog.warn('playback settings failed.', loggedError(error)),
       });
     } catch (error) {
@@ -1827,6 +1832,27 @@ class KamishibaiDsl4RuntimeExtension {
     // Keep the current speech running while its language settings are changed for the next cue.
     if (context === 'playback' && !features.localization) this.pauseForSettings();
     settings.show({features, locale: this.titleLocale, context});
+  }
+
+  openTitlePlaybackSettings() {
+    if (this.status === 'title') return this.openPlaybackSettings('title');
+    if (this.status !== 'ready') return;
+    const stage = this.turboWarpHost.getStageTarget();
+    if (!stage) return this.openPlaybackSettings('title');
+    return this.enqueue(async () => {
+      if (stage !== this.turboWarpHost.getStageTarget()) return;
+      if (this.status === 'ready') {
+        const project = this.readPackagedProject();
+        if (packagedApplicationMode(project) === 'story') {
+          // Prepare the same story settings as the green flag without starting playback.
+          await this.restart({projectOverride: project});
+          (this.titleControls?.element as HTMLElement | undefined)
+            ?.querySelector<HTMLButtonElement>('[data-dsl4-title-action="config"]')
+            ?.focus();
+        }
+      }
+      if (this.status === 'ready' || this.status === 'title') this.openPlaybackSettings('title');
+    }, 'title-settings');
   }
 
   /** Give the running story the person's own keys, as stored on this device. */
@@ -2191,6 +2217,7 @@ class KamishibaiDsl4RuntimeExtension {
       if (!pending || pending.shell !== this.shell || !pending.startFromSave)
         throw new Error('The story is not ready to start.');
       this.saveList?.hide();
+      this.playbackSettings?.hide();
       // The story runs on that promise until it ends; its failures go to the error indicator.
       this.startStoryOutsideOperations(() => pending.startFromSave?.(save, slot));
       return;
@@ -2275,7 +2302,7 @@ class KamishibaiDsl4RuntimeExtension {
         initialLocale: this.titleLocale,
         onWebsite: () => this.openOfficialWebsite(),
         onClose: () => this.closeTitle(),
-        onConfig: () => this.openPlaybackSettings('title'),
+        onConfig: () => this.openTitlePlaybackSettings(),
         onSaveList: () => this.openSaveList('title'),
         onError: (error) => this.reportFailure(error, 'title-controls'),
       });
@@ -2304,13 +2331,7 @@ class KamishibaiDsl4RuntimeExtension {
         }
       }, 'story-reload');
     }
-    const packagedProject = normalizeDsl4VmProjectSnapshot(
-      JSON.parse(
-        DSL4_AUTHORING_PROFILE
-          ? this.Scratch.vm.toJSON(undefined, {allowOptimization: false})
-          : this.Scratch.vm.toJSON(),
-      ),
-    );
+    const packagedProject = this.readPackagedProject();
     const project =
       this.selectedProject ??
       (packagedApplicationMode(packagedProject) === 'story' ? packagedProject : null);
@@ -2523,6 +2544,17 @@ class KamishibaiDsl4RuntimeExtension {
     // Read the small story component directly; serialising the VM would also copy every asset.
     const {extensionStorage} = this.turboWarpHost.runtime as {extensionStorage?: unknown};
     return {...createDsl4CameraProjectContext(this.turboWarpHost.targets()), extensionStorage};
+  }
+
+  readPackagedProject() {
+    return normalizeDsl4VmProjectSnapshot(
+      JSON.parse(
+        // Editor diagnostics must refer to live block IDs, before TurboWarp's save optimization.
+        DSL4_AUTHORING_PROFILE
+          ? this.Scratch.vm.toJSON(undefined, {allowOptimization: false})
+          : this.Scratch.vm.toJSON(),
+      ),
+    );
   }
 
   disposeCameraPermissionGate() {
@@ -2804,17 +2836,12 @@ class KamishibaiDsl4RuntimeExtension {
 
     const Scratch = this.Scratch;
     const turboWarpHost = this.turboWarpHost;
-    const packagedProject = normalizeDsl4VmProjectSnapshot(
-      JSON.parse(
-        // Editor diagnostics must refer to live block IDs, before TurboWarp's save optimization.
-        DSL4_AUTHORING_PROFILE
-          ? Scratch.vm.toJSON(undefined, {allowOptimization: false})
-          : Scratch.vm.toJSON(),
-      ),
-    );
     // A URL script is read again here, so playback never replays a cached remote copy.
     const sourceProject = await resolveKamishibaiDocumentSourceProject(
-      (projectOverride ?? this.selectedProject ?? packagedProject) as Record<string, unknown>,
+      (projectOverride ?? this.selectedProject ?? this.readPackagedProject()) as Record<
+        string,
+        unknown
+      >,
       {
         // Playback uses the extension's own capability, which may expect its Scratch receiver.
         ...(typeof Scratch.fetch === 'function' ? {fetch: Scratch.fetch.bind(Scratch)} : {}),

@@ -204,13 +204,13 @@ export function createDsl4PlaybackSettings(options: {
   /** Opens the Teachable Machine compute backend settings. */
   onOpenRecognition?: () => unknown;
   /**
-   * Opens the saved games over the playback or menu settings when the story supports saves.
+   * Opens the saved games over the settings when the story supports saves.
    */
   onOpenSaveList?: () => unknown;
   canOpenSaveList?: () => boolean;
   /**
-   * The playback keymap and the one in use. The playback and menu settings list commands
-   * with their keys and saves reassigned keys in the viewer's preferences.
+   * The story keymap and the one in use. Settings list their commands and save reassigned
+   * keys in the viewer's preferences.
    */
   getKeymaps?: () => Readonly<{
     story: Readonly<Record<string, string>>;
@@ -434,12 +434,10 @@ export function createDsl4PlaybackSettings(options: {
     }
     keyRows.replaceChildren();
     let keymaps: ReturnType<NonNullable<typeof options.getKeymaps>> = null;
-    if (context !== 'title') {
-      try {
-        keymaps = options.getKeymaps?.() ?? null;
-      } catch (error) {
-        report(error);
-      }
+    try {
+      keymaps = options.getKeymaps?.() ?? null;
+    } catch (error) {
+      report(error);
     }
     const commands = keymaps ? orderedCommands(keymaps.story) : [];
     keysSection.hidden = commands.length === 0;
@@ -560,9 +558,7 @@ export function createDsl4PlaybackSettings(options: {
     recognitionHeading.textContent = text.recognition;
 
     const saveListAvailable =
-      context !== 'title' &&
-      options.onOpenSaveList !== undefined &&
-      (options.canOpenSaveList?.() ?? true);
+      options.onOpenSaveList !== undefined && (options.canOpenSaveList?.() ?? true);
     savesSection.hidden = !saveListAvailable;
     savesHeading.textContent = text.saves;
     saveList.textContent = text.saveList;
