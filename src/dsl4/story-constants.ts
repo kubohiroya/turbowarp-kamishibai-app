@@ -116,7 +116,8 @@ function mentionsConstant(value: unknown, depth = 0): boolean {
 export function resolveDsl4StoryConstants(story: unknown): unknown {
   if (!record(story)) return story;
   const constants = readDsl4StoryConstants(story);
-  if (!record(story.scenes) || !mentionsConstant(story.scenes)) return story;
+  if (!record(story.scenes) || (!mentionsConstant(story.scenes) && !mentionsConstant(story.macros)))
+    return story;
 
   function deep(value: unknown, path: Path, scoped: boolean, depth = 0): unknown {
     if (depth > 64) fail('Story value is nested too deeply', path);
@@ -211,6 +212,8 @@ export function resolveDsl4StoryConstants(story: unknown): unknown {
       const [command] = Object.keys(action) as [string];
       const value = action[command];
       const at = [...path, index, command];
+      // Bind include arguments in the caller's scope, with the macro definition for diagnostics.
+      if (command === 'include') return action;
       if (!record(value)) return {[command]: deep(value, at, scoped)};
       if (command === 'invalidate') {
         const enabled = isDsl4ConstantReference(value.condition)
@@ -260,5 +263,15 @@ export function resolveDsl4StoryConstants(story: unknown): unknown {
       return [id, scene];
     }),
   );
-  return {...story, scenes};
+  const macros = record(story.macros)
+    ? Object.fromEntries(
+        Object.entries(story.macros).map(([name, macro]) => [
+          name,
+          record(macro) && Array.isArray(macro.actions)
+            ? {...macro, actions: actions(macro.actions, ['macros', name, 'actions'])}
+            : macro,
+        ]),
+      )
+    : undefined;
+  return {...story, scenes, ...(macros ? {macros} : {})};
 }

@@ -41,6 +41,7 @@ const transientNavigationActions = new Set([
   'sound',
   'say',
   'think',
+  'narration',
   'broadcastMessageAndWait',
   'keyInputToChangeScene',
   'touchInputToChangeScene',
@@ -69,7 +70,7 @@ export function createDsl4RuntimeActionDispatcher(options: {
   ) => unknown | Promise<unknown>;
   resolveBranch: (branchId: string, context: Dsl4ActionDispatchContext) => string | Promise<string>;
   resolveSpeechStyle: (
-    command: 'say' | 'think',
+    command: 'say' | 'think' | 'narration',
     args: Record<string, unknown>,
   ) => Record<string, unknown>;
   getRecognitionModel: () => string;
@@ -427,7 +428,7 @@ export function createDsl4RuntimeActionDispatcher(options: {
     }
     const portArgs = navigationSkip
       ? finishPresentationArgs(command, args)
-      : command === 'say' || command === 'think'
+      : command === 'say' || command === 'think' || command === 'narration'
         ? resolveSpeechStyle(command, args)
         : rehearsalSceneSkip && command === 'transition'
           ? {...args, seconds: 0}

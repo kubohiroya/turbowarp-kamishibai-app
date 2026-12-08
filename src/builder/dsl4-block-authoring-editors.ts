@@ -191,6 +191,101 @@ function editorSchema(root: string | Schema, title: string, preserveConst = fals
   };
 }
 
+const actionKindTitles = [
+  'この部分を使う（invalidate）',
+  '条件分岐（if）',
+  '有限反復（repeat）',
+  '一覧反復（forEach）',
+  'そのほかの命令',
+];
+
+/** A macro body is structurally validated only; its actions may hold `{param: 名前}` values. */
+function actionMacroSchema(title: string, root: Schema): Schema {
+  const identifier = {
+    type: 'string',
+    pattern: '^[\\p{L}_][\\p{L}\\p{N}_-]*$',
+    not: {enum: ['__proto__', 'constructor', 'prototype']},
+  };
+  return JSON.parse(
+    JSON.stringify({
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      title,
+      ...root,
+      definitions: {
+        ...narrativeSchema.$defs,
+        // Name each kind of action, so the form's chooser does not read "Option 1".
+        action: {
+          oneOf: narrativeSchema.$defs.action.oneOf.map((branch, index) => ({
+            ...branch,
+            title: actionKindTitles[index],
+          })),
+        },
+        macroIdentifier: identifier,
+        // RJSF types a oneOf additionalProperties as an object unless it is reached by $ref.
+        macroArgument: {
+          oneOf: [
+            {type: 'string', title: '文字列'},
+            {type: 'number', title: '数値'},
+            {type: 'boolean', title: '真偽値'},
+            {...narrativeSchema.$defs.constant, title: '台本定数の参照'},
+            {...narrativeSchema.$defs.reference, title: '各回の値参照'},
+            {...narrativeSchema.$defs.parameter, title: '呼び出し元マクロの引数'},
+          ],
+        },
+      },
+    }).replaceAll('#/$defs/', '#/definitions/'),
+  ) as Schema;
+}
+
+/** Forms for the macro declaration and call; inert where the project lacks action macros. */
+function actionMacroEditorDefinitions(extensionId: string) {
+  return [
+    {
+      apiVersion: 1,
+      extensionId,
+      editorId: 'definition-macro',
+      opcodes: [`${extensionId}_macro`],
+      argument: 'VALUE',
+      format: 'json',
+      schema: actionMacroSchema('命令マクロ', {
+        type: 'object',
+        additionalProperties: false,
+        required: ['params', 'actions'],
+        properties: {
+          params: {
+            title: '引数と型',
+            type: 'object',
+            propertyNames: {$ref: '#/definitions/macroIdentifier'},
+            additionalProperties: {
+              title: '型',
+              type: 'string',
+              oneOf: [
+                {const: 'string', title: '文字列'},
+                {const: 'number', title: '数値'},
+                {const: 'boolean', title: '真偽値'},
+              ],
+            },
+          },
+          actions: {title: '命令', $ref: '#/definitions/actions'},
+        },
+      }),
+    },
+    {
+      apiVersion: 1,
+      extensionId,
+      editorId: 'macro-include-args',
+      opcodes: [`${extensionId}_includeMacro`],
+      argument: 'ARGS',
+      format: 'json',
+      schema: actionMacroSchema('命令マクロに渡す引数', {
+        type: 'object',
+        propertyNames: {$ref: '#/definitions/macroIdentifier'},
+        additionalProperties: {$ref: '#/definitions/macroArgument'},
+      }),
+    },
+  ];
+}
+
 /** Serializable registrations; the GUI owns the schema form, draft, validation and commit. */
 export function createDsl4BlockAuthoringEditorDefinitions(
   extensionId: string,
@@ -216,6 +311,7 @@ export function createDsl4BlockAuthoringEditorDefinitions(
   };
   return [
     ...valueEditors,
+    ...actionMacroEditorDefinitions(extensionId),
     ...(narrativeControlEnabled
       ? createDsl4NarrativeEditorDefinitions(extensionId, narrativeSchema.$defs)
       : []),
@@ -317,6 +413,15 @@ export function createDsl4CoreActionBlockEditorDefinitions(
       argument: 'SPEC',
       format: 'json',
       schema: editorSchema(animateArgsWithTitles(), 'アニメーション'),
+    },
+    {
+      apiVersion: 1,
+      extensionId,
+      editorId: 'action-narration-spec',
+      opcodes: [`${opcodePrefix}narration`],
+      argument: 'SPEC',
+      format: 'json',
+      schema: speechSchema('ナレーション'),
     },
     ...(['say', 'think'] as const).map((command) => ({
       apiVersion: 1,

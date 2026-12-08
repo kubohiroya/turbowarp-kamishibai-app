@@ -26,6 +26,7 @@ const namedDeclarationNamespaces = Object.freeze([
   'bubbleStyles',
   'variables',
   'constants',
+  'macros',
   'branches',
   'scenes',
 ]);

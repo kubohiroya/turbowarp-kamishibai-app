@@ -15,6 +15,11 @@ export interface Dsl4ErrorRemedy {
   readonly title: Dsl4ErrorText;
   readonly explanation: Dsl4ErrorText;
   readonly recovery: Dsl4ErrorText;
+  /**
+   * What the failure left done, for a failure that did not interrupt the story. Without it the
+   * screen says that the error interrupted starting or playing the story.
+   */
+  readonly impact?: Dsl4ErrorText;
 }
 
 export interface Dsl4ErrorSignals {
@@ -839,6 +844,57 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-MACRO-(?:FLAG|RUNTIME)-001$/u,
+    title: ['命令マクロを読み込めません', 'Action macros are unavailable'],
+    explanation: [
+      'この台本の命令マクロを読み込むには、マクロを有効にした実行環境が必要です。',
+      'This script needs a runtime with action macros enabled.',
+    ],
+    recovery: [
+      '対応ランタイムで作品を開いてください。CLIでは --action-macros を指定し、通常のランタイム向けの配布には --distribution-profile compiled を使ってください。',
+      'Open the project with a compatible runtime. Pass --action-macros to the CLI and use --distribution-profile compiled for a standard playback runtime.',
+    ],
+  },
+  {
+    when: /^K4-MACRO-CYCLE-001$/u,
+    title: ['命令マクロが循環しています', 'Action macro calls form a cycle'],
+    explanation: [
+      'あるマクロが、直接または別のマクロを経由して自分を呼び出しています。',
+      'A macro calls itself directly or through other macros.',
+    ],
+    recovery: [
+      '診断に示された呼び出しをたどり、同じマクロに戻る include を外してください。',
+      'Follow the calls shown in the diagnostic and remove the include that leads back to the same macro.',
+    ],
+  },
+  {
+    when: /^K4-MACRO-(?:CALL|UNDEFINED)-001$/u,
+    title: ['呼び出す命令マクロが見つかりません', 'The action macro call has no valid target'],
+    explanation: [
+      '命令位置の include には、作品内で定義したマクロの名前が必要です。',
+      'An include at an action position needs the name of a macro defined in this story.',
+    ],
+    recovery: [
+      'include の macro に宣言した名前を書き、別ファイルの定義は台本のトップレベルの include で読み込んでください。',
+      'Set macro in the action include to a declared name. Load definitions from another file with a top-level include.',
+    ],
+  },
+  {
+    when: /^K4-MACRO-(?:ARGUMENT|DECLARATION|PARAMETER)-001$/u,
+    title: [
+      '命令マクロの定義や引数を確認してください',
+      'Check the action macro definition and arguments',
+    ],
+    explanation: [
+      'マクロには引数の型を記す params と命令列の actions があり、呼び出しの args は定義に従います。',
+      'A macro declares parameter types in params and its steps in actions. The call supplies args that match the declaration.',
+    ],
+    recovery: [
+      '定義の params と呼び出しの args の名前と型を照合し、{param: 名前} には宣言した引数名を書いてください。',
+      'Match the names and types in args to params, and use a declared parameter name in {param: name}.',
+    ],
+  },
+  {
     when: /^K4-CONSTANT-001$/u,
     title: ['台本定数を使えません', 'A story constant cannot be used here'],
     explanation: [
@@ -1209,6 +1265,30 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   },
 
   // Speech bubbles and transitions.
+  {
+    when: /^K4-NARRATION-(?:DISABLED|RUNTIME-001)$/u,
+    title: ['ナレーションを利用できません', 'Narration is unavailable'],
+    explanation: [
+      'この実行環境ではナレーション命令が有効になっていません。',
+      'Narration actions are not enabled in this runtime.',
+    ],
+    recovery: [
+      'ナレーションに対応したStandard SB3で開き直すか、対応するランタイムで作品を書き出し直してください。',
+      'Reopen the script with a Standard SB3 that supports narration or export the work again with a compatible runtime.',
+    ],
+  },
+  {
+    when: /^K4-NARRATION-PLACEMENT-001$/u,
+    title: ['ナレーションの表示位置を確認してください', 'Check the narration placement'],
+    explanation: [
+      'ナレーションでは、ステージを基準にした配置を使います。',
+      'Narration uses a stage-relative placement.',
+    ],
+    recovery: [
+      '利用している bubbleStyles の placement を HEADER_LIKE、CENTER、FOOTER_LIKE のいずれかにしてください。',
+      'Set placement in the selected bubbleStyles to HEADER_LIKE, CENTER, or FOOTER_LIKE.',
+    ],
+  },
   {
     when: /^K4-SPEECH-STYLE-001$/u,
     title: ['せりふの設定に足りない項目があります', 'A speech setting needs another field'],
@@ -1652,12 +1732,16 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'The playback runtime could not be fetched',
     ],
     explanation: [
-      '配布用SB3を作るときに、紙芝居アプリのサイトから再生用のランタイムを取得できないか、中身を確かめられませんでした。作品は制作用のランタイムのまま作られ、動きは同じですが大きくなります。',
-      'While building the distribution SB3, the playback runtime could not be fetched from the Kamishibai site or verified. The work keeps the authoring runtime: it plays the same but is larger.',
+      '配布用SB3を作るときに、再生用のランタイムをnpmパッケージの配信元（jsDelivr）から取得できないか、中身を確かめられませんでした。',
+      'While building the distribution SB3, the playback runtime could not be fetched from the npm package CDN (jsDelivr) or verified.',
+    ],
+    impact: [
+      '配布用SB3は、制作用のランタイムを積んだまま作りました。作品の動きは同じですが、ファイルが大きくなります。',
+      'The distribution SB3 was built with the authoring runtime. The work plays the same but the file is larger.',
     ],
     recovery: [
-      'ネットワークにつながっていることを確かめてから、配布用SB3をもう一度作ってください。',
-      'Check the network connection, then build the distribution SB3 again.',
+      'そのまま使えます。小さくしたいときは、ネットワークにつながっていることを確かめてから、配布用SB3をもう一度作ってください。',
+      'The file can be used as it is. To make it smaller, check the network connection and build the distribution SB3 again.',
     ],
   },
   {
@@ -1691,6 +1775,7 @@ export function dsl4RuntimeErrorRemedy(
         title: entry.title,
         explanation: entry.explanation,
         recovery: entry.recovery,
+        ...(entry.impact ? {impact: entry.impact} : {}),
       };
   }
   return null;

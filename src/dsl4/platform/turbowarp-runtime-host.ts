@@ -975,6 +975,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     }
     const displayBindings = new Map<string, string>();
     const imageComposition = assetSession.assetManagerComposition;
+    const imageAssetLifecycle = assetSession.lifecycle;
     const createEffectPlayback =
       audioMixer === undefined || typeof imageComposition.createAudioPlayback !== 'function'
         ? undefined
@@ -1045,7 +1046,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       });
     }
     const actorPort = createDsl4ActorActionPort({
-      composition: assetSession.assetManagerComposition,
+      composition: trackedComposition,
       resolveActor: actorPlatform.resolveActor,
       host: actorPlatform.host,
       stopActorLoop: mediaPort.stopActorLoop,
@@ -1073,6 +1074,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       storyDocument: component.storyDocument,
       assetManager: assetSession.assetManagerComposition,
       textCapability: createSvgTextCompositionCapability(svgTextPlatform.composition),
+      narrationEnabled: featureFlags.dsl4Narration,
       ...(options.actorScheduler === undefined ? {} : {scheduler: options.actorScheduler}),
       ...(options.createBubbleComposition === undefined
         ? {}
@@ -1188,6 +1190,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         ...(featureFlags.dsl4PresentationEffects ? ['animate'] : []),
         ...(component.storyDocument.localization ? [] : ['say']),
         ...(speechAdvanceTypewriterEnabled ? ['think'] : []),
+        ...(featureFlags.dsl4Narration ? ['narration'] : []),
       ],
       'actor action port',
     );
@@ -1308,19 +1311,35 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         if (errors.length) throw new AggregateError(errors, 'Previous story media cleanup failed');
       },
       bindings: {
-        capture: () => Object.fromEntries(displayBindings),
-        validate(input: unknown) {
+        capture: () =>
+          Object.fromEntries(
+            [...displayBindings].filter(([, asset]) => imageComposition.isRegistered(asset)),
+          ),
+        async validate(input: unknown, context: unknown) {
           if (
             !isRecord(input) ||
             Object.entries(input).some(
               ([key, name]) =>
-                (key !== '$stage' && !Object.hasOwn(storyActors, key)) ||
-                typeof name !== 'string' ||
-                !imageComposition.isRegistered(name) ||
-                !String(imageComposition.getMimeType(name)).startsWith('image/'),
+                (key !== '$stage' && !Object.hasOwn(storyActors, key)) || typeof name !== 'string',
             )
-          )
+          ) {
+            throw new TypeError('Invalid saved image binding');
+          }
+          const assets = [...new Set(Object.values(input) as string[])];
+          if (isRecord(context) && context.navigationPause === true) {
+            // Scene-retained images may have been released since this boundary was recorded.
+            const missing = assets.filter((asset) => !imageComposition.isRegistered(asset));
+            if (missing.length) await imageAssetLifecycle.prepare({assetIds: missing}, context);
+          }
+          if (
+            assets.some(
+              (asset) =>
+                !imageComposition.isRegistered(asset) ||
+                !String(imageComposition.getMimeType(asset)).startsWith('image/'),
+            )
+          ) {
             throw new TypeError('Saved image binding is not prepared');
+          }
         },
         async apply(input: unknown) {
           for (const [key, name] of Object.entries(input as Record<string, string>)) {

@@ -17,6 +17,10 @@ import {
   dsl4HasPresentationEffectsRuntime,
   dsl4HasRuntimeCapability,
 } from '../dsl4/presentation-effects-gate.js';
+import {
+  dsl4FirstNarrationStoryPath,
+  dsl4NarrationRuntimeCapability,
+} from '../dsl4/narration-capability.js';
 import {readDsl4SectionAuthoringState} from '../dsl4/block-source-section-state.js';
 import type {Dsl4SectionAuthoringState} from '../dsl4/block-source-section-state.js';
 import {strFromU8, strToU8, unzipSync, zipSync} from 'fflate';
@@ -24,6 +28,7 @@ import {parse} from 'yaml';
 import {readSb3} from './sb3.js';
 import {definitionRecord} from '../dsl4/definition-references.js';
 import {findDsl4NarrativeControlPath, hasDsl4Invalidation} from '../dsl4/narrative-control.js';
+import {dsl4ActionMacrosRuntimeCapability, findDsl4ActionMacroPath} from '../dsl4/action-macros.js';
 import {
   dsl4InvalidatedRecognitionPreloadCapability,
   hasDsl4InvalidatedRecognitionMetadata,
@@ -137,13 +142,24 @@ function writeAuthoredProject(
   presentationEffects = false,
   textInterpolationCapability?: string,
   variableExpressions = false,
+  narration = false,
 ) {
   const archive = unzipSync(baseBytes);
   const projectEntry = archive['project.json'];
   if (!projectEntry) fail('Base SB3 must contain project.json');
   const project = JSON.parse(strFromU8(projectEntry)) as Record<string, unknown>;
   const form = opcodeFormForProject(project);
-  if (narrativeRuntimeSource !== undefined) {
+  const runtimeExtensionId =
+    form === 'bundle' ? dsl4BlockSourceBundleExtensionId : dsl4BlockSourceRuntimeExtensionId;
+  const usesActionMacros = modules.some((module) => findDsl4ActionMacroPath(module.source));
+  const baseSupportsMacros =
+    usesActionMacros &&
+    dsl4HasRuntimeCapability(
+      undefined,
+      definitionRecord(project.extensionURLs)[runtimeExtensionId],
+      dsl4ActionMacrosRuntimeCapability,
+    );
+  if (narrativeRuntimeSource !== undefined && !baseSupportsMacros) {
     if (
       form !== 'bundle' ||
       !narrativeRuntimeSource.includes('// Kamishibai capabilities: narrative-control-v1')
@@ -204,6 +220,15 @@ function writeAuthoredProject(
       'K4-TITLE-SCREEN-RUNTIME-001',
     );
   }
+  if (
+    narration &&
+    !dsl4HasRuntimeCapability(undefined, runtimeUrl, dsl4NarrationRuntimeCapability)
+  ) {
+    fail(
+      'Narration requires a compatible Kamishibai authoring runtime.',
+      'K4-NARRATION-RUNTIME-001',
+    );
+  }
   if (presentationEffects && !dsl4HasPresentationEffectsRuntime(undefined, runtimeUrl)) {
     fail(
       'Actor animation and presentation effects require a current Kamishibai authoring runtime.',
@@ -251,13 +276,11 @@ function writeAuthoredProject(
       'K4-INVALIDATE-PRELOAD-RUNTIME-001',
     );
   // A current runtime defines the declarations itself; an older base keeps the retired extension.
-  const declarations = dsl4HasRuntimeCapability(
-    undefined,
-    runtimeUrl,
-    dsl4UnifiedDeclarationsRuntimeCapability,
-  )
-    ? 'unified'
-    : 'legacy';
+  const declarations =
+    (!usesActionMacros || baseSupportsMacros) &&
+    dsl4HasRuntimeCapability(undefined, runtimeUrl, dsl4UnifiedDeclarationsRuntimeCapability)
+      ? 'unified'
+      : 'legacy';
   const simpleSpeech =
     typeof runtimeUrl === 'string' &&
     runtimeUrl.startsWith('data:text/javascript;base64,') &&
@@ -356,6 +379,7 @@ function writeAuthoredProject(
               createDsl4BlockAuthoringProjectExtensionSource(form, {
                 sourceSections,
                 narrativeControlEnabled,
+                actionMacrosEnabled: usesActionMacros,
               }),
             ).toString('base64')}`,
           }
@@ -426,6 +450,7 @@ export function authorDsl4BlockSourceSb3({
       (parsed as {storyDocument?: unknown}).storyDocument,
     ),
     dsl4StoryAssignsExpression((parsed as {storyDocument?: unknown}).storyDocument),
+    dsl4FirstNarrationStoryPath((parsed as {storyDocument?: unknown}).storyDocument) !== null,
   );
   const readBack = extractDsl4BlockSourcesFromProject(prepared.authoredProject);
   const reparsed = sourceFrontend.parse(readBack.sources[readBack.entryPath] ?? '', {
@@ -522,6 +547,7 @@ export async function authorDsl4BlockSourceGraphSb3({
       (parsed as {storyDocument?: unknown}).storyDocument,
     ),
     dsl4StoryAssignsExpression((parsed as {storyDocument?: unknown}).storyDocument),
+    dsl4FirstNarrationStoryPath((parsed as {storyDocument?: unknown}).storyDocument) !== null,
   );
   const readBack = extractDsl4BlockSourcesFromProject(prepared.authoredProject);
   const graph = await createDsl4BlockSourceGraph(readBack, sourceGraph.limits);

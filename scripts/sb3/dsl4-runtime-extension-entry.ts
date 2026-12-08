@@ -30,7 +30,10 @@ import {
 import {createDsl4PlaybackPreferences} from '../../dist/dsl4/platform/playback-preferences.js';
 import {createDsl4AudioMixer} from '../../dist/dsl4/platform/audio-mixer.js';
 import {createDsl4PlaybackSettings} from '../../dist/dsl4/platform/playback-settings.js';
-import type {Dsl4PlaybackSettingsContext} from '../../dist/dsl4/platform/playback-settings.js';
+import type {
+  Dsl4PlaybackSettingsContext,
+  Dsl4RecognitionMirroring,
+} from '../../dist/dsl4/platform/playback-settings.js';
 import {createDsl4PlaybackShake} from '../../dist/dsl4/platform/playback-shake.js';
 import {createDsl4SaveList} from '../../dist/dsl4/platform/save-list.js';
 import type {Dsl4SaveListContext, Dsl4SaveListEntry} from '../../dist/dsl4/platform/save-list.js';
@@ -42,6 +45,7 @@ import {
   connectDsl4TitleCameraControls,
   readDsl4CameraControlsSource,
 } from '../../dist/dsl4/platform/camera-controls-connection.js';
+import {connectDsl4StageCameraRotation} from '../../dist/dsl4/platform/stage-camera-rotation.js';
 import type {Dsl4PreviewStageControls} from '../../dist/builder/dsl4-preview-reload-overlay.js';
 import {
   createTurboWarpDebuggerLog,
@@ -77,12 +81,16 @@ import {runtimeErrorCauses} from '../../dist/dsl4/runtime-error-context.js';
 import {normalizeDsl4VmProjectSnapshot} from '../../dist/dsl4/platform/vm-project-snapshot.js';
 import type {Dsl4BlockErrorHost} from '../../dist/dsl4/platform/block-error-location.js';
 import {createDsl4RuntimeApplicationMenu} from '../../dist/dsl4/platform/runtime-application-menu.js';
-import {createDsl4RuntimeTitleControls} from '../../dist/dsl4/platform/runtime-title-controls.js';
+import {
+  createDsl4RuntimeTitleControls,
+  type Dsl4RuntimeTitleMode,
+} from '../../dist/dsl4/platform/runtime-title-controls.js';
 import {createDsl4RuntimeWarningIndicator} from '../../dist/dsl4/platform/runtime-warning-indicator.js';
 import {
   createDsl4SessionBackingFatalDiagnostic,
   createDsl4SessionBackingWarningDiagnostic,
 } from '../../dist/dsl4/platform/session-backing-diagnostic.js';
+import {dsl4NarrationRuntimeCapability} from '../../dist/dsl4/narration-capability.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../../dist/dsl4/presentation-effects-gate.js';
 import {
   dsl4TextFormattingBlocksRuntimeCapability,
@@ -163,7 +171,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.62';
+const extensionVersion = '4.0.83';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -353,7 +361,7 @@ interface RuntimeEntryPreviewShell extends RuntimeEntryDisposable {
   prepareDistributionBuild(): Promise<
     Readonly<{
       integrity: unknown;
-      sourceResult: Readonly<{storyDocument: unknown}>;
+      sourceResult: Readonly<{storyDocument: unknown; usesActionMacros?: true}>;
       projectRoot: unknown;
     }>
   >;
@@ -629,14 +637,18 @@ function loggedError(failure: unknown) {
 const productionFeatureFlags = resolveDsl4FeatureFlags({
   ...dsl4StandardProductionFeatureFlags,
   dsl4NarrativeControl: DSL4_NARRATIVE_CONTROL,
+  dsl4ActionMacros: DSL4_ACTION_MACROS,
   dsl4LocalizedStory: DSL4_LOCALIZED_STORY,
   dsl4CompletedSceneNavigation: true,
 });
+const stageCameraRotationEnabledAtStartup =
+  globalThis.document?.documentElement?.dataset?.dsl4StageCameraRotation === 'true';
 
 declare const DSL4_APPLICATION_MENU_ICONS: Readonly<Record<string, string>>;
 declare const DSL4_OFFICIAL_WEBSITE_ICON: string;
 declare const DSL4_AUTHORING_PROFILE: boolean;
 declare const DSL4_NARRATIVE_CONTROL: boolean;
+declare const DSL4_ACTION_MACROS: boolean;
 declare const DSL4_LOCALIZED_STORY: boolean;
 declare const DSL4_TM_RUNTIME: Dsl4TMRuntimeSite;
 /** The playback runtime of this release, set only in the authoring profile. */
@@ -715,6 +727,8 @@ class KamishibaiDsl4RuntimeExtension {
   warningIndicator: ReturnType<typeof createDsl4RuntimeWarningIndicator> | null;
   binaryRuntimeSurface: unknown;
   pendingStart: RuntimeEntryPendingStart | null;
+  private initialTitleStart: Promise<unknown> | null = null;
+  private storyRun: Promise<void> | null = null;
   status: string;
   // Keep the capability marker when a static bundle strips its member Gallery headers.
   readonly localizedStoryCapability = DSL4_LOCALIZED_STORY
@@ -726,8 +740,14 @@ class KamishibaiDsl4RuntimeExtension {
   readonly narrativeControlCapability = DSL4_NARRATIVE_CONTROL
     ? '// Kamishibai capabilities: narrative-control-v1'
     : undefined;
+  readonly actionMacrosCapability = DSL4_ACTION_MACROS
+    ? '// Kamishibai capabilities: action-macros-v1'
+    : undefined;
   readonly invalidationSourceCapability = DSL4_NARRATIVE_CONTROL
     ? '// Kamishibai capabilities: invalidate-source-v1'
+    : undefined;
+  readonly narrationCapability = productionFeatureFlags.dsl4Narration
+    ? dsl4NarrationRuntimeCapability
     : undefined;
   readonly presentationEffectsCapability = dsl4PresentationEffectsRuntimeCapability;
   readonly textInterpolationCapability = dsl4TextInterpolationRuntimeCapability;
@@ -745,6 +765,9 @@ class KamishibaiDsl4RuntimeExtension {
   titleLocale: RuntimeEntryLocale;
   selectedProject: Readonly<Record<string, unknown>> | null;
   previewShell: RuntimeEntryPreviewShell | null;
+  previewNavigationSnackbar: ReturnType<
+    typeof import('../../dist/dsl4/platform/navigation-snackbar.js').createDsl4NavigationSnackbar
+  > | null = null;
   previewLiveReload: (RuntimeEntryRuntimeInvoker & RuntimeEntryDisposable) | null;
   previewDebugExecution: RuntimeEntryDisposable | null;
   previewGenerationComponents: RuntimeEntryGenerationComponents | null;
@@ -758,6 +781,23 @@ class KamishibaiDsl4RuntimeExtension {
   playbackPreferences = createDsl4PlaybackPreferences({globalObject: globalThis});
   audioMixer = createDsl4AudioMixer(this.playbackPreferences);
   playbackSettings: ReturnType<typeof createDsl4PlaybackSettings> | null = null;
+  /**
+   * Which way round the camera frame reaches the recognition model, and the Teachable Machine
+   * composition it is set on.
+   *
+   * `mirrored` is what every story saw before this setting existed, and stays the default: a
+   * Teachable Machine model is trained on the self-view the capture page shows. A work whose model
+   * was trained on the camera's own frames needs `unmirrored`, or its left-right asymmetric poses
+   * never match. The preview and the skeleton are drawn from a setting of their own and do not move.
+   *
+   * The composition, not the Scratch primitive `kubohiroyatm_setRecognitionMirroring`, is what the
+   * story's recognition actually runs on: `createTMComposition` builds a Teachable Machine
+   * extension instance of its own, so the one the VM registers for the palette's blocks is a
+   * different object with a mirroring flag of its own. The choice lives as long as the page does and
+   * is handed to each composition a restart creates.
+   */
+  recognitionMirroring: Dsl4RecognitionMirroring = 'mirrored';
+  tmComposition: ReturnType<typeof createTMComposition> | null = null;
   playbackShake: ReturnType<typeof createDsl4PlaybackShake>;
   /** The story stopped at an action boundary while the settings are open. */
   settingsPause: {
@@ -777,11 +817,13 @@ class KamishibaiDsl4RuntimeExtension {
 
   titleControls: ReturnType<typeof createDsl4RuntimeTitleControls> | null;
   sourceChooser: RuntimeEntrySourceChooser | null;
+  sourceChoiceReturn: 'title' | 'settings' | null = null;
   /** The camera the person granted on the title, held for as long as the story runs. */
   cameraPermission: ReturnType<typeof createCameraPermissionOwner>;
   cameraPermissionGate: ReturnType<typeof createDsl4UserMediaGate> | null;
   cameraPermissionContainer: {remove(): void} | null;
   cameraControls: Dsl4CameraControlsController | null;
+  stageCameraRotation: ReturnType<typeof connectDsl4StageCameraRotation> = null;
   cameraTitleGeneration = 0;
 
   constructor(Scratch: RuntimeEntryScratch) {
@@ -806,6 +848,7 @@ class KamishibaiDsl4RuntimeExtension {
       createDsl4ProductionSourceFrontend(schema, {
         runtimeStateExpressionsEnabled: productionFeatureFlags.dsl4ExpressionRuntimeState,
         narrativeControlEnabled: productionFeatureFlags.dsl4NarrativeControl,
+        actionMacrosEnabled: productionFeatureFlags.dsl4ActionMacros,
         localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
       }),
     );
@@ -854,6 +897,7 @@ class KamishibaiDsl4RuntimeExtension {
       for (const dispose of [
         () => previousCameraControls?.dispose(),
         () => this.disposeCameraPermissionGate(),
+        () => this.disposeStageCameraRotation(),
       ]) {
         try {
           dispose();
@@ -938,6 +982,7 @@ class KamishibaiDsl4RuntimeExtension {
     const declarations = createDsl4BlockAuthoringInfo({
       sourceSections: this.sectionBlocksVisible,
       narrativeControlEnabled: productionFeatureFlags.dsl4NarrativeControl,
+      actionMacrosEnabled: productionFeatureFlags.dsl4ActionMacros,
       referenceViews: true,
       localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
     });
@@ -1359,6 +1404,10 @@ class KamishibaiDsl4RuntimeExtension {
   }
 
   closeTitle() {
+    // A Stage click restarts its Scratch thread. The replacement must wait for the
+    // same story so the VM keeps reporting the project as running.
+    if (this.storyRun) return this.storyRun;
+    if (this.initialTitleStart) return this.initialTitleStart;
     const pendingStart = this.pendingStart;
     if (!pendingStart || pendingStart.shell !== this.shell) {
       if (this.status === 'title') this.hideScratchTitle();
@@ -1366,7 +1415,15 @@ class KamishibaiDsl4RuntimeExtension {
         // Only the restart belongs in the queue. The story itself runs on the promise this block
         // hands back, as it does below, so the stop button's teardown is never queued behind it.
         const prepared = this.enqueue(() => this.restart(), 'initial-title-close');
-        return prepared.then(() => this.pendingStart?.start());
+        this.initialTitleStart = (async () => {
+          try {
+            await prepared;
+          } finally {
+            this.initialTitleStart = null;
+          }
+          return this.pendingStart?.start();
+        })();
+        return this.initialTitleStart;
       }
       return undefined;
     }
@@ -1559,6 +1616,10 @@ class KamishibaiDsl4RuntimeExtension {
     return this.invokeCoreActionBlock('animate', args);
   }
 
+  narration(args: ScratchBlockArguments) {
+    return this.invokeCoreActionBlock('narration', args);
+  }
+
   say(args: ScratchBlockArguments) {
     return this.invokeCoreActionBlock('say', args);
   }
@@ -1643,13 +1704,47 @@ class KamishibaiDsl4RuntimeExtension {
       compute,
       computeMode: this.computePreferences.getMode(),
       // Preview factories outlive a story generation; read the current preference at creation.
-      createTMComposition: (options: TMCompositionOptions) =>
-        createTMComposition({
+      createTMComposition: (options: TMCompositionOptions) => {
+        const composition = createTMComposition({
           ...options,
           compute,
           computeMode: this.computePreferences.getMode(),
-        }),
+        });
+        this.tmComposition = composition;
+        this.applyRecognitionMirroring();
+        return composition;
+      },
     };
+  }
+
+  /**
+   * The composition whose recognition input can be turned round, or null while no Teachable Machine
+   * runtime in reach carries the block that does it — a work packaged against an extension older
+   * than 4.5.0, or a page where no story has started yet.
+   */
+  recognitionMirroringPort(): {
+    setRecognitionMirroring(mode: Dsl4RecognitionMirroring): void;
+  } | null {
+    const composition = this.tmComposition;
+    if (!composition) return null;
+    // A runtime older than 4.5.0 of the extension has no such method, so ask before declaring it.
+    const setter = (composition as {setRecognitionMirroring?: unknown}).setRecognitionMirroring;
+    return typeof setter === 'function'
+      ? (composition as unknown as {setRecognitionMirroring(mode: Dsl4RecognitionMirroring): void})
+      : null;
+  }
+
+  /** Hand the current choice to the live composition; a released one simply has nothing to tell. */
+  applyRecognitionMirroring() {
+    const port = this.recognitionMirroringPort();
+    if (!port) return false;
+    try {
+      port.setRecognitionMirroring(this.recognitionMirroring);
+      return true;
+    } catch (error) {
+      kamishibaiLog.warn('recognition-mirroring failed.', loggedError(error));
+      return false;
+    }
   }
 
   ensureComputeSettings() {
@@ -1742,11 +1837,11 @@ class KamishibaiDsl4RuntimeExtension {
     );
   }
 
-  /** Esc while the story plays opens the settings, before the story's keymap sees the key. */
+  /** Open playback settings before the story's keymap or the browser menu handles the input. */
   installPlaybackSettingsShortcut() {
     const document = globalThis.document;
     if (!document || Array.isArray(document.scripts)) return;
-    // The window sees the key before the story's keymap, which listens on the document.
+    // Capture at the window so the document and the stage see only unhandled shortcuts.
     const view = document.defaultView;
     if (!view || typeof view.addEventListener !== 'function') return;
     if (productionFeatureFlags.dsl4ShakePlaybackSettings) {
@@ -1773,6 +1868,22 @@ class KamishibaiDsl4RuntimeExtension {
       },
       true,
     );
+    if (productionFeatureFlags.dsl4StageContextMenuSettings) {
+      view.addEventListener(
+        'contextmenu',
+        (event: MouseEvent) => {
+          if (event.button !== 2 || ('pointerType' in event && event.pointerType !== 'mouse'))
+            return;
+          const stage = this.Scratch.vm.renderer?.canvas;
+          if (!stage || event.target !== stage) return;
+          if (!this.canOpenPlaybackSettingsShortcut(event.target)) return;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          this.openPlaybackSettings('playback');
+        },
+        true,
+      );
+    }
   }
 
   ensurePlaybackSettings() {
@@ -1785,6 +1896,7 @@ class KamishibaiDsl4RuntimeExtension {
         mount: resolveRuntimeMount(this.Scratch),
         preferences: this.playbackPreferences,
         onClose: (context) => this.closePlaybackSettings(context),
+        ...(DSL4_AUTHORING_PROFILE ? {onOpenStoryFile: () => this.openStoryFile()} : {}),
         onReturnToTitle: () =>
           this.enqueue(
             () => this.restart({previousLocalization: this.playbackFeatures().localization}),
@@ -1793,6 +1905,14 @@ class KamishibaiDsl4RuntimeExtension {
         canOpenCamera: () => this.runtimeDockCameraButton() !== null,
         onOpenCamera: () => this.runtimeDockCameraButton()?.click(),
         onOpenRecognition: () => this.ensureComputeSettings()?.show(this.titleLocale),
+        getRecognitionMirroring: () =>
+          this.recognitionMirroringPort() ? this.recognitionMirroring : null,
+        setRecognitionMirroring: (mode) => {
+          const previous = this.recognitionMirroring;
+          this.recognitionMirroring = mode;
+          // Keep what the composition actually holds, so a refused change shows as refused.
+          if (!this.applyRecognitionMirroring()) this.recognitionMirroring = previous;
+        },
         onOpenSaveList: () => {
           const context = this.playbackSettings?.getContext();
           if (context) return this.openSaveList(context);
@@ -2303,6 +2423,7 @@ class KamishibaiDsl4RuntimeExtension {
         onWebsite: () => this.openOfficialWebsite(),
         onClose: () => this.closeTitle(),
         onConfig: () => this.openTitlePlaybackSettings(),
+        ...(DSL4_AUTHORING_PROFILE ? {onOpenStoryFile: () => this.openStoryFile()} : {}),
         onSaveList: () => this.openSaveList('title'),
         onError: (error) => this.reportFailure(error, 'title-controls'),
       });
@@ -2365,7 +2486,7 @@ class KamishibaiDsl4RuntimeExtension {
       },
     };
     this.status = 'title';
-    this.showScratchTitle(this.titleLocale);
+    this.showScratchTitle(this.titleLocale, 'about');
     return undefined;
   }
 
@@ -2393,17 +2514,24 @@ class KamishibaiDsl4RuntimeExtension {
     }
   }
 
-  showScratchTitle(locale: RuntimeEntryLocale) {
-    this.previewShell?.setReloadVisible(false);
+  setScratchTitleBackdrop(locale: RuntimeEntryLocale) {
     const stage = this.turboWarpHost.getStageTarget() as RuntimeEntryStageTarget | null;
+    this.setTargetCostume(stage, locale === 'ja' ? 'TitleRuntime' : 'Title');
+  }
+
+  showScratchTitle(locale: RuntimeEntryLocale, mode: Dsl4RuntimeTitleMode = 'launch') {
+    this.previewShell?.setReloadVisible(false);
     this.shell?.hideTitle();
     this.hideScratchMenu();
-    this.setTargetCostume(stage, locale === 'ja' ? 'TitleRuntime' : 'Title');
+    this.setScratchTitleBackdrop(locale);
     const titleControls = this.ensureTitleControls();
     titleControls?.setStoryTitleScreen(
       (this.shell?.runtimeHost ?? this.previewLiveReload)?.getTitleScreen?.(),
     );
-    titleControls?.show(locale);
+    titleControls?.setOpenStoryFileVisible(
+      DSL4_AUTHORING_PROFILE && mode === 'launch' && this.pendingStart?.shell === null,
+    );
+    titleControls?.show(locale, mode);
     void this.refreshTitleSaveOffer();
     this.ensureCameraPermissionGate(locale);
     this.setStageCursor('pointer');
@@ -2445,6 +2573,26 @@ class KamishibaiDsl4RuntimeExtension {
    */
   cameraControlsSource() {
     return readDsl4CameraControlsSource(this.turboWarpHost.runtime);
+  }
+
+  ensureStageCameraRotation() {
+    if (!stageCameraRotationEnabledAtStartup) return;
+    if (this.stageCameraRotation) {
+      this.stageCameraRotation.sync();
+    } else {
+      this.stageCameraRotation = connectDsl4StageCameraRotation({
+        runtime: this.turboWarpHost.runtime,
+        canvas: this.Scratch.vm.renderer?.canvas as HTMLCanvasElement | null | undefined,
+        onError: (error) => {
+          kamishibaiLog.warn('stage camera rotation unavailable.', loggedError(error));
+        },
+      });
+    }
+  }
+
+  disposeStageCameraRotation() {
+    this.stageCameraRotation?.dispose();
+    this.stageCameraRotation = null;
   }
 
   retryCameraPermissionGateAfterStack() {
@@ -2505,6 +2653,7 @@ class KamishibaiDsl4RuntimeExtension {
     const mount = resolveRuntimeMount(this.Scratch);
     if (!document || !mount) return;
     if (!packagedStoryUsesPoseRecognition(this.frontend, this.packagedTitleProject())) return;
+    this.ensureStageCameraRotation();
     const source = this.cameraControlsSource();
     if (source) {
       this.cameraControls = connectDsl4TitleCameraControls({
@@ -2692,6 +2841,7 @@ class KamishibaiDsl4RuntimeExtension {
       ? appShellLocales[locale].ui.invalidScript
       : runtimeErrorTitles[locale];
     this.status = 'error';
+    this.sourceChoiceReturn = null;
     this.lastError = message;
     this.hideScratchTitle();
     this.hideScratchMenu();
@@ -2764,6 +2914,9 @@ class KamishibaiDsl4RuntimeExtension {
     this.blockErrorLocation = null;
     this.runtimeBlockDiagnosticLocator = null;
     this.pendingStart = null;
+    this.sourceChoiceReturn = null;
+    this.fileInput?.remove?.();
+    this.fileInput = null;
     this.hideScratchTitle();
     this.hideScratchMenu();
     this.sourceChooser?.hide();
@@ -2775,13 +2928,17 @@ class KamishibaiDsl4RuntimeExtension {
     warningIndicator?.dispose();
     const shell = this.shell;
     this.shell = null;
+    this.storyRun = null;
     this.activeSceneProgress = null;
     this.binaryRuntimeSurface = null;
+    this.disposeStageCameraRotation();
     // The page asked for this camera, so the page turns it off. Camera Source leaves the tracks of
     // an adopted stream alone, which is what keeps other readers alive while the story runs.
     this.cameraControls?.dispose();
     this.cameraControls = null;
     this.cameraPermission.release();
+    this.previewNavigationSnackbar?.dispose();
+    this.previewNavigationSnackbar = null;
     const previewShell = this.previewShell;
     const previewLiveReload = this.previewLiveReload;
     const previewDebugExecution = this.previewDebugExecution;
@@ -2836,6 +2993,16 @@ class KamishibaiDsl4RuntimeExtension {
 
     const Scratch = this.Scratch;
     const turboWarpHost = this.turboWarpHost;
+    // Put the title backdrop back before preparing the new story, which may wait for assets or a URL.
+    if (showTitle) this.setScratchTitleBackdrop(applicationLocale(Scratch));
+    const packagedProject = normalizeDsl4VmProjectSnapshot(
+      JSON.parse(
+        // Editor diagnostics must refer to live block IDs, before TurboWarp's save optimization.
+        DSL4_AUTHORING_PROFILE
+          ? Scratch.vm.toJSON(undefined, {allowOptimization: false})
+          : Scratch.vm.toJSON(),
+      ),
+    );
     // A URL script is read again here, so playback never replays a cached remote copy.
     const sourceProject = await resolveKamishibaiDocumentSourceProject(
       (projectOverride ?? this.selectedProject ?? this.readPackagedProject()) as Record<
@@ -2887,10 +3054,8 @@ class KamishibaiDsl4RuntimeExtension {
       subtleCrypto: globalThis.crypto?.subtle,
     });
     let shell: RuntimeEntryAppShell;
-    let started = false;
-    const startRuntime = async (save?: unknown, slot = dsl4DefaultSaveSlot) => {
-      if (started || this.shell !== shell) return;
-      started = true;
+    const runStory = async (save?: unknown, slot = dsl4DefaultSaveSlot) => {
+      this.ensureStageCameraRotation();
       this.playbackShake?.requestPermission();
       this.pendingStart = null;
       shell.hideTitle();
@@ -2943,6 +3108,16 @@ class KamishibaiDsl4RuntimeExtension {
       } finally {
         if (this.shell === shell) this.playbackShake?.setPlaying(false);
       }
+    };
+    let started = false;
+    const startRuntime = (save?: unknown, slot?: string) => {
+      if (started || this.shell !== shell) return;
+      started = true;
+      const completion = runStory(save, slot).finally(() => {
+        if (this.storyRun === completion) this.storyRun = null;
+      });
+      this.storyRun = completion;
+      return completion;
     };
     // Only the editor's authoring runtime pauses at `debugger`; a packaged run passes over it.
     const editorDebug =
@@ -3075,7 +3250,8 @@ class KamishibaiDsl4RuntimeExtension {
     if (
       stageCanvas &&
       (productionFeatureFlags.dsl4SpeechAdvanceTypewriter ||
-        productionFeatureFlags.dsl4StageEdgeDoubleTap)
+        productionFeatureFlags.dsl4StageEdgeDoubleTap ||
+        productionFeatureFlags.dsl4PlaybackNavigationBoundaries)
     ) {
       shell.runtimeHost.attachStagePointer?.(stageCanvas);
     }

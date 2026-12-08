@@ -1056,7 +1056,12 @@ async function pointIn(client: CdpClient, selector: string, position = {x: 0.5, 
   })()`);
 }
 
-async function click(client: CdpClient, selector: string, position?: {x: number; y: number}) {
+async function click(
+  client: CdpClient,
+  selector: string,
+  position?: {x: number; y: number},
+  button: 'left' | 'right' = 'left',
+) {
   const point = requireRecord(
     await pointIn(client, selector, position),
     `the click point in ${selector}`,
@@ -1065,15 +1070,15 @@ async function click(client: CdpClient, selector: string, position?: {x: number;
     type: 'mousePressed',
     x: point.x,
     y: point.y,
-    button: 'left',
-    buttons: 1,
+    button,
+    buttons: button === 'left' ? 1 : 2,
     clickCount: 1,
   });
   await client.send('Input.dispatchMouseEvent', {
     type: 'mouseReleased',
     x: point.x,
     y: point.y,
-    button: 'left',
+    button,
     buttons: 0,
     clickCount: 1,
   });
@@ -1493,35 +1498,15 @@ test(
         const icon = website?.querySelector('span[aria-hidden=true]');
         const label = website?.querySelector('span:not([aria-hidden])');
         const close = document.querySelector('[data-dsl4-title-action=close]');
-        const closeRect = close?.getBoundingClientRect();
-        const closeLineCenterOffsets = closeRect
-          ? [...close.querySelectorAll('[data-dsl4-close-icon-line=true]')].map((line) => {
-              const lineRect = line.getBoundingClientRect();
-              return {
-                x: lineRect.left + lineRect.width / 2 - (closeRect.left + closeRect.width / 2),
-                y: lineRect.top + lineRect.height / 2 - (closeRect.top + closeRect.height / 2)
-              };
-            })
-          : [];
         return {
           titleWidth: title?.getBoundingClientRect().width ?? 0,
           iconWidth: icon?.getBoundingClientRect().width ?? 0,
           fontSize: label ? Number.parseFloat(getComputedStyle(label).fontSize) : 0,
-          closeLineCenterOffsets
+          closeVisible: Boolean(close?.getBoundingClientRect().width)
         };
       })()`,
       );
-      const closeLineCenterOffsets = requireArray(
-        initialTitleScale.closeLineCenterOffsets,
-        'the close icon line offsets',
-      ).map((offset) => requireRecord(offset, 'a line offset'));
-      assert.equal(closeLineCenterOffsets.length, 2);
-      for (const offset of closeLineCenterOffsets) {
-        assert.ok(
-          Math.hypot(measurement(offset, 'x'), measurement(offset, 'y')) < 0.5,
-          `close icon line must stay at the button center: ${JSON.stringify(offset)}`,
-        );
-      }
+      assert.equal(initialTitleScale.closeVisible, false);
       await client.send('Emulation.setDeviceMetricsOverride', {
         width: 1440,
         height: 1080,
@@ -1585,7 +1570,7 @@ test(
         'restored release title stage',
       );
       await client.evaluate(
-        `document.querySelector('[data-dsl4-title-action=close]').click(); true`,
+        `document.querySelector('[data-dsl4-title-action=start]').click(); true`,
       );
       await waitForEvaluation(
         client,
@@ -1665,9 +1650,22 @@ test(
         `(() => {
         const runtime = globalThis.Scratch.vm.runtime;
         const stage = runtime.getTargetForStage();
+        const close = document.querySelector('[data-dsl4-title-action=close]');
+        const closeRect = close?.getBoundingClientRect();
+        const closeLineCenterOffsets = closeRect
+          ? [...close.querySelectorAll('[data-dsl4-close-icon-line=true]')].map((line) => {
+              const lineRect = line.getBoundingClientRect();
+              return {
+                x: lineRect.left + lineRect.width / 2 - (closeRect.left + closeRect.width / 2),
+                y: lineRect.top + lineRect.height / 2 - (closeRect.top + closeRect.height / 2)
+              };
+            })
+          : [];
         return {
           stageCostume: stage.getCostumes()[stage.currentCostume].name,
-          simplifiedDialogCount: document.querySelectorAll('[data-dsl4-title-shell=true]').length
+          simplifiedDialogCount: document.querySelectorAll('[data-dsl4-title-shell=true]').length,
+          startVisible: Boolean(document.querySelector('[data-dsl4-title-action=start]')?.getBoundingClientRect().width),
+          closeLineCenterOffsets
         };
       })()`,
       );
@@ -1676,6 +1674,18 @@ test(
         /^Title(?:Runtime)?$/u,
       );
       assert.equal(aboutState.simplifiedDialogCount, 0);
+      assert.equal(aboutState.startVisible, false);
+      const closeLineCenterOffsets = requireArray(
+        aboutState.closeLineCenterOffsets,
+        'the close icon line offsets',
+      ).map((offset) => requireRecord(offset, 'a line offset'));
+      assert.equal(closeLineCenterOffsets.length, 2);
+      for (const offset of closeLineCenterOffsets) {
+        assert.ok(
+          Math.hypot(measurement(offset, 'x'), measurement(offset, 'y')) < 0.5,
+          `close icon line must stay at the button center: ${JSON.stringify(offset)}`,
+        );
+      }
       await click(client, '[data-dsl4-title-action=close]');
       await waitForEvaluation(
         client,
@@ -1842,7 +1852,7 @@ test(
         `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`,
         'browser build release title',
       );
-      await click(client, '[data-dsl4-title-action=close]');
+      await click(client, '[data-dsl4-title-action=start]');
       await waitForEvaluation(
         client,
         `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
@@ -1865,12 +1875,36 @@ test(
         'enabled browser distribution build action',
       );
       await click(client, '[data-dsl4-menu-action=build]');
+      // Until this version's npm package is out, the playback runtime cannot be fetched: the work
+      // is saved with the authoring runtime and the shared error dialog says so.
       await waitForEvaluation(
         client,
         `globalThis.__dsl4SavedDistribution instanceof Uint8Array &&
-          document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
+          (document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block' ||
+            document.querySelector('[data-dsl4-runtime-error=true]')?.style.display === 'flex')`,
         'saved browser distribution SB3',
       );
+      const impact = await evaluateRecord(
+        client,
+        `(() => {
+          const dialog = document.querySelector('[data-dsl4-runtime-error=true]');
+          if (dialog?.style.display !== 'flex') return {shown: false};
+          const impact = dialog.querySelector('[data-dsl4-runtime-error-impact=true]')?.textContent ?? '';
+          dialog.querySelector('[data-dsl4-runtime-error-action=menu]')?.click();
+          return {shown: true, impact};
+        })()`,
+      );
+      if (impact.shown === true) {
+        assert.match(
+          requireString(impact.impact, 'the dialog impact'),
+          /制作用のランタイムを積んだまま作りました|authoring runtime/u,
+        );
+        await waitForEvaluation(
+          client,
+          `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
+          'application menu after the runtime fallback dialog',
+        );
+      }
       const built = await evaluateRecord(
         client,
         `(() => {
@@ -1946,7 +1980,7 @@ test(
 );
 
 test(
-  'opens playback settings from the title, with Esc, and by shaking the device',
+  'opens playback settings from the title, with Esc, by shaking, and by right-clicking the stage',
   {timeout: 90_000},
   async () => {
     const chromeExecutable = await resolveChromeExecutable();
@@ -2035,16 +2069,29 @@ test(
         });
         return true;
       })()`);
+      const projectChoice = '[data-dsl4-source-choice=project]';
       await waitForEvaluation(client, titleShown, 'authoring title');
-      await click(client, '[data-dsl4-title-action=close]');
-      await waitForEvaluation(client, menuShown, 'authoring application menu');
-      await click(client, '[data-dsl4-menu-action=open]');
+      await click(client, '[data-dsl4-title-action=open-story-file]');
+      await click(client, '[data-dsl4-source-choice=cancel]');
+      await waitForEvaluation(client, titleShown, 'authoring title restored after cancellation');
+      await click(client, '[data-dsl4-title-action=config]');
+      await waitForEvaluation(client, settingsOpen, 'authoring settings');
+      await client.evaluate(`(() => {
+        const openFolder = globalThis.showDirectoryPicker;
+        globalThis.showDirectoryPicker = () => {
+          globalThis.showDirectoryPicker = openFolder;
+          return Promise.reject(new DOMException('Cancelled', 'AbortError'));
+        };
+      })()`);
+      await click(client, '[data-dsl4-settings-open=story-file]');
+      await click(client, projectChoice);
       await waitForEvaluation(
         client,
-        `Boolean(document.querySelector('[data-dsl4-source-choice=project]'))`,
-        'project source chooser',
+        settingsOpen,
+        'authoring settings restored after picker cancellation',
       );
-      await click(client, '[data-dsl4-source-choice=project]');
+      await click(client, '[data-dsl4-settings-open=story-file]');
+      await click(client, projectChoice);
       await waitForEvaluation(
         client,
         `${menuShown} && document.querySelector('[data-dsl4-menu-action=build]')?.disabled === false`,
@@ -2072,8 +2119,13 @@ test(
         'DSL 4.0 playback settings Player',
         false,
       );
-      const motionPermissionProbe = `<script>
+      const playbackInputProbe = `<script>
           globalThis.__dsl4MotionPermission = [];
+          globalThis.__dsl4MouseContextMenus = [];
+          addEventListener('contextmenu', (event) => {
+            if (!event.isTrusted || event.button !== 2) return;
+            setTimeout(() => globalThis.__dsl4MouseContextMenus.push(event.defaultPrevented), 0);
+          }, true);
           Object.defineProperty(DeviceMotionEvent, 'requestPermission', {
             configurable: true,
             value: async () => {
@@ -2085,11 +2137,30 @@ test(
         </script>`;
       await writeFile(
         path.join(fixtureDirectory, 'play.html'),
-        Buffer.from(player).toString('utf8').replace('<head>', `<head>${motionPermissionProbe}`),
+        Buffer.from(player).toString('utf8').replace('<head>', `<head>${playbackInputProbe}`),
       );
       await client.send('Page.navigate', {url: new URL('/play.html', url).href});
       await client.send('Runtime.enable');
       await waitForEvaluation(client, titleShown, 'Player title', {timeoutMs: 20_000});
+      assert.equal(
+        await client.evaluate(
+          `!document.querySelector('[data-dsl4-title-action=open-story-file]')?.getClientRects().length`,
+        ),
+        true,
+      );
+      await client.evaluate(
+        "Scratch.vm.renderer.canvas.setAttribute('data-dsl4-context-menu-fixture', '')",
+      );
+      const stageSelector = '[data-dsl4-context-menu-fixture]';
+      const devtools = client;
+      const stageMenu = (pointerType: 'mouse' | 'touch') =>
+        devtools.evaluate(`document.querySelector(${JSON.stringify(stageSelector)}).dispatchEvent(
+          new PointerEvent('contextmenu', {
+            bubbles: true, cancelable: true, button: 2, pointerType: ${JSON.stringify(pointerType)}
+          })
+        )`);
+      await stageMenu('mouse');
+      assert.equal(await client.evaluate(settingsOpen), false, 'title ignores stage right-clicks');
       await waitForEvaluation(
         client,
         `${appStatus} === 'ready' && document.getElementById('launch')?.hidden === false`,
@@ -2167,6 +2238,29 @@ test(
         `${storyStatus} === 'running' && ${actionNumber} === 2`,
         'the long wait action',
       );
+      const snackbar = 'document.querySelector("[data-dsl4-navigation-snackbar]")?.textContent';
+      const rewind = {key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37};
+      const advance = {key: ' ', code: 'Space', windowsVirtualKeyCode: 32};
+      const wentBack = `/Went back|戻りました/u.test(${snackbar})`;
+      const resumed = `/Resumed playback|再生を再開/u.test(${snackbar})`;
+      await pressKey(client, rewind);
+      await waitForEvaluation(client, wentBack, 'keyboard rewind snackbar');
+      await pressKey(client, advance);
+      await waitForEvaluation(client, resumed, 'keyboard resume snackbar');
+      await client.send('Emulation.setTouchEmulationEnabled', {enabled: true});
+      const leftEdge = await pointIn(client, stageSelector, {x: 0.02, y: 0.5});
+      for (let tap = 0; tap < 2; tap += 1) {
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [leftEdge],
+        });
+        await client.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+      }
+      await waitForEvaluation(client, wentBack, 'double-tap rewind snackbar');
+      await client.send('Emulation.setTouchEmulationEnabled', {enabled: false});
+      await pressKey(client, advance);
+      await waitForEvaluation(client, resumed, 'resumed playback before opening settings');
+
       assert.deepEqual(await client.evaluate('globalThis.__dsl4MotionPermission'), [true]);
       await pressKey(client, escape);
       await waitForEvaluation(client, settingsOpen, 'settings opened with Esc');
@@ -2203,6 +2297,35 @@ test(
       })()`);
       await waitForEvaluation(client, settingsOpen, 'settings reopened by shaking');
       await waitForEvaluation(client, `${storyStatus} === 'paused'`, 'story paused by shaking');
+
+      await click(client, '[data-dsl4-settings-done]');
+      await waitForEvaluation(
+        client,
+        `!(${settingsOpen}) && ${storyStatus} === 'running' && ${actionNumber} === 2`,
+        'the story resumed after shaking',
+      );
+      const outsideMenu = await client.evaluate(`document.body.dispatchEvent(
+        new MouseEvent('contextmenu', {bubbles: true, cancelable: true, button: 2})
+      )`);
+      assert.equal(outsideMenu, true, 'the browser menu is allowed outside the stage');
+      await stageMenu('touch');
+      assert.equal(
+        await client.evaluate(settingsOpen),
+        false,
+        'a touch menu does not open settings',
+      );
+      await click(client, stageSelector, undefined, 'right');
+      await waitForEvaluation(client, settingsOpen, 'settings opened by stage right-click');
+      await waitForEvaluation(client, `${storyStatus} === 'paused'`, 'story paused by right-click');
+      await waitForEvaluation(
+        client,
+        'globalThis.__dsl4MouseContextMenus.length === 1',
+        'the stage context menu event',
+      );
+      assert.deepEqual(await client.evaluate('globalThis.__dsl4MouseContextMenus'), [true]);
+      await stageMenu('mouse');
+      assert.equal(await client.evaluate(settingsOpen), true, 'settings stay open');
+
       assert.equal(
         await client.evaluate(`(() => {
           const button = document.querySelector('[data-dsl4-settings-return-to-title]');
@@ -2425,7 +2548,7 @@ test(
         `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`,
         'diagnostic release title',
       );
-      await click(client, '[data-dsl4-title-action=close]');
+      await click(client, '[data-dsl4-title-action=start]');
       await waitForEvaluation(
         client,
         `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
@@ -4010,7 +4133,9 @@ scenes:
           client,
           `(() => {
             return document.querySelector('[data-dsl4-application-menu="true"]')?.style.display === 'none' &&
-              document.querySelector('[data-dsl4-title-controls="true"]')?.style.display === 'block';
+              document.querySelector('[data-dsl4-title-controls="true"]')?.style.display === 'block' &&
+              document.querySelector('[data-dsl4-title-action="close"]')?.getBoundingClientRect().width > 0 &&
+              document.querySelector('[data-dsl4-title-action="start"]')?.getBoundingClientRect().width === 0;
           })()`,
           'browser-owned application information title',
         );
@@ -4270,7 +4395,7 @@ function assertRenderedSpeechBubble(
 }
 
 test(
-  'renders and clears say, think, and ruby speech bubbles through the Bubble composition in real Chromium',
+  'renders and clears say, think, ruby, and Stage narration through Bubble in real Chromium',
   {timeout: 60_000},
   async () => {
     const chromeExecutable = await resolveChromeExecutable();
@@ -4283,7 +4408,9 @@ test(
     const sayText = 'こんにちは';
     const englishSayText = 'Hello';
     const thinkText = 'ひみつです';
-    // Both speeches wait for input, so the bubble each one renders is observable without racing a
+    const narrationText = '海辺にもどりました。';
+    const upperNarration = '日が暮れました。';
+    // Each presentation waits for input, so the bubble is observable without racing a
     // deadline, and the advance that ends them exercises the renderer's terminal cleanup.
     const source = `kamishibai: '4.0'
 assets:
@@ -4295,6 +4422,10 @@ controls:
   keymaps:
     production:
       Space: navigation.nextAction
+bubbleStyles:
+  UpperNarration:
+    placement: HEADER_LIKE
+    characterIntervalSeconds: 0.05
 scenes:
   opening:
     - Hero.show:
@@ -4315,6 +4446,13 @@ scenes:
           - がいた
         waitFor: advance
         characterIntervalSeconds: 0.25
+    - narration:
+        text: ${narrationText}
+        waitFor: advance
+    - narration:
+        text: ${upperNarration}
+        styles: [UpperNarration]
+        seconds: 3
 `;
     const localizedSource = source
       .replace(
@@ -4604,6 +4742,31 @@ scenes:
         await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
         await waitForEvaluation(
           client,
+          `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(narrationText)})`,
+          'browser-owned Stage narration',
+        );
+        const narration = await evaluateRecord(client, speechBubbleSnapshotExpression);
+        assertRenderedSpeechBubble(narration, {text: narrationText, label: 'The narration bubble'});
+        const stagePosition = (text: string) => `(() => {
+          const caption = [...document.querySelectorAll('svg text')].find(
+            (element) => element.textContent.trim() === ${JSON.stringify(text)},
+          )?.getBoundingClientRect();
+          const stage = document.querySelector('canvas')?.getBoundingClientRect();
+          return caption && stage ? (caption.top - stage.top) / stage.height : null;
+        })()`;
+        const lowerPosition = await client.evaluate(stagePosition(narrationText));
+        assert.equal(typeof lowerPosition === 'number' && lowerPosition > 0.5, true);
+
+        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
+        await waitForEvaluation(
+          client,
+          `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(upperNarration)})`,
+          'the styled Stage narration reveals its full text',
+        );
+        const upperPosition = await client.evaluate(stagePosition(upperNarration));
+        assert.equal(typeof upperPosition === 'number' && upperPosition < 0.5, true);
+        await waitForEvaluation(
+          client,
           `(() => {
             const snapshot = ${speechBubbleSnapshotExpression};
             return snapshot !== null && snapshot.bubbleTexts.length === 0;
@@ -4635,6 +4798,8 @@ scenes:
           '/scenes/opening/actions/1',
           '/scenes/opening/actions/2',
           '/scenes/opening/actions/3',
+          '/scenes/opening/actions/4',
+          '/scenes/opening/actions/5',
         ]);
         assert.deepEqual(observed.errors, []);
 

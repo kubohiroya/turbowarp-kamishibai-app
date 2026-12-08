@@ -1,4 +1,5 @@
 import {Dsl4StoryConstantError, resolveDsl4StoryConstants} from './story-constants.js';
+import {Dsl4ActionMacroError, findDsl4ActionMacroPath} from './action-macros.js';
 import Ajv2020 from 'ajv/dist/2020.js';
 import type {ErrorObject} from 'ajv';
 import {dsl4SchemaValidationDetail} from './schema-validation-detail.js';
@@ -71,6 +72,7 @@ export interface ParseSuccess {
   storyDocument: Readonly<Record<string, unknown>>;
   implicitProjectAssets?: readonly string[];
   implicitProjectActors?: readonly string[];
+  usesActionMacros?: true;
 }
 
 export interface ParseFailure {
@@ -776,6 +778,7 @@ export function createDsl4SourceFrontend(
     limits: limitOverrides = {},
     createRuntimeExpressionComposition = null,
     narrativeControlEnabled = false,
+    actionMacrosEnabled = false,
     narrativeControlSchema,
     localizedStoryEnabled = false,
   }: {
@@ -783,6 +786,7 @@ export function createDsl4SourceFrontend(
     limits?: Partial<typeof dsl4SourceFrontendDefaultLimits>;
     createRuntimeExpressionComposition?: (() => unknown) | null;
     narrativeControlEnabled?: boolean;
+    actionMacrosEnabled?: boolean;
     narrativeControlSchema?: import('ajv').AnySchema;
     localizedStoryEnabled?: boolean;
   } = {},
@@ -790,6 +794,8 @@ export function createDsl4SourceFrontend(
   const registry = validateDsl4ActionRegistrySnapshot(actionRegistry);
   if (typeof narrativeControlEnabled !== 'boolean')
     throw new TypeError('narrativeControlEnabled must be boolean');
+  if (typeof actionMacrosEnabled !== 'boolean')
+    throw new TypeError('actionMacrosEnabled must be boolean');
   if (typeof localizedStoryEnabled !== 'boolean')
     throw new TypeError('localizedStoryEnabled must be boolean');
   const limits = resolveFrontendLimits(limitOverrides);
@@ -801,11 +807,12 @@ export function createDsl4SourceFrontend(
   }
   const AjvConstructor = Ajv2020 as unknown as typeof import('ajv/dist/2020.js').default;
   const validateSchema = new AjvConstructor({allErrors: true, strict: true}).compile(schema);
-  if (narrativeControlEnabled && !narrativeControlSchema)
+  const useNarrativeSchema = narrativeControlEnabled || actionMacrosEnabled;
+  if (useNarrativeSchema && !narrativeControlSchema)
     throw new TypeError(
       'narrativeControlSchema must be injected when narrative control is enabled',
     );
-  const validateNarrativeSchema = narrativeControlEnabled
+  const validateNarrativeSchema = useNarrativeSchema
     ? new AjvConstructor({allErrors: true, strict: true}).compile(narrativeControlSchema!)
     : null;
   return Object.freeze({
@@ -845,52 +852,60 @@ export function createDsl4SourceFrontend(
       const originalStory = applyDsl4StoryVariableDefaults(yamlDocument.toJS({maxAliasCount: 0}));
       const declaresLocalization =
         isRecord(originalStory) && Object.hasOwn(originalStory, 'localization');
-      const authoredLines = collectDsl4LocalizedSayLines(originalStory);
+      const macroPath = findDsl4ActionMacroPath(originalStory);
       const sourceLocation = (path: readonly (string | number)[]) => ({
         sourceId,
         path: escapedJsonPath(path),
         range: sourceRangeForNode(nodeAtPath(originalDocument, [...path]), parsed.lineCounter),
       });
-      const localizedPath = declaresLocalization
-        ? ['localization']
-        : (authoredLines.lines[0]?.path ??
-          authoredLines.labels[0]?.path ??
-          authoredLines.issues[0]?.path);
-      if (localizedPath && !localizedStoryEnabled) {
-        return deepFreeze({
-          ok: false,
-          canonicalSource,
-          diagnostics: [
-            {
-              ...sourceLocation(localizedPath),
-              version: 1,
-              code: 'K4-LOCALIZATION-DISABLED',
-              severity: 'error',
-              message: 'Localized stories require dsl4LocalizedStory',
-              related: [],
-            },
-          ],
-        });
+      function validateAuthoredLines(
+        authoredLines: ReturnType<typeof collectDsl4LocalizedSayLines>,
+      ) {
+        const localizedPath = declaresLocalization
+          ? ['localization']
+          : (authoredLines.lines[0]?.path ??
+            authoredLines.labels[0]?.path ??
+            authoredLines.issues[0]?.path);
+        if (localizedPath && !localizedStoryEnabled) {
+          return deepFreeze({
+            ok: false as const,
+            canonicalSource,
+            diagnostics: [
+              {
+                ...sourceLocation(localizedPath),
+                version: 1 as const,
+                code: 'K4-LOCALIZATION-DISABLED',
+                severity: 'error' as const,
+                message: 'Localized stories require dsl4LocalizedStory',
+                related: [],
+              },
+            ],
+          });
+        }
+        if (authoredLines.issues.length > 0) {
+          return deepFreeze({
+            ok: false as const,
+            canonicalSource,
+            diagnostics: finalizeDiagnostics(
+              authoredLines.issues.map((issue) => ({
+                ...sourceLocation(issue.path),
+                version: 1 as const,
+                code: issue.code,
+                severity: 'error' as const,
+                message: issue.message,
+                related: issue.previousPath
+                  ? [{...sourceLocation(issue.previousPath), message: 'First declaration'}]
+                  : [],
+              })),
+              limits,
+            ),
+          });
+        }
+        return null;
       }
-      if (authoredLines.issues.length > 0) {
-        return deepFreeze({
-          ok: false,
-          canonicalSource,
-          diagnostics: finalizeDiagnostics(
-            authoredLines.issues.map((issue) => ({
-              ...sourceLocation(issue.path),
-              version: 1,
-              code: issue.code,
-              severity: 'error',
-              message: issue.message,
-              related: issue.previousPath
-                ? [{...sourceLocation(issue.previousPath), message: 'First declaration'}]
-                : [],
-            })),
-            limits,
-          ),
-        });
-      }
+      let authoredLines = collectDsl4LocalizedSayLines(originalStory);
+      const preliminaryLocalizationFailure = validateAuthoredLines(authoredLines);
+      if (preliminaryLocalizationFailure) return preliminaryLocalizationFailure;
       // Story constants become literals before narrative control and validation read the story.
       let constantStory: unknown;
       try {
@@ -923,7 +938,7 @@ export function createDsl4SourceFrontend(
       const narrativePathInSource = findDsl4NarrativeControlPath(constantStory);
       if (
         isRecord(constantStory) &&
-        (constantStory.kamishibai === '4.1' || narrativePathInSource !== undefined)
+        (constantStory.kamishibai === '4.1' || narrativePathInSource !== undefined || macroPath)
       ) {
         try {
           if (constantStory.kamishibai === '4.1')
@@ -932,7 +947,13 @@ export function createDsl4SourceFrontend(
               'Experimental DSL 4.1 is not a release series; change kamishibai to 4.0 and validate with --narrative-control using a matching runner',
               ['kamishibai'],
             );
-          if (!narrativeControlEnabled)
+          if (macroPath && !actionMacrosEnabled)
+            throw new Dsl4ActionMacroError(
+              'K4-MACRO-FLAG-001',
+              'Action macros require dsl4ActionMacros (CLI: --action-macros)',
+              macroPath,
+            );
+          if (!narrativeControlEnabled && narrativePathInSource)
             throw new Dsl4NarrativeControlError(
               'K4-NARRATIVE-FLAG-001',
               'DSL 4.0 narrative control requires dsl4NarrativeControl and a matching runner',
@@ -965,6 +986,17 @@ export function createDsl4SourceFrontend(
             });
           }
           narrative = compileDsl4NarrativeSource(constantStory, limits);
+          if (!narrativeControlEnabled) {
+            const control = Object.values(narrative.validation)
+              .flat()
+              .find(({origin}) => origin.boundary);
+            if (control)
+              throw new Dsl4NarrativeControlError(
+                'K4-NARRATIVE-FLAG-001',
+                'DSL 4.0 narrative control requires dsl4NarrativeControl and a matching runner',
+                control.origin.path,
+              );
+          }
           const scenes = Object.fromEntries(
             Object.entries(narrative.story.scenes as Record<string, unknown>).map(([id, scene]) => {
               const actions = narrative!.validation[id]!.map(({action}) => action);
@@ -1009,22 +1041,33 @@ export function createDsl4SourceFrontend(
             },
           };
         } catch (error) {
-          if (!(error instanceof Dsl4NarrativeControlError)) throw error;
+          if (!(
+            error instanceof Dsl4NarrativeControlError || error instanceof Dsl4ActionMacroError
+          ))
+            throw error;
           return deepFreeze({
             ok: false,
             canonicalSource,
             diagnostics: [
-              diagnostic({
+              {
+                ...sourceLocation(error.path),
+                version: 1,
                 code: error.code,
+                severity: 'error',
                 message: error.message,
-                sourceId,
-                path: escapedJsonPath(error.path),
-                node: nodeAtPath(originalDocument, error.path),
-                lineCounter: parsed.lineCounter,
-              }),
+                related:
+                  error instanceof Dsl4ActionMacroError && error.definition
+                    ? [{...sourceLocation(error.definition), message: 'Macro definition'}]
+                    : [],
+              },
             ],
           });
         }
+      }
+      if (macroPath && narrative) {
+        authoredLines = collectDsl4LocalizedSayLines(originalStory, narrative.validation);
+        const failure = validateAuthoredLines(authoredLines);
+        if (failure) return failure;
       }
       const narrativePath = (path: (string | number)[]) => {
         if (!narrative) return path;
@@ -1234,7 +1277,12 @@ export function createDsl4SourceFrontend(
         compiled.metadata = {
           ...(compiled.metadata as Record<string, unknown>),
           sourceVersion: '4.0',
-          narrativeControl: true,
+          ...(narrativePathInSource ||
+          Object.values(compilation.validation).some((entries) =>
+            entries.some(({origin}) => origin.boundary),
+          )
+            ? {narrativeControl: true}
+            : {}),
           ...(compilation.hasInvalidation ? {invalidateSource: true} : {}),
           ...(compilation.invalidatedRecognitionScenes.length
             ? {invalidatedRecognitionScenes: compilation.invalidatedRecognitionScenes}
@@ -1263,6 +1311,7 @@ export function createDsl4SourceFrontend(
         canonicalSource,
         diagnostics: [],
         storyDocument,
+        ...(macroPath ? {usesActionMacros: true as const} : {}),
         ...(implicitProjectAssets.length ? {implicitProjectAssets} : {}),
         ...(implicitProjectActors.length ? {implicitProjectActors} : {}),
       });

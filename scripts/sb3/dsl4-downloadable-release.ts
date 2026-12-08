@@ -99,7 +99,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyabubble',
       name: 'Bubble',
       package: '@kubohiroya/turbowarp-bubble',
-      version: '0.22.2',
+      version: '0.22.4',
       artifact: 'dist/turbowarp-bubble.js',
       sourcePath: path.join(
         path.dirname(
@@ -112,7 +112,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyacamerasource',
       name: 'Camera Source',
       package: '@kubohiroya/turbowarp-camera-source',
-      version: '0.25.1',
+      version: '0.26.0',
       artifact: 'dist/camera-source.js',
       // The only member without a `./composition` export: nothing here imports its code. It is
       // bundled so that the Teachable Machine extension finds a camera owner to lease from, which
@@ -153,7 +153,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyatm',
       name: 'Teachable Machine',
       package: '@kubohiroya/turbowarp-teachable-machine',
-      version: '4.4.0',
+      version: '4.5.0',
       // The lightweight extension: the Kamishibai site serves the TensorFlow.js runtime it loads.
       artifact: 'dist/teachable-machine.js',
       sourcePath: fileURLToPath(
@@ -301,13 +301,12 @@ function titleAssets(): readonly [
     `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
   <rect width="480" height="360" fill="#f4fffb"/>
   <text x="240" y="40" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="#005f50">{{ABOUT_TITLE}}</text>
+  <text x="240" y="58" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">Version {{VERSION}} ({{BUILD_DATE}})</text>
   <line x1="27" y1="244" x2="453" y2="244" stroke="#b9ddd2" stroke-width="1"/>
-  <text x="240" y="264" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_LICENSE_APP_LINE_1}}</text>
-  <text x="240" y="277" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_LICENSE_APP_LINE_2}}</text>
-  <text x="240" y="292" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_LICENSE_STORY_LINE_1}}</text>
-  <text x="240" y="305" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_LICENSE_STORY_LINE_2}}</text>
-  <text x="240" y="322" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#4d6b64">{{ABOUT_AUTHOR_ORGANIZATION_LINE_1}} {{ABOUT_AUTHOR_ORGANIZATION_LINE_2}} · {{ABOUT_AUTHOR_NAME}} &lt;{{ABOUT_AUTHOR_EMAIL}}&gt;</text>
-  <text x="240" y="342" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">Version {{VERSION}} ({{BUILD_DATE}})</text>
+  <text x="240" y="268" text-anchor="middle" font-family="sans-serif" font-size="9.5" fill="#4d6b64">{{ABOUT_LICENSE_APP_LINE_1}} {{ABOUT_LICENSE_APP_LINE_2}}</text>
+  <text x="240" y="284" text-anchor="middle" font-family="sans-serif" font-size="9.5" fill="#4d6b64">{{ABOUT_LICENSE_STORY_LINE_1}} {{ABOUT_LICENSE_STORY_LINE_2}}</text>
+  <text x="240" y="308" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_AUTHOR_ORGANIZATION_LINE_1}} {{ABOUT_AUTHOR_ORGANIZATION_LINE_2}}</text>
+  <text x="240" y="323" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_AUTHOR_NAME}} &lt;{{ABOUT_AUTHOR_EMAIL}}&gt;</text>
 </svg>`,
     240,
     180,
@@ -318,13 +317,11 @@ function titleAssets(): readonly [
   <metadata>locale:ja</metadata>
   <rect width="480" height="360" fill="#f4fffb"/>
   <text x="240" y="40" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="bold" fill="#005f50">{{ABOUT_TITLE}}</text>
+  <text x="240" y="58" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">Version {{VERSION}} ({{BUILD_DATE}})</text>
   <line x1="27" y1="244" x2="453" y2="244" stroke="#b9ddd2" stroke-width="1"/>
-  <text x="240" y="264" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_LICENSE_APP_LINE_1}}</text>
-  <text x="240" y="277" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_LICENSE_APP_LINE_2}}</text>
-  <text x="240" y="292" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_LICENSE_STORY_LINE_1}}</text>
-  <text x="240" y="305" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_LICENSE_STORY_LINE_2}}</text>
+  <text x="240" y="268" text-anchor="middle" font-family="sans-serif" font-size="9.5" fill="#4d6b64">{{ABOUT_LICENSE_APP_LINE_1}}{{ABOUT_LICENSE_APP_LINE_2}}</text>
+  <text x="240" y="284" text-anchor="middle" font-family="sans-serif" font-size="9.5" fill="#4d6b64">{{ABOUT_LICENSE_STORY_LINE_1}}{{ABOUT_LICENSE_STORY_LINE_2}}</text>
   <text x="240" y="322" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_AUTHOR_ORGANIZATION_LINE_1}} {{ABOUT_AUTHOR_ORGANIZATION_LINE_2}}　{{ABOUT_AUTHOR_NAME}} &lt;{{ABOUT_AUTHOR_EMAIL}}&gt;</text>
-  <text x="240" y="342" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">Version {{VERSION}} ({{BUILD_DATE}})</text>
 </svg>`,
     240,
     180,
@@ -387,7 +384,7 @@ function stageTarget(
         shadow: false,
         topLevel: false,
       },
-      // The Stage click and the DOM close button both run the same `closeTitle` command. The
+      // Clicking the Stage still invokes the same `closeTitle` command as Start. The
       // version shown on the title lives in the Title backdrop, which the build stamps and reads.
       titleStageClick: {
         opcode: 'event_whenstageclicked',
@@ -552,6 +549,7 @@ export async function createDsl4RuntimeExtensionSource({
   profile = 'authoring',
   narrativeControlEnabled = dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
   localizedStoryEnabled = dsl4StandardProductionFeatureFlags.dsl4LocalizedStory,
+  actionMacrosEnabled = false,
 } = {}) {
   if (!runtimeProfiles.has(profile)) {
     throw new TypeError('DSL 4.0 runtime profile must be authoring or playback');
@@ -560,10 +558,17 @@ export async function createDsl4RuntimeExtensionSource({
     throw new TypeError('narrativeControlEnabled must be boolean');
   if (typeof localizedStoryEnabled !== 'boolean')
     throw new TypeError('localizedStoryEnabled must be boolean');
-  const key = `${profile}:${narrativeControlEnabled}:${localizedStoryEnabled}`;
+  if (typeof actionMacrosEnabled !== 'boolean')
+    throw new TypeError('actionMacrosEnabled must be boolean');
+  const key = `${profile}:${narrativeControlEnabled}:${localizedStoryEnabled}:${actionMacrosEnabled}`;
   const pending =
     pendingRuntimeExtensionSources.get(key) ??
-    buildDsl4RuntimeExtensionSource(profile, narrativeControlEnabled, localizedStoryEnabled);
+    buildDsl4RuntimeExtensionSource(
+      profile,
+      narrativeControlEnabled,
+      localizedStoryEnabled,
+      actionMacrosEnabled,
+    );
   pendingRuntimeExtensionSources.set(key, pending);
   return Buffer.from(await pending);
 }
@@ -572,6 +577,7 @@ async function buildDsl4RuntimeExtensionSource(
   profile: string,
   narrativeControlEnabled: boolean,
   localizedStoryEnabled: boolean,
+  actionMacrosEnabled: boolean,
 ) {
   const [officialWebsiteFavicon, ...applicationMenuIconFiles] = await Promise.all([
     readFile(officialWebsiteFaviconPath),
@@ -609,6 +615,7 @@ async function buildDsl4RuntimeExtensionSource(
       ),
       DSL4_AUTHORING_PROFILE: JSON.stringify(profile === 'authoring'),
       DSL4_NARRATIVE_CONTROL: JSON.stringify(narrativeControlEnabled),
+      DSL4_ACTION_MACROS: JSON.stringify(actionMacrosEnabled),
       DSL4_LOCALIZED_STORY: JSON.stringify(localizedStoryEnabled),
       DSL4_TM_RUNTIME: JSON.stringify(await readDsl4TeachableMachineRuntimeSite()),
       DSL4_PLAYBACK_RUNTIME: JSON.stringify(playbackRuntime),
@@ -689,9 +696,15 @@ export async function createDsl4RuntimeBundleSource({
   profile = 'authoring',
   narrativeControlEnabled = dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
   localizedStoryEnabled = dsl4StandardProductionFeatureFlags.dsl4LocalizedStory,
+  actionMacrosEnabled = false,
 } = {}) {
   const [runtimeExtensionSource, externalExtensionSources] = await Promise.all([
-    createDsl4RuntimeExtensionSource({profile, narrativeControlEnabled, localizedStoryEnabled}),
+    createDsl4RuntimeExtensionSource({
+      profile,
+      narrativeControlEnabled,
+      localizedStoryEnabled,
+      actionMacrosEnabled,
+    }),
     loadExternalExtensionSources(),
   ]);
   const extensions = extensionSourceDescriptors(externalExtensionSources);
@@ -715,7 +728,11 @@ export async function createDsl4RuntimeBundleSource({
   assert(source, 'The DSL 4.0 runtime bundle source was not generated.');
   const text = String(source)
     .replace(/^ +(?=\t)/gmu, '')
-    .replace('\n// ID:', '\n// Kamishibai capabilities: simple-speech-v1\n// ID:');
+    .replace('\n// ID:', '\n// Kamishibai capabilities: simple-speech-v1\n// ID:')
+    .replace(
+      '\n// ID:',
+      actionMacrosEnabled ? '\n// Kamishibai capabilities: action-macros-v1\n// ID:' : '\n// ID:',
+    );
   return Buffer.from(
     narrativeControlEnabled
       ? text.replace(

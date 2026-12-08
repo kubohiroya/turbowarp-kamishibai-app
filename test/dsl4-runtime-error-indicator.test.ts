@@ -307,3 +307,38 @@ test('source navigation is offered only for editable original source and does no
   assert.equal(source.hidden, true);
   indicator.dispose();
 });
+
+test('a failure that did not interrupt the story says what was done instead of a stop', () => {
+  const document = createFakeDocument();
+  const indicator = createDsl4RuntimeErrorIndicator({
+    document,
+    mount: document.body,
+    locales,
+    initialLocale: 'ja',
+    onReturnToMenu: () => undefined,
+  });
+  indicator.show(
+    {
+      code: 'K4-PLAYBACK-RUNTIME-001',
+      message: 'The playback runtime 4.0.82 could not be loaded',
+      phase: 'distribution-build',
+    },
+    {returnToMenu: true},
+  );
+  assert.equal(
+    requireByAttribute(document.body, 'data-dsl4-runtime-error-title', 'true').textContent,
+    '再生用のランタイムを取得できませんでした',
+  );
+  const impact = requireByAttribute(
+    document.body,
+    'data-dsl4-runtime-error-impact',
+    'true',
+  ).textContent;
+  assert.match(impact ?? '', /制作用のランタイムを積んだまま作りました/u);
+  assert.doesNotMatch(impact ?? '', /中断|再開/u);
+  assert.match(
+    requireByAttribute(document.body, 'data-dsl4-runtime-error-recovery', 'true').textContent ?? '',
+    /そのまま使えます/u,
+  );
+  indicator.dispose();
+});

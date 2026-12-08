@@ -1,103 +1,68 @@
-# Pagesの公開と過去版の保持
+# Pagesの公開
 
-通常の公開には`pnpm run deploy`を使います。サイト生成に成功すると、
-`scripts/deploy-site.ts`がgh-pagesの公開直前に既存成果物を保持します。
-pre/postフックの設定には依存しません。`pnpm deploy`はpnpm自身のworkspace用コマンドなので使いません。
-ローカルの`site-dist/`が空の状態から生成し直しても、公開ブランチから元のファイルを復元します。
+Pagesには現在の版だけを置きます。版ごとのファイルはPagesに残しません。
+過去の版のSB3・Web再生版はGitHub Releaseに、ランタイムのJSはnpmパッケージにあります。
 
-保持するURLは次のとおりです。
+## Pagesに置くもの
 
-- `downloads/kamishibai-<完全なversion>.sb3`（例: `4.0.0-rc.38`、`4.0.0`）
-- `players/<完全なversion>/`配下の全ファイル（HTML・画像・スクリプトなど）
-- `runtime/<完全なversion>/`配下の全ファイル（ランタイムのJSと`manifest.json`）
+- サイトのページ（トップ・ダウンロード・ライセンスなど）
+- `downloads/`：現在の版のSB3（`kamishibai-<version>.sb3`）と、3.1・3.2の系列SB3
+- `player/`：現在の版のWeb再生版
+- Teachable Machine・PoseNetのファイル（ランタイムが読み込む共有ファイル）
 
-保持元はgh-pagesがfetchした公開ブランチのHEADです。古いPlayerを現在のPackagerで
-作り直したり、旧HTMLへ現在のヘッダーやfaviconを追加したりしません。
-生成物に同じURL・同じ内容があれば再公開できます。同じURLの内容が異なる場合は、
-pushする前に中断します。変更したい場合は新しいリリースversionを使用します。
-Gitの取得・読取・復元に失敗した場合も公開を中断し、履歴なしで続行しません。
+通常の公開は、リリースのワークフロー（`release.yml`の`site`）が行います。
+`scripts/deploy-site.ts`は、生成した`site-dist/`をそのままgh-pagesへ公開します。
+生成物にないファイルは公開先からも消えます。手元から公開するときは`pnpm run deploy`を使います。
+`pnpm deploy`はpnpm自身のworkspace用コマンドなので使いません。
 
-初回公開では保持する履歴がないため、新しい成果物をそのまま配信します。
-トップページなどの更新と不要ファイルの削除は従来どおりです。
-`kamishibai-3.2.sb3`などのシリーズURLはカタログに従って更新します。
+過去の版が必要になった場合は、その版のGitHub Releaseに添付して公開します。Pagesへは戻しません。
 
-`gh-pages -d site-dist`を直接実行すると保護処理を通らないため、公開には使用しません。
-過去の版付きファイルはGitHub Releaseから取得できても、Pages側で自動復元できるのは
-公開ブランチのHEADに存在するものです。すでに削除されたファイルは元の履歴から復旧してから公開します。
+## ランタイムの取得先
 
-## 版付きランタイムの取得先
+エディターは、観客向けに作品を組み立てるとき、同じ版の再生用ランタイムを取得して埋め込みます。
+取得先はnpmに公開したパッケージで、jsDelivrのCDNから配信されます。
 
-`runtime/<version>/`には、その版が組み立てるランタイムのバンドルを置きます。
-どちらも作品に依存しないバイト列で、同じ版からは常に同じバイト列が出ます。
-
-| ファイル                  | 中身                                 | 由来                                                                  |
-| ------------------------- | ------------------------------------ | --------------------------------------------------------------------- |
-| `kamishibai-playback.js`  | 再生用（`profile: playback`）        | `src/builder/generated/dsl4-narrative-playback-runtime-extension.js`  |
-| `kamishibai-authoring.js` | 編集も行う側（`profile: authoring`） | `src/builder/generated/dsl4-narrative-authoring-runtime-extension.js` |
-| `manifest.json`           | 上記のURL・SHA-256・サイズ           | 同じ公開処理が同じバイト列から生成                                    |
-
-`manifest.json`の形は次のとおりです。
-
-```json
-{
-  "version": "4.0.14",
-  "extension": "kubohiroyakamishibai4",
-  "runtimes": [
-    {
-      "file": "kamishibai-playback.js",
-      "profile": "playback",
-      "url": "https://kubohiroya.github.io/turbowarp-kamishibai-app/runtime/4.0.14/kamishibai-playback.js",
-      "sha256": "…",
-      "size": 3291476
-    }
-  ]
-}
+```text
+https://cdn.jsdelivr.net/npm/@kubohiroya/turbowarp-kamishibai-app@<version>/dist/builder/generated/dsl4-narrative-playback-runtime-extension.js
 ```
 
-配布するSB3が機能拡張のJSを埋め込まずに参照する場合は、この`url`を
-`save-sb3-format --extensions remote-cacheable --extension-urls`へ渡します。
-`sha256`は取得したバイト列の照合用で、どの保持形式でもManifestに残るダイジェストと同じ役割です。
+npmのパッケージは公開後に変わらないため、版ごとのURLは常に同じバイト列を返します。
+エディターは組み立て時に記録したSHA-256とサイズで、取得したバイト列を照合します。
+編集用のランタイムは同じ場所の`dsl4-narrative-authoring-runtime-extension.js`です。
+
+`preparePublishedDsl4PreviewProject`（開発用の再生確認）は、指定した範囲で最新の安定版を
+GitHub Releaseから選び、jsDelivrのデータAPI（`data.jsdelivr.com`）が返すSHA-256とサイズで同じように照合します。
+npmへの公開がまだの版は飛ばします。
+
+4.0.81以前のエディターは、Pagesの`runtime/<version>/`から取得するURLを埋め込んでいます。
+Pagesにはそのファイルを置かないため、これらの版のエディターで配布用SB3を作ると、再生用ランタイムを取得できません。
+組み立ては止まらず、制作用のランタイムを積んだまま配布用SB3を作ります。作品の動きは同じですが、SB3が約0.5 MB大きくなります。
+4.0.82以前のエディターでは画面には何も出ず、コンソール（デバッガーを開いていればそのLogs）に警告を出すだけです。4.0.83以降のエディターは、保存した後にエラーを伝える共通のダイアログでも知らせます。
+軽い配布用SB3が必要なときは、4.0.82以降のエディターを使ってください。
+なお、4.0.81はPagesへの公開が完了しなかったため、`runtime/4.0.81/`は一度も公開されていません。
 
 ブロック台本の編集用拡張（`kubohiroyakamishibaiauthoring4`）は、作品ごとのブロック定義を
-同梱するため作品固有のバイト列になります。版付きの共有URLには載せません。現在の runtime は補助ブロックを
-自分で定義するので、この拡張を同梱するのは古い runtime を土台にした作品だけです。
+同梱するため作品固有のバイト列になります。共有のURLには載せません。
 
-現在の版のバイト列はこのcheckoutから、過去の公開版は各版のnpmパッケージから取ります。
-1つの版につきtarballの取得は1回で、公開する全profileをそこから取り出します。
-npmへ公開されていない版（cutしただけの版）は、取得先を持つエディターが存在しないため飛ばします。
+## 公開後の自動検証
 
-## 検証とロールバック
-
-### Pages公開後の自動検証
-
-Pagesのビルド完了通知（`page_build`）から、`Verify published release history`が自動起動します。
+Pagesのビルド完了通知（`page_build`）から、`Verify the published release site`が自動起動します。
 ビルド成功時だけ処理し、そのビルド開始以降に作成された同じcommitの`github-pages` deploymentの成功を最大5分待ちます。
-ビルド完了と実際の公開完了を区別し、失敗や待機時間超過では公開URLの検証へ進みません。
-デプロイしたcommitを固定し、その直前のcommitにある旧版と、新しく追加された版付きSB3・Player・ランタイムを照合します。
-旧版がGit上で削除・変更されていれば、CDNに古いファイルが残っていても失敗します。
-公開URLでもHTTP 200、サイズ、SHA-256の一致を検査し、反映待ちは最大3回まで再試行します。
-公開に失敗した場合は公開後検証を開始しません。
+デプロイしたcommitにある`downloads/`のSB3と`player/`のファイルを、公開URLから取得して照合します。
+HTTP 200、サイズ、SHA-256の一致を検査し、反映待ちは最大3回まで再試行します。
 
 結果はActions summaryと`pages-release-history-<run ID>`のJSON artifact（14日保持）へ保存します。
 この検証はNode.jsとGitのみで動作し、アプリ全体のビルド・インストールは実行しません。
-検証のために公開物を変更したり、Issueへ自動投稿したりしません。
 
 再確認はActions画面からこのworkflowを手動起動するか、
 `node scripts/verify-pages-release-history.ts`を実行します。手動実行時もPages APIから
-ビルド完了済みのcommitを取得し、未公開のgh-pages先端を基準にはしません。
-CLIからの手動実行には、Node.js 24以上・Git・GitHub CLIが必要です。
+ビルド完了済みのcommitを取得します。CLIからの手動実行には、Node.js 24以上・Git・GitHub CLIが必要です。
 
-### 回帰テストと切り戻し
+`test/verify-pages-release-history.test.ts`で、正常系・404・サイズ/ハッシュ不一致・
+CDN反映待ちと、workflowの起動条件を確認します。
 
-`test/verify-pages-release-history.test.ts`で、公開後の正常系・404・サイズ/ハッシュ不一致・
-Git上の削除/改変・CDN反映待ちと、workflowの起動条件を確認します。
+## 切り戻し
 
-`test/pages-history.test.ts`はローカルのbare Gitリポジトリへ実際に公開し、
-初回公開、cleanな出力からの再公開、旧版のバイト一致、新版の追加、不要ページの削除、
-同内容の再公開と異なる内容の拒否を検証します。通常のPR CIでも実行します。
-
-この修正をrevertする場合は、自動公開を止めて現在のgh-pagesを退避してください。
-旧版の成果物も含めた出力から公開し、版付きURLとハッシュを照合します。
-公開済みの同じversionを再生成して差し替える方法は使いません。
-
-公開後検証だけをrevertする場合も、公開前の保持処理は残し、同じGit基準と公開URLを手動で照合してください。
+この方式をrevertしても、Pagesから消えた過去の版は戻りません。
+過去の版を再びPagesで配信する場合は、各版のGitHub Releaseとnpmパッケージから取り出して公開し、
+URLとハッシュを照合します。

@@ -269,7 +269,7 @@ absolute pathを含めません。
 
 ## 9. 実Packager／offline smoke
 
-浦島太郎の正本台本とassetは、隣接する`turbowarp-kamishibai-samples/stories/urashima`を使用します。
+浦島太郎の正本台本とassetは、隣接する`turbowarp-kamishibai-samples-urashima/stories/urashima`を使用します。
 smokeは次の正式経路だけで一時成果物を作成します。
 
 1. current release generatorで一時sourceを生成し、基礎SB3を作る

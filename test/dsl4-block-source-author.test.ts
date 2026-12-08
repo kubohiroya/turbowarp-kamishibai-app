@@ -275,8 +275,9 @@ scenes:
       },
     });
     assert.equal(extension!.getInfo().id, dsl4BlockAuthoringExtensionId);
-    assert.equal(recorded.length, 15);
-    assert.equal(recorded.filter(({argument}) => argument === 'VALUE').length, 10);
+    assert.equal(recorded.length, 18);
+    // Ten declaration values and the action macro declaration.
+    assert.equal(recorded.filter(({argument}) => argument === 'VALUE').length, 11);
     const sceneEditor = recorded.find(({argument}) => argument === 'PROPERTIES')!;
     assert.deepEqual(sceneEditor.opcodes, [`${dsl4BlockAuthoringExtensionId}_scene`]);
     const scene = Object.values(requireRecord(stage.blocks, 'the Stage blocks')).find(
@@ -300,10 +301,15 @@ scenes:
     assert.equal(steps[0]!.extensionId, owner);
     assert.deepEqual(steps[0]!.opcodes, [requireRecord(pose, 'the pose block').opcode]);
     const speech = recorded.filter(({argument}) => argument === 'SPEC');
-    assert.equal(speech.length, 3);
+    assert.equal(speech.length, 4);
     const animateOpcode =
       form === 'runtime' ? `${owner}_animate` : `${owner}_kubohiroyakamishibairuntime4__animate`;
     assert.ok(speech.some((editor) => (editor.opcodes as string[]).includes(animateOpcode)));
+    const narrationOpcode =
+      form === 'runtime'
+        ? `${owner}_narration`
+        : `${owner}_kubohiroyakamishibairuntime4__narration`;
+    assert.ok(speech.some((editor) => (editor.opcodes as string[]).includes(narrationOpcode)));
     for (const command of ['say', 'think']) {
       const opcode =
         form === 'runtime'

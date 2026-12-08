@@ -1125,6 +1125,119 @@ scenes:
   await session.dispose();
 });
 
+test('reports the destination of accepted navigation keys after playback moves', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      ArrowRight: navigation.nextAction
+      ArrowLeft: history.previousAction
+      ArrowDown: navigation.nextScene
+      ArrowUp: history.previousScene
+scenes:
+  opening:
+    - wait: 1
+    - wait: 2
+    - wait: 3
+  ending:
+    - wait: 4
+`);
+  const shown: unknown[] = [];
+  let active = 0;
+  let unlocked = false;
+  const session = requireSession(
+    createDsl4NavigationSession({
+      storyDocument,
+      controlProfile: 'production',
+      historyNavigationAvailable: true,
+      historyLimits: {maxActionEntries: 20, maxSceneVisits: 10},
+      playbackNavigationBoundariesEnabled: true,
+      playbackTextNavigationEnabled: true,
+      sceneProgress: {
+        hasCompleted: () => unlocked,
+        complete() {},
+        onBlocked() {},
+      },
+      onEvent(event) {
+        if (event.type === 'navigation.input') shown.push(event.details);
+      },
+      port: {
+        wait({seconds}: {seconds: number}, {signal}: {signal: AbortSignal}) {
+          active = seconds;
+          return new Promise<void>((resolve) =>
+            signal.addEventListener('abort', () => resolve(), {once: true}),
+          );
+        },
+      },
+    }),
+  );
+  const running = session.start();
+  await waitFor(() => active === 1, 'the first action did not start');
+  assert.deepEqual(shown, []);
+  async function press(code: string) {
+    assert.equal(session.handleKeyDown(keyEvent(code)), true);
+    await session.whenInputIdle();
+  }
+  await press('ArrowRight');
+  assert.deepEqual(shown, [], 'A blocked key must not announce a move.');
+  await press('ArrowLeft');
+  await press('ArrowLeft');
+  assert.equal(shown.length, 1, 'Rewinding an already paused first action does not move.');
+  unlocked = true;
+  for (const code of [
+    'ArrowRight',
+    'ArrowRight',
+    'ArrowLeft',
+    'ArrowLeft',
+    'ArrowDown',
+    'ArrowUp',
+  ]) {
+    await press(code);
+  }
+  assert.deepEqual(shown, [
+    {
+      direction: 'back',
+      movement: 'actionStart',
+      sceneNumber: 1,
+      actionNumber: 1,
+      actionCommand: 'wait',
+    },
+    {
+      direction: 'forward',
+      movement: 'resume',
+      sceneNumber: 1,
+      actionNumber: 1,
+      actionCommand: 'wait',
+    },
+    {
+      direction: 'forward',
+      movement: 'action',
+      sceneNumber: 1,
+      actionNumber: 2,
+      actionCommand: 'wait',
+    },
+    {
+      direction: 'back',
+      movement: 'actionStart',
+      sceneNumber: 1,
+      actionNumber: 2,
+      actionCommand: 'wait',
+    },
+    {direction: 'back', movement: 'action', sceneNumber: 1, actionNumber: 1, actionCommand: 'wait'},
+    {
+      direction: 'forward',
+      movement: 'scene',
+      sceneNumber: 2,
+      actionNumber: 1,
+      actionCommand: 'wait',
+    },
+    {direction: 'back', movement: 'scene', sceneNumber: 1, actionNumber: 1, actionCommand: 'wait'},
+  ]);
+  await session.dispose();
+  await running;
+});
+
 test('records authored scene transitions only after playback from the scene start', async () => {
   const storyDocument = parseStory(`
 kamishibai: '4.0'
@@ -1455,3 +1568,129 @@ scenes:
   await session.dispose();
   await run;
 });
+
+test.each(['navigation.nextAction', 'rehearsal.skipAction'])(
+  'one playback key moves between readable text and commits intervening state with %s',
+  async (forwardCommand) => {
+    const storyDocument = parseStory(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      ArrowRight: ${forwardCommand}
+      ArrowLeft: history.previousAction
+assets:
+  HeroIdle: costume:Hero
+actors: {Hero: HeroIdle}
+textStyles: {body: {}}
+variables: {score: 0}
+scenes:
+  opening:
+    - Hero.say: {text: first, waitFor: advance}
+    - changeVariable: {name: score, by: 2}
+    - wait: 1
+    - Hero.setText: {text: second, style: body}
+    - wait: 2
+  ending:
+    - changeVariable: {name: score, by: 3}
+    - wait: 3
+    - Hero.say: {text: third, waitFor: advance}
+`);
+    const moves: Readonly<Record<string, unknown>>[] = [];
+    const rendered: string[] = [];
+    const waits: number[] = [];
+    let completed = true;
+    const session = requireSession(
+      createDsl4NavigationSession({
+        storyDocument,
+        controlProfile: 'production',
+        historyNavigationAvailable: true,
+        historyLimits: {maxActionEntries: 20, maxSceneVisits: 10},
+        playbackNavigationBoundariesEnabled: true,
+        playbackTextNavigationEnabled: true,
+        speechAdvanceTypewriterEnabled: true,
+        sceneProgress: {
+          hasCompleted: () => completed,
+          complete() {},
+          onBlocked() {},
+        },
+        onEvent(event) {
+          if (event.type === 'navigation.input')
+            moves.push(requireRecord(event.details, 'navigation feedback'));
+        },
+        port: {
+          say(
+            {text}: {text: string},
+            context: {signal: AbortSignal; previewNavigationText?: boolean},
+          ) {
+            rendered.push(text);
+            if (context.previewNavigationText) return;
+            return new Promise<void>((resolve) =>
+              context.signal.addEventListener('abort', () => resolve(), {once: true}),
+            );
+          },
+          setText() {
+            rendered.push('second');
+          },
+          wait({seconds}: {seconds: number}, {signal}: {signal: AbortSignal}) {
+            waits.push(seconds);
+            return new Promise<void>((resolve) =>
+              signal.addEventListener('abort', () => resolve(), {once: true}),
+            );
+          },
+        },
+      }),
+    );
+    const running = session.start();
+    async function press(code: string) {
+      assert.equal(session.handleKeyDown(keyEvent(code)), true);
+      await session.whenInputIdle();
+    }
+
+    try {
+      await waitFor(() => rendered.includes('first'), 'first line did not start');
+      await press('ArrowRight');
+      await waitFor(() => waits.includes(2), 'the wait after the subtitle did not start');
+      assert.deepEqual(rendered, ['first', 'second']);
+      assert.deepEqual(waits, [2]);
+      assert.equal(runtimeStateOf(session.getState()).variables.score, 2);
+      await press('ArrowRight');
+      assert.deepEqual(rendered, ['first', 'second', 'third']);
+      assert.equal(runtimeStateOf(session.getState()).variables.score, 5);
+      await press('ArrowLeft');
+      assert.equal(rendered.at(-1), 'second');
+      assert.equal(runtimeStateOf(session.getState()).status, 'paused');
+      await press('ArrowLeft');
+      assert.equal(rendered.at(-1), 'first');
+      await press('ArrowLeft');
+      completed = false;
+      await press('ArrowRight');
+      await waitFor(
+        () => waits.filter((seconds) => seconds === 2).length === 2,
+        'subtitle wait did not resume',
+      );
+      assert.equal(runtimeStateOf(session.getState()).status, 'running');
+      await press('ArrowLeft');
+      assert.equal(rendered.at(-1), 'first', 'the subtitle still being displayed is excluded');
+      assert.deepEqual(
+        moves.map(({direction, sceneNumber, actionCommand, text}) => [
+          direction,
+          sceneNumber,
+          actionCommand,
+          text,
+        ]),
+        [
+          ['forward', 1, 'setText', 'second'],
+          ['forward', 2, 'say', 'third'],
+          ['back', 1, 'setText', 'second'],
+          ['back', 1, 'say', 'first'],
+          ['forward', 1, 'setText', 'second'],
+          ['back', 1, 'say', 'first'],
+        ],
+      );
+    } finally {
+      await session.dispose();
+      await running;
+    }
+  },
+);

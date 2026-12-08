@@ -10,6 +10,7 @@ import {
 import {createDsl4DebugExecutionCoordinator} from '../../dist/dsl4/debug-execution.js';
 import {dsl4NonEmbeddedDevelopmentFeatureFlags} from '../../dist/dsl4/feature-flags.js';
 import {readDsl4BrowserPreferredLanguages} from '../../dist/dsl4/platform/browser-language-preferences.js';
+import {createDsl4NavigationSnackbar} from '../../dist/dsl4/platform/navigation-snackbar.js';
 import {createDsl4LiveReloadSession} from '../../dist/dsl4/live-reload-session.js';
 import {
   createDsl4BrowserDistributionFilename,
@@ -62,6 +63,7 @@ type AuthoringDropEvent = Readonly<{
 type AuthoringRuntimeEvent = Readonly<{
   type?: unknown;
   diagnostic?: unknown;
+  details?: Readonly<Record<string, unknown>>;
 }>;
 
 type AuthoringSourceResult = Parameters<
@@ -279,8 +281,32 @@ export function installDsl4RuntimeAuthoringProfile(
         subtleCrypto: globalThis.crypto?.subtle,
         onEvent: (event: AuthoringRuntimeEvent) => {
           if (this.previewLiveReload !== liveReload) return;
+          if (event.type === 'navigation.input' && event.details) {
+            const document = globalThis.document;
+            const mount = resolveRuntimeMount(Scratch);
+            if (document && mount && !Array.isArray(document.scripts)) {
+              try {
+                this.previewNavigationSnackbar ??= createDsl4NavigationSnackbar(
+                  document as unknown as Parameters<typeof createDsl4NavigationSnackbar>[0],
+                  mount as unknown as Parameters<typeof createDsl4NavigationSnackbar>[1],
+                );
+                this.previewNavigationSnackbar.show(event.details, this.titleLocale);
+              } catch {
+                // Feedback must not interrupt the preview.
+              }
+            }
+          } else if (
+            event.type === 'runtime.start' ||
+            event.type === 'runtime.stop' ||
+            event.type === 'runtime.finish' ||
+            event.type === 'runtime.fail'
+          ) {
+            this.previewNavigationSnackbar?.hide();
+          }
           if (event.type === 'runtime.start' || event.type === 'runtime.resume') {
             this.previewHasCurrent = true;
+            this.pendingStart = null;
+            this.sourceChoiceReturn = null;
             this.hideScratchTitle();
             this.hideScratchMenu();
             this.status = 'running';
@@ -389,7 +415,13 @@ export function installDsl4RuntimeAuthoringProfile(
     },
 
     openStoryFile() {
-      if (this.status !== 'menu') return undefined;
+      if (this.status !== 'title' && this.status !== 'menu') return undefined;
+      if (this.status === 'title') {
+        this.sourceChoiceReturn = this.playbackSettings?.isOpen() ? 'settings' : 'title';
+        this.hideScratchTitle();
+        this.status = 'menu';
+      }
+      this.playbackSettings?.hide();
       const projectSupported = inspectDsl4BrowserPreviewSupport({
         globalObject: globalThis,
       }).supported;
@@ -404,7 +436,7 @@ export function installDsl4RuntimeAuthoringProfile(
           });
           return undefined;
         }
-        this.showScratchMenu(this.titleLocale);
+        if (!this.sourceChoiceReturn) this.showScratchMenu(this.titleLocale);
       }
       return this.openOneShotStoryFile();
     },
@@ -495,7 +527,14 @@ export function installDsl4RuntimeAuthoringProfile(
 
     cancelSourceChoice() {
       this.sourceChooser?.hide();
-      if (this.status !== 'error') {
+      const returnTo = this.sourceChoiceReturn;
+      this.sourceChoiceReturn = null;
+      if (this.status === 'error') return;
+      if (returnTo && this.pendingStart) {
+        this.status = 'title';
+        this.showScratchTitle(this.titleLocale);
+        if (returnTo === 'settings') this.openPlaybackSettings('title');
+      } else {
         this.status = 'menu';
         this.showScratchMenu(this.titleLocale);
       }
@@ -519,12 +558,26 @@ export function installDsl4RuntimeAuthoringProfile(
       input.multiple = false;
       if (input.style) input.style.display = 'none';
       input.addEventListener(
+        'cancel',
+        () => {
+          if (this.fileInput !== input) return;
+          input.remove?.();
+          this.fileInput = null;
+          this.cancelSourceChoice();
+        },
+        {once: true},
+      );
+      input.addEventListener(
         'change',
         () => {
+          if (this.fileInput !== input) return;
           const selectedFiles = input.files ?? [];
           input.remove?.();
           this.fileInput = null;
-          if (selectedFiles.length === 0) return;
+          if (selectedFiles.length === 0) {
+            this.cancelSourceChoice();
+            return;
+          }
           this.enqueue(() => {
             if (selectedFiles.length > limits.maxSelectedEntries) {
               throw new TypeError(
@@ -662,9 +715,14 @@ export function installDsl4RuntimeAuthoringProfile(
           throw error;
         }
         // The audience needs no editing tools, so the work carries the smaller playback runtime.
-        // Without it the work is still complete, only larger, so a failed fetch is not fatal.
+        // Without it the work is still complete, only larger, so a failed fetch is not fatal: the
+        // build goes on and the author is told once the file is saved.
         let runtimeExtensionSource: string | undefined;
-        if (playbackRuntime) {
+        let playbackRuntimeFailure: unknown = null;
+        if (
+          playbackRuntime &&
+          (distributionProfile !== 'source' || !prepared.sourceResult.usesActionMacros)
+        ) {
           try {
             const source = await fetchDsl4PlaybackRuntime(playbackRuntime, {
               fetch: globalThis.fetch?.bind(globalThis),
@@ -677,6 +735,7 @@ export function installDsl4RuntimeAuthoringProfile(
               runtimeExtensionSource = source;
             }
           } catch (error) {
+            playbackRuntimeFailure = error;
             log.warn(
               'distribution-build keeps the authoring runtime: the playback runtime is unavailable.',
               loggedError(error),
@@ -721,6 +780,10 @@ export function installDsl4RuntimeAuthoringProfile(
             ? ui.buildSaved
             : ui.buildDone;
         this.showScratchMenu(this.titleLocale);
+        if (playbackRuntimeFailure !== null) {
+          this.setStageCursor('pointer');
+          this.showFailure(playbackRuntimeFailure, {phase: 'distribution-build'});
+        }
         return built;
       } catch (error) {
         if (this.status !== 'error') this.status = 'menu';

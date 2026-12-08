@@ -34,14 +34,25 @@ function lineLabel(sceneId: string, lineId: string) {
 }
 
 /** Read authored scene actions once, before conditions and loops are expanded. */
-export function collectDsl4LocalizedSayLines(story: unknown) {
+export function collectDsl4LocalizedSayLines(
+  story: unknown,
+  expanded?: Readonly<
+    Record<
+      string,
+      readonly {
+        action: unknown;
+        origin: {path: SourcePath; callPath?: SourcePath};
+      }[]
+    >
+  >,
+) {
   const lines: Dsl4LocalizedSayLine[] = [];
   const labels: {sceneId: string; labelId: string; path: SourcePath}[] = [];
   const issues: Dsl4LocalizedSayIssue[] = [];
   if (!isRecord(story) || !isRecord(story.scenes)) return {lines, labels, issues};
 
   for (const [sceneId, scene] of Object.entries(story.scenes)) {
-    const byId = new Map<string, SourcePath>();
+    const byId = new Map<string, {path: SourcePath; occurrence?: string}>();
     function collectLabel(args: Record<string, unknown>, path: SourcePath) {
       const {labelId} = args;
       const labelPath = [...path, 'labelId'];
@@ -64,62 +75,60 @@ export function collectDsl4LocalizedSayLines(story: unknown) {
     }
     function walk(actions: unknown, at: SourcePath) {
       if (!Array.isArray(actions)) return;
-      for (const [index, action] of actions.entries()) {
-        if (!isRecord(action)) continue;
-        const commands = Object.keys(action);
-        if (commands.length !== 1) continue;
-        const command = commands[0]!;
-        const args = action[command];
-        if (!isRecord(args)) continue;
-        const path = [...at, index, command];
-        if (command === 'if' || command === 'invalidate') {
-          walk(args.then, [...path, 'then']);
-          if (command === 'if') walk(args.else, [...path, 'else']);
-        } else if (command === 'repeat' || command === 'forEach') {
-          walk(args.do, [...path, 'do']);
-        } else if (command.endsWith('.setText') && Object.hasOwn(args, 'labelId')) {
-          collectLabel(args, path);
-        } else if (command === 'choice' && isRecord(args.options)) {
-          // A choice draws each option label as setText would, so a labelId is a localized label too.
-          for (const [optionId, option] of Object.entries(args.options)) {
-            if (
-              isRecord(option) &&
-              isRecord(option.label) &&
-              Object.hasOwn(option.label, 'labelId')
-            )
-              collectLabel(option.label, [...path, 'options', optionId, 'label']);
-          }
-        } else if (command.endsWith('.say') && Object.hasOwn(args, 'lineId')) {
-          const {lineId} = args;
-          const linePath = [...path, 'lineId'];
-          if (typeof lineId !== 'string' || !isDsl4LocalizedLineId(lineId)) {
-            issues.push({
-              code: 'K4-LOCALIZATION-LINE-ID',
-              message: 'say.lineId must be a literal DSL identifier',
-              path: linePath,
-            });
-            continue;
-          }
-          const label = lineLabel(sceneId, lineId);
-          if (Object.hasOwn(args, 'text')) {
-            issues.push({
-              code: 'K4-LOCALIZATION-LINE-TEXT',
-              message: `Localized line ${label} cannot also declare say.text`,
-              path: linePath,
-            });
-          }
-          const previousPath = byId.get(lineId);
-          if (previousPath) {
-            issues.push({
-              code: 'K4-LOCALIZATION-LINE-DUPLICATE',
-              message: `Localized line ${label} is used by more than one say action`,
-              path: linePath,
-              previousPath,
-            });
-          } else {
-            byId.set(lineId, linePath);
-            lines.push({sceneId, lineId, path: linePath});
-          }
+      for (const [index, action] of actions.entries()) visit(action, [...at, index]);
+    }
+    function visit(action: unknown, at: SourcePath, occurrence?: string) {
+      if (!isRecord(action)) return;
+      const commands = Object.keys(action);
+      if (commands.length !== 1) return;
+      const command = commands[0]!;
+      const args = action[command];
+      if (!isRecord(args)) return;
+      const path = [...at, command];
+      if (command === 'if' || command === 'invalidate') {
+        walk(args.then, [...path, 'then']);
+        if (command === 'if') walk(args.else, [...path, 'else']);
+      } else if (command === 'repeat' || command === 'forEach') {
+        walk(args.do, [...path, 'do']);
+      } else if (command.endsWith('.setText') && Object.hasOwn(args, 'labelId')) {
+        collectLabel(args, path);
+      } else if (command === 'choice' && isRecord(args.options)) {
+        // A choice draws each option label as setText would, so a labelId is a localized label too.
+        for (const [optionId, option] of Object.entries(args.options)) {
+          if (isRecord(option) && isRecord(option.label) && Object.hasOwn(option.label, 'labelId'))
+            collectLabel(option.label, [...path, 'options', optionId, 'label']);
+        }
+      } else if (command.endsWith('.say') && Object.hasOwn(args, 'lineId')) {
+        const {lineId} = args;
+        const linePath = [...path, 'lineId'];
+        if (typeof lineId !== 'string' || !isDsl4LocalizedLineId(lineId)) {
+          issues.push({
+            code: 'K4-LOCALIZATION-LINE-ID',
+            message: 'say.lineId must be a literal DSL identifier',
+            path: linePath,
+          });
+          return;
+        }
+        const label = lineLabel(sceneId, lineId);
+        if (Object.hasOwn(args, 'text')) {
+          issues.push({
+            code: 'K4-LOCALIZATION-LINE-TEXT',
+            message: `Localized line ${label} cannot also declare say.text`,
+            path: linePath,
+          });
+        }
+        const previous = byId.get(lineId);
+        if (previous) {
+          if (occurrence !== undefined && previous.occurrence === occurrence) return;
+          issues.push({
+            code: 'K4-LOCALIZATION-LINE-DUPLICATE',
+            message: `Localized line ${label} is used by more than one say action`,
+            path: linePath,
+            previousPath: previous.path,
+          });
+        } else {
+          byId.set(lineId, {path: linePath, ...(occurrence === undefined ? {} : {occurrence})});
+          lines.push({sceneId, lineId, path: linePath});
         }
       }
     }
@@ -127,6 +136,10 @@ export function collectDsl4LocalizedSayLines(story: unknown) {
     const path = ['scenes', sceneId];
     if (Array.isArray(scene)) walk(scene, path);
     else if (isRecord(scene)) walk(scene.actions, [...path, 'actions']);
+    for (const {action, origin} of expanded?.[sceneId] ?? []) {
+      if (origin.callPath)
+        visit(action, origin.path, JSON.stringify([origin.callPath, origin.path]));
+    }
   }
 
   const firstLine = lines[0];

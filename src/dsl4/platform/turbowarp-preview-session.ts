@@ -251,6 +251,7 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         defaultNavigationKeysEnabled: featureFlags.dsl4DefaultNavigationKeys,
         stageEdgeDoubleTapEnabled: featureFlags.dsl4StageEdgeDoubleTap,
         playbackNavigationBoundariesEnabled: featureFlags.dsl4PlaybackNavigationBoundaries,
+        playbackTextNavigationEnabled: featureFlags.dsl4PlaybackTextNavigation,
         historyLimits: options.historyLimits,
         ...(options.skipOverride === undefined ? {} : {skipOverride: options.skipOverride}),
         port: environment.port,
@@ -290,6 +291,7 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
           featureFlags.dsl4PosePreviewMirroring || cameraMirroringControlEnabled,
         cameraPreviewControlsEnabled: featureFlags.dsl4CameraPreviewControls,
         speechAdvanceTypewriterEnabled: featureFlags.dsl4SpeechAdvanceTypewriter,
+        narrationEnabled: featureFlags.dsl4Narration,
         turboWarpBubbleAdvancedPresentationEnabled:
           featureFlags.dsl4TurboWarpBubbleAdvancedPresentation,
         broadcastMessageAndWaitEnabled: featureFlags.dsl4BroadcastMessageAndWait,
@@ -314,7 +316,9 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         navigationSession.attach(options.inputTarget);
       }
       if (
-        (featureFlags.dsl4SpeechAdvanceTypewriter || featureFlags.dsl4StageEdgeDoubleTap) &&
+        (featureFlags.dsl4SpeechAdvanceTypewriter ||
+          featureFlags.dsl4StageEdgeDoubleTap ||
+          featureFlags.dsl4PlaybackNavigationBoundaries) &&
         options.stagePointerTarget !== undefined
       ) {
         navigationSession.attachStagePointer(options.stagePointerTarget);

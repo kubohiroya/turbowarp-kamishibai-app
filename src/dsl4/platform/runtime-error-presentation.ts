@@ -190,9 +190,12 @@ export function createRuntimeErrorPresentation(
   return {
     title,
     explanation,
-    impact: ja
-      ? 'このエラーにより、紙芝居の開始または再生を中断しました。'
-      : 'This error interrupted starting or playing the story.',
+    impact:
+      remedy.impact?.[ja ? 0 : 1] ??
+      (ja
+        ? 'このエラーにより、紙芝居の開始または再生を中断しました。'
+        : 'This error interrupted starting or playing the story.'),
+    interrupted: remedy.impact === undefined,
     recovery,
     place:
       [place, sourcePlace].filter(Boolean).join('\n') ||

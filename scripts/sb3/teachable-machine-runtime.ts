@@ -55,10 +55,12 @@ async function compactEmbeddedWasm(source: string) {
     'TensorFlow.js WASM path list',
   );
   // Keep the requested mode in the report when routing an explicit WASM request to CPU.
+  // The callee's name is minified and is renamed by upstream builds, so match it by shape: the one
+  // `select()` call that resolves a backend. `replacePinnedSource` refuses anything but one match.
   const withCpuFallback = replacePinnedSource(
     withSimdPaths,
-    /await iHe\(o, r\)/gu,
-    'await iHe(o, r, r === "wasm" && !await A().getAsync("WASM_HAS_SIMD_SUPPORT") ? ["cpu"] : undefined)',
+    /await ([A-Za-z_$][\w$]*)\(o, r\)/gu,
+    'await $1(o, r, r === "wasm" && !await A().getAsync("WASM_HAS_SIMD_SUPPORT") ? ["cpu"] : undefined)',
     'Teachable Machine backend selection',
   );
   const withSimdCheck = replacePinnedSource(
@@ -186,7 +188,7 @@ export async function createDsl4TeachableMachineExtensionSource() {
   const runtimeUrl = `${dsl4TeachableMachineSiteBaseUrl(version)}runtime.js`;
   const atSite = replacePinnedSource(
     loader,
-    /^var BROWSER_RUNTIME_URL = `https:\/\/cdn\.jsdelivr\.net\/npm\/\$\{package_default\.name\}@\$\{package_default\.version\}\/dist\/runtime\.js`;$/gmu,
+    /^var BROWSER_RUNTIME_URL = `https:\/\/cdn\.jsdelivr\.net\/npm\/\$\{packageMetadata\.name\}@\$\{packageMetadata\.version\}\/dist\/runtime\.js`;$/gmu,
     `var BROWSER_RUNTIME_URL = ${JSON.stringify(runtimeUrl)};`,
     'Teachable Machine runtime URL',
   );

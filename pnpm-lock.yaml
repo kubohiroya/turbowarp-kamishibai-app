@@ -23,11 +23,11 @@ importers:
         specifier: ^0.15.0
         version: 0.15.0
       '@kubohiroya/turbowarp-bubble':
-        specifier: ^0.22.2
-        version: 0.22.2(@kubohiroya/turbowarp-asset-cache@0.10.1(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.13.0)
+        specifier: ^0.22.4
+        version: 0.22.4(@kubohiroya/turbowarp-asset-cache@0.10.1(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.13.0)
       '@kubohiroya/turbowarp-camera-source':
-        specifier: ^0.25.1
-        version: 0.25.1
+        specifier: ^0.26.0
+        version: 0.26.0
       '@kubohiroya/turbowarp-document-data':
         specifier: 0.8.2
         version: 0.8.2(@kubohiroya/turbowarp-named-data@0.9.0)(supports-color@7.2.0)
@@ -65,8 +65,8 @@ importers:
         specifier: ^0.17.0
         version: 0.17.0
       '@kubohiroya/turbowarp-teachable-machine':
-        specifier: ^4.4.0
-        version: 4.4.0
+        specifier: ^4.5.0
+        version: 4.5.0
       '@kubohiroya/turbowarp-yaml-json':
         specifier: 0.12.0
         version: 0.12.0
@@ -106,6 +106,9 @@ importers:
       scratch-vm:
         specifier: github:kubohiroya/scratch-vm#c4823421cb7c17d8d8a89878851ce1668c26a21f
         version: https://codeload.github.com/kubohiroya/scratch-vm/tar.gz/c4823421cb7c17d8d8a89878851ce1668c26a21f(@turbowarp/scratch-svg-renderer@1.1.0(scratch-render-fonts@https://codeload.github.com/kubohiroya/scratch-render-fonts/tar.gz/7b6768fc6dfef6b343a06f992587b74807043961))
+      semver:
+        specifier: 7.8.6
+        version: 7.8.6
       vite:
         specifier: ^8.3.3
         version: 8.3.8(@types/node@26.6.11)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1)
@@ -131,6 +134,9 @@ importers:
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
+      '@types/semver':
+        specifier: 7.8.0
+        version: 7.8.0
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -161,6 +167,12 @@ importers:
       terser:
         specifier: ^5.51.4
         version: 5.51.4
+      tm-runtime-4.4.0:
+        specifier: npm:@kubohiroya/turbowarp-teachable-machine@4.4.0
+        version: '@kubohiroya/turbowarp-teachable-machine@4.4.0'
+      tm-runtime-4.4.3:
+        specifier: npm:@kubohiroya/turbowarp-teachable-machine@4.4.3
+        version: '@kubohiroya/turbowarp-teachable-machine@4.4.3'
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -475,8 +487,8 @@ packages:
       '@kubohiroya/turbowarp-zxing':
         optional: true
 
-  '@kubohiroya/turbowarp-bubble@0.22.2':
-    resolution: {integrity: sha512-ezpFZT6ojYJRc/UcRPI6UTL5a/Kx3RibM+rXiVsYQxDPxL0SFMoTuiDXTYDMn/DDwkEdmGzRRr9YWP8oXQKK8w==}
+  '@kubohiroya/turbowarp-bubble@0.22.4':
+    resolution: {integrity: sha512-sKoz+HmdKy8WHnf2BWgtVlIDH6lkCQs/libDnsQbPKKyVRncYYDggfbANQA0cufoaIci7E3mn/YJU4tQuSYakg==}
     engines: {node: '>=24'}
     peerDependencies:
       '@kubohiroya/turbowarp-asset-cache': ^0.10.1
@@ -490,8 +502,8 @@ packages:
       '@kubohiroya/turbowarp-runtime-expression':
         optional: true
 
-  '@kubohiroya/turbowarp-camera-source@0.25.1':
-    resolution: {integrity: sha512-MTAWn6wyuUf+YIkMotyQUPsUUZi/ps/Tas/H3579OYfctS9tSAOqwL6yH/nGZV233Tlcr+GmQnqkqKe7nuL3/w==}
+  '@kubohiroya/turbowarp-camera-source@0.26.0':
+    resolution: {integrity: sha512-iL/VtG33NR7KnjfnPgfbZweP7iCoroj0GWBkj7Q5G2VcpjSy0XWlhShEtt6zA4dFAGgIb5VBAwyAJMwGVEzABw==}
     engines: {node: '>=24'}
 
   '@kubohiroya/turbowarp-document-data@0.8.2':
@@ -574,6 +586,14 @@ packages:
 
   '@kubohiroya/turbowarp-teachable-machine@4.4.0':
     resolution: {integrity: sha512-8o8iAKY71tSWatUdC1DasJcq7KTgJrp8W2fR2xIRzs888HXdwua5/iNSwQBX5k1XAXWO40U1ct2CaMLyPF4O6g==}
+    engines: {node: '>=24'}
+
+  '@kubohiroya/turbowarp-teachable-machine@4.4.3':
+    resolution: {integrity: sha512-tcZBsLdoycgISABS1D4Rd1Q2FOvbOB6rm1CV25+rt063jWLyhGGCTa7A/90z7R0auVX3ZQD51aO+KbJ+fcSEOw==}
+    engines: {node: '>=24'}
+
+  '@kubohiroya/turbowarp-teachable-machine@4.5.0':
+    resolution: {integrity: sha512-hIFidobjQtxce+56wcw/c4poXYKJ279gh9ZCVMWIcXKZdmdEAokTJXXjWVqBnP3U9deC9yVMnqTtynszX6trXQ==}
     engines: {node: '>=24'}
 
   '@kubohiroya/turbowarp-yaml-json@0.12.0':
@@ -962,6 +982,9 @@ packages:
 
   '@types/seedrandom@2.4.34':
     resolution: {integrity: sha512-ytDiArvrn/3Xk6/vtylys5tlY6eo7Ane0hvcx++TKo6RxQXuVfW0AF/oeWqAj9dN29SyhtawuXstgmPlwNcv/A==}
+
+  '@types/semver@7.8.0':
+    resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
 
   '@types/trusted-types@2.0.7':
     resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
@@ -4038,7 +4061,7 @@ snapshots:
 
   '@kubohiroya/turbowarp-async-input@0.15.0': {}
 
-  '@kubohiroya/turbowarp-bubble@0.22.2(@kubohiroya/turbowarp-asset-cache@0.10.1(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.13.0)':
+  '@kubohiroya/turbowarp-bubble@0.22.4(@kubohiroya/turbowarp-asset-cache@0.10.1(@kubohiroya/turbowarp-named-data@0.9.0))(@kubohiroya/turbowarp-async-input@0.15.0)(@kubohiroya/turbowarp-runtime-expression@0.13.0)':
     dependencies:
       '@cto.af/linebreak': 4.0.3
       '@kubohiroya/turbowarp-svg-text': 0.17.1
@@ -4047,7 +4070,7 @@ snapshots:
       '@kubohiroya/turbowarp-async-input': 0.15.0
       '@kubohiroya/turbowarp-runtime-expression': 0.13.0
 
-  '@kubohiroya/turbowarp-camera-source@0.25.1': {}
+  '@kubohiroya/turbowarp-camera-source@0.26.0': {}
 
   '@kubohiroya/turbowarp-document-data@0.8.2(@kubohiroya/turbowarp-named-data@0.9.0)(supports-color@7.2.0)':
     dependencies:
@@ -4098,6 +4121,10 @@ snapshots:
   '@kubohiroya/turbowarp-svg-text@0.17.1': {}
 
   '@kubohiroya/turbowarp-teachable-machine@4.4.0': {}
+
+  '@kubohiroya/turbowarp-teachable-machine@4.4.3': {}
+
+  '@kubohiroya/turbowarp-teachable-machine@4.5.0': {}
 
   '@kubohiroya/turbowarp-yaml-json@0.12.0':
     dependencies:
@@ -4449,6 +4476,8 @@ snapshots:
   '@types/offscreencanvas@2019.7.3': {}
 
   '@types/seedrandom@2.4.34': {}
+
+  '@types/semver@7.8.0': {}
 
   '@types/trusted-types@2.0.7':
     optional: true

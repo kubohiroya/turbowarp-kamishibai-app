@@ -3,6 +3,13 @@ import {isDsl4KeyBindingCode} from '../keymap-overrides.js';
 import type {Dsl4PlaybackPreferences} from './playback-preferences.js';
 
 export type Dsl4PlaybackSettingsLocale = 'en' | 'ja';
+/**
+ * Which way round the camera frame reaches the recognition model. `mirrored` is the self-view a
+ * Teachable Machine model is normally trained on and stays the default; `unmirrored` hands the
+ * model the frame as the camera took it. Neither touches the preview or the skeleton.
+ */
+export type Dsl4RecognitionMirroring = 'mirrored' | 'unmirrored';
+const recognitionMirroringModes: readonly Dsl4RecognitionMirroring[] = ['mirrored', 'unmirrored'];
 /** The screen that opened these settings. */
 export type Dsl4PlaybackSettingsContext = 'title' | 'playback' | 'menu';
 
@@ -10,6 +17,8 @@ const labels = {
   ja: {
     title: '設定',
     close: '閉じる',
+    openStoryFile: '台本ファイルを開く',
+    sourceFormats: 'DSL 4.0のYAMLまたは作品フォルダー',
     done: {title: '閉じる', playback: '再生に戻る', menu: '閉じる'},
     returnToTitle: 'タイトルに戻る',
     paused: '再生を一時停止しています。閉じると、止めた場面から再開します。',
@@ -29,6 +38,13 @@ const labels = {
     recognition: 'カメラと認識',
     camera: 'カメラの設定',
     computeBackend: 'Teachable Machine の計算方式',
+    recognitionInput: '認識に使う映像',
+    recognitionInputMode: {
+      mirrored: '左右反転（インカメラ）',
+      unmirrored: 'そのまま（通常カメラ）',
+    },
+    recognitionInputNote:
+      '左右で形が違うポーズだけ認識されないときに切り替えます。プレビューと骨格表示は変わりません。',
     keys: 'キー操作',
     keysNote: '「変更」を押してから、割り当てるキーを押します。Esc でやめます。',
     keyChange: '変更',
@@ -60,6 +76,8 @@ const labels = {
   en: {
     title: 'Settings',
     close: 'Close',
+    openStoryFile: 'Open story file',
+    sourceFormats: 'DSL 4.0 YAML or a project folder',
     done: {title: 'Close', playback: 'Back to the story', menu: 'Close'},
     returnToTitle: 'Back to title',
     paused: 'The story is paused. Closing resumes it from where it stopped.',
@@ -80,6 +98,13 @@ const labels = {
     recognition: 'Camera and recognition',
     camera: 'Camera',
     computeBackend: 'Recognition backend',
+    recognitionInput: 'Video used for recognition',
+    recognitionInputMode: {
+      mirrored: 'Mirrored (front camera)',
+      unmirrored: 'As it comes (rear camera)',
+    },
+    recognitionInputNote:
+      'Change this when only a left-right asymmetric pose goes unrecognized. The preview and the skeleton stay as they are.',
     keys: 'Keys',
     keysNote: 'Press “Change”, then the key to use. Esc cancels.',
     keyChange: 'Change',
@@ -196,6 +221,8 @@ export function createDsl4PlaybackSettings(options: {
   mount: unknown;
   preferences: Dsl4PlaybackPreferences;
   onClose: (context: Dsl4PlaybackSettingsContext) => unknown;
+  onOpenStoryFile?: () => unknown;
+  canOpenStoryFile?: () => boolean;
   /** Ends the current playback and opens the title. Offered only during playback. */
   onReturnToTitle?: () => unknown;
   /** Opens the camera settings; offered only while `canOpenCamera` answers true. */
@@ -203,6 +230,13 @@ export function createDsl4PlaybackSettings(options: {
   canOpenCamera?: () => boolean;
   /** Opens the Teachable Machine compute backend settings. */
   onOpenRecognition?: () => unknown;
+  /**
+   * Which way round the camera frame reaches the recognition model, and how to change it. The
+   * control is offered only while both are given and the getter answers a mode rather than null,
+   * that is, while a Teachable Machine runtime that can switch the recognition input is in reach.
+   */
+  getRecognitionMirroring?: () => Dsl4RecognitionMirroring | null;
+  setRecognitionMirroring?: (mode: Dsl4RecognitionMirroring) => unknown;
   /**
    * Opens the saved games over the settings when the story supports saves.
    */
@@ -236,6 +270,8 @@ export function createDsl4PlaybackSettings(options: {
     'onOpenCamera',
     'canOpenCamera',
     'onOpenRecognition',
+    'getRecognitionMirroring',
+    'setRecognitionMirroring',
     'onOpenSaveList',
     'canOpenSaveList',
     'getKeymaps',
@@ -357,7 +393,18 @@ export function createDsl4PlaybackSettings(options: {
   compute.type = 'button';
   compute.setAttribute('data-dsl4-settings-open', 'recognition');
   actions.append(camera, compute);
-  recognitionSection.append(recognitionHeading, actions);
+  // Which way round the frame reaches the model. A select, not a switch: the two orientations are
+  // named after the camera a person is using, which a checkbox label cannot say.
+  const recognitionInputRow = create('label');
+  recognitionInputRow.setAttribute('data-dsl4-settings-recognition-input-row', 'true');
+  const recognitionInputLabel = create('span');
+  recognitionInputLabel.style.cssText = 'flex:0 0 auto;';
+  const recognitionInput = create('select');
+  recognitionInput.setAttribute('data-dsl4-settings-recognition-input', 'true');
+  recognitionInputRow.append(recognitionInputLabel, recognitionInput);
+  const recognitionInputNote = create('p');
+  recognitionInputNote.setAttribute('data-dsl4-settings-recognition-input-note', 'true');
+  recognitionSection.append(recognitionHeading, actions, recognitionInputRow, recognitionInputNote);
 
   const languageSection = create('section');
   languageSection.setAttribute('data-dsl4-settings-section', 'languages');
@@ -374,6 +421,16 @@ export function createDsl4PlaybackSettings(options: {
   languageSection.append(languageHeading, ...languageControls.map(({row}) => row), languageNote);
 
   // Saved games: open the list, which saves, loads, deletes and quits.
+  const sourceSection = create('section');
+  sourceSection.setAttribute('data-dsl4-settings-section', 'source');
+  const openStoryFile = create('button');
+  openStoryFile.type = 'button';
+  openStoryFile.setAttribute('data-dsl4-settings-open', 'story-file');
+  openStoryFile.setAttribute('aria-describedby', 'dsl4-settings-source-formats');
+  const sourceFormats = create('p');
+  sourceFormats.id = 'dsl4-settings-source-formats';
+  sourceSection.append(openStoryFile, sourceFormats);
+
   const savesSection = create('section');
   savesSection.setAttribute('data-dsl4-settings-section', 'saves');
   const savesHeading = create('h3');
@@ -406,6 +463,7 @@ export function createDsl4PlaybackSettings(options: {
 
   panel.append(
     header,
+    sourceSection,
     pausedNote,
     savesSection,
     progressSection,
@@ -497,6 +555,12 @@ export function createDsl4PlaybackSettings(options: {
     heading.textContent = text.title;
     close.setAttribute('aria-label', text.close);
     close.setAttribute('title', text.close);
+    sourceSection.hidden =
+      context !== 'title' ||
+      options.onOpenStoryFile === undefined ||
+      options.canOpenStoryFile?.() === false;
+    openStoryFile.textContent = text.openStoryFile;
+    sourceFormats.textContent = text.sourceFormats;
     pausedNote.textContent = text.paused;
     pausedNote.hidden = context !== 'playback' || features.localization !== undefined;
 
@@ -554,7 +618,36 @@ export function createDsl4PlaybackSettings(options: {
     camera.textContent = text.camera;
     compute.hidden = !computeAvailable;
     compute.textContent = text.computeBackend;
-    recognitionSection.hidden = !cameraAvailable && !computeAvailable;
+    let recognitionMirroring: Dsl4RecognitionMirroring | null = null;
+    if (features.recognition && options.setRecognitionMirroring !== undefined) {
+      try {
+        const mode = options.getRecognitionMirroring?.();
+        recognitionMirroring = recognitionMirroringModes.includes(mode as Dsl4RecognitionMirroring)
+          ? (mode as Dsl4RecognitionMirroring)
+          : null;
+      } catch (error) {
+        // A runtime that cannot answer is a runtime that cannot switch: leave the row out.
+        report(error);
+      }
+    }
+    const recognitionInputAvailable = recognitionMirroring !== null;
+    recognitionInputRow.hidden = !recognitionInputAvailable;
+    recognitionInputNote.hidden = !recognitionInputAvailable;
+    if (recognitionInputAvailable) {
+      recognitionInputLabel.textContent = text.recognitionInput;
+      recognitionInputNote.textContent = text.recognitionInputNote;
+      recognitionInput.setAttribute('aria-label', text.recognitionInput);
+      recognitionInput.replaceChildren(
+        ...recognitionMirroringModes.map((mode) => {
+          const option = create('option');
+          option.value = mode;
+          option.textContent = text.recognitionInputMode[mode];
+          return option;
+        }),
+      );
+      recognitionInput.value = recognitionMirroring as Dsl4RecognitionMirroring;
+    }
+    recognitionSection.hidden = !cameraAvailable && !computeAvailable && !recognitionInputAvailable;
     recognitionHeading.textContent = text.recognition;
 
     const saveListAvailable =
@@ -673,6 +766,21 @@ export function createDsl4PlaybackSettings(options: {
       return options.onReturnToTitle?.();
     }),
   );
+  listen(openStoryFile, 'click', run(options.onOpenStoryFile));
+  listen(recognitionInput, 'change', () => {
+    const mode = recognitionInput.value;
+    if (!recognitionMirroringModes.includes(mode as Dsl4RecognitionMirroring)) {
+      render();
+      return;
+    }
+    try {
+      options.setRecognitionMirroring?.(mode as Dsl4RecognitionMirroring);
+    } catch (error) {
+      report(error);
+    }
+    // Render from the runtime's own answer, so a refused change shows as refused.
+    render();
+  });
   listen(camera, 'click', run(options.onOpenCamera));
   listen(compute, 'click', run(options.onOpenRecognition));
   listen(saveList, 'click', run(options.onOpenSaveList));

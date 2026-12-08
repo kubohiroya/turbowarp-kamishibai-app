@@ -5,13 +5,22 @@ import {appendFile, mkdir, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
-import {isVersionedPagesArtifact} from './pages-history.ts';
 import {waitForPagesDeployment} from './pages-deployment-status.ts';
+
+/**
+ * The release files a deployment serves: the downloadable SB3s and the current release's player.
+ * The site carries only the current release, so these are checked against the deployed commit alone.
+ */
+const releaseFile = /^(?:downloads\/[^/]+\.sb3|player\/.+)$/u;
+
+/** Identify the release files of a Pages snapshot. */
+export function isPagesReleaseFile(filename: string) {
+  return releaseFile.test(filename);
+}
 
 interface ArtifactResult {
   path: string;
   url: string;
-  expectedCommit: string;
   expectedSize: number;
   expectedSha256: string;
   status: number | null;
@@ -36,7 +45,7 @@ function artifactObjects(repository: string, commit: string) {
     const separator = entry.indexOf('\t');
     if (separator < 0) continue;
     const filename = entry.slice(separator + 1);
-    if (!isVersionedPagesArtifact(filename)) continue;
+    if (!isPagesReleaseFile(filename)) continue;
     const [mode, kind, object] = entry.slice(0, separator).split(' ');
     assert(
       kind === 'blob' && (mode === '100644' || mode === '100755') && object,
@@ -47,7 +56,7 @@ function artifactObjects(repository: string, commit: string) {
   return objects;
 }
 
-/** Check the deployed snapshot and its public bytes against the previous publication. */
+/** Check that the deployed snapshot's release files are served with the same bytes. */
 export async function verifyPagesReleaseHistory({
   repository,
   commit,
@@ -65,27 +74,11 @@ export async function verifyPagesReleaseHistory({
 }) {
   assert.match(commit, /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/u);
   assert(Number.isInteger(maxAttempts) && maxAttempts > 0);
-  // Read the commit header rather than treating a shallow boundary as an initial publish.
-  const previousCommit =
-    git(repository, ['cat-file', 'commit', commit])
-      .toString()
-      .split('\n\n')[0]!
-      .split('\n')
-      .find((line) => line.startsWith('parent '))
-      ?.slice(7) ?? null;
-  const current = artifactObjects(repository, commit);
-  const previous = previousCommit
-    ? artifactObjects(repository, previousCommit)
-    : new Map<string, string>();
-  const filenames = [...new Set([...previous.keys(), ...current.keys()])].sort();
-  assert(
-    filenames.length > 0,
-    'No versioned release artifacts were found; refusing an empty check.',
-  );
+  const filenames = [...artifactObjects(repository, commit).keys()].sort();
+  assert(filenames.length > 0, 'No release files were found; refusing an empty check.');
 
   async function verifyFile(filename: string): Promise<ArtifactResult> {
-    const expectedCommit = previous.has(filename) ? previousCommit! : commit;
-    const original = git(repository, ['show', `${expectedCommit}:${filename}`]);
+    const original = git(repository, ['show', `${commit}:${filename}`]);
     const publicPath = filename
       .replace(/\/index\.html$/u, '/')
       .split('/')
@@ -94,7 +87,6 @@ export async function verifyPagesReleaseHistory({
     const result: ArtifactResult = {
       path: filename,
       url: new URL(publicPath, baseUrl).href,
-      expectedCommit,
       expectedSize: original.length,
       expectedSha256: sha256(original),
       status: null,
@@ -103,13 +95,6 @@ export async function verifyPagesReleaseHistory({
       attempts: 0,
       errors: [],
     };
-    if (previous.has(filename) && current.get(filename) !== previous.get(filename)) {
-      result.errors.push(
-        current.has(filename)
-          ? 'Deployed Git snapshot changed a published artifact.'
-          : 'Deployed Git snapshot removed a published artifact.',
-      );
-    }
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       result.attempts = attempt;
       result.status = null;
@@ -155,7 +140,6 @@ export async function verifyPagesReleaseHistory({
   return {
     checkedAt: new Date().toISOString(),
     commit,
-    previousCommit,
     baseUrl,
     success: records.every((record) => record.errors.length === 0),
     records,
@@ -189,7 +173,7 @@ async function main() {
   console.log(`Confirmed successful Pages deployment ${deploymentId} for ${commit}.`);
   const shallow =
     git(repository, ['rev-parse', '--is-shallow-repository']).toString().trim() === 'true';
-  execFileSync('git', ['fetch', '--no-tags', ...(shallow ? ['--depth=2'] : []), 'origin', commit], {
+  execFileSync('git', ['fetch', '--no-tags', ...(shallow ? ['--depth=1'] : []), 'origin', commit], {
     cwd: repository,
   });
   const report = await verifyPagesReleaseHistory({repository, commit});
@@ -197,7 +181,7 @@ async function main() {
   await mkdir(path.dirname(output), {recursive: true});
   await writeFile(output, JSON.stringify(report, null, 2) + '\n');
   const summary =
-    `## Pages版付き成果物の公開後検証\n\ncommit: \`${commit}\`\n\n` +
+    `## Pagesの公開物の公開後検証\n\ncommit: \`${commit}\`\n\n` +
     '| 公開URL | HTTP | bytes | SHA-256 | 結果 |\n| --- | --- | ---: | --- | --- |\n' +
     report.records
       .map(
@@ -210,7 +194,7 @@ async function main() {
   console.log(summary);
   for (const record of report.records)
     for (const error of record.errors) console.error(`${record.path}: ${error}`);
-  assert(report.success, 'Published release history verification failed; see report.json.');
+  assert(report.success, 'Published release verification failed; see report.json.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

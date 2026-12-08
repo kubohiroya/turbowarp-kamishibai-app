@@ -2,13 +2,16 @@ import {deepFreeze} from './story-document.js';
 
 const featureFlagKeys = new Set([
   'dsl4NarrativeControl',
+  'dsl4ActionMacros',
   'dsl4LocalizedStory',
   'dsl4Runtime',
   'dsl4CompletedSceneNavigation',
   'dsl4DefaultNavigationKeys',
   'dsl4StageEdgeDoubleTap',
   'dsl4ShakePlaybackSettings',
+  'dsl4StageContextMenuSettings',
   'dsl4PlaybackNavigationBoundaries',
+  'dsl4PlaybackTextNavigation',
   'dsl4Video',
   'dsl4CrossfadeTransitions',
   'dsl4PresentationEffects',
@@ -26,6 +29,7 @@ const featureFlagKeys = new Set([
   'dsl4CameraPreviewControls',
   'dsl4UserMediaPermissionGate',
   'dsl4SpeechAdvanceTypewriter',
+  'dsl4Narration',
   'dsl4TurboWarpBubbleAdvancedPresentation',
   'dsl4TurboWarpActionSurface',
   'dsl4TurboWarpStateSurface',
@@ -35,13 +39,16 @@ const featureFlagKeys = new Set([
 
 export const dsl4DefaultFeatureFlags = deepFreeze({
   dsl4NarrativeControl: false,
+  dsl4ActionMacros: false,
   dsl4LocalizedStory: false,
   dsl4Runtime: false,
   dsl4CompletedSceneNavigation: false,
   dsl4DefaultNavigationKeys: false,
   dsl4StageEdgeDoubleTap: false,
   dsl4ShakePlaybackSettings: false,
+  dsl4StageContextMenuSettings: false,
   dsl4PlaybackNavigationBoundaries: false,
+  dsl4PlaybackTextNavigation: false,
   dsl4Video: false,
   dsl4CrossfadeTransitions: false,
   dsl4PresentationEffects: false,
@@ -59,6 +66,7 @@ export const dsl4DefaultFeatureFlags = deepFreeze({
   dsl4CameraPreviewControls: false,
   dsl4UserMediaPermissionGate: false,
   dsl4SpeechAdvanceTypewriter: false,
+  dsl4Narration: false,
   dsl4TurboWarpBubbleAdvancedPresentation: false,
   dsl4TurboWarpActionSurface: false,
   dsl4TurboWarpStateSurface: false,
@@ -92,13 +100,16 @@ export const dsl4StandardProductionFeatureFlags = deepFreeze({
   dsl4DefaultNavigationKeys: true,
   dsl4StageEdgeDoubleTap: true,
   dsl4ShakePlaybackSettings: true,
+  dsl4StageContextMenuSettings: true,
   dsl4PlaybackNavigationBoundaries: true,
+  dsl4PlaybackTextNavigation: true,
   dsl4Video: true,
   dsl4CrossfadeTransitions: true,
   dsl4PresentationEffects: true,
   dsl4AppShell: true,
   dsl4PoseFeedbackModes: true,
   dsl4SpeechAdvanceTypewriter: true,
+  dsl4Narration: true,
   dsl4TurboWarpActionSurface: true,
   dsl4TurboWarpStateSurface: true,
   dsl4ExpressionRuntimeState: true,
@@ -157,8 +168,14 @@ export function resolveDsl4FeatureFlags(input: unknown = {}) {
   if (resolved.dsl4ShakePlaybackSettings && !resolved.dsl4AppShell) {
     throw new TypeError('dsl4ShakePlaybackSettings requires dsl4AppShell');
   }
+  if (resolved.dsl4StageContextMenuSettings && !resolved.dsl4AppShell) {
+    throw new TypeError('dsl4StageContextMenuSettings requires dsl4AppShell');
+  }
   if (resolved.dsl4PlaybackNavigationBoundaries && !resolved.dsl4Runtime) {
     throw new TypeError('dsl4PlaybackNavigationBoundaries requires dsl4Runtime');
+  }
+  if (resolved.dsl4PlaybackTextNavigation && !resolved.dsl4PlaybackNavigationBoundaries) {
+    throw new TypeError('dsl4PlaybackTextNavigation requires dsl4PlaybackNavigationBoundaries');
   }
   if (resolved.dsl4Video && !resolved.dsl4Runtime) {
     throw new TypeError('dsl4Video requires dsl4Runtime');
@@ -223,6 +240,9 @@ export function resolveDsl4FeatureFlags(input: unknown = {}) {
   // it needs no preview overlay. Only that runtime turns it on; packaged and published works never do.
   if (resolved.dsl4EditorDebugger && (!resolved.dsl4Runtime || !resolved.dsl4AppShell)) {
     throw new TypeError('dsl4EditorDebugger requires dsl4Runtime and dsl4AppShell');
+  }
+  if (resolved.dsl4Narration && !resolved.dsl4SpeechAdvanceTypewriter) {
+    throw new TypeError('dsl4Narration requires dsl4SpeechAdvanceTypewriter');
   }
   if (resolved.dsl4SpeechAdvanceTypewriter && !resolved.dsl4Runtime) {
     throw new TypeError('dsl4SpeechAdvanceTypewriter requires dsl4Runtime');

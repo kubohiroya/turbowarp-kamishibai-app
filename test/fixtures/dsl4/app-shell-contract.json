@@ -15,6 +15,7 @@
       "video",
       "videoControl",
       "wait",
+      "narration",
       "debugger",
       "broadcastMessageAndWait",
       "transition",

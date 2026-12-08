@@ -3796,6 +3796,9 @@
         }
       ]
     },
+    "narrationArgs": {
+      "$ref": "#/$defs/speechArgs"
+    },
     "speechArgs": {
       "type": "object",
       "additionalProperties": false,
@@ -4761,6 +4764,18 @@
         }
       }
     },
+    "narrationAction": {
+      "type": "object",
+      "required": [
+        "narration"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "narration": {
+          "$ref": "#/$defs/narrationArgs"
+        }
+      }
+    },
     "sayAction": {
       "type": "object",
       "minProperties": 1,
@@ -4945,6 +4960,9 @@
         },
         {
           "$ref": "#/$defs/animateAction"
+        },
+        {
+          "$ref": "#/$defs/narrationAction"
         },
         {
           "$ref": "#/$defs/sayAction"
@@ -13497,6 +13515,9 @@
         }
       ]
     },
+    "editorAction_narrationArgs": {
+      "$ref": "#/$defs/editorAction_speechArgs"
+    },
     "editorAction_speechArgs": {
       "type": "object",
       "additionalProperties": false,
@@ -15212,6 +15233,18 @@
         }
       }
     },
+    "editorAction_narrationAction": {
+      "type": "object",
+      "required": [
+        "narration"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "narration": {
+          "$ref": "#/$defs/editorAction_narrationArgs"
+        }
+      }
+    },
     "editorAction_sayAction": {
       "type": "object",
       "minProperties": 1,
@@ -15418,6 +15451,9 @@
           "$ref": "#/$defs/editorAction_animateAction"
         },
         {
+          "$ref": "#/$defs/editorAction_narrationAction"
+        },
+        {
           "$ref": "#/$defs/editorAction_sayAction"
         },
         {
@@ -15540,6 +15576,19 @@
         "$ref": "#/$defs/editorAction_scene"
       }
     },
+    "editorNarrative_parameter": {
+      "type": "object",
+      "required": [
+        "param"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "param": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "editorNarrative_reference": {
       "type": "object",
       "additionalProperties": false,
@@ -15596,6 +15645,9 @@
     "editorNarrative_operand": {
       "oneOf": [
         {
+          "$ref": "#/$defs/editorNarrative_parameter"
+        },
+        {
           "oneOf": [
             {
               "type": "string"
@@ -15621,6 +15673,9 @@
     },
     "editorNarrative_condition": {
       "oneOf": [
+        {
+          "$ref": "#/$defs/editorNarrative_parameter"
+        },
         {
           "type": "boolean"
         },
@@ -15740,6 +15795,9 @@
         "additionalProperties": {
           "oneOf": [
             {
+              "$ref": "#/$defs/editorNarrative_parameter"
+            },
+            {
               "type": "string"
             },
             {
@@ -15787,9 +15845,16 @@
       ],
       "properties": {
         "times": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 1024
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1024
+            },
+            {
+              "$ref": "#/$defs/editorNarrative_parameter"
+            }
+          ]
         },
         "as": {
           "type": "string",
@@ -15929,6 +15994,9 @@
         "condition": {
           "oneOf": [
             {
+              "$ref": "#/$defs/editorNarrative_parameter"
+            },
+            {
               "type": "boolean"
             },
             {
@@ -15938,6 +16006,19 @@
         },
         "then": {
           "$ref": "#/$defs/editorNarrative_actions"
+        }
+      }
+    },
+    "editorScopedNarrative_parameter": {
+      "type": "object",
+      "required": [
+        "param"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "param": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -15997,6 +16078,9 @@
     "editorScopedNarrative_operand": {
       "oneOf": [
         {
+          "$ref": "#/$defs/editorScopedNarrative_parameter"
+        },
+        {
           "oneOf": [
             {
               "type": "string"
@@ -16022,6 +16106,9 @@
     },
     "editorScopedNarrative_condition": {
       "oneOf": [
+        {
+          "$ref": "#/$defs/editorScopedNarrative_parameter"
+        },
         {
           "type": "boolean"
         },
@@ -16141,6 +16228,9 @@
         "additionalProperties": {
           "oneOf": [
             {
+              "$ref": "#/$defs/editorScopedNarrative_parameter"
+            },
+            {
               "type": "string"
             },
             {
@@ -16188,9 +16278,16 @@
       ],
       "properties": {
         "times": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 1024
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1024
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_parameter"
+            }
+          ]
         },
         "as": {
           "type": "string",
@@ -16309,6 +16406,9 @@
       "properties": {
         "condition": {
           "oneOf": [
+            {
+              "$ref": "#/$defs/editorScopedNarrative_parameter"
+            },
             {
               "type": "boolean"
             },

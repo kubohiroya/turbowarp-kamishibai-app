@@ -7,7 +7,10 @@ import {canonicalizeDsl4Source} from '../dsl4/source-canonicalizer.js';
 import {formatDsl4DiagnosticClipboard} from '../dsl4/diagnostic-projection.js';
 import {createDsl4SourceGraphFrontend} from '../dsl4/source-graph-frontend.js';
 import {Dsl4SourceGraphError} from '../dsl4/source-graph.js';
-import {dsl4SourceDeclaresLocalization} from '../dsl4/source-include-detection.js';
+import {
+  dsl4SourceDeclaresIncludes,
+  dsl4SourceDeclaresLocalization,
+} from '../dsl4/source-include-detection.js';
 import {deepFreeze} from '../dsl4/story-document.js';
 import type {Dsl4SourceFrontend} from '../dsl4/source-frontend.js';
 import {loadDsl4BuildSourceGraph} from './dsl4-source-graph.js';
@@ -95,12 +98,14 @@ export async function validateDsl4SourceFile({
   maxSourceBytes,
   sourceId = 'main',
   localizedStoryEnabled = false,
+  actionMacrosEnabled = false,
 }: {
   input: string | URL;
   sourceFrontend: Dsl4SourceFrontend;
   maxSourceBytes: number;
   sourceId?: string;
   localizedStoryEnabled?: boolean;
+  actionMacrosEnabled?: boolean;
 }) {
   if (!(typeof input === 'string' || input instanceof URL)) {
     throw new TypeError('input must be a filesystem path or file URL');
@@ -116,6 +121,9 @@ export async function validateDsl4SourceFile({
   }
   if (typeof localizedStoryEnabled !== 'boolean') {
     throw new TypeError('localizedStoryEnabled must be boolean');
+  }
+  if (typeof actionMacrosEnabled !== 'boolean') {
+    throw new TypeError('actionMacrosEnabled must be boolean');
   }
 
   const maxRawBytes =
@@ -197,7 +205,10 @@ export async function validateDsl4SourceFile({
 
   let parsed;
   try {
-    if (localizedStoryEnabled && dsl4SourceDeclaresLocalization(canonicalSource)) {
+    if (
+      (localizedStoryEnabled && dsl4SourceDeclaresLocalization(canonicalSource)) ||
+      (actionMacrosEnabled && dsl4SourceDeclaresIncludes(canonicalSource))
+    ) {
       const inputPath = typeof input === 'string' ? input : fileURLToPath(input);
       const graph = await loadDsl4BuildSourceGraph(
         path.dirname(inputPath),

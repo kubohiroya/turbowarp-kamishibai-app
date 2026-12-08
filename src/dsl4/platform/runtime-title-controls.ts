@@ -50,9 +50,11 @@ function requireDocument(value: unknown) {
 }
 
 const titleStartLabels = Object.freeze({en: 'Start Kamishibai', ja: '紙芝居を始める'});
+const titlePreparingLabels = Object.freeze({en: 'Preparing…', ja: '準備しています…'});
 const titleConfigLabels = Object.freeze({en: 'Config', ja: '設定'});
 /** With saves to offer, the start action says it begins again rather than continuing. */
 const titleRestartLabels = Object.freeze({en: 'Play from the beginning', ja: '最初から再生'});
+const titleOpenStoryFileLabels = Object.freeze({en: 'Open story file', ja: '台本ファイルを開く'});
 const titleSaveListLabels = Object.freeze({en: 'Saved games', ja: 'セーブデータ一覧'});
 
 /**
@@ -99,6 +101,8 @@ function childElements(element: Dsl4RuntimeUiElement) {
   return Array.from(element.children ?? []);
 }
 
+export type Dsl4RuntimeTitleMode = 'launch' | 'about';
+
 /**
  * Render title actions above the Stage without adding Scratch sprites or clones.
  * Pointer events pass through the empty overlay so the Stage itself remains clickable.
@@ -130,6 +134,7 @@ export function createDsl4RuntimeTitleControls(options: {
   onClose: () => unknown | Promise<unknown>;
   /** Opens the playback settings. Without it the title has no settings action. */
   onConfig?: () => unknown | Promise<unknown>;
+  onOpenStoryFile?: () => unknown | Promise<unknown>;
   /**
    * Opens the saved games. Without it the title has no such action; with it the action shows
    * only after `setSaveListVisible(true)`, when the story has saves to offer.
@@ -159,6 +164,7 @@ export function createDsl4RuntimeTitleControls(options: {
   }
 
   let locale = options.initialLocale ?? resolveAppShellLocale();
+  let mode: Dsl4RuntimeTitleMode = 'launch';
   const controls = createAppShellTitleControls({
     document: document as unknown as Document,
     mount: mount as unknown as HTMLElement,
@@ -166,6 +172,7 @@ export function createDsl4RuntimeTitleControls(options: {
     initialLocale: locale,
     fallbackLocale: 'en',
     ariaLabel: 'Kamishibai title controls',
+    closeVisible: false,
     websiteIcon: options.websiteIconUrl
       ? {url: options.websiteIconUrl}
       : {text: '🌐', fontSize: '3.75cqw'},
@@ -239,12 +246,66 @@ export function createDsl4RuntimeTitleControls(options: {
   start.setAttribute('data-dsl4-title-action', 'start');
   start.style.cssText = titleStartButtonCss;
   const onStart = options.onStart ?? options.onClose;
-  const onStartClick = () => {
+  // Preparing a story can hold the page for seconds. The busy state must be painted before that
+  // work begins, so in a browser the start waits two frames; without frames it starts at once.
+  const view = (document as {defaultView?: unknown}).defaultView as
+    {requestAnimationFrame?: (callback: () => void) => unknown} | null | undefined;
+  const nextFrame =
+    typeof view?.requestAnimationFrame === 'function'
+      ? (callback: () => void) => view.requestAnimationFrame!.call(view, callback)
+      : null;
+  const pageStyle = (document as {documentElement?: {style?: Record<string, string>}})
+    .documentElement?.style;
+  let busy = false;
+  let restoreBusyStyles: (() => void) | null = null;
+  const setBusy = (next: boolean) => {
+    if (busy === next) return;
+    busy = next;
+    start.disabled = next;
+    start.setAttribute('aria-busy', next ? 'true' : 'false');
+    if (next) {
+      const previous = {
+        rootPointerEvents: root.style.pointerEvents ?? '',
+        rootCursor: root.style.cursor ?? '',
+        startCursor: start.style.cursor ?? '',
+        pageCursor: pageStyle?.cursor ?? '',
+      };
+      // The overlay normally lets pointer events through to the Stage. While busy it covers the
+      // Stage so the wait cursor shows there too and a second click cannot reach the story.
+      root.style.pointerEvents = 'auto';
+      root.style.cursor = 'wait';
+      start.style.cursor = 'wait';
+      if (pageStyle) pageStyle.cursor = 'wait';
+      restoreBusyStyles = () => {
+        root.style.pointerEvents = previous.rootPointerEvents;
+        root.style.cursor = previous.rootCursor;
+        start.style.cursor = previous.startCursor;
+        if (pageStyle) pageStyle.cursor = previous.pageCursor;
+      };
+    } else {
+      restoreBusyStyles?.();
+      restoreBusyStyles = null;
+    }
+    renderStart();
+  };
+  const runStart = () => {
     try {
-      void Promise.resolve(onStart()).catch((error: unknown) => options.onError?.(error));
+      void Promise.resolve(onStart())
+        .catch((error: unknown) => options.onError?.(error))
+        .finally(() => setBusy(false));
     } catch (error) {
+      setBusy(false);
       options.onError?.(error);
     }
+  };
+  const onStartClick = () => {
+    if (mode !== 'launch' || busy) return;
+    if (!nextFrame) {
+      runStart();
+      return;
+    }
+    setBusy(true);
+    nextFrame(() => nextFrame(() => (busy ? runStart() : undefined)));
   };
   start.addEventListener('click', onStartClick);
   root.appendChild(start);
@@ -300,17 +361,48 @@ export function createDsl4RuntimeTitleControls(options: {
     root.appendChild(saveList);
   }
 
+  const openStoryFile = options.onOpenStoryFile && createElement.call(document, 'button');
+  let openStoryFileVisible = false;
+  const onOpenStoryFileClick = (event: {stopPropagation?: () => void}) => {
+    event?.stopPropagation?.();
+    try {
+      void Promise.resolve(options.onOpenStoryFile?.()).catch((error: unknown) =>
+        options.onError?.(error),
+      );
+    } catch (error) {
+      options.onError?.(error);
+    }
+  };
+  if (openStoryFile) {
+    openStoryFile.type = 'button';
+    openStoryFile.setAttribute('data-dsl4-title-action', 'open-story-file');
+    openStoryFile.style.cssText = titleSaveListButtonCss;
+    openStoryFile.addEventListener('click', onOpenStoryFileClick);
+    root.appendChild(openStoryFile);
+  }
+
   const renderStart = () => {
-    const offered = saveList !== null && saveListVisible;
-    const label = offered
-      ? (options.locales[locale].restart ?? titleRestartLabels[locale])
-      : (options.locales[locale].start ?? titleStartLabels[locale]);
+    const launching = mode === 'launch';
+    const offered = launching && saveList !== null && saveListVisible;
+    start.hidden = !launching;
+    start.style.display = launching ? 'flex' : 'none';
+    const label = busy
+      ? titlePreparingLabels[locale]
+      : offered
+        ? (options.locales[locale].restart ?? titleRestartLabels[locale])
+        : (options.locales[locale].start ?? titleStartLabels[locale]);
     start.textContent = label;
     start.setAttribute('aria-label', label);
     start.setAttribute('data-dsl4-title-start-mode', offered ? 'restart' : 'start');
     // With the saved games offered, the start action gives up the bottom of its band so the
     // two sit in the rows of the website and settings actions, clear of the licence text.
-    start.style.height = offered ? '7%' : '16%';
+    const showOpenStoryFile = Boolean(openStoryFile && openStoryFileVisible && !offered);
+    start.style.height = offered || showOpenStoryFile ? '7%' : '16%';
+    if (openStoryFile) {
+      openStoryFile.textContent = titleOpenStoryFileLabels[locale];
+      openStoryFile.hidden = !showOpenStoryFile;
+      openStoryFile.style.display = showOpenStoryFile ? 'flex' : 'none';
+    }
     if (saveList) {
       const text = options.locales[locale].saveList ?? titleSaveListLabels[locale];
       saveList.textContent = text;
@@ -328,13 +420,25 @@ export function createDsl4RuntimeTitleControls(options: {
 
   return Object.freeze({
     element: controls.element,
-    show(nextLocale?: 'en' | 'ja') {
+    show(nextLocale?: 'en' | 'ja', nextMode: Dsl4RuntimeTitleMode = mode) {
       if (nextLocale !== undefined) locale = nextLocale === 'ja' ? 'ja' : 'en';
+      if (mode !== nextMode) {
+        mode = nextMode;
+        controls.setActionState('close', {visible: mode === 'about'});
+      }
+      // Coming back to the title (a failed start, the end of the story) ends any wait.
+      setBusy(false);
       renderStart();
       renderCredits();
       return controls.show(nextLocale === undefined ? undefined : locale);
     },
-    hide: () => controls.hide(),
+    hide: () => {
+      // The title can be hidden just before the story's preparation blocks the page, so the wait
+      // ends only once frames run again rather than here.
+      if (busy && nextFrame) nextFrame(() => nextFrame(() => setBusy(false)));
+      else setBusy(false);
+      return controls.hide();
+    },
     setStoryTitleScreen(value: unknown) {
       storyCredits = isRecord(value) ? value : {};
       renderCredits();
@@ -345,7 +449,14 @@ export function createDsl4RuntimeTitleControls(options: {
       saveListVisible = visible;
       renderStart();
     },
+    setOpenStoryFileVisible(visible: boolean) {
+      openStoryFileVisible = visible;
+      renderStart();
+    },
     dispose: () => {
+      setBusy(false);
+      openStoryFile?.removeEventListener('click', onOpenStoryFileClick);
+      openStoryFile?.remove();
       start.removeEventListener('click', onStartClick);
       start.remove();
       saveList?.removeEventListener('click', onSaveListClick);

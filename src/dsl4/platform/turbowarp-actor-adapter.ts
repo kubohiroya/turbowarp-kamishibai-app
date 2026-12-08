@@ -392,11 +392,14 @@ export function createDsl4TurboWarpActorPlatform(options: {
     return validateActor(matches[0]);
   }
 
-  function createSpeech(kind: 'say' | 'think', target: unknown, speech: unknown) {
+  function createSpeech(kind: 'say' | 'think' | 'narration', target: unknown, speech: unknown) {
     if (kind === 'think' && !speechAdvanceTypewriterEnabled) {
       throw adapterError('K4-TW-ACTOR-002', 'think is disabled');
     }
-    const actor = validateActor(target);
+    const actor = kind === 'narration' ? target : validateActor(target);
+    if (!isRecord(actor) || typeof actor.id !== 'string' || actor.id.length === 0) {
+      throw adapterError('K4-TW-ACTOR-002', 'Narration requires the TurboWarp Stage');
+    }
     const value = validateSpeechSpec(speech, kind, speechAdvanceTypewriterEnabled);
     // Plain text keeps the string path. Content runs with ruby go to the bubble as runs, and the
     // typewriter reveals each ruby run as one unit so a reading is never shown without its base.
@@ -420,7 +423,11 @@ export function createDsl4TurboWarpActorPlatform(options: {
         : dsl4PlainTextFromContentRuns(normalizeDsl4ContentRuns(value.text));
     const bubbleStyle = Object.hasOwn(value, 'bubbleStyle')
       ? requireNonEmptyString(value.bubbleStyle, `${kind}.bubbleStyle`)
-      : '__dsl4_default__';
+      : {
+          say: '__dsl4_default__',
+          think: '__dsl4_default_think__',
+          narration: '__dsl4_default_narration__',
+        }[kind];
     let bubbleReveal = null;
     if (value.subtitleHidden !== true && Object.hasOwn(value, 'bubbleReveal')) {
       try {
@@ -604,7 +611,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
           ).show({
             actor,
             actorKey: actor.id,
-            kind,
+            kind: kind === 'narration' ? 'say' : kind,
             text: visibleText,
             styleName:
               bubbleStyle === '__dsl4_default__' && kind === 'think'
@@ -787,6 +794,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
           }
         });
       },
+      whenVisible: () => presentationTail,
       finish(reason?: string) {
         if (
           reason === 'advance' &&
@@ -1294,6 +1302,13 @@ export function createDsl4TurboWarpActorPlatform(options: {
 
     createThink(target: unknown, speech: unknown) {
       return createSpeech('think', target, speech);
+    },
+
+    createNarration(speech: unknown) {
+      const stage = runtimeHost
+        .targets()
+        .find((target) => isRecord(target) && target.isStage === true);
+      return createSpeech('narration', stage, speech);
     },
   });
 

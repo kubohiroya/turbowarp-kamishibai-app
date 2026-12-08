@@ -314,6 +314,51 @@ scenes:
   ]);
 });
 
+test('cuts BGM at a resumed navigation position and honors later authored crossfades', async () => {
+  const calls: unknown[] = [];
+  const controller = createDsl4RuntimeController({
+    storyDocument: parseStory(`
+kamishibai: '4.0'
+audio:
+  bgm: {transition: 0.75}
+assets:
+  OpeningSound: sound
+  BattleSound: sound
+  EndingSound: sound
+scenes:
+  opening:
+    - bgm: OpeningSound
+    - wait: 30
+    - bgm: BattleSound
+    - bgm: EndingSound
+`),
+    crossfadeTransitionsEnabled: true,
+    port: {
+      bgm({sound, transition}: PortPayload) {
+        calls.push([sound, transition]);
+      },
+      wait(_payload: PortPayload, context: ActionContext) {
+        const signal = signalOf(context);
+        return new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve(), {once: true}),
+        );
+      },
+    },
+  });
+  const originalRun = controller.start();
+  await waitFor(() => controller.getState().actionIndex === 1, 'the wait did not start');
+  controller.reposition('opening', {actionIndex: 2, reason: 'history.previousAction'});
+  await originalRun;
+  await controller.resume('navigation.nextAction');
+
+  const crossfade = {effect: 'crossfade', seconds: 0.75, curve: 'equalPower'};
+  assert.deepEqual(calls, [
+    ['OpeningSound', crossfade],
+    ['BattleSound', {effect: 'cut'}],
+    ['EndingSound', crossfade],
+  ]);
+});
+
 test('starts a scene crossfade even when the destination has no staging prefix', async () => {
   const storyDocument = parseStory(`
 kamishibai: '4.0'
@@ -515,6 +560,7 @@ scenes:
       - video: {id: movie, url: 'https://example.com/movie.webm', x: 0, y: 0, width: 320, height: 180, plane: background, zIndex: -2}
       - videoControl: {id: movie, operation: play}
       - wait: 0
+      - narration: {text: 地の文, seconds: 0}
       - debugger:
       - broadcastMessageAndWait: opening-effect
       - setVariable:
@@ -703,6 +749,7 @@ test('dispatches every core action and keeps transition separate from scene move
       'video',
       'videoControl',
       'wait',
+      'narration',
       'broadcastMessageAndWait',
       'transition',
       'show',
@@ -759,6 +806,7 @@ test('dispatches every core action and keeps transition separate from scene move
     storyDocument,
     port,
     speechAdvanceTypewriterEnabled: true,
+    narrationEnabled: true,
     presentationEffectsEnabled: true,
     broadcastMessageAndWaitEnabled: true,
     evaluateCondition(expression, variables) {
@@ -783,6 +831,7 @@ test('dispatches every core action and keeps transition separate from scene move
       'video',
       'videoControl',
       'wait',
+      'narration',
       'broadcastMessageAndWait',
       'transition',
       'show',
@@ -941,8 +990,8 @@ test('dispatches every core action and keeps transition separate from scene move
         requireString(storyPath, 'a trace story path').startsWith('/scenes/'),
       ),
   );
-  assert.equal(trace.filter(({type}) => type === 'action.start').length, 36);
-  assert.equal(trace.filter(({type}) => type === 'action.commit').length, 36);
+  assert.equal(trace.filter(({type}) => type === 'action.start').length, 37);
+  assert.equal(trace.filter(({type}) => type === 'action.commit').length, 37);
   assert.equal(requireDefined(trace.at(-1), 'the last trace event').type, 'runtime.finish');
   const transitions = trace
     .filter(({type}) => type === 'scene.transition')

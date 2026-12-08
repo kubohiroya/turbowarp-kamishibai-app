@@ -44,7 +44,7 @@ function validateHost(value: unknown, speechAdvanceTypewriterEnabled: boolean) {
   // crossfade member optional because the port probes for it before every use.
   return validateCompositionMethods<
     (typeof baseMethods)[number] | (typeof typewriterMethods)[number],
-    'createVisibilityTransition' | 'createAnimation'
+    'createVisibilityTransition' | 'createAnimation' | 'createNarration'
   >(value, 'Actor presentation host', [
     ...baseMethods,
     ...(speechAdvanceTypewriterEnabled ? typewriterMethods : []),
@@ -56,9 +56,9 @@ function validateSpeechPayload(value: unknown, command: string, extended: boolea
   if (!isRecord(value)) {
     throw portError('K4-ACTOR-PORT-001', `${command} payload must be an object`);
   }
+  const required = command === 'narration' ? ['text'] : ['target', 'text'];
   const allowed = new Set([
-    'target',
-    'text',
+    ...required,
     'seconds',
     'waitFor',
     'characterIntervalSeconds',
@@ -73,7 +73,7 @@ function validateSpeechPayload(value: unknown, command: string, extended: boolea
     'subtitleHidden',
   ]);
   const unknown = Object.keys(value).filter((key) => !allowed.has(key));
-  const missing = ['target', 'text'].filter((key) => !Object.hasOwn(value, key));
+  const missing = required.filter((key) => !Object.hasOwn(value, key));
   if (
     unknown.length > 0 ||
     missing.length > 0 ||
@@ -226,7 +226,8 @@ async function runCancellable<T>(start: () => T | Promise<T>, signal: AbortSigna
 
 function validatePresentationOperation(
   value: unknown,
-  command: 'setTransparency' | 'moveTo' | 'animate' | 'say' | 'think' | 'show' | 'hide',
+  command:
+    'setTransparency' | 'moveTo' | 'animate' | 'say' | 'think' | 'narration' | 'show' | 'hide',
 ) {
   if (!isRecord(value) || typeof value.start !== 'function' || typeof value.finish !== 'function') {
     throw portError(
@@ -237,6 +238,7 @@ function validatePresentationOperation(
   return value as unknown as {
     start: () => unknown;
     startBackground?: () => void;
+    whenVisible?: () => Promise<unknown>;
     finish: (reason?: string) => unknown;
   };
 }
@@ -441,9 +443,14 @@ export function createDsl4ActorActionPort(options: {
     return validateActor(await runCancellable(() => resolveActor(target, context), signal), target);
   }
 
-  async function runSpeech(command: 'say' | 'think', payload: unknown, context: unknown) {
+  async function runSpeech(
+    command: 'say' | 'think' | 'narration',
+    payload: unknown,
+    context: unknown,
+  ) {
     const value = validateSpeechPayload(payload, command, speechAdvanceTypewriterEnabled);
-    const target = requireNonEmptyString(value.target, 'target', command);
+    const target =
+      command === 'narration' ? null : requireNonEmptyString(value.target, 'target', command);
     let text: string | readonly Dsl4ContentRun[];
     if (typeof value.text === 'string') {
       text = value.text;
@@ -564,29 +571,52 @@ export function createDsl4ActorActionPort(options: {
       requireAudioAsset(bubbleReveal.sound);
     }
     const actionContext = context as unknown as Readonly<Record<string, unknown>>;
-    const actor = await resolveTarget(target, actionContext, signal);
-    const operation = validatePresentationOperation(
-      host[command === 'say' ? 'createSay' : 'createThink'](
-        actor,
-        Object.freeze({
-          text,
-          ...(value.subtitleHidden === true ? {subtitleHidden: true} : {}),
-          ...(seconds === undefined ? {} : {seconds}),
-          ...(characterIntervalSeconds === undefined ? {} : {characterIntervalSeconds}),
-          ...(startSound === undefined ? {} : {startSound}),
-          ...(characterSound === undefined ? {} : {characterSound}),
-          ...(noSoundCharacters === undefined ? {} : {noSoundCharacters}),
-          ...(restCharacters === undefined ? {} : {restCharacters}),
-          ...(restCharacterIntervalSeconds === undefined ? {} : {restCharacterIntervalSeconds}),
-          ...(bubbleStyle === undefined ? {} : {bubbleStyle}),
-          ...(bubbleReveal === undefined ? {} : {bubbleReveal}),
-          ...(bubbleMotions === undefined ? {} : {bubbleMotions}),
-          ...(waitFor === undefined ? {} : {waitFor}),
-        }),
-        actionContext,
-      ),
-      command,
+    const previewNavigationText = actionContext.previewNavigationText === true;
+    const spec = Object.freeze(
+      previewNavigationText
+        ? {
+            text,
+            waitFor: 'advance',
+            ...(value.subtitleHidden === true ? {subtitleHidden: true} : {}),
+            ...(bubbleStyle === undefined ? {} : {bubbleStyle}),
+          }
+        : {
+            text,
+            ...(value.subtitleHidden === true ? {subtitleHidden: true} : {}),
+            ...(seconds === undefined ? {} : {seconds}),
+            ...(characterIntervalSeconds === undefined ? {} : {characterIntervalSeconds}),
+            ...(startSound === undefined ? {} : {startSound}),
+            ...(characterSound === undefined ? {} : {characterSound}),
+            ...(noSoundCharacters === undefined ? {} : {noSoundCharacters}),
+            ...(restCharacters === undefined ? {} : {restCharacters}),
+            ...(restCharacterIntervalSeconds === undefined ? {} : {restCharacterIntervalSeconds}),
+            ...(bubbleStyle === undefined ? {} : {bubbleStyle}),
+            ...(bubbleReveal === undefined ? {} : {bubbleReveal}),
+            ...(bubbleMotions === undefined ? {} : {bubbleMotions}),
+            ...(waitFor === undefined ? {} : {waitFor}),
+          },
     );
+    let presentation;
+    if (target === null) {
+      if (typeof host.createNarration !== 'function') {
+        throw portError('K4-ACTOR-PORT-001', 'Narration requires a Stage presentation host');
+      }
+      presentation = host.createNarration(spec, actionContext);
+    } else {
+      const actor = await resolveTarget(target, actionContext, signal);
+      presentation = host[command === 'say' ? 'createSay' : 'createThink'](
+        actor,
+        spec,
+        actionContext,
+      );
+    }
+    const operation = validatePresentationOperation(presentation, command);
+    if (previewNavigationText) {
+      // Keep the selected line visible until navigation or playback disposes of the preview.
+      const running = runPresentationOperation(operation, signal);
+      await Promise.race([operation.whenVisible?.() ?? Promise.resolve(), running]);
+      return;
+    }
     let cursorSource;
     if (waitFor === 'advance') {
       speechCursorId += 1;
@@ -871,6 +901,10 @@ export function createDsl4ActorActionPort(options: {
 
     say(payload: unknown, context: unknown) {
       return runSpeech('say', payload, context);
+    },
+
+    narration(payload: unknown, context: unknown) {
+      return runSpeech('narration', payload, context);
     },
 
     think(payload: unknown, context: unknown) {

@@ -96,7 +96,18 @@ export function composeBubbleStyles(
   return effectiveStyle;
 }
 
-export function bubbleStyleNameForStyleIds(styleIds: ReadonlyArray<string>, localized = false) {
+export const dsl4NarrationBubbleDefaults = Object.freeze({
+  placement: 'FOOTER_LIKE',
+  visualStyle: 'NARRATION',
+});
+export const dsl4NarrationPlacements = Object.freeze(['HEADER_LIKE', 'CENTER', 'FOOTER_LIKE']);
+
+export function bubbleStyleNameForStyleIds(
+  styleIds: ReadonlyArray<string>,
+  localized = false,
+  kind: 'speech' | 'narration' = 'speech',
+) {
   // The Bubble renderer includes this session-only identity in an SVG title.
-  return `@dsl4:${localized ? 'localized:' : ''}${JSON.stringify(styleIds)}`;
+  const namespace = kind === 'narration' ? 'narration:' : localized ? 'localized:' : '';
+  return `@dsl4:${namespace}${JSON.stringify(styleIds)}`;
 }

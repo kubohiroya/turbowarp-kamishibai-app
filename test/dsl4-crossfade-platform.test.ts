@@ -255,6 +255,31 @@ test('keeps the outgoing BGM when creation of its replacement fails', async () =
   assert.deepEqual(requireDefined(first.created[0], 'created voice 0').calls, [['stop']]);
 });
 
+test('keeps a BGM cut silent until the outgoing voice stops', async () => {
+  const calls: PlatformCall[] = [];
+  const platform = createDsl4TurboWarpCrossfadePlatform({
+    runtimeHost: createTestTurboWarpRuntimeHost({renderer: {}}),
+    async createAudioVoice(asset, {gain}) {
+      calls.push(['start', asset, gain]);
+      return {
+        ended: new Promise(() => {}),
+        setGain: (gain: number) => calls.push(['gain', asset, gain]),
+        stop: () => calls.push(['stop', asset]),
+      };
+    },
+  });
+
+  await platform.replaceBgm('Opening', {effect: 'cut'});
+  await platform.replaceBgm('Battle', {effect: 'cut'}, {volume: 60});
+  assert.deepEqual(calls, [
+    ['start', 'Opening', 1],
+    ['start', 'Battle', 0],
+    ['stop', 'Opening'],
+    ['gain', 'Battle', 0.6],
+  ]);
+  platform.dispose();
+});
+
 test('accepts a Promise-compatible Asset Manager voice from another realm', async () => {
   const calls: PlatformCall[] = [];
   const platform = createDsl4TurboWarpCrossfadePlatform({

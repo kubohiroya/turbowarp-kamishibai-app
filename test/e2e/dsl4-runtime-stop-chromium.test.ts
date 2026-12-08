@@ -103,8 +103,12 @@ test(
     const projectDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-stop-story-'));
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-stop-package-'));
     await writeFile(
+      path.join(projectDirectory, 'scene.svg'),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#dc2020"/></svg>',
+    );
+    await writeFile(
       path.join(projectDirectory, 'story.k4.yml'),
-      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\nscenes:\n  opening:\n    - wait: 0.05\n    - presentationEffect: {scope: stage, effect: shake, seconds: 8, params: {amplitude: 12}}\n    - presentationEffect: {scope: presentation, effect: fade, seconds: 0.2, params: {opacity: 0.75}}\n",
+      "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\nassets:\n  Scene: {kind: backdrop, file: scene.svg}\nscenes:\n  opening:\n    - stage: Scene\n    - presentationEffect: {scope: stage, effect: shake, seconds: 8, params: {amplitude: 12}}\n    - presentationEffect: {scope: presentation, effect: fade, seconds: 0.2, params: {opacity: 0.75}}\n",
     );
     const built = await buildDsl4RuntimeComponent({
       baseSb3Bytes: await buildReleaseBase(),
@@ -141,6 +145,13 @@ test(
       const titleShown = `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`;
       const menuShown = `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`;
       const stageAnimating = 'globalThis.Scratch?.vm?.renderer?.canvas?.getAnimations().length > 0';
+      const renderedBackdropIsTitle = `(() => {
+        const {vm} = globalThis.Scratch;
+        const stage = vm.runtime.getTargetForStage();
+        const skin = vm.renderer._allDrawables[stage.drawableID]._skin;
+        return stage.getCostumes().some(({name, skinId}) =>
+          (name === 'Title' || name === 'TitleRuntime') && skinId === skin.id);
+      })()`;
       const settled = (expression: string) =>
         page
           .waitForFunction(expression, null, {timeout: 2_000})
@@ -148,6 +159,28 @@ test(
           .catch(() => false);
       await page.waitForFunction('Boolean(globalThis.Scratch?.vm)', null, {timeout: 30_000});
       await page.waitForFunction(titleShown, null, {timeout: 30_000});
+      const restartFromGreenFlag = async () => {
+        // Observe the renderer at the start of project preparation, before the new story
+        // has restored the title overlay. Reading the Stage costume index can be stale.
+        await page.evaluate(`(() => {
+          delete document.documentElement.dataset.restartBackdropIsTitle;
+          const {vm} = globalThis.Scratch;
+          const toJSON = vm.toJSON;
+          vm.toJSON = function (...args) {
+            vm.toJSON = toJSON;
+            document.documentElement.dataset.restartBackdropIsTitle =
+              String(${renderedBackdropIsTitle});
+            return toJSON.apply(this, args);
+          };
+          vm.greenFlag();
+        })()`);
+        return {
+          title: await settled(`${titleShown} && ${renderedBackdropIsTitle}`),
+          backdropDuringPreparation: await page
+            .locator('html')
+            .getAttribute('data-restart-backdrop-is-title'),
+        };
+      };
       const packagerError = await page
         .locator('#error')
         .filter({visible: true})
@@ -177,10 +210,10 @@ test(
       await page.click('[data-dsl4-title-action=start]');
       await page.waitForFunction(storyRunning, null, {timeout: 30_000});
       await page.waitForFunction(stageAnimating, null, {timeout: 10_000});
+      assert.equal(await page.evaluate(renderedBackdropIsTitle), false);
       await page.evaluate('globalThis.Scratch.vm.stopAll()');
       const stopped = await settled(`${hostStatus} === 'stopped'`);
-      await page.evaluate('globalThis.Scratch.vm.greenFlag()');
-      const reset = await settled(titleShown);
+      const reset = await restartFromGreenFlag();
 
       // The same two presses on a replay started from the end-of-story menu.
       await page.click('[data-dsl4-title-action=start]');
@@ -193,15 +226,21 @@ test(
       await page.click('[data-dsl4-menu-action=reload]');
       await page.waitForFunction(storyRunning, null, {timeout: 30_000});
       await page.waitForFunction(stageAnimating, null, {timeout: 10_000});
+      assert.equal(await page.evaluate(renderedBackdropIsTitle), false);
       await page.evaluate('globalThis.Scratch.vm.stopAll()');
       const replayStopped = await settled(`${hostStatus} === 'stopped'`);
       assert.equal(await settled(`!(${stageAnimating})`), true);
-      await page.evaluate('globalThis.Scratch.vm.greenFlag()');
-      const replayReset = await settled(titleShown);
+      const replayReset = await restartFromGreenFlag();
 
       assert.deepEqual(
         {stopped, reset, replayStopped, replayReset, errors},
-        {stopped: true, reset: true, replayStopped: true, replayReset: true, errors: []},
+        {
+          stopped: true,
+          reset: {title: true, backdropDuringPreparation: 'true'},
+          replayStopped: true,
+          replayReset: {title: true, backdropDuringPreparation: 'true'},
+          errors: [],
+        },
       );
     } finally {
       await browser.close();

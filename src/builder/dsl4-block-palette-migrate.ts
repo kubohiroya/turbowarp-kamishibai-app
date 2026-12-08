@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {lstat, readFile, realpath} from 'node:fs/promises';
 import path from 'node:path';
+import {dsl4ActionMacrosRuntimeCapability} from '../dsl4/action-macros.js';
 import {
   dsl4ProjectOpcodeForm,
   restoreDsl4BlockPaletteProject,
@@ -115,6 +116,12 @@ export async function migrateDsl4BlockPaletteFile(options: MigrateBlockPaletteFi
   const form = dsl4ProjectOpcodeForm(original);
   const runtimeId =
     form === 'bundle' ? dsl4BlockSourceBundleExtensionId : dsl4BlockSourceRuntimeExtensionId;
+  const usesActionMacros = usesBlock(
+    original,
+    (name) => name === 'macro' || name === 'includeMacro',
+  );
+  const supportsMacros = (runtime: string | null) =>
+    !usesActionMacros || runtime?.includes(dsl4ActionMacrosRuntimeCapability) === true;
 
   let migrated: {project: ObjectRecord; report: Dsl4BlockPaletteMigrationReport};
   let runtimeRefreshed = false;
@@ -122,6 +129,7 @@ export async function migrateDsl4BlockPaletteFile(options: MigrateBlockPaletteFi
     const project = structuredClone(original);
     const previous = runtimeSourceOf(project, runtimeId);
     if (
+      !supportsMacros(previous) ||
       !dsl4HasRuntimeCapability(
         previous ?? undefined,
         undefined,
@@ -137,7 +145,8 @@ export async function migrateDsl4BlockPaletteFile(options: MigrateBlockPaletteFi
       const runtime = await replacementRuntime(previous, options.runtimeExtensionSource);
       if (
         !runtime.includes(`// ID: ${runtimeId}\n`) ||
-        !runtime.includes(dsl4UnifiedDeclarationsRuntimeCapability)
+        !runtime.includes(dsl4UnifiedDeclarationsRuntimeCapability) ||
+        !supportsMacros(runtime)
       )
         fail(
           'K4-MIGRATION-PALETTE-RUNTIME',
@@ -154,6 +163,7 @@ export async function migrateDsl4BlockPaletteFile(options: MigrateBlockPaletteFi
     const source = createDsl4BlockAuthoringProjectExtensionSource(form, {
       sourceSections: usesBlock(original, (name) => name === 'useSection'),
       narrativeControlEnabled: usesBlock(original, (name) => name.startsWith('narrative')),
+      actionMacrosEnabled: usesActionMacros,
     });
     migrated = restoreDsl4BlockPaletteProject(original, source);
   }

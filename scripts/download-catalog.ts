@@ -226,7 +226,7 @@ function renderActions(entry: DownloadCatalogEntry) {
     );
     if (entry.series === '4.0') {
       actions.push(
-        `<a class="button" href="https://kubohiroya.github.io/turbowarp-kamishibai-app/players/${escapeHtml(entry.version)}/">` +
+        `<a class="button" href="https://kubohiroya.github.io/turbowarp-kamishibai-app/player/">` +
           'ブラウザーで開く</a>',
       );
     }

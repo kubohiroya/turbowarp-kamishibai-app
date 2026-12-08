@@ -27,7 +27,7 @@ function addActionDependencies(
   if (command === 'stage') addDependency(args.backdrop, dependencies);
   if (command === 'video' || command === 'audio') addDependency(args.asset, dependencies);
   if (command === 'bgm' || command === 'sound') addDependency(args.sound, dependencies);
-  if (command === 'say' || command === 'think') {
+  if (command === 'say' || command === 'think' || command === 'narration') {
     addDependency(args.startSound, dependencies);
     const styleIds = Array.isArray(args.styles)
       ? (args.styles.filter((styleId) => typeof styleId === 'string') as string[])

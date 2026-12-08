@@ -13,7 +13,7 @@ import {buildSb3, importSb3} from '@kubohiroya/sb3-toolchain';
 import {readCameraSourceRuntime} from '@kubohiroya/turbowarp-camera-source/runtime';
 
 import {createKamishibaiSb3} from '../scripts/sb3/build.ts';
-import {dsl4PlaybackRuntimeSitePath} from '../scripts/sb3/playback-runtime-site.ts';
+import {dsl4RuntimeUrl} from '../scripts/sb3/playback-runtime-site.ts';
 import {readDsl4TeachableMachineRuntimeSite} from '../scripts/sb3/teachable-machine-runtime.ts';
 import {authorDsl4BlockSourceSb3} from '../src/builder/dsl4-block-source-author.js';
 import {
@@ -970,7 +970,11 @@ test('carries no TensorFlow.js: the Teachable Machine member loads the runtime f
   // The member asks the Kamishibai runtime owner first and otherwise loads the site copy.
   assert(source.includes(`var BROWSER_RUNTIME_URL = ${JSON.stringify(site.runtimeUrl)};`));
   assert(source.includes('Symbol.for("@kubohiroya/turbowarp-kamishibai-app/tm-runtime")'));
-  assert.doesNotMatch(source, /cdn\.jsdelivr\.net\/npm\/\$\{package_default/u);
+  assert.equal(
+    /cdn\.jsdelivr\.net\/npm\/\$\{\w+\.name\}@\$\{\w+\.version\}\/dist\/runtime\.js/u.test(source),
+    false,
+    'the Teachable Machine member must use the Kamishibai runtime URL',
+  );
   assert(source.includes(site.integrity), 'the runtime pins the reviewed runtime.js integrity');
   for (const name of ['tfjs-backend-wasm-simd.wasm', 'tfjs-backend-wasm.wasm']) {
     const wasm = await readFile(
@@ -1008,20 +1012,37 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   assert(title, 'The release Stage must contain a Title backdrop.');
   const titleSvg = strFromU8(entryOf(archive, title.md5ext));
   assert.match(titleSvg, /font-size="15"[^>]*>TurboWarp Kamishibai</u);
-  assert.match(titleSvg, /y="342"[^>]*>Version /u);
+  assert.match(titleSvg, /y="58"[^>]*>Version /u);
   assert.doesNotMatch(titleSvg, /Kamishibai DSL 4\.0/u);
+  const englishTitleLines = Array.from(
+    titleSvg.matchAll(/<text\b[^>]*>([^<]*)<\/text>/gu),
+    (row) => row[1],
+  );
+  assert.match(englishTitleLines[1] ?? '', /^Version /u);
+  assert.deepEqual(englishTitleLines.slice(2), [
+    'This application&apos;s source code is provided under the Mozilla Public License 2.0 (MPL-2.0).',
+    'Each story script is subject to the license and terms stated in that file.',
+    'Faculty of Policy Planning and Management, Chiba University of Commerce',
+    'Hiroya Kubo &lt;hiroya@cuc.ac.jp&gt;',
+  ]);
   const localizedTitle = costumeOf(stage, 'TitleRuntime');
   const localizedTitleSvg = strFromU8(entryOf(archive, localizedTitle.md5ext));
-  assert.match(localizedTitleSvg, />TurboWarp紙芝居</u);
-  assert.match(localizedTitleSvg, /Mozilla Public License 2\.0/u);
-  // The affiliation and the author share one footer line at the bottom of the title.
+  assert.match(
+    localizedTitleSvg,
+    /y="40"[^>]*>TurboWarp紙芝居<\/text>\s*<text[^>]*y="58"[^>]*>Version /u,
+  );
+  assert.equal(Array.from(localizedTitleSvg.matchAll(/>Version /gu)).length, 1);
+  const localizedLicenseLines = Array.from(
+    localizedTitleSvg.matchAll(/<text\b[^>]*font-size="9\.5"[^>]*>([^<]*)<\/text>/gu),
+    (row) => row[1],
+  );
+  assert.deepEqual(localizedLicenseLines, [
+    '本アプリのソースコードはMozilla Public License 2.0（MPL-2.0）で提供されています。',
+    '台本ファイルには、各ファイル記載のライセンス・利用条件が適用されます。',
+  ]);
   assert.match(
     localizedTitleSvg,
     /y="322"[^>]*>千葉商科大学　総合政策学部 　久保 裕也 &lt;hiroya@cuc\.ac\.jp&gt;<\/text>/u,
-  );
-  assert.match(
-    titleSvg,
-    /y="322"[^>]*>Faculty of Policy Planning and Management, Chiba University of Commerce · Hiroya Kubo &lt;hiroya@cuc\.ac\.jp&gt;<\/text>/u,
   );
   assert.doesNotMatch(localizedTitleSvg, />千葉商科大学<\/text>\s*<text[^>]*>総合政策学部</u);
   assert.doesNotMatch(localizedTitleSvg, /\{\{/u);
@@ -1998,15 +2019,14 @@ test('opens the non-embedded title and menu without validating a packaged story 
       ).getAttribute('aria-label'),
       'Open Official Website',
     );
-    const initialCloseButton = requireFirst(
-      findByAttribute(titleControls, 'data-dsl4-title-action', 'close'),
-      'the queried element',
+    assert.equal(
+      requireByAttribute(titleControls, 'data-dsl4-title-action', 'close').style.display,
+      'none',
     );
-    assert.equal(initialCloseButton.getAttribute('aria-label'), 'Close');
     assert.equal(shellBody(restoreGlobals).style.cursor, 'pointer');
-    initialCloseButton.click();
-    const initialCloseDeadline = Date.now() + 5_000;
-    while (Date.now() < initialCloseDeadline) {
+    requireByAttribute(titleControls, 'data-dsl4-title-action', 'start').click();
+    const initialStartDeadline = Date.now() + 5_000;
+    while (Date.now() < initialStartDeadline) {
       vm.runtime._step();
       if ((await extensionReporter(vm, 'statusReporter')) === 'menu') break;
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -2099,10 +2119,7 @@ test('opens the non-embedded title and menu without validating a packaged story 
     }
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
     assert.equal(titleControls.style.display, 'block');
-    const closeButton = requireFirst(
-      findByAttribute(titleControls, 'data-dsl4-title-action', 'close'),
-      'the queried element',
-    );
+    const startButton = requireByAttribute(titleControls, 'data-dsl4-title-action', 'start');
     const originalStartHats = vm.runtime.startHats.bind(vm.runtime);
     let closeBroadcastStarts = 0;
     vm.runtime.startHats = (opcode: string, fields: Record<string, unknown>, target: unknown) => {
@@ -2111,7 +2128,7 @@ test('opens the non-embedded title and menu without validating a packaged story 
       }
       return originalStartHats(opcode, fields, target);
     };
-    closeButton.click();
+    startButton.click();
     const closeDeadline = Date.now() + 5_000;
     while (Date.now() < closeDeadline) {
       vm.runtime._step();
@@ -2320,7 +2337,7 @@ test('returns a naturally finished embedded story to the menu and allows a resta
   ]);
 });
 
-async function buildBlockStoryRelease() {
+async function buildBlockStoryRelease({waits = [0.05]} = {}) {
   const result = await buildRelease();
   const authored = authorDsl4BlockSourceSb3({
     baseBytes: result.archive,
@@ -2342,7 +2359,7 @@ cover:
   backdrop: EndCover
 scenes:
   opening:
-    - wait: 0.05
+${waits.map((seconds) => `    - wait: ${seconds}`).join('\n')}
 `,
   });
   assert.ok(authored.ok);
@@ -2445,6 +2462,73 @@ test('starts the embedded block story from the initial title without pressing th
       findByAttribute(shellBody(restoreGlobals), 'data-dsl4-source-chooser', 'true').length,
       0,
     );
+  } finally {
+    vm.quit();
+    restoreGlobals();
+  }
+});
+
+test('keeps the Stage click script running through repeated clicks until the story ends or stops', async () => {
+  const archive = await buildBlockStoryRelease({waits: [1, 1]});
+  const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
+  const vm = new VirtualMachine();
+  const runEvents: string[] = [];
+  vm.runtime.on('PROJECT_RUN_START', () => runEvents.push('start'));
+  vm.runtime.on('PROJECT_RUN_STOP', () => runEvents.push('stop'));
+  async function stepUntil(predicate: () => boolean | Promise<boolean>) {
+    const deadline = Date.now() + 5_000;
+    do {
+      vm.runtime._step();
+      if (await predicate()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    } while (Date.now() < deadline);
+    assert.fail(`Timed out in ${await extensionReporter(vm, 'statusReporter')}`);
+  }
+  const appStatusIs = (status: string) => async () =>
+    (await extensionReporter(vm, 'statusReporter')) === status;
+  const clickStage = () => {
+    assert.equal(vm.runtime.startHats('event_whenstageclicked').length, 1);
+    vm.runtime._step();
+  };
+  try {
+    vm.setCompilerOptions({enabled: false});
+    vm.securityManager.canLoadExtensionFromProject = () => true;
+    vm.securityManager.getSandboxMode = () => 'unsandboxed';
+    await loadProjectQuietly(vm, archive);
+    let nextSkinId = 1;
+    for (const target of vm.runtime.targets) {
+      target.drawableID = nextSkinId++;
+      for (const costume of target.sprite?.costumes ?? []) costume.skinId = nextSkinId++;
+    }
+    vm.runtime.renderer = fakeRenderer();
+
+    clickStage();
+    clickStage();
+    await stepUntil(appStatusIs('running'));
+    clickStage();
+    await stepUntil(
+      async () => Number(await extensionReporter(vm, 'currentActionNumberReporter')) === 2,
+    );
+    assert.deepEqual(runEvents, ['start']);
+    await stepUntil(appStatusIs('menu'));
+    await stepUntil(() => runEvents.at(-1) === 'stop');
+    assert.deepEqual(runEvents, ['start', 'stop']);
+
+    vm.greenFlag();
+    await stepUntil(appStatusIs('title'));
+    await stepUntil(() => runEvents.at(-1) === 'stop');
+    runEvents.length = 0;
+    clickStage();
+    await stepUntil(appStatusIs('running'));
+    clickStage();
+    vm.stopAll();
+    await stepUntil(appStatusIs('stopped'));
+    assert.deepEqual(runEvents, ['start', 'stop']);
+
+    vm.greenFlag();
+    await stepUntil(appStatusIs('title'));
+    clickStage();
+    await stepUntil(appStatusIs('running'));
   } finally {
     vm.quit();
     restoreGlobals();
@@ -2661,12 +2745,9 @@ scenes:
       },
     };
     const restorePreviewGlobals = installPreviewBrowserGlobals(project.root, {saveFileHandle});
-    // An unpublished version cannot be fetched from Pages. Exercise the real authoring
+    // An unpublished version cannot be fetched from the CDN. Exercise the real authoring
     // fallback deterministically, without waiting for a remote 404 in this filesystem test.
-    const playbackUrl = new URL(
-      dsl4PlaybackRuntimeSitePath(releasePins.release.version),
-      'https://kubohiroya.github.io/turbowarp-kamishibai-app/',
-    ).href;
+    const playbackUrl = dsl4RuntimeUrl(releasePins.release.version);
     const originalFetch = globalThis.fetch;
     const fetchDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
     let playbackRequests = 0;
@@ -2779,13 +2860,35 @@ scenes:
       const buildDeadline = Date.now() + 7_000;
       while (Date.now() < buildDeadline) {
         vm.runtime._step();
-        if (savedDistribution && (await extensionReporter(vm, 'statusReporter')) === 'menu') {
+        if (savedDistribution && (await extensionReporter(vm, 'statusReporter')) === 'error') {
           break;
         }
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
       assert(savedDistribution, await extensionReporter(vm, 'lastErrorReporter'));
       assert.equal(playbackRequests, 1);
+      // The work is saved with the authoring runtime, and the shared error dialog says so.
+      assert.equal(await extensionReporter(vm, 'statusReporter'), 'error');
+      assert.match(
+        String(await extensionReporter(vm, 'lastErrorReporter')),
+        /playback runtime .* could not be loaded/u,
+      );
+      const runtimeErrorDialog = requireFirst(
+        findByAttribute(shellBody(restoreGlobals), 'data-dsl4-runtime-error', 'true'),
+        'the runtime error dialog',
+      );
+      assert.match(
+        requireFirst(
+          findByAttribute(runtimeErrorDialog, 'data-dsl4-runtime-error-impact', 'true'),
+          'the dialog impact',
+        ).textContent ?? '',
+        /制作用のランタイムを積んだまま作りました|built with the authoring runtime/u,
+      );
+      requireFirst(
+        findByAttribute(runtimeErrorDialog, 'data-dsl4-runtime-error-action', 'menu'),
+        'the back-to-menu button',
+      ).click();
+      assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
       const distributionArchive = unzipSync(savedDistribution);
       const distributionProject = projectOf(
         JSON.parse(strFromU8(entryOf(distributionArchive, 'project.json'))),
@@ -3093,7 +3196,7 @@ test('localizes the Stage title using the host language ahead of the browser lan
     );
     assert.doesNotMatch(requireString(websiteIcon.style.cssText, 'its inline style'), /clamp|px/u);
     assert.doesNotMatch(requireString(websiteLabel.style.cssText, 'its inline style'), /clamp|px/u);
-    assert.equal(close.getAttribute('aria-label'), '閉じる');
+    assert.equal(close.style.display, 'none');
     assert.equal(
       findByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-shell', 'true').length,
       0,
