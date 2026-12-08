@@ -36,7 +36,7 @@ TurboWarp紙芝居は、カメラの前で取ったポーズをきっかけに�
 
 ## まず体験する
 
-ブラウザですぐ試す場合は、[公開中のWeb版](https://sqs.prof.cuc.ac.jp/kamishibai/)または[「浦島太郎」のサンプル](https://kubohiroya.github.io/turbowarp-kamishibai-samples/stories/urashima/web/)を開きます。カメラの利用を許可し、画面の案内に従ってポーズを取ってください。
+ブラウザですぐ試す場合は、[公開中のWeb版](https://sqs.prof.cuc.ac.jp/kamishibai/)または[「浦島太郎」の作品ページ](https://kubohiroya.github.io/turbowarp-kamishibai-samples-urashima/)からWeb版を開きます。カメラの利用を許可し、画面の案内に従ってポーズを取ってください。
 
 作品ファイルをTurboWarpで開く場合は、[ダウンロードページ][downloads]から使用する系列のSB3を取得します。体験会で使う資料は[ワークショップ一覧](https://kubohiroya.github.io/turbowarp-kamishibai-docs/workshops/)から選べます。
 
