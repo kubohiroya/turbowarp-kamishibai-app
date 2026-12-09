@@ -25,6 +25,7 @@ import {
   createDsl4ReleaseSourceFiles,
   createDsl4RuntimeBundleSource,
 } from '../../scripts/sb3/dsl4-downloadable-release.ts';
+import {dsl4RuntimePackagePaths} from '../../scripts/sb3/playback-runtime-site.ts';
 import {
   buildDsl4TurboWarpBrowserBundle,
   createDsl4LocalPreviewHost,
@@ -1980,7 +1981,7 @@ test(
 );
 
 test(
-  'opens playback settings from the title, with Esc, by shaking, and by right-clicking the stage',
+  'opens playback settings with Esc on the title and during playback, by shaking, and by right-clicking the stage',
   {timeout: 90_000},
   async () => {
     const chromeExecutable = await resolveChromeExecutable();
@@ -1998,6 +1999,10 @@ test(
     await writeFile(
       path.join(fixtureDirectory, 'index.html'),
       await packageSb3(release.archive, 'DSL 4.0 playback settings authoring'),
+    );
+    await writeFile(
+      path.join(fixtureDirectory, 'playback-runtime.js'),
+      await createDsl4RuntimeBundleSource({profile: 'playback'}),
     );
     const {server, url} = await startFixtureServer('/index.html', fixtureDirectory);
     const chrome = spawn(
@@ -2035,6 +2040,14 @@ test(
       await waitForEvaluation(client, 'Boolean(globalThis.Scratch?.vm)', 'packaged TurboWarp VM');
       // Build a distribution SB3 of a three-action story in the authoring app, as an author would.
       await client.evaluate(`(() => {
+        const fetch = globalThis.fetch.bind(globalThis);
+        const playbackRuntimePath = ${JSON.stringify(`/${dsl4RuntimePackagePaths.playback}`)};
+        globalThis.fetch = (input, options) => fetch(
+          typeof input === 'string' && input.endsWith(playbackRuntimePath)
+            ? '/playback-runtime.js'
+            : input,
+          options,
+        );
         const encoder = new TextEncoder();
         const files = new Map([
           ['project.source.json', JSON.stringify({
@@ -2180,9 +2193,13 @@ test(
         true,
       );
 
-      // Title: Config opens the settings over the title, and closing leaves the title up.
-      await click(client, '[data-dsl4-title-action=config]');
-      await waitForEvaluation(client, settingsOpen, 'settings opened from the title');
+      // Esc prepares the story's settings without starting playback.
+      await pressKey(client, escape);
+      await waitForEvaluation(
+        client,
+        settingsOpen,
+        'settings opened with Esc on the initial title',
+      );
       assert.equal(await client.evaluate(appStatus), 'title');
       const fromTitle = await evaluateRecord(
         client,
@@ -2225,7 +2242,12 @@ test(
         ),
         true,
       );
-      await click(client, '[data-dsl4-save-list-close]');
+      await pressKey(client, escape);
+      await waitForEvaluation(
+        client,
+        `document.querySelector('[data-dsl4-save-list-context="title"]')?.hidden !== false`,
+        'Esc closed only the saved games list',
+      );
       assert.equal(await client.evaluate(settingsOpen), true);
       await pressKey(client, escape);
       await waitForEvaluation(client, `!(${settingsOpen})`, 'settings closed with Esc');
@@ -2343,6 +2365,19 @@ test(
         client,
         `${titleShown} && !(${settingsOpen})`,
         'returned to the title',
+      );
+      await pressKey(client, escape);
+      await waitForEvaluation(
+        client,
+        settingsOpen,
+        'settings opened with Esc on the prepared title',
+      );
+      assert.deepEqual(await client.evaluate(settingsSections), titleSections);
+      await pressKey(client, escape);
+      await waitForEvaluation(
+        client,
+        `!(${settingsOpen})`,
+        'prepared title settings closed with Esc',
       );
       await click(client, '[data-dsl4-title-action=start]');
       await waitForEvaluation(
