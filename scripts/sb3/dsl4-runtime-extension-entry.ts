@@ -1823,8 +1823,13 @@ class KamishibaiDsl4RuntimeExtension {
     return button && !button.hidden ? button : null;
   }
 
-  canOpenPlaybackSettingsShortcut(target: EventTarget | null) {
-    if (this.playbackSettings?.isOpen() || this.status !== 'running' || !this.shell) return false;
+  canOpenPlaybackSettingsShortcut(
+    target: EventTarget | null,
+    context: 'title' | 'playback' = 'playback',
+  ) {
+    if (this.playbackSettings?.isOpen() || this.saveList?.isOpen()) return false;
+    if (context === 'title' && !this.titleControls?.canOpenSettings()) return false;
+    if (context === 'playback' && (this.status !== 'running' || !this.shell)) return false;
     const element = target as HTMLElement | null;
     // Leave the input to text fields, the editor, and panels with their own shortcuts.
     return !(
@@ -1860,11 +1865,13 @@ class KamishibaiDsl4RuntimeExtension {
       (event: KeyboardEvent) => {
         if (event.key !== 'Escape' && event.code !== 'Escape') return;
         if (event.repeat) return;
-        if (!this.canOpenPlaybackSettingsShortcut(event.target)) return;
+        const context = this.status === 'ready' || this.status === 'title' ? 'title' : 'playback';
+        if (!this.canOpenPlaybackSettingsShortcut(event.target, context)) return;
         event.preventDefault();
         // The settings close on Esc from their own listener; this press only opens them.
         event.stopImmediatePropagation();
-        this.openPlaybackSettings('playback');
+        if (context === 'title') void this.openTitlePlaybackSettings();
+        else this.openPlaybackSettings(context);
       },
       true,
     );

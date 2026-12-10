@@ -420,6 +420,8 @@ export function createDsl4RuntimeTitleControls(options: {
 
   return Object.freeze({
     element: controls.element,
+    canOpenSettings: () =>
+      config !== null && mode === 'launch' && !busy && root.style.display === 'block',
     show(nextLocale?: 'en' | 'ja', nextMode: Dsl4RuntimeTitleMode = mode) {
       if (nextLocale !== undefined) locale = nextLocale === 'ja' ? 'ja' : 'en';
       if (mode !== nextMode) {
