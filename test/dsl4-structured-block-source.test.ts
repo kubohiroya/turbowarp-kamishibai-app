@@ -14,6 +14,7 @@ import {authorDsl4BlockSourceSb3} from '../src/builder/dsl4-block-source-author.
 import {exportDsl4BlockSourcesToYaml} from '../src/builder/dsl4-block-source-export.js';
 import {serializeDsl4CanonicalDocument} from '../src/builder/dsl4-validate.js';
 import {dsl4NarrationRuntimeCapability} from '../src/dsl4/narration-capability.js';
+import {dsl4StoryPresentationRuntimeCapability} from '../src/dsl4/story-presentation-capability.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../src/dsl4/presentation-effects-gate.js';
 import {dsl4VariableExpressionRuntimeCapability} from '../src/dsl4/core-action-block-codec.js';
 import {
@@ -165,6 +166,49 @@ test('places real action blocks in scene substacks and retains metadata and opti
   assert.equal(comparable(extracted(project)), comparable(source));
   const decoded = parse(extracted(project));
   assert.ok(!Object.hasOwn(decoded.scenes.opening.actions[2]['Hero.moveTo'], 'easing'));
+});
+
+test('round-trips and edits stage choice buttons in the choice block', () => {
+  const source = `
+kamishibai: '4.0'
+scenes:
+  opening:
+    - choice:
+        stableId: doorway
+        presentation:
+          title: どちらに進みますか？
+          layout: row
+          position: top
+          theme: {button: '#502030', cornerRadius: 10}
+        options:
+          stairs: {scene: upstairs, key: KeyA, button: {text: 階段}}
+          door: {scene: outside, button: {text: 扉}}
+        timeout: {seconds: 10, option: door}
+  upstairs: []
+  outside: []
+`;
+  assert.throws(() => authored(source), {code: 'K4-STORY-PRESENTATION-RUNTIME-001'});
+  const project = authored(source, dsl4StoryPresentationRuntimeCapability);
+  const [, choice] = blockWith(blocksOf(project), `${runtimePrefix}choice`);
+  assert.equal(comparable(extracted(project)), comparable(source));
+
+  setInput(
+    choice,
+    'OPTIONS',
+    JSON.stringify({
+      options: {
+        door: {scene: 'outside', button: {text: '庭へ'}},
+        stairs: {scene: 'upstairs', button: {text: '階段へ'}},
+      },
+      presentation: {layout: 'column', position: 'center'},
+    }),
+  );
+  const changed = parse(extracted(project)).scenes.opening[0].choice;
+  assert.deepEqual(Object.keys(changed.options), ['door', 'stairs']);
+  assert.equal(changed.options.door.button.text, '庭へ');
+  assert.deepEqual(changed.presentation, {layout: 'column', position: 'center'});
+  assert.deepEqual(changed.timeout, {seconds: 10, option: 'door'});
+  assert.equal(changed.stableId, 'doorway');
 });
 
 test('round-trips motion and presentation effects through actual YAML-authored SB3 blocks', () => {
@@ -465,7 +509,16 @@ test('retains meaning for the comprehensive production fixture', async () => {
 test('round-trips dedicated declarations and remaining metadata in both runtime forms', () => {
   const original = {
     kamishibai: '4.0',
-    titleScreen: {title: '海の向こうの約束', subtitle: '夏の物語', author: '海野 なぎさ'},
+    titleScreen: {
+      title: '海の向こうの約束',
+      subtitle: '夏の物語',
+      author: '海野 なぎさ',
+      credits: [{title: 'Music', author: 'Composer', source: 'https://example.test/music'}],
+    },
+    ending: {
+      card: {seconds: 2, textColor: '#abcdef', showCredits: false},
+      returnToTitle: true,
+    },
     assets: {
       'Urashima-walk-1': {kind: 'costume', target: 'Urashima', name: 'walk-1'},
       Beach: 'backdrop',
@@ -489,7 +542,14 @@ test('round-trips dedicated declarations and remaining metadata in both runtime 
       },
     },
     controls: {keymaps: {production: {Space: 'navigation.nextAction'}}},
-    presentation: {transitions: {scene: 0}},
+    presentation: {
+      transitions: {scene: 0},
+      captions: {
+        modes: ['bubble', 'bottom', 'hidden'],
+        default: 'bottom',
+        textStyles: {bottom: '本文'},
+      },
+    },
     audio: {bgm: {transition: 0}},
     bubbleStyles: {dialog: {textStyle: '本文'}},
     bubbleClosePolicies: {click: {waitFor: 'advance'}},
@@ -662,14 +722,14 @@ test('exports edits to optional properties, scene ordering and story metadata', 
 test('round-trips all 37 core actions using their own opcodes, including scalar/long arguments', () => {
   const actions = [
     {stage: {backdrop: 'Beach', stableId: 'stageId'}},
-    {bgm: {sound: 'Music', restart: false, volume: 35}},
+    {bgm: {sound: 'Music', restart: false, loop: true, volume: 35}},
     {stopBgm: null},
     {setBgmVolume: 30},
     {sound: 'Sound'},
     {wait: {seconds: 2, stableId: 'waitId'}},
     {debugger: null},
     {broadcastMessageAndWait: 'hello'},
-    {transition: {effect: 'fadeOut', seconds: 1}},
+    {transition: {effect: 'fadeOut', layer: 'overlay', seconds: 1, holdSeconds: 0.4}},
     {goto: 'ending'},
     {branch: 'branch'},
     {setVariable: {name: 'score', value: false}},
@@ -754,9 +814,29 @@ test('round-trips all 37 core actions using their own opcodes, including scalar/
     assert.deepEqual(output[3], {setBgmVolume: {volume: 30}});
     assert.deepEqual(output[11], actions[11]);
     assert.deepEqual(output[14], {keyInputToChangeScene: {routes: {Space: 'ending'}}});
-    for (const index of [5, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]) {
+    for (const index of [5, 8, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]) {
       assert.deepEqual(output[index], actions[index], `action ${index}`);
     }
+  }
+});
+
+test('extracts transition blocks authored before the layer and hold inputs were added', () => {
+  for (const form of ['runtime', 'bundle'] as const) {
+    const actions = [{transition: {effect: 'fadeUp', seconds: 1.2}}];
+    const blocks = createDsl4StructuredBlockSourceDeclaration({
+      source: {kamishibai: '4.0', scenes: {opening: actions}},
+      form,
+      hatId: 'hat',
+    });
+    const legacy = Object.values(blocks).find(({opcode}) => opcode.endsWith('_transition'));
+    assert.ok(legacy);
+    const layer = legacy.inputs.LAYER;
+    if (Array.isArray(layer) && typeof layer[1] === 'string') delete blocks[layer[1]];
+    delete legacy.inputs.LAYER;
+    delete legacy.inputs.HOLD;
+    const project = {targets: [{isStage: true, name: 'Stage', blocks}]};
+    const decoded = parse(extractDsl4BlockSourcesFromProject(project).sources['Stage.k4.yml']!);
+    assert.deepEqual(decoded.scenes.opening, actions);
   }
 });
 

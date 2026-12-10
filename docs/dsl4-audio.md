@@ -72,6 +72,13 @@ scenes:
 
 既存の `bgm`、`sound`、`stopBgm`、`setBgmVolume` は互換入口として維持します。`bgm` のsceneを跨ぐ寿命、crossfade、`sound` の終了待ち、BGMの停止・音量遷移も維持します。BGMのvoice、従来の効果音、ID付き音声は共通controllerを使い、それぞれが自分のinstanceを停止・解放します。Scratch SoundBankを使う旧compositionの再生経路は互換adapterとして残ります。
 
+作品全体に流すBGMは、開始操作の先で `bgm: {sound: Theme, loop: true, volume: 50}` を一度実行します。
+場面が切り替わっても、Asset Managerの同じ音声instanceで曲を繰り返します。曲の切替、`stopBgm`、上映終了・中断で
+停止します。曲の切替には従来どおり `transition: {effect: crossfade, seconds: 1}` を指定できます。
+視聴者が設定画面で変更したBGM音量・ミュートはループ中の曲にも反映します。
+セーブからはループの設定と音量を復元し、曲頭から再生します。分割ブロック台本ではBGMブロックのアクション設定に
+`loop` を保持します。
+
 共通ライブラリが音声bytesの解決・native再生・Object URLを所有し、アプリのaudio action portはID・scene寿命・台本の待機・キャンセル・診断を所有します。新しいnative音声engineをアプリ側に重複実装しません。
 
 ## autoplayとエラー

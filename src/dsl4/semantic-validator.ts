@@ -171,6 +171,29 @@ export function validateDsl4Semantics(
   const scenes = (story.scenes ?? {}) as Record<string, unknown>;
   const branches = (story.branches ?? {}) as Record<string, Record<string, string>[]>;
   const textStyles = (story.textStyles ?? {}) as Record<string, unknown>;
+  const captions = (
+    story.presentation as
+      | {captions?: {modes: string[]; default?: string; textStyles?: Record<string, string>}}
+      | undefined
+  )?.captions;
+  if (captions) {
+    if (captions.default !== undefined && !captions.modes.includes(captions.default)) {
+      issues.push({
+        code: 'K4-CAPTION-MODE-001',
+        path: '$.presentation.captions.default',
+        message: 'The default caption mode must appear in presentation.captions.modes',
+      });
+    }
+    for (const [mode, style] of Object.entries(captions.textStyles ?? {})) {
+      addReferenceIssue(
+        issues,
+        textStyles,
+        style,
+        undefined,
+        `$.presentation.captions.textStyles.${mode}`,
+      );
+    }
+  }
   const bubbleStyles = (story.bubbleStyles ?? {}) as Record<string, Record<string, unknown>>;
   const bubbleClosePolicies = (story.bubbleClosePolicies ?? {}) as Record<
     string,
@@ -593,22 +616,24 @@ export function validateDsl4Semantics(
               undefined,
               `${optionPath}.label.style`,
             );
-            if (isDsl4TextInterpolation(label.text)) {
-              try {
-                const declared = (story.variables ?? {}) as Record<string, unknown>;
-                evaluateDsl4TextInterpolation(
-                  label.text,
-                  (name) => (Object.hasOwn(declared, name) ? declared[name] : undefined),
-                  undefined,
-                  {sourceValidation: true},
-                );
-              } catch (error) {
-                issues.push({
-                  code: 'K4-TEXT-INTERPOLATION-001',
-                  path: `${optionPath}.label.text`,
-                  message: (error as Error).message,
-                });
-              }
+          }
+          for (const field of ['label', 'button'] as const) {
+            const text = (option[field] as Record<string, unknown> | undefined)?.text;
+            if (!isDsl4TextInterpolation(text)) continue;
+            try {
+              const declared = (story.variables ?? {}) as Record<string, unknown>;
+              evaluateDsl4TextInterpolation(
+                text,
+                (name) => (Object.hasOwn(declared, name) ? declared[name] : undefined),
+                undefined,
+                {sourceValidation: true},
+              );
+            } catch (error) {
+              issues.push({
+                code: 'K4-TEXT-INTERPOLATION-001',
+                path: `${optionPath}.${field}.text`,
+                message: (error as Error).message,
+              });
             }
           }
         }

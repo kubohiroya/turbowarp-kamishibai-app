@@ -1,4 +1,10 @@
 import {
+  dsl4StoryPresentationRuntimeCapability,
+  dsl4StoryPresentationRuntimeCode,
+  dsl4StoryPresentationRuntimeMessage,
+  dsl4UsesSharedStoryPresentation,
+} from '../dsl4/story-presentation-capability.js';
+import {
   dsl4UnifiedDeclarationsRuntimeCapability,
   isDsl4ConfigBlockSourceHat,
   isDsl4LabeledBlockSourceHat,
@@ -143,6 +149,7 @@ function writeAuthoredProject(
   textInterpolationCapability?: string,
   variableExpressions = false,
   narration = false,
+  sharedPresentation = false,
 ) {
   const archive = unzipSync(baseBytes);
   const projectEntry = archive['project.json'];
@@ -219,6 +226,12 @@ function writeAuthoredProject(
       'Story title information requires a current Kamishibai authoring runtime.',
       'K4-TITLE-SCREEN-RUNTIME-001',
     );
+  }
+  if (
+    sharedPresentation &&
+    !dsl4HasRuntimeCapability(undefined, runtimeUrl, dsl4StoryPresentationRuntimeCapability)
+  ) {
+    fail(dsl4StoryPresentationRuntimeMessage, dsl4StoryPresentationRuntimeCode);
   }
   if (
     narration &&
@@ -451,6 +464,7 @@ export function authorDsl4BlockSourceSb3({
     ),
     dsl4StoryAssignsExpression((parsed as {storyDocument?: unknown}).storyDocument),
     dsl4FirstNarrationStoryPath((parsed as {storyDocument?: unknown}).storyDocument) !== null,
+    dsl4UsesSharedStoryPresentation((parsed as {storyDocument?: unknown}).storyDocument),
   );
   const readBack = extractDsl4BlockSourcesFromProject(prepared.authoredProject);
   const reparsed = sourceFrontend.parse(readBack.sources[readBack.entryPath] ?? '', {
@@ -548,6 +562,7 @@ export async function authorDsl4BlockSourceGraphSb3({
     ),
     dsl4StoryAssignsExpression((parsed as {storyDocument?: unknown}).storyDocument),
     dsl4FirstNarrationStoryPath((parsed as {storyDocument?: unknown}).storyDocument) !== null,
+    dsl4UsesSharedStoryPresentation((parsed as {storyDocument?: unknown}).storyDocument),
   );
   const readBack = extractDsl4BlockSourcesFromProject(prepared.authoredProject);
   const graph = await createDsl4BlockSourceGraph(readBack, sourceGraph.limits);

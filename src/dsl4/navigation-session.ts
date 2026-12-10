@@ -1,6 +1,7 @@
 import {dsl4PlainTextFromContentRuns, normalizeDsl4ContentRuns} from './content-run.js';
 import {evaluateDsl4TextInterpolation, isDsl4TextInterpolation} from './text-interpolation.js';
 import {isPlaybackChoiceAction, isPlaybackTextAction} from './playback-text-boundary.js';
+import {createDsl4CaptionSelection} from './caption-mode.js';
 import {resolveDsl4PlaybackFeatures} from './playback-features.js';
 import {createDsl4SessionSavePort} from './session-save.js';
 import type {Dsl4SaveIdentity, Dsl4SaveDataV1} from './save-data.js';
@@ -370,6 +371,7 @@ export function createDsl4NavigationSession({
         )
       : undefined;
 
+  const captionSelection = createDsl4CaptionSelection(storyDocument);
   let historyReducer: HistoryReducer | null = null;
   let historyState: HistoryState | null = null;
   const scenes = storyDocument.scenes as ReadonlyArray<Readonly<Record<string, unknown>>>;
@@ -590,6 +592,7 @@ export function createDsl4NavigationSession({
       storyDocument,
       port,
       localizedPlayback,
+      ...(captionSelection === undefined ? {} : {captionSelection}),
       ...(debugExecution === undefined ? {} : {debugExecution}),
       ...(skipOverride === undefined ? {} : {skipOverride}),
       ...(resolvedAssetLifecycle === undefined ? {} : {assetLifecycle: resolvedAssetLifecycle}),
@@ -1302,6 +1305,7 @@ export function createDsl4NavigationSession({
 
   const playbackFeatures = Object.freeze({
     ...resolveDsl4PlaybackFeatures(storyDocument),
+    ...(captionSelection === undefined ? {} : {captions: captionSelection}),
     ...(localizedPlayback
       ? {localization: localizedPlayback, refreshLocalizedLabels: controller.refreshLocalizedLabels}
       : {}),

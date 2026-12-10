@@ -6,10 +6,12 @@
  * read once from the normalized story document, so it never depends on how far playback got.
  *
  */
+import type {Dsl4CaptionSelection} from './caption-mode.js';
 import type {Dsl4LocalizedPlayback} from './localized-playback.js';
 
 export interface Dsl4PlaybackFeatures {
   readonly localization?: Dsl4LocalizedPlayback;
+  readonly captions?: Dsl4CaptionSelection;
   readonly refreshLocalizedLabels?: () => Promise<void>;
   /** The story plays, stops, or changes the volume of BGM. */
   readonly bgm: boolean;

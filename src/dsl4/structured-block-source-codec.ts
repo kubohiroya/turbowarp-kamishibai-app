@@ -62,6 +62,7 @@ const dsl4BlockAuthoringEditorIcon =
 export const dsl4ConfigDefinitionKeys = new Set([
   'controls',
   'titleScreen',
+  'ending',
   'viewport',
   'assets',
   'cover',
@@ -109,6 +110,7 @@ const definitionSpecs: readonly DefinitionSpec[] = [
     defaultValue: '{"params":{},"actions":[]}',
   },
   {opcode: 'titleScreen', path: ['titleScreen'], defaultValue: '{}'},
+  {opcode: 'ending', path: ['ending'], defaultValue: '{"card":{}}'},
   {opcode: 'cover', path: ['cover'], defaultValue: '{"backdrop":"Backdrop"}'},
   {
     opcode: 'loading',
@@ -157,6 +159,7 @@ const argumentFields: Readonly<Record<string, string>> = {
   MESSAGE: 'message',
   EFFECT: 'effect',
   SCOPE: 'scope',
+  HOLD: 'holdSeconds',
   PARAMS: 'params',
   SCENE: 'scene',
   BRANCH: 'branch',
@@ -786,7 +789,9 @@ export function createDsl4StructuredBlockSourceDeclaration({
       const name = argument.name;
       const field = argumentFields[name] ?? '';
       if (name === 'TARGET') inputs[name] = target;
-      else if ((command === 'video' || command === 'audio') && name === 'SOURCE_TYPE') {
+      else if (command === 'transition' && name === 'LAYER') {
+        inputs[name] = args.layer ?? 'brightness';
+      } else if ((command === 'video' || command === 'audio') && name === 'SOURCE_TYPE') {
         inputs[name] = Object.hasOwn(args, 'url') ? 'url' : 'asset';
       } else if ((command === 'video' || command === 'audio') && name === 'SOURCE') {
         inputs[name] = args.url ?? args.asset ?? '';
@@ -817,6 +822,13 @@ export function createDsl4StructuredBlockSourceDeclaration({
       } else if (name === 'SPEC') {
         inputs[name] = json(value);
         for (const key of Object.keys(extras)) delete extras[key];
+      } else if (
+        command === 'choice' &&
+        name === 'OPTIONS' &&
+        Object.hasOwn(args, 'presentation')
+      ) {
+        inputs[name] = json({options: args.options, presentation: args.presentation});
+        delete extras.presentation;
       } else if (name === 'TEXT' && isDsl4TextInterpolation(args.text)) {
         inputs[name] = '';
       } else if (jsonInputs.has(name)) inputs[name] = json(args[field]);
@@ -1646,8 +1658,9 @@ export function readDsl4StructuredBlockSource(
     const args = Object.fromEntries(
       spec.arguments.map(({name}) => [
         name,
-        (command === 'audio' || command === 'audioControl') &&
-        ['FADEIN', 'VOLUME', 'FADEOUT'].includes(name) &&
+        (((command === 'audio' || command === 'audioControl') &&
+          ['FADEIN', 'VOLUME', 'FADEOUT'].includes(name)) ||
+          (command === 'transition' && ['LAYER', 'HOLD'].includes(name))) &&
         !Object.hasOwn(block.inputs, name)
           ? ''
           : name === 'TEXT' && ['say', 'think', 'setText'].includes(command)

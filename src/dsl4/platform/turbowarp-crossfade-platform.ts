@@ -1,5 +1,6 @@
 import {applyDsl4MoveEasing, isDsl4MoveEasing} from '../move-easing.js';
 import type {Dsl4CompositionMethod} from './composition-contract.js';
+import type {Dsl4BgmSnapshot} from './presentation-media-save.js';
 
 const defaultFrameMilliseconds = 1000 / 60;
 
@@ -154,6 +155,10 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
     assetId: string,
     options: Readonly<{gain: number}>,
   ) => unknown | Promise<unknown>;
+  createLoopingAudioVoice?: (
+    assetId: string,
+    options: Readonly<{gain: number; signal?: AbortSignal}>,
+  ) => unknown | Promise<unknown>;
   createImageBitmap?: (canvas: HTMLCanvasElement) => Promise<ImageBitmap>;
   onBackgroundError?: (error: unknown) => unknown;
 }) {
@@ -202,12 +207,16 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
   let disposed = false;
   let currentVoice: {
     assetId: string;
+    loop: boolean;
     voice: Dsl4CrossfadeAudioVoice;
     gain: number;
     /** The gain a running fade is heading for; a save keeps this, not the momentary level. */
     targetGain: number;
   } | null = null;
-  let currentBgmTransition: Dsl4CrossfadeOperation | null = null;
+  let currentBgmTransition: {operation: Dsl4CrossfadeOperation; involvesLoop: boolean} | null =
+    null;
+  let bgmRequest = 0;
+  let pendingLoop = false;
 
   function timeline(duration: number, update: (progress: number) => void, complete: () => void) {
     let state = 'idle';
@@ -450,23 +459,41 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
     transition: Dsl4CrossfadeTransition,
     {
       restart = false,
+      loop,
       signal,
       volume,
-    }: {restart?: boolean; signal?: AbortSignal; volume?: unknown} = {},
+    }: {restart?: boolean; loop?: boolean; signal?: AbortSignal; volume?: unknown} = {},
   ) {
     if (disposed) throw platformError('Crossfade platform is disposed');
-    if (typeof createAudioVoice !== 'function') {
-      throw platformError('Asset Manager audio voice handles are required for BGM crossfade');
+    const sameAsset = currentVoice?.assetId === assetId;
+    const loopEnabled = loop ?? (sameAsset && currentVoice?.loop === true);
+    if (!restart && sameAsset && currentVoice?.loop === loopEnabled) return;
+    const createVoice = loopEnabled ? options.createLoopingAudioVoice : createAudioVoice;
+    if (typeof createVoice !== 'function') {
+      throw platformError(
+        loopEnabled
+          ? 'Asset Manager looping audio playback is unavailable'
+          : 'Asset Manager audio voice handles are required for BGM crossfade',
+      );
     }
-    if (!restart && currentVoice?.assetId === assetId) return;
-    currentBgmTransition?.finish('replaced');
+    currentBgmTransition?.operation.finish('replaced');
     currentBgmTransition = null;
     const outgoing = currentVoice;
     const crossfade = transition.effect === 'crossfade';
     const targetGain = bgmGain(volume);
     // The factory starts playback before it returns. Keep cuts silent until the previous voice stops.
     const initialGain = crossfade || outgoing ? 0 : targetGain;
-    const candidateVoice = await createAudioVoice(assetId, {gain: initialGain});
+    const request = ++bgmRequest;
+    pendingLoop = loopEnabled;
+    let candidateVoice: unknown;
+    try {
+      candidateVoice = await createVoice(assetId, {
+        gain: initialGain,
+        ...(loopEnabled && signal !== undefined ? {signal} : {}),
+      });
+    } finally {
+      if (request === bgmRequest) pendingLoop = false;
+    }
     if (
       !isRecord(candidateVoice) ||
       !isRecord(candidateVoice.ended) ||
@@ -480,13 +507,13 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
       throw platformError('Audio voice factory returned an invalid voice handle');
     }
     const voice = candidateVoice as unknown as Dsl4CrossfadeAudioVoice;
-    if (signal?.aborted) {
+    if (disposed || request !== bgmRequest || signal?.aborted) {
       voice.stop();
       const error = new Error('DSL 4.0 BGM replacement was cancelled');
       error.name = 'AbortError';
       throw error;
     }
-    const next = {assetId, voice, gain: initialGain, targetGain};
+    const next = {assetId, loop: loopEnabled, voice, gain: initialGain, targetGain};
     currentVoice = next;
     void voice.ended.then(
       () => {
@@ -517,10 +544,10 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
         outgoing?.voice.stop();
         voice.setGain(targetGain);
         next.gain = targetGain;
-        if (currentBgmTransition === operation) currentBgmTransition = null;
+        if (currentBgmTransition?.operation === operation) currentBgmTransition = null;
       },
     );
-    currentBgmTransition = operation;
+    currentBgmTransition = {operation, involvesLoop: outgoing?.loop === true || next.loop};
     void operation.start().catch(onBackgroundError);
   }
 
@@ -530,7 +557,9 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
    */
   function stopBgm({seconds, signal}: {seconds?: unknown; signal?: AbortSignal} = {}) {
     if (disposed) throw platformError('Crossfade platform is disposed');
-    currentBgmTransition?.finish('replaced');
+    bgmRequest++;
+    pendingLoop = false;
+    currentBgmTransition?.operation.finish('replaced');
     currentBgmTransition = null;
     const playing = currentVoice;
     if (!playing) return Promise.resolve();
@@ -548,10 +577,10 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
       },
       () => {
         playing.voice.stop();
-        if (currentBgmTransition === operation) currentBgmTransition = null;
+        if (currentBgmTransition?.operation === operation) currentBgmTransition = null;
       },
     );
-    currentBgmTransition = operation;
+    currentBgmTransition = {operation, involvesLoop: playing.loop};
     if (signal?.aborted) {
       operation.finish();
       const error = new Error('DSL 4.0 BGM stop was cancelled');
@@ -581,13 +610,13 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
     if (!playing) return Promise.resolve();
     playing.targetGain = target;
     if (duration <= 0) {
-      currentBgmTransition?.finish('replaced');
+      currentBgmTransition?.operation.finish('replaced');
       currentBgmTransition = null;
       playing.voice.setGain(target);
       playing.gain = target;
       return Promise.resolve();
     }
-    currentBgmTransition?.finish('replaced');
+    currentBgmTransition?.operation.finish('replaced');
     currentBgmTransition = null;
     const from = playing.gain;
     const operation = timeline(
@@ -600,10 +629,10 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
       () => {
         playing.voice.setGain(target);
         playing.gain = target;
-        if (currentBgmTransition === operation) currentBgmTransition = null;
+        if (currentBgmTransition?.operation === operation) currentBgmTransition = null;
       },
     );
-    currentBgmTransition = operation;
+    currentBgmTransition = {operation, involvesLoop: playing.loop};
     if (signal?.aborted) {
       operation.finish();
       const error = new Error('DSL 4.0 BGM volume change was cancelled');
@@ -635,16 +664,35 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
     replaceBgm,
     stopBgm,
     setBgmVolume,
-    /** The BGM a save restarts: its asset and author-facing volume, or null when none plays. */
-    captureBgm() {
+    /** Stop loops at story end without cutting off a previously authored one-shot BGM. */
+    stopLoopingBgm() {
+      if (pendingLoop) {
+        bgmRequest++;
+        pendingLoop = false;
+      }
+      if (currentBgmTransition?.involvesLoop) currentBgmTransition.operation.finish('replaced');
+      if (currentVoice?.loop) {
+        const playing = currentVoice;
+        currentVoice = null;
+        playing.voice.stop();
+      }
+    },
+    /** Capture the BGM a save restarts from the beginning. */
+    captureBgm(): Dsl4BgmSnapshot | null {
       return currentVoice === null
         ? null
-        : {asset: currentVoice.assetId, volume: Math.round(currentVoice.targetGain * 10_000) / 100};
+        : {
+            asset: currentVoice.assetId,
+            volume: Math.round(currentVoice.targetGain * 10_000) / 100,
+            ...(currentVoice.loop ? {loop: true} : {}),
+          };
     },
     /** Stop whatever BGM plays now, including a fade in progress, and start the saved one over. */
-    async restoreBgm(state: Readonly<{asset: string; volume: number}> | null) {
+    async restoreBgm(state: Dsl4BgmSnapshot | null) {
       if (disposed) throw platformError('Crossfade platform is disposed');
-      currentBgmTransition?.finish('replaced');
+      bgmRequest++;
+      pendingLoop = false;
+      currentBgmTransition?.operation.finish('replaced');
       currentBgmTransition = null;
       const playing = currentVoice;
       currentVoice = null;
@@ -652,6 +700,7 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
       if (state !== null)
         await replaceBgm(state.asset, {effect: 'cut'} as Dsl4CrossfadeTransition, {
           restart: true,
+          ...(state.loop === undefined ? {} : {loop: state.loop}),
           volume: state.volume,
         });
     },

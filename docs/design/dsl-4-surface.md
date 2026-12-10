@@ -44,6 +44,8 @@ Copyright © 2026 Hiroya Kubo.
 | キー                  | 必須 | 役割                              |
 | --------------------- | ---- | --------------------------------- |
 | `kamishibai`          | 必須 | 文字列`'4.0'`                     |
+| `titleScreen`         | 任意 | タイトル画面の作品情報と素材クレジット |
+| `ending`              | 任意 | 自然終演のカードとタイトル復帰     |
 | `assets`              | 任意 | 型付きアセットの宣言              |
 | `actors`              | 任意 | actorと初期costumeの対応          |
 | `cover`               | 任意 | 表紙の背景とBGM                   |
@@ -105,6 +107,38 @@ sourceのpair順を保持します。JSON Schemaは`scenes`のshapeと件数を�
 DSL 4.0対応のparser、converter、formatter、serializer、editorは、scene keyのアルファベット順、数値順、
 その他の順序への並べ替えを行ってはいけません。scene keyを並べ替えるとschema-validなまま台本の実行意味が
 変わります。parse、serialize、parseのround tripでもpair順と`StoryDocument.scenes`の順序を維持します。
+
+### 2.2 作品情報、素材クレジット、終演
+
+```yaml
+titleScreen:
+  title: ある夜の物語
+  credits:
+    - title: One Croquette Riddim
+      author: irieweb537
+      source: https://pixabay.com/music/one-croquette-riddim-127848/
+      license: Pixabay Content License
+      licenseUrl: https://pixabay.com/service/license-summary/
+ending:
+  card:
+    title: おしまい
+    message: ご覧いただきありがとうございました。
+    seconds: 5
+    backgroundColor: '#172323'
+    textColor: '#ffffff'
+    showCredits: true
+  returnToTitle: true
+```
+
+`titleScreen.credits`には素材名と著作者を記載します。`source`は出典、`license`と`licenseUrl`はライセンス名と
+参照先です。リンクはHTTPSを使い、素材クレジットの表示中に選択した時だけ開きます。タイトルの「素材クレジット」と
+終演カードは同じ項目を台本の順序で表示します。`showCredits: false`でカードの素材クレジットを省略できます。
+
+自然に最終場面を終えるとカードが表示され、指定秒数の経過または「次へ」で閉じます。
+`card`は省略でき、`card: {}`では5秒間、`おしまい`（英語UIでは`The End`）を上記の既定色で表示します。
+カードを閉じた後は `returnToTitle: true` で開始できるタイトル画面へ戻り、省略時は従来どおりメニューへ進みます。
+途中停止、場面スキップによる終了、エラーではカードと自動復帰は行いません。分割ブロック台本では
+「起動画面の作品情報」と「自然終演の設定」の各ブロックに保存されます。
 
 ## 3. アセット
 
@@ -975,14 +1009,14 @@ iconへ反映します。
 | action                    | 引数                                                                           |
 | ------------------------- | ------------------------------------------------------------------------------ |
 | `stage`                   | backdrop ID、または`{backdrop, transition?, stableId?}`                        |
-| `bgm`                     | sound ID、または`{sound, transition?, restart?, volume?, stableId?}`           |
+| `bgm`                     | sound ID、または`{sound, transition?, restart?, loop?, volume?, stableId?}`           |
 | `stopBgm`                 | 引数なし（`stopBgm:`）、fade-out 秒数、または`{seconds?, stableId?}`           |
 | `setBgmVolume`            | 0〜100、または`{volume, seconds?, stableId?}`                                  |
 | `sound`                   | sound ID、または`{sound, stableId?}`                                           |
 | `wait`                    | 秒数、または`{seconds, stableId?}`                                             |
 | `debugger`                | 引数なし（`debugger:`）                                                        |
 | `broadcastMessageAndWait` | message名、または`{message, saveSafe?, stableId?}`                             |
-| `transition`              | `{effect, seconds, stableId?}`                                                 |
+| `transition`              | `{effect, seconds, layer?, holdSeconds?, stableId?}`                           |
 | `goto`                    | scene ID、または`{scene, stableId?}`                                           |
 | `branch`                  | branch ID、または`{branch, stableId?}`                                         |
 | `setVariable`             | `{name, value}`または`{name, expression}`                                      |
@@ -991,7 +1025,7 @@ iconへ反映します。
 | `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                                    |
 | `touchInputToChangeScene` | actor IDからscene IDへのmapping                                                |
 | `poseInputToChangeScene`  | pose IDからscene IDへのmapping                                                 |
-| `choice`                  | `{options, timeout?, stableId?}`。optionごとに`{scene, key?, touch?, pose?, label?, variables?}`。`label`は`{text\|labelId, style, actor?}`。`timeout`は`{seconds, option}` |
+| `choice`                  | `{options, presentation?, timeout?, stableId?}`。optionごとに`{scene, key?, touch?, pose?, label?, button?, variables?}`。`label`は`{text\|labelId, style, actor?}`。`timeout`は`{seconds, option}` |
 
 `transition`は見た目の効果だけを実行し、scene遷移を暗黙に行いません。scene移動には別の`goto`、
 `branch`または入力actionを使います。
@@ -1008,6 +1042,22 @@ action実行直前に停止し、配布用のplayback runtime・packager・Web P
 Standard TurboWarp surfaceは3.2互換の`fadeOut`、`fadeUp`、`fadeToWhite`、`fadeFromWhite`、`reset`を
 Stageのbrightness効果として描画します。actionのskip／cancel時は効果の終端値を同期的に確定してから次へ進みます。
 
+`layer: overlay` を指定すると、舞台の背景と人物を黒または白のレイヤーで覆い、不透明度を変えて暗転・明転を描きます。
+暗転したまま次の場面に移り、背景や人物を入れ替えた後に覆いを外せます。
+`seconds` はフェードの時間、オプションの `holdSeconds` は終端に着いてから次のアクションまで待つ時間です。
+スキップ時は待ち時間を省いて終端に進み、上演終了・停止時は覆いを外します。
+黒は `fadeOut` と `fadeUp`、白は `fadeToWhite` と `fadeFromWhite` で対になります。`reset` で現在の覆いを外せます。
+
+```yaml
+scenes:
+  departure:
+    - transition: {effect: fadeOut, layer: overlay, seconds: 0.8, holdSeconds: 0.4}
+    - goto: return
+  return:
+    - stage: NagayaInterior
+    - transition: {effect: fadeUp, layer: overlay, seconds: 1.0}
+```
+
 `bgm`の`volume`と`stopBgm`、`setBgmVolume`はBGMの音量と終端を台本から制御します。`volume`は0〜100で、
 runtimeはこれを音声voiceの0〜1 gainへ変換します。`stopBgm`は再生中のBGMを止め、秒数を与えるとその時間で
 fade-outしてから停止します。`setBgmVolume`は再生中のBGMの音量を変更し、`seconds`を与えると現在の音量から
@@ -1019,9 +1069,11 @@ BGMが鳴っていないときの`stopBgm`と`setBgmVolume`は何もしません
 **fade-inには専用の引数を設けません。** 再生中のBGMが無い状態で`bgm`に`transition: {effect: crossfade, seconds}`
 を指定すると、新しいvoiceのgainが0から`volume`まで上がるため、これがそのままfade-inになります。
 
-**`loop`は4.0では指定できません。** Asset Managerの`createAudioVoice`は`gain`以外のoptionを受け付けないため、
-voice levelでのloopを渡す手段がありません。`ended`で作り直す方法は再生の切れ目に無音が入り、cancelとscene遷移の
-扱いも複雑になるので、上流の能力が入るまで見送ります。
+`bgm: {sound: Theme, loop: true}`で同じ曲を繰り返し再生します。場面を移っても再生位置を保ち、
+曲の切替、`stopBgm`、上映終了・中断まで続きます。既存のcrossfadeやBGM音量も使えます。新しい曲は
+`loop`の省略時に一度再生します。同じ曲で`loop`を省略すると現在の設定を引き継ぎ、`restart: true`で曲頭から
+再生し直します。現在の設定と異なる`loop`を明示すると、その曲を指定した設定で曲頭から再生し直します。
+ループにはBGMのcrossfadeに対応したruntimeが必要です。
 
 `setVariable`、`changeVariable`、`toggleVariable`は`variables`に宣言済みのstory variableを台本から更新します。
 `name`は宣言済みの変数名でなければならず、未宣言なら`K4-VARIABLE-WRITE-UNKNOWN`でactionが失敗します。
@@ -1325,10 +1377,9 @@ sceneへ移動します。どちらもsceneの`recognitionModel`を使い、画�
 
 入力actionへ`stableId`を付ける場合は、遷移mappingを`routes`の下へ移します。
 
-`choice`はキー・タッチ・ポーズを一つのactionで同時に待ち、最初に届いた入力のoptionの`scene`へ
-移動します。各optionは`scene`と、`key`または`touch`の少なくとも一方を持ちます。`pose`は任意です。
-カメラが使えない環境やposeの認識に失敗した場合でもキーかタッチで選べるよう、poseだけのoptionは
-schemaで拒否します。
+`choice`はステージ上のボタン・キー・登場人物へのタッチ・ポーズを同時に待ち、最初に入力が
+届いたoptionの`scene`へ移動します。各optionには`scene`と、`button`、`key`、`touch`のいずれかが
+必要です。`pose`は任意です。カメラや認識モデルが使えない環境でも選べるようにします。
 
 ```yaml
 - StairsLabel.setText: {labelId: takeStairs, style: ChoiceLabel}
@@ -1339,7 +1390,7 @@ schemaで拒否します。
 ```
 
 - 選択が成立した時点で残りの待機をabortするため、遅れて届いたpose結果や二つ目の入力は遷移しません。
-- poseの待機が失敗しても、キーとタッチの待機は続きます。キーまたはタッチの待機が失敗した場合は
+- poseの待機が失敗しても、ボタン、キー、タッチの待機は続きます。これらの待機が失敗した場合は
   `choice`全体が失敗します。
 - 二つのoptionが同じキー・actor・pose labelを使うと`K4-CHOICE-001`で拒否します。`key`は
   navigation keymapとの衝突検査（`K4-KEY-001`）の対象です。`pose`を使うsceneには
@@ -1410,6 +1461,43 @@ optionの順に描きます。描く先は`label.actor`、省略するとそのo
 - 描いた文言は`setText`と同じく`choice`の後も残ります。セーブは`setText`と同じく文字の状態を
   保存できるhostでのみ取れます。
 
+#### ステージの選択ボタン
+
+optionに`button`を書くと、待機中に作品上へクリック・タップできるボタンを表示します。
+`text`と`labelId`のいずれかを指定できます。`text`はルビや変数埋め込みを含められます。
+`labelId`は表示中の言語に合わせて描き、欠けた翻訳は既定言語のラベルにフォールバックします。
+
+```yaml
+- choice:
+    presentation:
+      title: どちらに進みますか？
+      layout: row
+      position: top
+      theme:
+        panel: '#231b17e8'
+        button: '#70462e'
+        text: '#fff4df'
+        hover: '#8a593d'
+        focus: '#ffd582'
+        cornerRadius: 10
+    options:
+      stairs:
+        scene: upstairs
+        key: KeyA
+        button: {labelId: takeStairs}
+      door:
+        scene: outside
+        button: {text: 扉を開ける}
+```
+
+ボタンはoptionの記述順に並びます。`layout`は`column`（既定）または`row`、
+`position`は`bottom`（既定）、`center`、`top`を指定できます。
+色は6桁またはアルファ付き8桁の16進数で指定し、`cornerRadius`は0〜40 pxです。
+表示時は先頭のボタンにフォーカスが移り、TabとShift+Tabで移動、EnterとSpaceで選択できます。
+同じ待機中に`key`も使えます。選択が成立したとき、タイムアウトしたとき、上演を中断したときに
+ボタンは消えます。ブロック台本では`choice`ブロックの`OPTIONS`に`options`と`presentation`を
+含むJSONを書けます。`presentation`を省略する場合は従来どおり選択肢のマッピングも使えます。
+
 ```yaml
 - keyInputToChangeScene:
     stableId: routeSelection
@@ -1417,6 +1505,20 @@ optionの順に描きます。描く先は`label.actor`、省略するとそのo
       Digit1: rescue
       Digit2: ending
 ```
+
+### 字幕の表示形式
+
+`presentation.captions` は作品で使う表示形式と初期表示を指定します。`say` と `narration` の本文・音・待機条件を共有し、上演設定の変更を次の台詞から反映します。字幕言語は別に選べます。
+
+```yaml
+presentation:
+  captions:
+    modes: [bubble, bottom, left, intertitle, hidden]
+    default: bottom
+    textStyles: {bottom: 読みやすい字幕}
+```
+
+`bubble` は台本の通常の表示です。`bottom` は舞台下部、`left` は縦書きの左縁表示、`intertitle` は舞台を幕間カードで覆う表示です。`hidden` では文字を表示せず、文字送り・音声・待機は台本に従います。`textStyles` には各表示の文字・背景色や書体を指定できます。既存の吹き出し型の考えごとは `think` で表示します。`captions` を省略した作品は、従来の表示で再生します。
 
 ### ナレーション
 

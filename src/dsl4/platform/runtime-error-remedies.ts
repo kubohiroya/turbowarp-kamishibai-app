@@ -805,6 +805,21 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-STORY-PRESENTATION-RUNTIME-001$/u,
+    title: [
+      '共通演出に未対応のランタイムです',
+      'This runtime does not support shared story presentation',
+    ],
+    explanation: [
+      'この台本では、BGMループ、舞台ボタン、暗転・明転レイヤー、字幕形式、終演表示のいずれかを使っています。',
+      'The script uses looped music, stage buttons, overlay transitions, caption layouts, or an ending card.',
+    ],
+    recovery: [
+      'これらの機能を含む紙芝居AppのSB3を使い、再度書き出してください。',
+      'Export the story again with a Kamishibai App SB3 that supports these features.',
+    ],
+  },
+  {
     when: /^K4-TITLE-SCREEN-RUNTIME-001$/u,
     title: [
       '起動画面の作品情報に未対応です',
@@ -1570,6 +1585,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     recovery: [
       '場面の先頭から再生し直すと反映されます。場面や処理を増減・改名した直後は、位置を保ったままの反映ができません。',
       'Play the scene from its start to pick up the change. Right after adding, removing or renaming scenes and actions, the position cannot be kept.',
+    ],
+  },
+  {
+    when: /^K4-CAPTION-MODE-001$/u,
+    title: ['字幕の既定値を確認してください', 'Check the default caption layout'],
+    explanation: [
+      '既定の表示形式が作品の表示形式一覧にありません。',
+      'The default caption layout is absent from the story’s list of available layouts.',
+    ],
+    recovery: [
+      'presentation.captions.default には modes に含まれる表示形式を指定してください。',
+      'Set presentation.captions.default to a layout listed in modes.',
     ],
   },
   {

@@ -28,6 +28,7 @@ const namedDeclarationNamespaces = new Set([
 ]);
 const singletonDeclarationNames = new Set([
   'titleScreen',
+  'ending',
   'cover',
   'loading',
   'recognition',

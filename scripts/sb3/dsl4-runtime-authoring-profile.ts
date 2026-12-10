@@ -37,6 +37,14 @@ import {createDsl4PreviewProtocolSession} from '../../dist/dsl4/preview-protocol
 import {loadDsl4RuntimeComponent} from '../../dist/dsl4/runtime-artifact-loader.js';
 import {appShellLocales} from './app-shell-locales.ts';
 import {dsl4TitleScreenRuntimeCapability} from '../../dist/dsl4/story-document.js';
+import {
+  dsl4StoryPresentationRuntimeCapability,
+  dsl4UsesSharedStoryPresentation,
+} from '../../dist/dsl4/story-presentation-capability.js';
+import {
+  createDsl4StoryCardPresenter,
+  readDsl4StoryEnding,
+} from '../../dist/dsl4/platform/story-ending.js';
 
 type AuthoringRuntimeMount = Readonly<{
   addEventListener?: unknown;
@@ -256,6 +264,7 @@ export function installDsl4RuntimeAuthoringProfile(
         },
         runtime: turboWarpHost.runtime,
         resetManagedPresentation: () => {
+          this.previewStoryCard?.clear();
           this.hideScratchTitle();
           this.hideScratchMenu();
           this.hideAllDisplayTargets();
@@ -279,7 +288,7 @@ export function installDsl4RuntimeAuthoringProfile(
         setLoading() {},
         loadRemoteAsset,
         subtleCrypto: globalThis.crypto?.subtle,
-        onEvent: (event: AuthoringRuntimeEvent) => {
+        onEvent: (event: AuthoringRuntimeEvent, storyDocument: unknown) => {
           if (this.previewLiveReload !== liveReload) return;
           if (event.type === 'navigation.input' && event.details) {
             const document = globalThis.document;
@@ -304,6 +313,7 @@ export function installDsl4RuntimeAuthoringProfile(
             this.previewNavigationSnackbar?.hide();
           }
           if (event.type === 'runtime.start' || event.type === 'runtime.resume') {
+            this.previewStoryCard?.clear();
             this.previewHasCurrent = true;
             this.pendingStart = null;
             this.sourceChoiceReturn = null;
@@ -313,13 +323,56 @@ export function installDsl4RuntimeAuthoringProfile(
             this.previewShell?.setReloadVisible(true);
             return;
           }
-          if (event.type === 'runtime.finish') {
-            this.status = 'menu';
-            this.showScratchMenu(this.titleLocale);
-            turboWarpHost.startHats('event_whenbroadcastreceived', {
-              BROADCAST_OPTION: 'showMenu',
-            });
+          if (event.type === 'runtime.finish' && this.status === 'running') {
+            const showMenu = () => {
+              this.status = 'menu';
+              this.showScratchMenu(this.titleLocale);
+              turboWarpHost.startHats('event_whenbroadcastreceived', {
+                BROADCAST_OPTION: 'showMenu',
+              });
+            };
+            const ending =
+              event.details?.natural === true ? readDsl4StoryEnding(storyDocument) : null;
+            if (!ending) {
+              showMenu();
+              return;
+            }
+            this.status = 'ending';
+            this.previewShell?.setReloadVisible(false);
+            if (!mount) {
+              showMenu();
+              return;
+            }
+            this.previewStoryCard ??= createDsl4StoryCardPresenter(
+              document as unknown as Parameters<typeof createDsl4StoryCardPresenter>[0],
+              mount as unknown as Parameters<typeof createDsl4StoryCardPresenter>[1],
+            );
+            void this.previewStoryCard
+              .showEnding(ending, this.titleLocale)
+              .then((completed) => {
+                if (!completed || this.previewLiveReload !== liveReload || this.status !== 'ending')
+                  return;
+                if (!ending.returnToTitle) {
+                  showMenu();
+                  return;
+                }
+                this.pendingStart = {
+                  shell: this.shell,
+                  start: () => {
+                    this.pendingStart = null;
+                    this.hideScratchTitle();
+                    this.status = 'menu';
+                    return this.reloadStory();
+                  },
+                };
+                this.status = 'title';
+                this.showScratchTitle(this.titleLocale);
+              })
+              .catch((error: unknown) => this.reportFailure(error, 'preview-ending'));
             return;
+          }
+          if (event.type === 'runtime.stop' || event.type === 'runtime.fail') {
+            this.previewStoryCard?.clear();
           }
           if (event.type === 'runtime.fail') {
             this.reportFailure(event.diagnostic ?? 'DSL 4.0 preview execution failed.', 'preview');
@@ -729,8 +782,10 @@ export function installDsl4RuntimeAuthoringProfile(
               subtleCrypto: globalThis.crypto?.subtle,
             });
             if (
-              runtimeComponent.storyDocument.titleScreen === undefined ||
-              source.includes(dsl4TitleScreenRuntimeCapability)
+              (runtimeComponent.storyDocument.titleScreen === undefined ||
+                source.includes(dsl4TitleScreenRuntimeCapability)) &&
+              (!dsl4UsesSharedStoryPresentation(runtimeComponent.storyDocument) ||
+                source.includes(dsl4StoryPresentationRuntimeCapability))
             ) {
               runtimeExtensionSource = source;
             }

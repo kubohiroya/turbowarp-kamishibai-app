@@ -1,3 +1,5 @@
+export type Dsl4BgmSnapshot = Readonly<{asset: string; volume: number; loop?: boolean}>;
+
 /**
  * State that outlives the action that made it: the BGM, scene audio, text shown on actors and
  * costume loops. Each part is held as data and started again on restore; playback positions of
@@ -5,8 +7,8 @@
  */
 export interface Dsl4PresentationMediaParts {
   bgm?: {
-    captureBgm(): Readonly<{asset: string; volume: number}> | null;
-    restoreBgm(state: Readonly<{asset: string; volume: number}> | null): Promise<void>;
+    captureBgm(): Dsl4BgmSnapshot | null;
+    restoreBgm(state: Dsl4BgmSnapshot | null): Promise<void>;
   } | null;
   requireBgmAsset?(asset: string): void;
   audio?: {
@@ -65,7 +67,8 @@ function validateBgm(value: unknown, requireAsset?: (asset: string) => void) {
   if (value === null) return null;
   const bgm = record(value, 'Saved BGM');
   if (
-    Object.keys(bgm).length !== 2 ||
+    Object.keys(bgm).some((key) => !['asset', 'volume', 'loop'].includes(key)) ||
+    (Object.hasOwn(bgm, 'loop') && typeof bgm.loop !== 'boolean') ||
     typeof bgm.asset !== 'string' ||
     !bgm.asset ||
     typeof bgm.volume !== 'number' ||
@@ -73,9 +76,11 @@ function validateBgm(value: unknown, requireAsset?: (asset: string) => void) {
     bgm.volume < 0 ||
     bgm.volume > 100
   )
-    throw new TypeError('Saved BGM must hold an asset and a volume from 0 to 100');
+    throw new TypeError(
+      'Saved BGM must hold an asset, a volume from 0 to 100, and an optional loop boolean',
+    );
   requireAsset?.(bgm.asset);
-  return {asset: bgm.asset, volume: bgm.volume};
+  return {asset: bgm.asset, volume: bgm.volume, ...(bgm.loop === true ? {loop: true} : {})};
 }
 
 export function createDsl4PresentationMediaSave(parts: Dsl4PresentationMediaParts) {

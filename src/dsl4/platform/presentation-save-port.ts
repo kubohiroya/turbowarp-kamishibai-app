@@ -1,5 +1,6 @@
 import type {Dsl4RestorePresentation} from '../save-presentation.js';
 export type {Dsl4RestorePresentation} from '../save-presentation.js';
+import type {Dsl4StageOverlayState} from './turbowarp-transition-port.js';
 import type {Dsl4VideoActionPort} from './video-action-port.js';
 
 interface Target {
@@ -38,12 +39,18 @@ export function createDsl4PresentationSavePort({
   targets,
   video,
   bindings,
+  stageOverlay,
   media,
   finalizePrevious,
 }: {
   targets: () => readonly {key: string; target: unknown}[];
   video: () => Dsl4VideoActionPort | null;
   finalizePrevious?: () => unknown | Promise<unknown>;
+  stageOverlay?: {
+    capture(): Dsl4StageOverlayState;
+    validate(input: unknown): Dsl4StageOverlayState;
+    apply(input: Dsl4StageOverlayState): void;
+  };
   bindings?: {
     capture(): unknown;
     validate(input: unknown, context: unknown): void | Promise<void>;
@@ -194,10 +201,12 @@ export function createDsl4PresentationSavePort({
       }
     },
     capturePresentationState() {
+      const overlay = stageOverlay?.capture();
       return {
         targets: captureTargets(),
         videos: video()?.captureState() ?? [],
         ...(bindings ? {bindings: bindings.capture()} : {}),
+        ...(overlay ? {stageOverlay: overlay} : {}),
         ...(media ? {media: media.capture()} : {}),
       };
     },
@@ -212,6 +221,7 @@ export function createDsl4PresentationSavePort({
               'targets',
               'videos',
               ...(bindings ? ['bindings'] : []),
+              ...(stageOverlay ? ['stageOverlay'] : []),
               ...(media ? ['media'] : []),
             ].includes(key),
         ) ||
@@ -220,6 +230,8 @@ export function createDsl4PresentationSavePort({
         throw new TypeError('Unknown saved presentation fields');
       const saved = validate(input.targets);
       await bindings?.validate(input.bindings, context);
+      const overlay = stageOverlay?.validate(input.stageOverlay) ?? null;
+      const previousOverlay = stageOverlay?.capture() ?? null;
       const previous = captureTargets();
       const previousBindings = bindings?.capture();
       const port = video();
@@ -240,6 +252,8 @@ export function createDsl4PresentationSavePort({
         async commit() {
           if (finished) throw new TypeError('Presentation restore already settled');
           changed = true;
+          // Cover the stage before replacing the old actors and backdrop behind it.
+          if (overlay) stageOverlay?.apply(overlay);
           restoredMedia?.beforeTargets();
           apply(saved);
           if (bindings) {
@@ -248,6 +262,7 @@ export function createDsl4PresentationSavePort({
           }
           await restoredMedia?.afterTargets();
           videos?.commit();
+          if (!overlay) stageOverlay?.apply(null);
           committed = true;
         },
         async rollback() {
@@ -267,6 +282,12 @@ export function createDsl4PresentationSavePort({
                 errors.push(error);
               }
           }
+          if (changed)
+            try {
+              stageOverlay?.apply(previousOverlay);
+            } catch (error) {
+              errors.push(error);
+            }
           if (changed)
             try {
               await restoredMedia?.revert();

@@ -46,6 +46,7 @@ export const dsl4AuthoringBlockNames: ReadonlySet<string> = new Set([
   'macro',
   'includeMacro',
   'titleScreen',
+  'ending',
   'cover',
   'loading',
   'recognition',

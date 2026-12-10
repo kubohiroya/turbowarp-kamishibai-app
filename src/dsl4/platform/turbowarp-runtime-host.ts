@@ -1,4 +1,6 @@
+import {createDsl4StageChoiceButtonPort} from './stage-choice-button-port.js';
 import {createDsl4TurboWarpChoicePointer} from './turbowarp-choice-pointer.js';
+import type {AssetManagerAudioPlayback} from '@kubohiroya/turbowarp-asset-cache/composition';
 import type {TMCompositionOptions} from '@kubohiroya/turbowarp-teachable-machine/composition';
 import {withDsl4LocalizedNarration} from './localized-narration.js';
 import type {Dsl4SceneProgress} from '../navigation-session.js';
@@ -14,6 +16,7 @@ import {
   type Dsl4PresentationEffectSurface,
 } from './presentation-effect-port.js';
 import {createDsl4PresentationSavePort} from './presentation-save-port.js';
+import {createDsl4StageOverlayTransitionPort} from './turbowarp-transition-port.js';
 import {
   createDsl4PresentationMediaSave,
   validateDsl4MediaRestoreSupport,
@@ -64,6 +67,7 @@ import {createDsl4ScratchPoseFeedbackAdapter} from './scratch-pose-feedback-adap
 import {createDsl4SvgTextPlatform} from './svg-text-action-port.js';
 import {createDsl4TurboWarpActorPlatform} from './turbowarp-actor-adapter.js';
 import {createDsl4TurboWarpCrossfadePlatform} from './turbowarp-crossfade-platform.js';
+import {readDsl4StoryEnding} from './story-ending.js';
 import type {Dsl4AudioMixer} from './audio-mixer.js';
 import {dsl4NoPlaybackFeatures} from '../playback-features.js';
 import {
@@ -573,6 +577,12 @@ function validateStoryCapabilities(
               );
             }
           }
+          if (isRecord(option.button) && typeof port.choiceButtonInput !== 'function') {
+            throw hostError(
+              'K4-HOST-PORT-MISSING',
+              'Runtime port method is required by the DSL 4.0 story: choiceButtonInput (stage button)',
+            );
+          }
           if (isRecord(option.label) && typeof port.setText !== 'function') {
             throw hostError(
               'K4-HOST-PORT-MISSING',
@@ -683,6 +693,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
   let videoPort: ReturnType<typeof createDsl4VideoActionPort> | null = null;
   let crossfadePlatform: ReturnType<typeof createDsl4TurboWarpCrossfadePlatform> | null = null;
   let presentationEffects: ReturnType<typeof createDsl4PresentationEffectPort> | null = null;
+  let stageOverlay: ReturnType<typeof createDsl4StageOverlayTransitionPort> | null = null;
   let svgTextPlatform: ReturnType<typeof createDsl4SvgTextPlatform> | null = null;
   let bubblePlatform: ReturnType<typeof createDsl4BubblePlatform> | null = null;
   let scratchPoseFeedbackAdapter: ReturnType<typeof createDsl4ScratchPoseFeedbackAdapter> | null =
@@ -695,13 +706,13 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
   const inputArbitration = createDsl4InputArbitration();
   const featureFlags = resolveDsl4FeatureFlags(options.featureFlags);
   const audioMixer = readAudioMixer(options.audioMixer);
-  const videoScenes = component.storyDocument.scenes as readonly {
-    actions: readonly {command: string}[];
+  const scenes = component.storyDocument.scenes as readonly {
+    actions: readonly {command: string; args?: unknown}[];
   }[];
   const videoAssets = component.storyDocument.assets as Record<string, {kind?: string}>;
   if (
     !featureFlags.dsl4Video &&
-    (videoScenes.some((scene) =>
+    (scenes.some((scene) =>
       scene.actions.some(
         (action) => action.command === 'video' || action.command === 'videoControl',
       ),
@@ -997,6 +1008,38 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         createBaseAudioVoice === undefined || audioMixer === undefined
           ? createBaseAudioVoice
           : audioMixer.voiceFactory('bgm', createBaseAudioVoice);
+      const createPlayback =
+        typeof composition.createAudioPlayback === 'function'
+          ? composition.createAudioPlayback.bind(composition)
+          : undefined;
+      const createLoopingAudioVoice =
+        createPlayback === undefined
+          ? undefined
+          : async (asset: string, {gain, signal}: {gain: number; signal?: AbortSignal}) => {
+              const playback = (await createPlayback({asset}, {gain})) as AssetManagerAudioPlayback;
+              let disposed = false;
+              const dispose = () => {
+                if (disposed) return;
+                disposed = true;
+                playback.dispose();
+              };
+              try {
+                signal?.throwIfAborted();
+                signal?.addEventListener('abort', dispose, {once: true});
+                await playback.play({loop: true});
+              } catch (error) {
+                dispose();
+                throw error;
+              } finally {
+                // The action signal applies to startup, not to playback in subsequent scenes.
+                signal?.removeEventListener('abort', dispose);
+              }
+              return {
+                ended: playback.ended.finally(dispose),
+                setGain: (value: number) => playback.setGain(value),
+                stop: dispose,
+              };
+            };
       crossfadePlatform = createDsl4TurboWarpCrossfadePlatform({
         runtimeHost: turboWarpHost,
         ...(options.actorScheduler === undefined ? {} : {scheduler: options.actorScheduler}),
@@ -1004,6 +1047,12 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
           ? {}
           : {frameMilliseconds: options.actorFrameMilliseconds}),
         ...(createAudioVoice === undefined ? {} : {createAudioVoice}),
+        ...(createLoopingAudioVoice === undefined
+          ? {}
+          : {
+              createLoopingAudioVoice:
+                audioMixer?.voiceFactory('bgm', createLoopingAudioVoice) ?? createLoopingAudioVoice,
+            }),
         ...(options.createImageBitmap === undefined
           ? {}
           : {createImageBitmap: options.createImageBitmap}),
@@ -1191,6 +1240,12 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     }
 
     const port: Record<string, Dsl4RuntimePortOperation | undefined> = {};
+    const activeStageOverlay = createDsl4StageOverlayTransitionPort({
+      getSurface: () =>
+        options.presentationEffectSurfaces?.stage ??
+        createDsl4TurboWarpPresentationEffectSurfaces(options.runtime).stage,
+    });
+    stageOverlay = activeStageOverlay;
     if (featureFlags.dsl4PresentationEffects) {
       presentationEffects = createDsl4PresentationEffectPort(
         options.presentationEffectSurfaces ??
@@ -1325,6 +1380,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         })),
       ],
       video: () => videoPort,
+      stageOverlay: activeStageOverlay,
       media: createDsl4PresentationMediaSave({
         bgm: crossfadePlatform,
         requireBgmAsset(asset) {
@@ -1460,6 +1516,15 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         'pose preview port',
       );
     }
+    const stageButtons = createDsl4StageChoiceButtonPort(options.runtime);
+    if (stageButtons) {
+      addPortMethods(
+        port,
+        stageButtons,
+        ['choiceButtonInput', 'refreshChoiceButtons'],
+        'stage button port',
+      );
+    }
     if (options.keySource !== undefined) {
       addPortMethods(port, asyncInputPort, ['keyInputToChangeScene'], 'async input action port');
     }
@@ -1494,6 +1559,25 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         );
       }
       port[method] = (injectedPort[method] as Dsl4RuntimePortOperation).bind(hostPort);
+    }
+    const legacyTransition = port.transition;
+    const hasOverlayTransitions = scenes.some((scene) =>
+      scene.actions.some(
+        (action) =>
+          action.command === 'transition' &&
+          isRecord(action.args) &&
+          action.args.layer === 'overlay',
+      ),
+    );
+    if (legacyTransition || hasOverlayTransitions) {
+      port.transition = (payload, context) => {
+        if (payload.layer === 'overlay') return activeStageOverlay.transition(payload, context);
+        if (legacyTransition) return legacyTransition(payload, context);
+        throw hostError(
+          'K4-HOST-PORT-MISSING',
+          'Runtime port method is required by the DSL 4.0 story: transition',
+        );
+      };
     }
     if (!Object.hasOwn(port, 'wait')) {
       const schedule = options.waitSchedule ?? defaultWaitSchedule;
@@ -1726,6 +1810,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
 
     publishRuntimeLifecycleObserver((event) => {
       if (event.type === 'runtime.start') {
+        activeStageOverlay.clear();
         presentationSave.discardNavigationMedia();
         latestPoseState = null;
         void storyCameraLifecycle
@@ -1738,7 +1823,9 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         event.type === 'runtime.fail' ||
         event.type === 'runtime.stop'
       ) {
+        activeStageOverlay.clear();
         presentationSave.discardNavigationMedia();
+        crossfadePlatform?.stopLoopingBgm();
         mediaPort?.stopAllLoops();
         videoPort?.clear();
         audioPort?.clear();
@@ -1771,6 +1858,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
           latestPoseState = null;
         },
         () => presentationSave.discardNavigationMedia(),
+        () => stageOverlay?.dispose(),
         () => broadcastActionPort?.dispose(),
         () => mediaPort?.dispose(),
         () => videoPort?.dispose(),
@@ -1819,6 +1907,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
           latestPoseState = null;
         },
         () => viewportOwner.dispose(),
+        () => stageOverlay?.dispose(),
         () => broadcastActionPort?.dispose(),
         () => mediaPort?.dispose(),
         () => videoPort?.dispose(),
@@ -2262,6 +2351,9 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
     },
     getPlaybackFeatures() {
       return session.getPlaybackFeatures?.() ?? dsl4NoPlaybackFeatures;
+    },
+    getStoryEnding() {
+      return readDsl4StoryEnding(successfulStartup.runtimeComponent.storyDocument);
     },
     getTitleScreen() {
       const story = successfulStartup.runtimeComponent.storyDocument;

@@ -1034,6 +1034,69 @@ scenes:
   );
 });
 
+test('plays one native BGM loop across scenes, mixes its gain, and releases it at finish', async () => {
+  const project = await packagedProject(`
+kamishibai: '4.0'
+assets:
+  Theme: sound
+scenes:
+  opening:
+    - bgm: {sound: Theme, loop: true, volume: 80}
+    - goto: ending
+  ending:
+    - setBgmVolume: 60
+`);
+  const fixture = platformFixture([]);
+  fixture.runtime.renderer = {};
+  fixture.assetManagerComposition.getMimeType = () => 'audio/wav';
+  const preferences = createDsl4PlaybackPreferences();
+  preferences.setChannel('bgm', {volume: 50});
+  const audioMixer = createDsl4AudioMixer(preferences);
+  const calls: unknown[][] = [];
+  fixture.assetManagerComposition.createAudioPlayback = async (
+    source: unknown,
+    options: unknown,
+  ) => {
+    calls.push(['create', source, options]);
+    let end: () => void = () => {};
+    return {
+      async play(playOptions: unknown) {
+        calls.push(['play', playOptions]);
+      },
+      ended: new Promise<void>((resolve) => {
+        end = resolve;
+      }),
+      setGain(gain: number) {
+        calls.push(['gain', gain]);
+      },
+      dispose() {
+        calls.push(['dispose']);
+        end();
+      },
+    };
+  };
+  const result = await createDsl4TurboWarpRuntimeHost(
+    enabledOptions(project, fixture, {
+      featureFlags: {dsl4Runtime: true, dsl4CrossfadeTransitions: true},
+      audioMixer,
+    }),
+  );
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  const host = hostOf(result);
+  const playback = [
+    ['create', {asset: 'Theme'}, {gain: 0.4}],
+    ['play', {loop: true}],
+    ['gain', 0.3],
+    ['dispose'],
+  ];
+  assert.equal(reported(await host.start(), 'the runtime state').status, 'finished');
+  assert.deepEqual(calls, playback);
+  assert.equal(reported(await host.start(), 'the replay runtime state').status, 'finished');
+  assert.deepEqual(calls, [...playback, ...playback]);
+  await host.dispose('loop-test');
+  assert.deepEqual(calls, [...playback, ...playback]);
+});
+
 test('resolves one startup-fixed session backing policy behind its default-off flag', () => {
   const direct = resolveDsl4SessionBackingConfig(
     {},
@@ -4197,6 +4260,114 @@ scenes:
     ],
   );
   await hostOf(result).dispose();
+});
+
+test('retains the overlay during scene replacement and restores it from a save until the reveal', async () => {
+  const project = await packagedProject(`
+kamishibai: '4.0'
+assets:
+  Beach: backdrop
+  HeroSkin: costume:Hero
+actors:
+  Hero: HeroSkin
+controls:
+  keymaps:
+    production:
+      Space: navigation.nextAction
+scenes:
+  opening:
+    - transition: {effect: fadeOut, layer: overlay, seconds: 0, holdSeconds: 30}
+    - goto: ending
+  ending:
+    - stage: Beach
+    - Hero.show: {skin: HeroSkin, x: 0, y: 0, scale: 100}
+    - wait: 30
+    - transition: {effect: fadeUp, layer: overlay, seconds: 0}
+`);
+  const log: LogEntry[] = [];
+  const target = {animate: () => assert.fail('The opacity timeline owns rendering')};
+  let opacity = 0;
+  const hosts: RuntimeHost[] = [];
+  async function newHost() {
+    const fixture = platformFixture(log);
+    const actor = fixture.runtime.targets.find(
+      (target) => requireRecord(target, 'a TurboWarp target').isStage === false,
+    );
+    assert.ok(actor);
+    Object.assign(actor, {setDirection() {}});
+    const result = await createDsl4TurboWarpRuntimeHost(
+      enabledOptions(project, fixture, {
+        presentationEffectSurfaces: {
+          stage: {
+            target,
+            createOverlay(color: string) {
+              assert.equal(color, '#000000');
+              return {
+                target,
+                setOpacity(value: number) {
+                  opacity = value;
+                  log.push(['overlay.opacity', value]);
+                },
+                dispose() {
+                  opacity = 0;
+                  log.push(['overlay.dispose']);
+                },
+              };
+            },
+          },
+        },
+      }),
+    );
+    assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+    const host = hostOf(result);
+    hosts.push(host);
+    return host;
+  }
+  const runtime = (host: RuntimeHost) =>
+    reported(reported(host.getState(), 'the host').runtime, 'the runtime');
+  async function until(predicate: () => boolean) {
+    for (let attempts = 0; attempts < 200 && !predicate(); attempts += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    assert(predicate(), 'the expected runtime state was reached');
+  }
+  try {
+    const host = await newHost();
+    const firstRun = host.start();
+    await until(() => opacity === 1);
+    assert.equal(runtime(host).sceneId, 'opening');
+    assert.equal(reported(host.dispatchCommand('navigation.nextAction'), 'skip fade').ok, true);
+    await until(() => runtime(host).sceneId === 'ending' && runtime(host).actionIndex === 2);
+    assert.equal(opacity, 1);
+    assert.deepEqual(
+      log.filter(([name]) => ['overlay.opacity', 'media.stage', 'media.target'].includes(name)),
+      [
+        ['overlay.opacity', 1],
+        ['media.stage', 'Beach'],
+        ['media.target', 'HeroSkin'],
+      ],
+    );
+    const save = await host.captureSave();
+    assert.deepEqual(
+      reported(reported(save, 'the save').presentation, 'the saved presentation').stageOverlay,
+      {color: 'black', opacity: 1},
+    );
+    host.stop('test-stop');
+    assert.equal(reported(await firstRun, 'the stopped result').status, 'stopped');
+    assert.equal(opacity, 0);
+
+    const restored = await newHost();
+    const resumedRun = restored.start({save});
+    await until(
+      () => runtime(restored).status === 'running' && runtime(restored).actionIndex === 2,
+    );
+    assert.equal(opacity, 1);
+    assert.equal(reported(restored.dispatchCommand('navigation.nextAction'), 'skip wait').ok, true);
+    assert.equal(reported(await resumedRun, 'the finished result').status, 'finished');
+    assert.equal(opacity, 0);
+  } finally {
+    await Promise.all(hosts.map((host) => host.dispose('overlay-transition-test')));
+  }
 });
 
 test('uses default Runtime Expression and one Async Input composition for key and touch routing', async () => {

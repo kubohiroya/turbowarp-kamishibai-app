@@ -27,7 +27,13 @@ export function createDsl4DomPresentationEffectSurface(options: {
         layer.remove();
         throw error;
       }
-      return {target: layer, dispose: () => layer.remove()};
+      return {
+        target: layer,
+        setOpacity(opacity: number) {
+          layer.style.opacity = String(opacity);
+        },
+        dispose: () => layer.remove(),
+      };
     },
   });
 }

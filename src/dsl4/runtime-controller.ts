@@ -1,3 +1,8 @@
+import {
+  createDsl4CaptionSelection,
+  dsl4CaptionStyleName,
+  type Dsl4CaptionSelection,
+} from './caption-mode.js';
 import {isPlaybackChoiceAction, isPlaybackTextAction} from './playback-text-boundary.js';
 import {normalizeDsl4ContentRuns} from './content-run.js';
 import {evaluateDsl4TextInterpolation, isDsl4TextInterpolation} from './text-interpolation.js';
@@ -236,6 +241,7 @@ export function createDsl4RuntimeController({
   createRestoreStructuredDataIntegration,
   debugExecution,
   skipOverride,
+  captionSelection,
   posePreviewMirroringEnabled = false,
   cameraPreviewControlsEnabled = false,
   poseNavigationPolicyEnabled = false,
@@ -275,6 +281,7 @@ export function createDsl4RuntimeController({
    * the story's `recognition.navigation.allowSkip`.
    */
   skipOverride?: () => boolean | null;
+  captionSelection?: Dsl4CaptionSelection;
   posePreviewMirroringEnabled?: boolean;
   cameraPreviewControlsEnabled?: boolean;
   poseNavigationPolicyEnabled?: boolean;
@@ -492,6 +499,7 @@ export function createDsl4RuntimeController({
     string,
     string | number | boolean
   >;
+  const captions = captionSelection ?? createDsl4CaptionSelection(storyDocument);
   const recognition = (storyDocument.recognition ?? {}) as Readonly<Record<string, unknown>>;
   const poseSequenceRecognition = deepFreeze({
     ...defaultPoseSequenceRecognition,
@@ -1384,7 +1392,18 @@ export function createDsl4RuntimeController({
       const resolvedPolicy = cloneValue(policy) as Record<string, unknown>;
       resolvedArgs = {...resolvedPolicy, ...actionArgs};
     }
-    if (!Object.hasOwn(resolvedArgs, 'styles')) return resolvedArgs;
+    const mode = captions?.getMode();
+    const applyCaptionStyle = (styleArgs: Record<string, unknown>) => {
+      if (!mode || mode === 'bubble' || command === 'think') return styleArgs;
+      const original =
+        typeof styleArgs.bubbleStyle === 'string'
+          ? styleArgs.bubbleStyle
+          : command === 'narration'
+            ? '__dsl4_default_narration__'
+            : '__dsl4_default__';
+      return {...styleArgs, bubbleStyle: dsl4CaptionStyleName(mode, original)};
+    };
+    if (!Object.hasOwn(resolvedArgs, 'styles')) return applyCaptionStyle(resolvedArgs);
     const styleIds = resolvedArgs.styles;
     if (
       !Array.isArray(styleIds) ||
@@ -1405,7 +1424,7 @@ export function createDsl4RuntimeController({
         .filter((field) => Object.hasOwn(resolvedStyle, field))
         .map((field) => [field, resolvedStyle[field]]),
     );
-    return {
+    return applyCaptionStyle({
       ...presentation,
       ...(turboWarpBubbleAdvancedPresentationEnabled && Object.hasOwn(resolvedStyle, 'reveal')
         ? {bubbleReveal: resolvedStyle.reveal}
@@ -1420,7 +1439,7 @@ export function createDsl4RuntimeController({
         resolvedArgs.localizedSpeech === true,
         command === 'narration' ? 'narration' : 'speech',
       ),
-    };
+    });
   }
 
   /**
@@ -1593,6 +1612,31 @@ export function createDsl4RuntimeController({
       : {}),
     prepareRecognitionModel: (context: ActionContext) =>
       waitForRecognitionModel(context) ?? undefined,
+    resolveChoiceButton(label, context) {
+      let text = label.text;
+      if (typeof label.labelId === 'string') {
+        if (!localizedPlayback)
+          throw invocationError(
+            'K4-LOCALIZATION-DISABLED',
+            'Localized labels require localized playback',
+          );
+        text = localizedPlayback.resolveLabel(context.sceneId, label.labelId);
+        if (text === undefined)
+          throw invocationError(
+            'K4-LOCALIZATION-LABEL-MISSING',
+            `Missing default localized label ${context.sceneId}/${label.labelId}`,
+          );
+      }
+      if (isDsl4TextInterpolation(text)) {
+        text = evaluateDsl4TextInterpolation(
+          text,
+          context.getVariable,
+          undefined,
+          localizedPlayback ? {locale: localizedPlayback.getFormattingLocale()} : {},
+        );
+      }
+      return normalizeDsl4ContentRuns(text);
+    },
   });
 
   async function refreshLocalizedLabels() {
@@ -1610,6 +1654,12 @@ export function createDsl4RuntimeController({
     labelRefresh = refresh;
     const signal = AbortSignal.any([context.signal, refresh.signal]);
     try {
+      if (
+        currentAction()?.command === 'choice' &&
+        typeof port.refreshChoiceButtons === 'function'
+      ) {
+        await invokePort('refreshChoiceButtons', {}, {...context, signal});
+      }
       for (const [target, label] of visibleLabels) {
         if (signal.aborted || !isCurrent(context.generation)) return;
         if (label.sceneId !== context.sceneId) continue;
@@ -2127,7 +2177,7 @@ export function createDsl4RuntimeController({
             completeScene(String(scene.id));
             status = 'finished';
             currentActionIndex = actions.length;
-            emit('runtime.finish');
+            emit('runtime.finish', pendingSkip ? {} : {natural: true});
             completeQuiesce(currentSceneIndex, currentActionIndex, 'finished', false);
             break;
           }
@@ -2592,7 +2642,7 @@ export function createDsl4RuntimeController({
     }
     status = 'finished';
     emit('navigation.advance', {fromStoryPath, toStoryPath: null, reason});
-    emit('runtime.finish');
+    emit('runtime.finish', reason === 'navigation.nextAction' ? {natural: true} : {});
     return Promise.resolve(snapshot());
   }
 

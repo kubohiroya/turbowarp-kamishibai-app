@@ -1,4 +1,10 @@
 import {
+  dsl4StoryPresentationRuntimeCapability,
+  dsl4StoryPresentationRuntimeCode,
+  dsl4StoryPresentationRuntimeMessage,
+  dsl4UsesSharedStoryPresentation,
+} from '../story-presentation-capability.js';
+import {
   dsl4FirstNarrationStoryPath,
   dsl4NarrationRuntimeCapability,
 } from '../narration-capability.js';
@@ -468,6 +474,18 @@ export async function createDsl4BrowserDistributionSb3(options: {
     component,
     (artifactResult as unknown as Dsl4BrowserDistributionArtifactResult).artifact,
   );
+  if (
+    dsl4UsesSharedStoryPresentation(component.storyDocument) &&
+    !dsl4HasRuntimeCapability(
+      options.runtimeExtensionSource,
+      isRecord(outputProject.extensionURLs)
+        ? outputProject.extensionURLs.kubohiroyakamishibai4
+        : undefined,
+      dsl4StoryPresentationRuntimeCapability,
+    )
+  ) {
+    fail(dsl4StoryPresentationRuntimeCode, dsl4StoryPresentationRuntimeMessage);
+  }
   if (
     dsl4FirstNarrationStoryPath(component.storyDocument) !== null &&
     !dsl4HasRuntimeCapability(

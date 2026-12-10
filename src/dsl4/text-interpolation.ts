@@ -262,8 +262,10 @@ export function dsl4RequiredTextInterpolationRuntimeCapability(story: unknown) {
       if (['say', 'think', 'narration', 'setText'].includes(String(action.command))) {
         texts = [action.args.text];
       } else if (action.command === 'choice' && record(action.args.options)) {
-        texts = Object.values(action.args.options).map((option) =>
-          record(option) && record(option.label) ? option.label.text : undefined,
+        texts = Object.values(action.args.options).flatMap((option) =>
+          record(option)
+            ? [option.label, option.button].flatMap((label) => (record(label) ? [label.text] : []))
+            : [],
         );
       } else {
         continue;

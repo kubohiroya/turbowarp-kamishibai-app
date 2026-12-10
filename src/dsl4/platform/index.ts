@@ -88,3 +88,9 @@ export {
   dsl4ComputeModes,
   type Dsl4ComputeMode,
 } from './compute-settings.js';
+
+export {
+  createDsl4StageButtonGroup,
+  type Dsl4StageButton,
+  type Dsl4StageButtonPresentation,
+} from './stage-button-group.js';

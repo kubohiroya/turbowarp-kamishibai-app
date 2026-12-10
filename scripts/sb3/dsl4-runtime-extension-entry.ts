@@ -125,6 +125,12 @@ import {
   readDsl4PackagedTitleScreen,
 } from '../../dist/dsl4/platform/packaged-story-camera.js';
 import {dsl4TitleScreenRuntimeCapability} from '../../dist/dsl4/story-document.js';
+import {dsl4StoryPresentationRuntimeCapability} from '../../dist/dsl4/story-presentation-capability.js';
+import type {Dsl4CaptionMode} from '../../dist/dsl4/caption-mode.js';
+import type {
+  createDsl4StoryCardPresenter,
+  Dsl4StoryEnding,
+} from '../../dist/dsl4/platform/story-ending.js';
 import {
   createDsl4UserMediaGate,
   supportsDsl4UserMediaGate,
@@ -325,6 +331,7 @@ interface RuntimeEntryRuntimeHost extends RuntimeEntryRuntimeInvoker {
   }): Promise<{status: string; diagnostic?: unknown; failureContext?: unknown}>;
   stop?(reason?: string): unknown;
   prepareMenu(): unknown | Promise<unknown>;
+  getStoryEnding(): Dsl4StoryEnding | null;
   attach(target: unknown): unknown;
   attachStagePointer?(target: unknown): unknown;
   /** Probed: save points need a story with a verified identity. */
@@ -757,6 +764,7 @@ class KamishibaiDsl4RuntimeExtension {
   /** The setVariable block reads its "expression" type. */
   readonly variableExpressionCapability = dsl4VariableExpressionRuntimeCapability;
   readonly titleScreenCapability = dsl4TitleScreenRuntimeCapability;
+  readonly storyPresentationCapability = dsl4StoryPresentationRuntimeCapability;
   /** Writers check this marker before giving the declarations the runtime's own opcodes. */
   readonly unifiedDeclarationsCapability = dsl4UnifiedDeclarationsRuntimeCapability;
   /** Whether the palette offers the "use this part" block; it follows the loaded project. */
@@ -768,6 +776,7 @@ class KamishibaiDsl4RuntimeExtension {
   previewNavigationSnackbar: ReturnType<
     typeof import('../../dist/dsl4/platform/navigation-snackbar.js').createDsl4NavigationSnackbar
   > | null = null;
+  previewStoryCard: ReturnType<typeof createDsl4StoryCardPresenter> | null = null;
   previewLiveReload: (RuntimeEntryRuntimeInvoker & RuntimeEntryDisposable) | null;
   previewDebugExecution: RuntimeEntryDisposable | null;
   previewGenerationComponents: RuntimeEntryGenerationComponents | null;
@@ -1773,7 +1782,8 @@ class KamishibaiDsl4RuntimeExtension {
           return;
         }
         if (this.shell || this.selectedProject) {
-          const previousLocalization = this.playbackFeatures().localization;
+          const {localization: previousLocalization, captions} = this.playbackFeatures();
+          const previousCaptionMode = captions?.getMode();
           const project =
             this.selectedProject ??
             normalizeDsl4VmProjectSnapshot(
@@ -1791,6 +1801,7 @@ class KamishibaiDsl4RuntimeExtension {
                 showTitle: false,
                 forceStory: true,
                 previousLocalization,
+                previousCaptionMode,
               }),
             'compute-mode-change',
           );
@@ -1906,7 +1917,11 @@ class KamishibaiDsl4RuntimeExtension {
         ...(DSL4_AUTHORING_PROFILE ? {onOpenStoryFile: () => this.openStoryFile()} : {}),
         onReturnToTitle: () =>
           this.enqueue(
-            () => this.restart({previousLocalization: this.playbackFeatures().localization}),
+            () =>
+              this.restart({
+                previousLocalization: this.playbackFeatures().localization,
+                previousCaptionMode: this.playbackFeatures().captions?.getMode(),
+              }),
             'return-to-title',
           ),
         canOpenCamera: () => this.runtimeDockCameraButton() !== null,
@@ -1956,8 +1971,9 @@ class KamishibaiDsl4RuntimeExtension {
     const settings = this.ensurePlaybackSettings();
     if (!settings || settings.getContext() === context) return;
     const features = this.playbackFeatures();
-    // Keep the current speech running while its language settings are changed for the next cue.
-    if (context === 'playback' && !features.localization) this.pauseForSettings();
+    // Keep the current speech running while settings are changed for the next cue.
+    if (context === 'playback' && !features.localization && !features.captions)
+      this.pauseForSettings();
     settings.show({features, locale: this.titleLocale, context});
   }
 
@@ -2473,6 +2489,7 @@ class KamishibaiDsl4RuntimeExtension {
           forceStory: true,
           resume,
           previousLocalization: this.playbackFeatures().localization,
+          previousCaptionMode: this.playbackFeatures().captions?.getMode(),
         }),
       'story-reload',
     );
@@ -2946,6 +2963,8 @@ class KamishibaiDsl4RuntimeExtension {
     this.cameraPermission.release();
     this.previewNavigationSnackbar?.dispose();
     this.previewNavigationSnackbar = null;
+    this.previewStoryCard?.clear();
+    this.previewStoryCard = null;
     const previewShell = this.previewShell;
     const previewLiveReload = this.previewLiveReload;
     const previewDebugExecution = this.previewDebugExecution;
@@ -2977,7 +2996,7 @@ class KamishibaiDsl4RuntimeExtension {
     if (failures.length > 1) {
       throw new AggregateError(failures, 'DSL 4.0 runtime cleanup failed');
     }
-    if (['running', 'starting', 'title'].includes(this.status)) this.status = 'stopped';
+    if (['running', 'starting', 'title', 'ending'].includes(this.status)) this.status = 'stopped';
   }
 
   async restart({
@@ -2986,12 +3005,14 @@ class KamishibaiDsl4RuntimeExtension {
     forceStory = false,
     resume,
     previousLocalization,
+    previousCaptionMode,
   }: {
     projectOverride?: Readonly<Record<string, unknown>> | null;
     showTitle?: boolean;
     forceStory?: boolean;
     resume?: {save: unknown; slot: string} | undefined;
     previousLocalization?: Dsl4PlaybackFeatures['localization'];
+    previousCaptionMode?: Dsl4CaptionMode | undefined;
   } = {}) {
     await this.stop('project-restart');
     this.hideAllDisplayTargets();
@@ -3053,10 +3074,12 @@ class KamishibaiDsl4RuntimeExtension {
       subtleCrypto: globalThis.crypto?.subtle,
     });
     let shell: RuntimeEntryAppShell;
+    let naturallyFinished = false;
     const runStory = async (save?: unknown, slot = dsl4DefaultSaveSlot) => {
       this.ensureStageCameraRotation();
       this.playbackShake?.requestPermission();
       this.pendingStart = null;
+      naturallyFinished = false;
       shell.hideTitle();
       this.hideScratchTitle();
       this.status = 'starting';
@@ -3083,6 +3106,19 @@ class KamishibaiDsl4RuntimeExtension {
         const exited = result.status === 'stopped' && this.exitRequestedShell === shell;
         if (this.exitRequestedShell === shell) this.exitRequestedShell = null;
         if (result.status === 'finished' || exited) {
+          if (result.status === 'finished' && naturallyFinished) {
+            const ending = shell.runtimeHost.getStoryEnding();
+            if (ending) {
+              this.playbackShake?.setPlaying(false);
+              this.settingsPause = null;
+              this.playbackSettings?.hide();
+              this.saveList?.hide();
+              this.status = 'ending';
+              if (!(await shell.showStoryEnding(ending, this.titleLocale)) || this.shell !== shell)
+                return;
+              if (ending.returnToTitle) return true;
+            }
+          }
           await shell.runtimeHost.prepareMenu();
           if (this.shell !== shell) return;
           turboWarpHost.startHats('event_whenbroadcastreceived', {
@@ -3112,8 +3148,19 @@ class KamishibaiDsl4RuntimeExtension {
     const startRuntime = (save?: unknown, slot?: string) => {
       if (started || this.shell !== shell) return;
       started = true;
-      const completion = runStory(save, slot).finally(() => {
-        if (this.storyRun === completion) this.storyRun = null;
+      const completion = runStory(save, slot).then((returnToTitle) => {
+        if (this.storyRun !== completion) return;
+        this.storyRun = null;
+        if (returnToTitle && this.shell === shell) {
+          void this.enqueue(() => {
+            if (this.shell !== shell) return;
+            const features = this.playbackFeatures();
+            return this.restart({
+              previousLocalization: features.localization,
+              previousCaptionMode: features.captions?.getMode(),
+            });
+          }, 'natural-end-return-to-title');
+        }
       });
       this.storyRun = completion;
       return completion;
@@ -3162,6 +3209,12 @@ class KamishibaiDsl4RuntimeExtension {
             : {}),
           runtime: turboWarpHost.runtime,
           audioMixer: this.audioMixer,
+          onEvent(event: Readonly<Record<string, unknown>>) {
+            if (event.type === 'runtime.finish') {
+              const details = event.details as {natural?: boolean} | undefined;
+              naturallyFinished = details?.natural === true;
+            }
+          },
           ...(productionFeatureFlags.dsl4CompletedSceneNavigation
             ? {
                 sceneProgress: {
@@ -3225,10 +3278,9 @@ class KamishibaiDsl4RuntimeExtension {
         );
       }
       shell = shellCandidate as RuntimeEntryAppShell;
-      copyDsl4LocalizedPlaybackSelection(
-        previousLocalization,
-        shell.runtimeHost.getPlaybackFeatures?.()?.localization,
-      );
+      const features = shell.runtimeHost.getPlaybackFeatures?.();
+      copyDsl4LocalizedPlaybackSelection(previousLocalization, features?.localization);
+      if (previousCaptionMode !== undefined) features?.captions?.setMode(previousCaptionMode);
     } catch (error) {
       if (binaryRuntime) {
         try {

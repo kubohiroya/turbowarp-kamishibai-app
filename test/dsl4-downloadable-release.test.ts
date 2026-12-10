@@ -293,7 +293,7 @@ function buildCurrentRuntimeRelease() {
   return built;
 }
 
-async function buildEmbeddedStoryRelease({navigationFixture = false} = {}) {
+async function buildEmbeddedStoryRelease({navigationFixture = false, endCardFixture = false} = {}) {
   const result = await buildRelease();
   const projectDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-restart-project-'));
   const baseSb3Path = path.join(projectDirectory, 'base.sb3');
@@ -320,8 +320,21 @@ async function buildEmbeddedStoryRelease({navigationFixture = false} = {}) {
       - wait: 60`
     : `  opening:
     - wait: 0.05`;
+  const endingSource = endCardFixture
+    ? `titleScreen:
+  credits:
+    - title: A Theme
+      author: Composer
+      source: https://example.test/theme
+      license: Example license
+      licenseUrl: https://example.test/license
+ending:
+  card: {title: Credits card, seconds: 30, backgroundColor: '#202428'}
+  returnToTitle: true
+`
+    : '';
   const sourceText = `kamishibai: '4.0'
-controls:
+${endingSource}controls:
   keymaps:
     production:
       Space: navigation.nextAction
@@ -1849,6 +1862,7 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'variable',
       'constant',
       'titleScreen',
+      'ending',
       'cover',
       'loading',
       'recognition',
@@ -3120,6 +3134,73 @@ scenes:
     }
   },
 );
+
+test('shows an end card once, reopens the title, and cancels the next card on stop', async () => {
+  const result = await buildEmbeddedStoryRelease({endCardFixture: true});
+  const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
+  const vm = new VirtualMachine();
+  const waitForStatus = async (expected: string) => {
+    const deadline = Date.now() + 5_000;
+    while (Date.now() < deadline) {
+      vm.runtime._step();
+      const status = await extensionReporter(vm, 'statusReporter');
+      if (status === expected) return;
+      if (status === 'error') assert.fail(await extensionReporter(vm, 'lastErrorReporter'));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.equal(
+      await extensionReporter(vm, 'statusReporter'),
+      expected,
+      String(await extensionReporter(vm, 'runtimeDiagnosticsReporter')),
+    );
+  };
+  try {
+    vm.setCompatibilityMode(false);
+    vm.setTurboMode(false);
+    vm.setCompilerOptions({enabled: false});
+    vm.securityManager.canLoadExtensionFromProject = () => true;
+    vm.securityManager.getSandboxMode = () => 'unsandboxed';
+    await loadProjectQuietly(vm, result);
+    let nextId = 1;
+    for (const target of vm.runtime.targets) {
+      target.drawableID = nextId++;
+      for (const costume of target.sprite?.costumes ?? []) costume.skinId = nextId++;
+    }
+    vm.runtime.renderer = fakeRenderer();
+    const body = shellBody(restoreGlobals);
+    vm.greenFlag();
+    await waitForStatus('title');
+    requireByAttribute(body, 'data-dsl4-title-action', 'credits').click();
+    const information = requireByAttribute(body, 'data-dsl4-credits-card', 'true');
+    assert.equal(
+      requireByAttribute(information, 'href', 'https://example.test/theme').textContent,
+      'A Theme',
+    );
+    requireByAttribute(information, 'data-dsl4-card-action', 'dismiss').click();
+    const firstRun = extensionReporter(vm, 'closeTitle');
+    await waitForStatus('ending');
+    assert.equal(findByAttribute(body, 'data-dsl4-ending-card', 'true').length, 1);
+    const card = requireByAttribute(body, 'data-dsl4-ending-card', 'true');
+    assert.equal(card.style.backgroundColor, '#202428');
+    assert.equal(
+      requireByAttribute(card, 'href', 'https://example.test/license').textContent,
+      'Example license',
+    );
+    requireByAttribute(card, 'data-dsl4-card-action', 'dismiss').click();
+    await firstRun;
+    await waitForStatus('title');
+
+    const secondRun = extensionReporter(vm, 'closeTitle');
+    await waitForStatus('ending');
+    vm.stopAll();
+    await secondRun;
+    await waitForStatus('stopped');
+    assert.equal(findByAttribute(body, 'data-dsl4-ending-card', 'true').length, 0);
+  } finally {
+    vm.quit();
+    restoreGlobals();
+  }
+});
 
 test('localizes the Stage title using the host language ahead of the browser language', async () => {
   const result = await buildRelease();

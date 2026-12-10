@@ -19,7 +19,11 @@ export interface Dsl4PresentationEffectSurface {
   /** The host deliberately selects this target; never look for a DOM ancestor implicitly. */
   readonly target: AnimationTarget;
   /** An inert, clipped layer owned by the host for exactly the returned lifetime. */
-  createOverlay?(color: string): {readonly target: AnimationTarget; dispose(): void};
+  createOverlay?(color: string): {
+    readonly target: AnimationTarget;
+    setOpacity?(opacity: number): void;
+    dispose(): void;
+  };
 }
 
 type Channel = 'translate' | 'scale' | 'mask';

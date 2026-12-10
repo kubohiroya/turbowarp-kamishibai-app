@@ -172,7 +172,7 @@ export const dsl4AuthoringPaletteGroups: readonly Dsl4PaletteGroup[] = Object.fr
     id: 'settings',
     badge: {color: '#5a6b80', glyph: 'M4 7h16M4 17h16M9 4v6M15 14v6'},
     name: {en: 'Story\nsettings', ja: '作品の\n設定'},
-    opcodes: ['titleScreen', 'cover', 'loading', 'recognition', 'viewport'],
+    opcodes: ['titleScreen', 'ending', 'cover', 'loading', 'recognition', 'viewport'],
   },
   {
     id: 'pose',
@@ -233,6 +233,7 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       macro: '命令マクロ [NAME] = JSON [VALUE]',
       includeMacro: '命令マクロ [MACRO] を呼ぶ 引数 JSON [ARGS]',
       titleScreen: '起動画面の作品情報 = JSON [VALUE]',
+      ending: '自然終演の設定 = JSON [VALUE]',
       cover: '表紙 = JSON [VALUE]',
       loading: '読み込み画面 = JSON [VALUE]',
       recognition: '認識 = JSON [VALUE]',
@@ -344,6 +345,7 @@ export const dsl4RuntimePaletteGroups: readonly Dsl4PaletteGroup[] = Object.free
       'variable',
       'constant',
       'titleScreen',
+      'ending',
       'cover',
       'loading',
       'recognition',
@@ -522,7 +524,7 @@ export const dsl4RuntimeTranslations: Dsl4BlockTranslations = Object.freeze({
       wait: '[SECONDS] 秒待つ',
       debugger: 'デバッガーで止める',
       broadcastMessageAndWait: '[MESSAGE] を送って待つ',
-      transition: '[EFFECT] で [SECONDS] 秒かけて切り替える',
+      transition: '[LAYER] を [EFFECT] で [SECONDS] 秒かけて切り替える 保持秒数 [HOLD]',
       presentationEffect:
         '[SCOPE] に [EFFECT] の演出を [SECONDS] 秒適用する パラメーター JSON [PARAMS]',
       goto: 'シーン [SCENE] へ移る',
@@ -601,6 +603,7 @@ export const dsl4RuntimeTranslations: Dsl4BlockTranslations = Object.freeze({
         fadeFromWhite: '白からフェード',
         reset: '元に戻す',
       },
+      dsl4TransitionLayer: {brightness: '背景の明るさ', overlay: '舞台を覆うレイヤー'},
       dsl4PresentationEffectScope: {stage: '舞台', presentation: '画面全体'},
       dsl4MoveEasing: {
         linear: '一定の速さ',

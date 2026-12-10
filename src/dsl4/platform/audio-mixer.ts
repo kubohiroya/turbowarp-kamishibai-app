@@ -24,7 +24,10 @@ type BaseCreateAudioPlayback = (
   options?: AssetManagerAudioPlaybackOptions,
 ) => unknown;
 
-type CreateAudioVoice = (assetId: string, options: Readonly<{gain: number}>) => unknown;
+type CreateAudioVoice = (
+  assetId: string,
+  options: Readonly<{gain: number; signal?: AbortSignal}>,
+) => unknown;
 
 interface LiveEntry {
   apply(): void;

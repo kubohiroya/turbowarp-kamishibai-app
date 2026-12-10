@@ -3,6 +3,7 @@ import {test} from 'vitest';
 
 import {createDsl4RuntimeController, dsl4CoreActionNames} from '../src/dsl4/index.js';
 import type {RuntimeEvent} from '../src/dsl4/runtime-controller.js';
+import {createDsl4CaptionSelection} from '../src/dsl4/caption-mode.js';
 import {resolveDsl4PlaybackFeatures} from '../src/dsl4/playback-features.js';
 import type {Dsl4RuntimePort} from '../src/dsl4/runtime-port.js';
 import {deferred} from './helpers/async-test-helpers.ts';
@@ -1307,6 +1308,64 @@ scenes:
       .map(({sceneId}) => sceneId)
       .slice(0, 2),
     ['opening', 'forest'],
+  );
+});
+
+test('stage choice buttons preserve author order and share choice variables and input arbitration', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+variables: {courage: 3, path: none}
+scenes:
+  opening:
+    - choice:
+        presentation: {title: 選んでください, layout: row}
+        options:
+          forest:
+            scene: forest
+            button: {text: {interpolate: {join: ['森 ', {variable: courage}]}}}
+            variables: [{setVariable: {name: path, value: forest}}]
+          home:
+            scene: home
+            button: {text: 家}
+            variables: [{setVariable: {name: path, value: home}}]
+          garden: {scene: garden, key: KeyG}
+  forest: []
+  garden: []
+  home: []
+`);
+  const key = deferred<string>();
+  let keySignal: AbortSignal | undefined;
+  const controller = createDsl4RuntimeController({
+    storyDocument,
+    port: {
+      async choiceButtonInput({buttons, presentation, shortcuts}: PortPayload) {
+        const choices = buttons as {id: string; label(): unknown}[];
+        assert.deepEqual(
+          choices.map(({id}) => id),
+          ['forest', 'home'],
+        );
+        assert.deepEqual(choices[0]?.label(), [{type: 'text', text: '森 3'}]);
+        assert.deepEqual(presentation, {title: '選んでください', layout: 'row'});
+        assert.deepEqual(shortcuts, new Map([['KeyG', 'garden']]));
+        return 'home';
+      },
+      keyInputToChangeScene(_payload: PortPayload, context: ActionContext) {
+        keySignal = signalOf(context);
+        return key.promise;
+      },
+    },
+  });
+
+  await controller.start();
+  assert.equal(keySignal?.aborted, true);
+  key.resolve('KeyG');
+  assert.equal(controller.getState().status, 'finished');
+  assert.equal(requireRecord(controller.getState().variables, 'variables').path, 'home');
+  assert.deepEqual(
+    traceOf(controller)
+      .filter(({type}) => type === 'scene.enter')
+      .map(({sceneId}) => sceneId),
+    ['opening', 'home'],
   );
 });
 
@@ -3367,6 +3426,43 @@ scenes:
   assert.equal(controller.getState().status, 'finished');
 });
 
+test('only a natural finish or a regular advance through the last action opens an ending', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+ending: {card: {}, returnToTitle: true}
+scenes:
+  final:
+    - wait: 1
+`);
+  const natural = createDsl4RuntimeController({storyDocument, port: {wait() {}}});
+  const naturalEnd = await natural.start();
+  assert.equal(naturalEnd.status, 'finished');
+  assert.deepEqual(
+    traceOf(natural)
+      .filter(({type}) => type === 'runtime.finish')
+      .map(({details}) => details),
+    [{natural: true}],
+  );
+
+  for (const method of ['advance', 'advanceScene', 'stop'] as const) {
+    const pending = deferred();
+    const controller = createDsl4RuntimeController({
+      storyDocument,
+      port: {wait: () => pending.promise},
+    });
+    const run = controller.start();
+    await controller[method]();
+    pending.resolve();
+    await run;
+    assert.deepEqual(
+      traceOf(controller)
+        .filter(({type}) => type === 'runtime.finish')
+        .map(({details}) => details),
+      method === 'advance' ? [{natural: true}] : method === 'advanceScene' ? [{}] : [],
+    );
+  }
+});
+
 test('rehearsal nextScene cancels the current scene and enters the following scene', async () => {
   const pending = deferred();
   const effects: unknown[] = [];
@@ -3443,6 +3539,7 @@ scenes:
     - wait: 30
     - bgm: NextMusic
     - transition: {effect: fadeOut, seconds: 30}
+    - transition: {effect: fadeToWhite, layer: overlay, seconds: 30, holdSeconds: 30}
     - Hero.show: {skin: HeroIdle, x: 0, y: 0, scale: 100}
     - stage: Hidden
   following:
@@ -3483,9 +3580,9 @@ scenes:
         );
         return followingWait.promise;
       },
-      async transition({effect, seconds}: PortPayload) {
-        calls.push(['transition', effect, seconds]);
-        brightness = effect === 'fadeOut' ? -100 : 0;
+      async transition({effect, seconds, layer, holdSeconds}: PortPayload) {
+        calls.push(['transition', effect, seconds, layer, holdSeconds]);
+        if (!layer) brightness = effect === 'fadeOut' ? -100 : 0;
       },
       async show(payload: PortPayload) {
         calls.push(['show', payload.target]);
@@ -3510,7 +3607,8 @@ scenes:
     ['bgm', 'Music'],
     ['sound', 'Effect'],
     ['bgm', 'NextMusic'],
-    ['transition', 'fadeOut', 0],
+    ['transition', 'fadeOut', 0, undefined, undefined],
+    ['transition', 'fadeToWhite', 0, 'overlay', 0],
     ['wait'],
   ]);
   assert.equal(traceOf(controller).filter(({type}) => type === 'action.skip').length, 4);
@@ -4130,5 +4228,53 @@ scenes:
     'true',
     [{type: 'text', text: '107'}],
     [{type: 'ruby', base: '竹取', reading: 'たけとり'}],
+  ]);
+});
+
+test('selects caption layouts without changing the speech command or its wait and sound', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+assets: {HeroIdle: 'costume:Hero', Intro: sound}
+actors: {Hero: HeroIdle}
+presentation:
+  captions:
+    modes: [bubble, bottom, left, intertitle, hidden]
+    default: bottom
+scenes:
+  opening:
+    - Hero.say: {text: Hello, seconds: 1, waitFor: advance, startSound: Intro}
+    - narration: {text: Morning, seconds: 2}
+`);
+  const captionSelection = requireDefined(
+    createDsl4CaptionSelection(storyDocument),
+    'caption selection',
+  );
+  const calls: PortPayload[] = [];
+  const controller = createDsl4RuntimeController({
+    storyDocument,
+    captionSelection,
+    speechAdvanceTypewriterEnabled: true,
+    port: {
+      say(payload: PortPayload) {
+        calls.push(payload);
+        assert.equal(captionSelection.setMode('hidden'), true);
+        assert.equal(captionSelection.setMode('unsupported'), false);
+      },
+      narration(payload: PortPayload) {
+        calls.push(payload);
+      },
+    },
+  });
+  assert.equal((await controller.start()).status, 'finished');
+  assert.deepEqual(calls, [
+    {
+      target: 'Hero',
+      text: 'Hello',
+      seconds: 1,
+      waitFor: 'advance',
+      startSound: 'Intro',
+      bubbleStyle: '__dsl4-caption-bottom/__dsl4_default__',
+    },
+    {text: 'Morning', seconds: 2, bubbleStyle: '__dsl4-caption-hidden/__dsl4_default_narration__'},
   ]);
 });
