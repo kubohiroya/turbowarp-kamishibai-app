@@ -1034,6 +1034,69 @@ scenes:
   );
 });
 
+test('plays one native BGM loop across scenes, mixes its gain, and releases it at finish', async () => {
+  const project = await packagedProject(`
+kamishibai: '4.0'
+assets:
+  Theme: sound
+scenes:
+  opening:
+    - bgm: {sound: Theme, loop: true, volume: 80}
+    - goto: ending
+  ending:
+    - setBgmVolume: 60
+`);
+  const fixture = platformFixture([]);
+  fixture.runtime.renderer = {};
+  fixture.assetManagerComposition.getMimeType = () => 'audio/wav';
+  const preferences = createDsl4PlaybackPreferences();
+  preferences.setChannel('bgm', {volume: 50});
+  const audioMixer = createDsl4AudioMixer(preferences);
+  const calls: unknown[][] = [];
+  fixture.assetManagerComposition.createAudioPlayback = async (
+    source: unknown,
+    options: unknown,
+  ) => {
+    calls.push(['create', source, options]);
+    let end: () => void = () => {};
+    return {
+      async play(playOptions: unknown) {
+        calls.push(['play', playOptions]);
+      },
+      ended: new Promise<void>((resolve) => {
+        end = resolve;
+      }),
+      setGain(gain: number) {
+        calls.push(['gain', gain]);
+      },
+      dispose() {
+        calls.push(['dispose']);
+        end();
+      },
+    };
+  };
+  const result = await createDsl4TurboWarpRuntimeHost(
+    enabledOptions(project, fixture, {
+      featureFlags: {dsl4Runtime: true, dsl4CrossfadeTransitions: true},
+      audioMixer,
+    }),
+  );
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  const host = hostOf(result);
+  const playback = [
+    ['create', {asset: 'Theme'}, {gain: 0.4}],
+    ['play', {loop: true}],
+    ['gain', 0.3],
+    ['dispose'],
+  ];
+  assert.equal(reported(await host.start(), 'the runtime state').status, 'finished');
+  assert.deepEqual(calls, playback);
+  assert.equal(reported(await host.start(), 'the replay runtime state').status, 'finished');
+  assert.deepEqual(calls, [...playback, ...playback]);
+  await host.dispose('loop-test');
+  assert.deepEqual(calls, [...playback, ...playback]);
+});
+
 test('resolves one startup-fixed session backing policy behind its default-off flag', () => {
   const direct = resolveDsl4SessionBackingConfig(
     {},

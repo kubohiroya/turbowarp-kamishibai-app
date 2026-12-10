@@ -662,7 +662,7 @@ test('exports edits to optional properties, scene ordering and story metadata', 
 test('round-trips all 37 core actions using their own opcodes, including scalar/long arguments', () => {
   const actions = [
     {stage: {backdrop: 'Beach', stableId: 'stageId'}},
-    {bgm: {sound: 'Music', restart: false, volume: 35}},
+    {bgm: {sound: 'Music', restart: false, loop: true, volume: 35}},
     {stopBgm: null},
     {setBgmVolume: 30},
     {sound: 'Sound'},

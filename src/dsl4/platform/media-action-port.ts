@@ -365,6 +365,9 @@ export function createDsl4MediaActionPort(options: {
         throw portError('K4-MEDIA-PORT-001', 'bgm payload must provide sound');
       }
       const {sound} = validatePayload({sound: payload.sound}, ['sound'], 'bgm');
+      if (payload.loop !== undefined && typeof payload.loop !== 'boolean') {
+        throw portError('K4-MEDIA-PORT-001', 'bgm loop must be a boolean');
+      }
       const signal = validateContext(context);
       if (signal.aborted) throw abortError();
       requireAsset(sound, 'audio');
@@ -376,6 +379,7 @@ export function createDsl4MediaActionPort(options: {
           () =>
             transitionHost.replaceBgm(sound, payload.transition, {
               restart: payload.restart === true,
+              ...(payload.loop === undefined ? {} : {loop: payload.loop}),
               ...(payload.volume === undefined ? {} : {volume: payload.volume}),
               signal,
             }),
@@ -384,6 +388,9 @@ export function createDsl4MediaActionPort(options: {
       }
       if (payload.volume !== undefined) {
         throw portError('K4-MEDIA-PORT-004', 'bgm volume requires managed BGM playback');
+      }
+      if (payload.loop === true) {
+        throw portError('K4-MEDIA-PORT-004', 'looping BGM requires managed BGM playback');
       }
       return runCancellable(
         () => composition.playSound(sound),

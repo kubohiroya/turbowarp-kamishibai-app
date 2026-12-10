@@ -975,7 +975,7 @@ iconへ反映します。
 | action                    | 引数                                                                           |
 | ------------------------- | ------------------------------------------------------------------------------ |
 | `stage`                   | backdrop ID、または`{backdrop, transition?, stableId?}`                        |
-| `bgm`                     | sound ID、または`{sound, transition?, restart?, volume?, stableId?}`           |
+| `bgm`                     | sound ID、または`{sound, transition?, restart?, loop?, volume?, stableId?}`           |
 | `stopBgm`                 | 引数なし（`stopBgm:`）、fade-out 秒数、または`{seconds?, stableId?}`           |
 | `setBgmVolume`            | 0〜100、または`{volume, seconds?, stableId?}`                                  |
 | `sound`                   | sound ID、または`{sound, stableId?}`                                           |
@@ -1019,9 +1019,11 @@ BGMが鳴っていないときの`stopBgm`と`setBgmVolume`は何もしません
 **fade-inには専用の引数を設けません。** 再生中のBGMが無い状態で`bgm`に`transition: {effect: crossfade, seconds}`
 を指定すると、新しいvoiceのgainが0から`volume`まで上がるため、これがそのままfade-inになります。
 
-**`loop`は4.0では指定できません。** Asset Managerの`createAudioVoice`は`gain`以外のoptionを受け付けないため、
-voice levelでのloopを渡す手段がありません。`ended`で作り直す方法は再生の切れ目に無音が入り、cancelとscene遷移の
-扱いも複雑になるので、上流の能力が入るまで見送ります。
+`bgm: {sound: Theme, loop: true}`で同じ曲を繰り返し再生します。場面を移っても再生位置を保ち、
+曲の切替、`stopBgm`、上映終了・中断まで続きます。既存のcrossfadeやBGM音量も使えます。新しい曲は
+`loop`の省略時に一度再生します。同じ曲で`loop`を省略すると現在の設定を引き継ぎ、`restart: true`で曲頭から
+再生し直します。現在の設定と異なる`loop`を明示すると、その曲を指定した設定で曲頭から再生し直します。
+ループにはBGMのcrossfadeに対応したruntimeが必要です。
 
 `setVariable`、`changeVariable`、`toggleVariable`は`variables`に宣言済みのstory variableを台本から更新します。
 `name`は宣言済みの変数名でなければならず、未宣言なら`K4-VARIABLE-WRITE-UNKNOWN`でactionが失敗します。

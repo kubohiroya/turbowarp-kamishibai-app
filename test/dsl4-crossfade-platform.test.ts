@@ -233,6 +233,49 @@ test('uses Asset Manager voices for cut and equal-power BGM replacement', async 
   assert.deepEqual(requireDefined(factory.created[1], 'created voice 1').calls.at(-1), ['stop']);
 });
 
+test('reuses a music loop and stops the outgoing loop on a cut or at story end', async () => {
+  const clock = manualScheduler();
+  const loops = voiceFactory();
+  const single = voiceFactory();
+  const platform = createDsl4TurboWarpCrossfadePlatform({
+    runtimeHost: createTestTurboWarpRuntimeHost({renderer: {}}),
+    scheduler: clock.scheduler,
+    frameMilliseconds: 500,
+    createAudioVoice: single.createAudioVoice,
+    createLoopingAudioVoice: loops.createAudioVoice,
+  });
+  const cut = {effect: 'cut'} as const;
+  await platform.replaceBgm('Theme', cut, {loop: true});
+  await platform.replaceBgm('Theme', cut);
+  await platform.replaceBgm('Theme', cut, {loop: true});
+  assert.equal(loops.created.length, 1);
+  assert.equal(single.created.length, 0);
+
+  await platform.replaceBgm('Theme', cut, {loop: false});
+  assert.equal(single.created.length, 1);
+  assert.deepEqual(loops.created[0]?.calls.at(-1), ['stop']);
+  await platform.replaceBgm('Theme', cut, {loop: true, volume: 50});
+  await platform.replaceBgm('Theme', cut, {restart: true});
+  assert.equal(loops.created.length, 3);
+  assert.deepEqual(loops.created[1]?.calls.at(-1), ['stop']);
+
+  await platform.replaceBgm('Ending', {effect: 'crossfade', seconds: 1});
+  clock.advance(500);
+  assert.deepEqual(loops.created[2]?.calls.at(-1)?.[0], 'setGain');
+  platform.stopLoopingBgm();
+  assert.deepEqual(loops.created[2]?.calls.at(-1), ['stop']);
+  assert.deepEqual(platform.captureBgm(), {asset: 'Ending', volume: 100});
+  assert.equal(clock.pendingCount(), 0);
+
+  await platform.replaceBgm('Theme', cut, {loop: true});
+  const stopping = platform.stopBgm({seconds: 1});
+  clock.advance(1000);
+  await stopping;
+  assert.deepEqual(loops.created[3]?.calls.at(-1), ['stop']);
+  assert.equal(platform.captureBgm(), null);
+  platform.dispose();
+});
+
 test('keeps the outgoing BGM when creation of its replacement fails', async () => {
   const first = voiceFactory();
   let attempt = 0;

@@ -41,6 +41,7 @@ function bgmPlatform(factory = voices()) {
   return createDsl4TurboWarpCrossfadePlatform({
     runtimeHost: createTestTurboWarpRuntimeHost({renderer: {}}),
     createAudioVoice: factory.createAudioVoice,
+    createLoopingAudioVoice: factory.createAudioVoice,
   });
 }
 
@@ -68,6 +69,20 @@ test('restoring BGM stops the voice that plays now and starts the saved one over
   await platform.restoreBgm(null);
   assert.equal(factory.created[1]!.stopped, true);
   assert.equal(platform.captureBgm(), null);
+  platform.dispose();
+});
+
+test('saves and restores native BGM looping and rejects invalid loop state', async () => {
+  const platform = bgmPlatform();
+  const save = createDsl4PresentationMediaSave({bgm: platform});
+  await platform.replaceBgm('Theme', {effect: 'cut'}, {loop: true, volume: 50});
+  const checkpoint = save.capture();
+  assert.deepEqual(checkpoint.bgm, {asset: 'Theme', volume: 50, loop: true});
+  await platform.stopBgm();
+  const prepared = await save.prepare(checkpoint);
+  await prepared.start();
+  assert.deepEqual(platform.captureBgm(), checkpoint.bgm);
+  await assert.rejects(save.prepare({bgm: {asset: 'Theme', volume: 50, loop: 'yes'}}), /loop/u);
   platform.dispose();
 });
 

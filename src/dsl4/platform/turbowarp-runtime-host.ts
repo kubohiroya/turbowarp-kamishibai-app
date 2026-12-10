@@ -1,4 +1,5 @@
 import {createDsl4TurboWarpChoicePointer} from './turbowarp-choice-pointer.js';
+import type {AssetManagerAudioPlayback} from '@kubohiroya/turbowarp-asset-cache/composition';
 import type {TMCompositionOptions} from '@kubohiroya/turbowarp-teachable-machine/composition';
 import {withDsl4LocalizedNarration} from './localized-narration.js';
 import type {Dsl4SceneProgress} from '../navigation-session.js';
@@ -997,6 +998,38 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         createBaseAudioVoice === undefined || audioMixer === undefined
           ? createBaseAudioVoice
           : audioMixer.voiceFactory('bgm', createBaseAudioVoice);
+      const createPlayback =
+        typeof composition.createAudioPlayback === 'function'
+          ? composition.createAudioPlayback.bind(composition)
+          : undefined;
+      const createLoopingAudioVoice =
+        createPlayback === undefined
+          ? undefined
+          : async (asset: string, {gain, signal}: {gain: number; signal?: AbortSignal}) => {
+              const playback = (await createPlayback({asset}, {gain})) as AssetManagerAudioPlayback;
+              let disposed = false;
+              const dispose = () => {
+                if (disposed) return;
+                disposed = true;
+                playback.dispose();
+              };
+              try {
+                signal?.throwIfAborted();
+                signal?.addEventListener('abort', dispose, {once: true});
+                await playback.play({loop: true});
+              } catch (error) {
+                dispose();
+                throw error;
+              } finally {
+                // The action signal applies to startup, not to playback in subsequent scenes.
+                signal?.removeEventListener('abort', dispose);
+              }
+              return {
+                ended: playback.ended.finally(dispose),
+                setGain: (value: number) => playback.setGain(value),
+                stop: dispose,
+              };
+            };
       crossfadePlatform = createDsl4TurboWarpCrossfadePlatform({
         runtimeHost: turboWarpHost,
         ...(options.actorScheduler === undefined ? {} : {scheduler: options.actorScheduler}),
@@ -1004,6 +1037,12 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
           ? {}
           : {frameMilliseconds: options.actorFrameMilliseconds}),
         ...(createAudioVoice === undefined ? {} : {createAudioVoice}),
+        ...(createLoopingAudioVoice === undefined
+          ? {}
+          : {
+              createLoopingAudioVoice:
+                audioMixer?.voiceFactory('bgm', createLoopingAudioVoice) ?? createLoopingAudioVoice,
+            }),
         ...(options.createImageBitmap === undefined
           ? {}
           : {createImageBitmap: options.createImageBitmap}),
@@ -1739,6 +1778,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         event.type === 'runtime.stop'
       ) {
         presentationSave.discardNavigationMedia();
+        crossfadePlatform?.stopLoopingBgm();
         mediaPort?.stopAllLoops();
         videoPort?.clear();
         audioPort?.clear();

@@ -2314,6 +2314,10 @@
             "sound": {"$ref": "#/$defs/assetId"},
             "transition": {"$ref": "#/$defs/audioTransition"},
             "restart": {"type": "boolean"},
+            "loop": {
+              "type": "boolean",
+              "description": "Repeat this BGM across scenes until it is stopped, replaced, or the story ends."
+            },
             "volume": {"$ref": "#/$defs/bgmVolume"}
           }
         }
