@@ -1573,6 +1573,30 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-POSE-FEEDBACK-CLASS-001$/u,
+    title: ['ポーズ案内のクラス名が重複しています', 'A pose class is listed twice'],
+    explanation: [
+      '同じ分類クラスが案内パネルの表示順リストに複数回指定されています。',
+      'The same classifier class appears more than once in the panel’s display order.',
+    ],
+    recovery: [
+      'recognition.feedback.classes の各 pose を1件ずつ指定してください。',
+      'List each pose only once in recognition.feedback.classes.',
+    ],
+  },
+  {
+    when: /^K4-POSE-FEEDBACK-IMAGE-001$/u,
+    title: ['見本絵の読み込み設定を確認してください', 'Check the pose example image settings'],
+    explanation: [
+      '見本絵は上演の途中で案内が出たときにすぐ表示できる必要があります。',
+      'The example image must be available as soon as the pose guide opens during playback.',
+    ],
+    recovery: [
+      '見本絵の loading を eager にするか省略し、retention: scene を外してください。',
+      'Set the example image’s loading to eager or omit it, and remove retention: scene.',
+    ],
+  },
+  {
     when: /^K4-PREVIEW-CONTROL-ASSET-001$/u,
     title: ['下見用の素材の読込方法を直してください', 'Fix how the preview control asset loads'],
     explanation: [
