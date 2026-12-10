@@ -503,6 +503,10 @@ export function createDsl4RuntimeController({
         typeof (recognition.feedback as Readonly<Record<string, unknown>>)?.mode === 'string'
           ? (recognition.feedback as Readonly<Record<string, string>>).mode
           : 'scratchMirror',
+      ...((recognition.feedback as Readonly<Record<string, unknown>> | undefined)?.style ===
+      'stage-overlay'
+        ? {style: 'stage-overlay'}
+        : {}),
     },
     navigation: {
       allowSkip:
@@ -1497,6 +1501,7 @@ export function createDsl4RuntimeController({
         actionSignal: context.signal,
       };
       let skipped = false;
+      let timedOut = false;
       try {
         if (typeof step.skin === 'string') {
           await invokePort('setSkin', {target, skin: step.skin}, stepContext);
@@ -1509,7 +1514,7 @@ export function createDsl4RuntimeController({
           await modelReady;
           ensureActive(context);
         }
-        await invokePort(
+        const result = await invokePort(
           'waitForPose',
           {
             target,
@@ -1518,10 +1523,14 @@ export function createDsl4RuntimeController({
             stepCount: steps.length,
             recognitionModel,
             recognitionMode: 'pose',
-            recognition: cloneValue(poseSequenceRecognition),
+            recognition: cloneValue({
+              ...poseSequenceRecognition,
+              navigation: {allowSkip: allowSkip()},
+            }),
           },
           stepContext,
         );
+        timedOut = isRecord(result) && result.outcome === 'timeout';
         if (poseWait.skipRequested && !context.signal.aborted && isCurrent(context.generation)) {
           skipped = true;
         }
@@ -1549,6 +1558,10 @@ export function createDsl4RuntimeController({
         continue;
       }
       ensureActive(context);
+      if (timedOut) {
+        emit('pose.step.timeout', {stepIndex, reason: 'deadline'});
+        continue;
+      }
       if (typeof step.sound === 'string') {
         await invokePort('bgm', {sound: step.sound}, context);
         ensureActive(context);

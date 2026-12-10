@@ -1,5 +1,5 @@
 import {validateCompositionMethods} from './composition-contract.js';
-import {createDsl4PoseStateEvent} from '../pose-feedback-policy.js';
+import {createDsl4PoseStateEvent, type Dsl4StagePoseState} from '../pose-feedback-policy.js';
 import {
   type Dsl4PosePreviewPosition,
   dsl4DefaultPosePreviewPosition,
@@ -191,6 +191,15 @@ function validateSequencePayload(value: unknown) {
         ? null
         : requireString(recognition.chargeSound, 'chargeSound'),
     feedbackMode,
+    stageOverlay: feedbackMode === 'presenter' && feedbackRecord.style === 'stage-overlay',
+    requireTopMatch:
+      recognition.requireTopMatch === undefined
+        ? false
+        : requireBoolean(recognition.requireTopMatch, 'requireTopMatch'),
+    timeoutSeconds:
+      recognition.timeoutSeconds === undefined
+        ? undefined
+        : requireNumber(recognition.timeoutSeconds, 'timeoutSeconds', (number) => number > 0),
     allowSkip:
       navigationRecord.allowSkip === undefined
         ? false
@@ -270,6 +279,7 @@ export function createDsl4PoseActionPort(options: {
       stepIndex: number;
       confidence: number;
       progress: number;
+      panel?: Dsl4StagePoseState;
     }>,
   ) => unknown;
   readPoseStateBinding?: () => Readonly<{confidence?: number; progress?: number}> | null;
@@ -379,6 +389,7 @@ export function createDsl4PoseActionPort(options: {
     phase: 'waiting' | 'charging' | 'completed' | 'cancelled',
     confidence: number,
     progress: number,
+    panel?: Dsl4StagePoseState,
   ) {
     if (!onPoseState) return;
     const event = createDsl4PoseStateEvent({
@@ -388,6 +399,7 @@ export function createDsl4PoseActionPort(options: {
       stepIndex: input.stepIndex,
       confidence,
       progress,
+      ...(panel === undefined ? {} : {panel}),
     });
     try {
       Promise.resolve(onPoseState(event)).catch(() => {});
@@ -503,6 +515,7 @@ export function createDsl4PoseActionPort(options: {
         throw portError('K4-POSE-PORT-003', `Unknown pose ${pose} in model ${poseModel}`);
       }
     }
+    return labels;
   }
 
   function waitForAbortableOperation(
@@ -670,7 +683,7 @@ export function createDsl4PoseActionPort(options: {
       if (externalSignal.aborted || actionSignal.aborted) {
         throw abortError('pose sequence was cancelled');
       }
-      requireKnownPoses(input.recognitionModel, [input.pose]);
+      const labels = requireKnownPoses(input.recognitionModel, [input.pose]);
       if (activeSequence) {
         throw portError('K4-POSE-PORT-006', 'another Actor pose sequence is already active');
       }
@@ -683,9 +696,29 @@ export function createDsl4PoseActionPort(options: {
       let confidence = 0;
       let progress = 0;
       let statePublished = false;
+      let timedOut = false;
+      let deadline: number | undefined;
+      let scores = Object.fromEntries(labels.map((label) => [label, 0]));
+      const panelState = (timestamp: number, ready: boolean) =>
+        input.stageOverlay
+          ? {
+              scores,
+              ready,
+              canSkip: input.allowSkip,
+              ...(deadline === undefined
+                ? {}
+                : {
+                    remainingSeconds: Math.max(
+                      0,
+                      Math.min(input.timeoutSeconds!, (deadline - timestamp) / 1000),
+                    ),
+                    timeoutSeconds: input.timeoutSeconds!,
+                  }),
+            }
+          : undefined;
       let terminalPhase = 'cancelled' as 'completed' | 'cancelled';
       try {
-        publishPoseState(input, 'waiting', confidence, progress);
+        publishPoseState(input, 'waiting', confidence, progress, panelState(now(), false));
         statePublished = true;
         notifyPoseCursor(true, 'pose-sequence');
         if (displacedSelection) await displacedSelection.done;
@@ -694,44 +727,77 @@ export function createDsl4PoseActionPort(options: {
         if (input.idleSound) startBackgroundSound(input.idleSound);
         if (operation.controller.signal.aborted) throw abortError('pose sequence was cancelled');
         let previousTime = now();
+        if (input.timeoutSeconds !== undefined)
+          deadline = previousTime + input.timeoutSeconds * 1000;
+        if (input.stageOverlay)
+          publishPoseState(input, 'waiting', confidence, progress, panelState(previousTime, true));
+        let previousMatch = false;
         while (progress < 1) {
           const timestamp = (await waitForTick(operation.controller.signal)) as number;
+          if (deadline !== undefined && timestamp >= deadline) {
+            timedOut = true;
+            return {outcome: 'timeout'};
+          }
           const elapsedSeconds = Math.max(0, (timestamp - previousTime) / 1000);
           previousTime = timestamp;
           const binding = input.feedbackMode === 'scratchBinding' ? readPoseBinding() : null;
-          const measuredConfidence = Number(tmComposition.confidenceOf(input.pose));
-          if (
-            !Number.isFinite(measuredConfidence) ||
-            measuredConfidence < 0 ||
-            measuredConfidence > 1
-          ) {
-            throw portError('K4-POSE-PORT-007', 'TM returned an invalid confidence');
-          }
-          confidence = binding?.confidence ?? measuredConfidence;
+          const observed = input.stageOverlay || input.requireTopMatch ? labels : [input.pose];
+          scores = Object.fromEntries(
+            observed.map((label) => {
+              const measured = Number(tmComposition.confidenceOf(label));
+              if (!Number.isFinite(measured) || measured < 0 || measured > 1) {
+                throw portError('K4-POSE-PORT-007', 'TM returned an invalid confidence');
+              }
+              return [label, measured];
+            }),
+          );
+          confidence = binding?.confidence ?? scores[input.pose]!;
           progress = binding?.progress ?? progress;
-          if (confidence >= input.confidenceThreshold) {
-            progress += (confidence / input.fullConfidenceHoldSeconds) * elapsedSeconds;
+          const topMatch =
+            !input.requireTopMatch ||
+            labels.reduce(
+              (top, label) => (scores[label]! > scores[top]! ? label : top),
+              labels[0]!,
+            ) === input.pose;
+          const match = topMatch && confidence >= input.confidenceThreshold;
+          if (match) {
+            const observedSeconds = input.requireTopMatch
+              ? previousMatch
+                ? Math.min(0.5, elapsedSeconds)
+                : 0
+              : elapsedSeconds;
+            progress += (confidence / input.fullConfidenceHoldSeconds) * observedSeconds;
             if (input.chargeSound) startChargeSound(input.chargeSound);
           } else {
             progress += input.idleChargePerSecond * elapsedSeconds;
           }
+          previousMatch = match;
           progress = Math.min(1, progress);
           publishPoseState(
             input,
-            confidence >= input.confidenceThreshold ? 'charging' : 'waiting',
+            match ? 'charging' : 'waiting',
             confidence,
             progress,
+            panelState(timestamp, true),
           );
         }
         terminalPhase = 'completed';
       } finally {
         const continuesToNextStep =
           input.stepIndex + 1 < input.stepCount &&
-          (terminalPhase === 'completed' || (externalSignal.aborted && !actionSignal.aborted));
+          (terminalPhase === 'completed' ||
+            timedOut ||
+            (externalSignal.aborted && !actionSignal.aborted));
         if (!continuesToNextStep) releaseSequencePreview(previewOwner);
         if (statePublished) {
           statePublished = false;
-          publishPoseState(input, terminalPhase, confidence, progress);
+          publishPoseState(
+            input,
+            terminalPhase,
+            confidence,
+            progress,
+            panelState(now(), deadline !== undefined),
+          );
           notifyPoseCursor(false, 'pose-sequence');
         }
         if (input.idleSound) requestSoundStop(input.idleSound);

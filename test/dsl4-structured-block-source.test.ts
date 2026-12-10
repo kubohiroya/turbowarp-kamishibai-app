@@ -477,7 +477,17 @@ test('round-trips dedicated declarations and remaining metadata in both runtime 
     variables: {score: 2, enabled: false, player: '浦島'},
     cover: {backdrop: 'Beach', bgm: 'Music'},
     loading: {backdrop: 'Beach', costumes: ['Loading']},
-    recognition: {preview: {mirroring: 'mirrored'}},
+    recognition: {
+      preview: {mirroring: 'mirrored'},
+      sequence: {confidenceThreshold: 0.6, requireTopMatch: true, timeoutSeconds: 45},
+      feedback: {
+        mode: 'presenter',
+        style: 'stage-overlay',
+        classes: [{pose: 'Hachi', label: '八'}],
+        guides: {Hachi: {hint: '首元を押さえる'}},
+        theme: {background: '#241a15e8', waiting: '#ffd582', cornerRadius: 12, density: 'compact'},
+      },
+    },
     controls: {keymaps: {production: {Space: 'navigation.nextAction'}}},
     presentation: {transitions: {scene: 0}},
     audio: {bgm: {transition: 0}},

@@ -47,6 +47,7 @@ interface StandardRuntimeHost {
   dispose(reason: string): unknown;
   hasPendingCleanup?(): boolean;
   resumePlayback?(): unknown;
+  dispatchCommand?(command: string): unknown;
 }
 
 /**
@@ -586,7 +587,20 @@ export async function createDsl4StandardAppShell(
     parallel: true,
   });
 
-  const poseFeedbackPresenter: Record<string, unknown> = {};
+  const poseFeedbackPresenter: Record<string, unknown> = {
+    onSkip() {
+      try {
+        void Promise.resolve(runtimeOwner?.dispatchCommand?.('navigation.nextAction')).catch(
+          () => {},
+        );
+      } catch {
+        // The panel may be clicked as the owning session is stopping.
+      }
+    },
+    get locale() {
+      return titleOptions?.initialLocale ?? resolveAppShellLocale();
+    },
+  };
   Object.defineProperty(poseFeedbackPresenter, 'container', {
     enumerable: true,
     get: ensurePoseFeedbackMount,

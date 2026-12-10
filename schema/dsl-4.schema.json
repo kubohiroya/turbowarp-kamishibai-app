@@ -2068,9 +2068,60 @@
         "mode": {
           "type": "string",
           "enum": ["scratchMirror", "scratchBinding", "presenter"]
+        },
+        "style": {"type": "string", "enum": ["stage-overlay"], "title": "ポーズ案内パネル"},
+        "theme": {"$ref": "#/$defs/stagePoseTheme"},
+        "classes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": ["pose", "label"],
+            "additionalProperties": false,
+            "properties": {
+              "pose": {"type": "string", "minLength": 1},
+              "label": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        "guides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "title": {"type": "string"}, "hint": {"type": "string"},
+              "image": {"type": "string", "minLength": 1}, "imageAlt": {"type": "string"}
+            }
+          }
         }
+      },
+      "dependencies": {
+        "style": {"properties": {"mode": {"const": "presenter"}}},
+        "classes": ["style"],
+        "guides": ["style"],
+        "theme": ["style"]
       }
     },
+    "stagePoseTheme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "background": {"$ref": "#/$defs/stagePoseColor"},
+        "text": {"$ref": "#/$defs/stagePoseColor"},
+        "secondaryText": {"$ref": "#/$defs/stagePoseColor"},
+        "border": {"$ref": "#/$defs/stagePoseColor"},
+        "waiting": {"$ref": "#/$defs/stagePoseColor"},
+        "matching": {"$ref": "#/$defs/stagePoseColor"},
+        "inactive": {"$ref": "#/$defs/stagePoseColor"},
+        "button": {"$ref": "#/$defs/stagePoseColor"},
+        "cornerRadius": {"type": "number", "minimum": 0, "maximum": 40},
+        "density": {"type": "string", "enum": ["compact", "comfortable"]}
+      }
+    },
+    "stagePoseColor": {"type": "string", "pattern": "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"},
     "poseNavigation": {
       "type": "object",
       "additionalProperties": false,
@@ -2096,6 +2147,8 @@
           "exclusiveMinimum": 0,
           "default": 1
         },
+        "requireTopMatch": {"type": "boolean", "default": false},
+        "timeoutSeconds": {"type": "number", "exclusiveMinimum": 0},
         "idleChargePerSecond": {
           "type": "number",
           "minimum": 0,

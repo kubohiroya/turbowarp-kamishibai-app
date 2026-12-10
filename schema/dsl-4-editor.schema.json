@@ -2734,8 +2734,128 @@
             "scratchBinding",
             "presenter"
           ]
+        },
+        "style": {
+          "type": "string",
+          "enum": [
+            "stage-overlay"
+          ],
+          "title": "ポーズ案内パネル"
+        },
+        "theme": {
+          "$ref": "#/$defs/stagePoseTheme"
+        },
+        "classes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": [
+              "pose",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "pose": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "guides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "hint": {
+                "type": "string"
+              },
+              "image": {
+                "type": "string",
+                "minLength": 1
+              },
+              "imageAlt": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "dependencies": {
+        "style": {
+          "properties": {
+            "mode": {
+              "const": "presenter"
+            }
+          }
+        },
+        "classes": [
+          "style"
+        ],
+        "guides": [
+          "style"
+        ],
+        "theme": [
+          "style"
+        ]
+      }
+    },
+    "stagePoseTheme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "background": {
+          "$ref": "#/$defs/stagePoseColor"
+        },
+        "text": {
+          "$ref": "#/$defs/stagePoseColor"
+        },
+        "secondaryText": {
+          "$ref": "#/$defs/stagePoseColor"
+        },
+        "border": {
+          "$ref": "#/$defs/stagePoseColor"
+        },
+        "waiting": {
+          "$ref": "#/$defs/stagePoseColor"
+        },
+        "matching": {
+          "$ref": "#/$defs/stagePoseColor"
+        },
+        "inactive": {
+          "$ref": "#/$defs/stagePoseColor"
+        },
+        "button": {
+          "$ref": "#/$defs/stagePoseColor"
+        },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "density": {
+          "type": "string",
+          "enum": [
+            "compact",
+            "comfortable"
+          ]
         }
       }
+    },
+    "stagePoseColor": {
+      "type": "string",
+      "pattern": "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
     },
     "poseNavigation": {
       "type": "object",
@@ -2763,6 +2883,14 @@
           "type": "number",
           "exclusiveMinimum": 0,
           "default": 1
+        },
+        "requireTopMatch": {
+          "type": "boolean",
+          "default": false
+        },
+        "timeoutSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
         },
         "idleChargePerSecond": {
           "type": "number",
@@ -11013,8 +11141,308 @@
               "$ref": "#/$defs/storyConstantReference"
             }
           ]
+        },
+        "style": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "stage-overlay"
+              ],
+              "title": "ポーズ案内パネル"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "theme": {
+          "$ref": "#/$defs/editorAction_stagePoseTheme"
+        },
+        "classes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": [
+              "pose",
+              "label"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "pose": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "$ref": "#/$defs/editorScopedNarrative_reference"
+                  },
+                  {
+                    "$ref": "#/$defs/storyConstantReference"
+                  }
+                ]
+              },
+              "label": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "$ref": "#/$defs/editorScopedNarrative_reference"
+                  },
+                  {
+                    "$ref": "#/$defs/storyConstantReference"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "guides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "title": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/editorScopedNarrative_reference"
+                  },
+                  {
+                    "$ref": "#/$defs/storyConstantReference"
+                  }
+                ]
+              },
+              "hint": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/editorScopedNarrative_reference"
+                  },
+                  {
+                    "$ref": "#/$defs/storyConstantReference"
+                  }
+                ]
+              },
+              "image": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "$ref": "#/$defs/editorScopedNarrative_reference"
+                  },
+                  {
+                    "$ref": "#/$defs/storyConstantReference"
+                  }
+                ]
+              },
+              "imageAlt": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "$ref": "#/$defs/editorScopedNarrative_reference"
+                  },
+                  {
+                    "$ref": "#/$defs/storyConstantReference"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "dependencies": {
+        "style": {
+          "properties": {
+            "mode": {
+              "const": "presenter"
+            }
+          }
+        },
+        "classes": [
+          "style"
+        ],
+        "guides": [
+          "style"
+        ],
+        "theme": [
+          "style"
+        ]
+      }
+    },
+    "editorAction_stagePoseTheme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "background": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_stagePoseColor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_stagePoseColor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "secondaryText": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_stagePoseColor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "border": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_stagePoseColor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "waiting": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_stagePoseColor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "matching": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_stagePoseColor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "inactive": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_stagePoseColor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "button": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_stagePoseColor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "cornerRadius": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 40
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "density": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "compact",
+                "comfortable"
+              ]
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
         }
       }
+    },
+    "editorAction_stagePoseColor": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        {
+          "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
+        }
+      ]
     },
     "editorAction_poseNavigation": {
       "type": "object",
@@ -11064,6 +11492,34 @@
               "type": "number",
               "exclusiveMinimum": 0,
               "default": 1
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "requireTopMatch": {
+          "anyOf": [
+            {
+              "type": "boolean",
+              "default": false
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "timeoutSeconds": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"

@@ -55,6 +55,11 @@ import {createDsl4VideoActionPort} from './video-action-port.js';
 import {releaseDsl4PlaybackAssets} from './playback-asset-release.js';
 import {createDsl4PlatformAssetSession} from './platform-asset-session.js';
 import {createDsl4PoseFeedbackPresenter} from './pose-feedback-presenter.js';
+import {
+  createDsl4StagePoseFeedbackPresenter,
+  type Dsl4StagePoseTheme,
+  type Dsl4StagePoseGuide,
+} from './stage-pose-feedback-presenter.js';
 import {createDsl4ScratchPoseFeedbackAdapter} from './scratch-pose-feedback-adapter.js';
 import {createDsl4SvgTextPlatform} from './svg-text-action-port.js';
 import {createDsl4TurboWarpActorPlatform} from './turbowarp-actor-adapter.js';
@@ -808,9 +813,43 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     }
     if (feedbackMode === 'presenter') {
       if (options.poseFeedbackPresenter !== undefined) {
-        poseFeedbackPresenter = createDsl4PoseFeedbackPresenter(
-          options.poseFeedbackPresenter as PoseFeedbackPresenterOptions,
-        );
+        const presenterOptions = options.poseFeedbackPresenter as PoseFeedbackPresenterOptions;
+        const recognition = component.storyDocument.recognition;
+        const feedback =
+          isRecord(recognition) && isRecord(recognition.feedback) ? recognition.feedback : {};
+        if (feedback.style === 'stage-overlay') {
+          const stageOptions = options.poseFeedbackPresenter;
+          const stagePresenter = createDsl4StagePoseFeedbackPresenter({
+            container: presenterOptions.container as HTMLElement,
+            ...(typeof stageOptions.locale === 'string' ? {locale: stageOptions.locale} : {}),
+            ...(Array.isArray(feedback.classes)
+              ? {classes: feedback.classes as {pose: string; label: string}[]}
+              : {}),
+            ...(isRecord(feedback.theme) ? {theme: feedback.theme as Dsl4StagePoseTheme} : {}),
+            guide(pose) {
+              const guides = feedback.guides as
+                Record<string, Dsl4StagePoseGuide & {image?: string}> | undefined;
+              const guide = guides && Object.hasOwn(guides, pose) ? guides[pose] : undefined;
+              if (!guide?.image) return guide;
+              const source = assetSession?.getAssetResource(guide.image);
+              return isRecord(source) && typeof source.objectUrl === 'string'
+                ? {...guide, imageUrl: source.objectUrl}
+                : guide;
+            },
+            ...(typeof stageOptions.onSkip === 'function'
+              ? {onSkip: stageOptions.onSkip as () => void}
+              : {}),
+          });
+          poseFeedbackPresenter = {
+            onPoseState(event) {
+              if (isRecord(event) && event.phase === 'completed') stagePresenter.hide();
+              else stagePresenter.onPoseState(event);
+            },
+            dispose: stagePresenter.dispose,
+          };
+        } else {
+          poseFeedbackPresenter = createDsl4PoseFeedbackPresenter(presenterOptions);
+        }
       }
       const externalObserver = options.onPoseState;
       if (externalObserver !== undefined && typeof externalObserver !== 'function') {
