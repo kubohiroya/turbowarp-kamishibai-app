@@ -59,8 +59,8 @@ importers:
         specifier: ^0.13.0
         version: 0.13.0
       '@kubohiroya/turbowarp-sb3-save-format':
-        specifier: 0.5.3
-        version: 0.5.3
+        specifier: 0.8.3
+        version: 0.8.3
       '@kubohiroya/turbowarp-svg-text':
         specifier: ^0.17.0
         version: 0.17.0
@@ -524,8 +524,8 @@ packages:
     resolution: {integrity: sha512-SANKcj9YpUvyZyIkKd68ZgNZP4jz5XVoUOO3498IlauoHyiHoPakY1CH6Mz4D+kArvyBnusp36kaSiO7rOqurg==}
     engines: {node: '>=26'}
 
-  '@kubohiroya/turbowarp-extension-loader@0.16.1':
-    resolution: {integrity: sha512-jDrbc+QDRor1fxOg9CtQde7M9qOltxJj+RsS+mCK0awUWmTTPB2zxExVQaOC/jx7xbkiGGQsC+cQ+ngAjTPKnw==}
+  '@kubohiroya/turbowarp-extension-loader@0.18.4':
+    resolution: {integrity: sha512-+IrvIqGso2qdMapRuIdAC8BhQATCwxO6rZErGRMkJQXLUq3aoh0H5gEbBaR+SD7Qo9dOoC6H9ZB95HNeeh0T+w==}
     engines: {node: '>=26'}
 
   '@kubohiroya/turbowarp-extension-manifest@0.6.0':
@@ -567,8 +567,8 @@ packages:
     resolution: {integrity: sha512-l7gmZxVEzkMl1MxzI445y6/5MsWNx7IREUlMs/tpfK1lnyYaPRoh1UOU14SRunYLAD3DP5SUA93K+fvZt15SgQ==}
     engines: {node: '>=24'}
 
-  '@kubohiroya/turbowarp-sb3-save-format@0.5.3':
-    resolution: {integrity: sha512-Oudnqo7rbUz2bVgYWb2OgG5b066kGEKq4OLXEuHnv2HZBIg6v7Vh7AX5TgP+hO2k/ybTpNXDCgwotDrBvZNVVw==}
+  '@kubohiroya/turbowarp-sb3-save-format@0.8.3':
+    resolution: {integrity: sha512-fFt9Wg1ssF2rfCEx7cbu4/cAgOOTkr6jPiclwnDWvKw63J8HfUFXiLz+bYbU+JKdDR3dAJTuiajadEcrF5QC3A==}
     engines: {node: '>=24'}
     peerDependencies:
       react: ^16.14.0 || ^17 || ^18 || ^19
@@ -4089,7 +4089,7 @@ snapshots:
 
   '@kubohiroya/turbowarp-extension-loader@0.13.0': {}
 
-  '@kubohiroya/turbowarp-extension-loader@0.16.1': {}
+  '@kubohiroya/turbowarp-extension-loader@0.18.4': {}
 
   '@kubohiroya/turbowarp-extension-manifest@0.6.0': {}
 
@@ -4111,9 +4111,9 @@ snapshots:
 
   '@kubohiroya/turbowarp-runtime-expression@0.13.0': {}
 
-  '@kubohiroya/turbowarp-sb3-save-format@0.5.3':
+  '@kubohiroya/turbowarp-sb3-save-format@0.8.3':
     dependencies:
-      '@kubohiroya/turbowarp-extension-loader': 0.16.1
+      '@kubohiroya/turbowarp-extension-loader': 0.18.4
       '@turbowarp/jszip': 3.12.0
 
   '@kubohiroya/turbowarp-svg-text@0.17.0': {}
