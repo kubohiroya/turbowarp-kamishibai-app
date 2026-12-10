@@ -1694,3 +1694,102 @@ scenes:
     }
   },
 );
+
+test.each([false, true])(
+  'arrow keys stop at both story ends with text navigation %s',
+  async (textNavigation) => {
+    const storyDocument = parseStory(`
+kamishibai: '4.0'
+assets:
+  HeroIdle: costume:Hero
+actors: {Hero: HeroIdle}
+scenes:
+  opening:
+    - ${textNavigation ? 'Hero.say: {text: first, waitFor: advance}' : 'wait: 1'}
+  ending:
+    - ${textNavigation ? 'Hero.say: {text: last, waitFor: advance}' : 'wait: 2'}
+${textNavigation ? '    - goto: opening' : ''}
+`);
+    const started: Array<string | number> = [];
+    const moves: unknown[] = [];
+    function waitUntilAborted(signal: AbortSignal) {
+      return new Promise<void>((resolve) => {
+        signal.addEventListener('abort', () => resolve(), {once: true});
+      });
+    }
+    const session = requireSession(
+      createDsl4NavigationSession({
+        storyDocument,
+        controlProfile: 'production',
+        defaultNavigationKeysEnabled: true,
+        playbackNavigationBoundariesEnabled: true,
+        playbackTextNavigationEnabled: textNavigation,
+        speechAdvanceTypewriterEnabled: true,
+        sceneProgress: {
+          hasCompleted: () => true,
+          complete() {},
+          onBlocked() {},
+          sceneOrder: () => ['opening', 'ending'],
+          previousVisits: () => ['opening', 'ending', 'opening'],
+        },
+        onEvent(event) {
+          if (event.type === 'navigation.input') moves.push(event.details);
+        },
+        port: {
+          wait({seconds}: {seconds: number}, {signal}: {signal: AbortSignal}) {
+            started.push(seconds);
+            return waitUntilAborted(signal);
+          },
+          say({text}: {text: string}, {signal}: {signal: AbortSignal}) {
+            started.push(text);
+            return waitUntilAborted(signal);
+          },
+        },
+      }),
+    );
+    async function press(code: string) {
+      assert(session.handleKeyDown(keyEvent(code)));
+      await session.whenInputIdle();
+      return runtimeStateOf(session.getState());
+    }
+    const first = textNavigation ? 'first' : 1;
+    const last = textNavigation ? 'last' : 2;
+    const running = session.start();
+    try {
+      await waitFor(() => started.at(-1) === first, 'opening did not start');
+      await press('ArrowUp');
+      const opening = runtimeStateOf(session.getState());
+      assert.equal(opening.status, 'paused');
+      const openingMoves = moves.length;
+      for (const key of ['ArrowUp', 'ArrowLeft']) {
+        assert.deepEqual(await press(key), opening);
+      }
+      assert.equal(moves.length, openingMoves);
+
+      assert(typeof session.resumePlayback === 'function');
+      await session.resumePlayback();
+      await waitFor(
+        () => started.at(-1) === first && started.length === 2,
+        'opening did not resume',
+      );
+      const stepToEnding = textNavigation ? 'ArrowRight' : 'ArrowDown';
+      assert.equal((await press(stepToEnding)).sceneId, 'ending');
+      await waitFor(() => started.at(-1) === last, 'ending did not start');
+      const ending = runtimeStateOf(session.getState());
+      assert.equal(ending.status, 'running');
+      const endingMoves = moves.length;
+      const endingStarts = started.length;
+      for (const key of ['ArrowRight', 'ArrowDown']) {
+        assert.deepEqual(await press(key), ending);
+      }
+      assert.equal(moves.length, endingMoves);
+      assert.equal(started.length, endingStarts);
+
+      assert.equal((await press('ArrowUp')).sceneId, 'ending');
+      assert.equal((await press('ArrowUp')).sceneId, 'opening');
+    } finally {
+      await session.dispose();
+      await running;
+    }
+  },
+);

@@ -827,6 +827,8 @@ export function createDsl4NavigationSession({
   }
 
   function navigationSceneTarget(sceneId: string) {
+    const sceneIndex = scenes.findIndex(({id}) => id === sceneId);
+    if (sceneIndex < 0) return undefined;
     const visits = historyState?.sceneVisits
       .slice(0, historyState.sceneVisitCursor + 1)
       .map((visit) => String(visit.sceneId)) ?? [sceneId];
@@ -836,12 +838,12 @@ export function createDsl4NavigationSession({
           visits.every((id, offset) => id === order[index + offset]),
         );
         const next = visits.length && start >= 0 ? order[start + visits.length] : undefined;
+        if (sceneIndex === scenes.length - 1 && next === scenes[0]?.id) return undefined;
         if (scenes.some(({id}) => id === next)) return next;
       }
       return undefined;
     }
-    const index = scenes.findIndex(({id}) => id === sceneId);
-    return index >= 0 ? (scenes[index + 1]?.id as string | undefined) : undefined;
+    return scenes[sceneIndex + 1]?.id as string | undefined;
   }
 
   function destinationText(
@@ -999,15 +1001,18 @@ export function createDsl4NavigationSession({
       const atChoice = isPlaybackChoiceAction(actions[runtime.actionIndex]);
       if (atChoice && !paused) return unchanged();
       const hasLaterText = actions.slice(runtime.actionIndex + 1).some(isPlaybackTextAction);
-      const hasTextInAnotherScene = scenes
-        .slice(branchesSceneOrder ? 0 : sceneIndex + 1)
-        .some(
-          (scene) =>
-            scene.id !== runtime.sceneId &&
-            (scene.actions as readonly Readonly<Record<string, unknown>>[]).some(
-              isPlaybackTextAction,
-            ),
-        );
+      const hasTextInAnotherScene =
+        (sceneIndex < scenes.length - 1 ||
+          navigationSceneTarget(String(runtime.sceneId)) !== undefined) &&
+        scenes
+          .slice(branchesSceneOrder ? 0 : sceneIndex + 1)
+          .some(
+            (scene) =>
+              scene.id !== runtime.sceneId &&
+              (scene.actions as readonly Readonly<Record<string, unknown>>[]).some(
+                isPlaybackTextAction,
+              ),
+          );
       const hasTextDestination = !atChoice && (hasLaterText || hasTextInAnotherScene);
       if (!hasTextDestination && !paused) return unchanged();
       const failure = resumeHistory();
@@ -1035,6 +1040,14 @@ export function createDsl4NavigationSession({
         if (poseNavigationPolicyEnabled && !controller.canAdvance(command)) return unchanged();
         if (playbackNavigationBoundariesEnabled) {
           if (runtime.status !== 'running') return unchanged();
+          const lastScene = scenes.at(-1);
+          if (
+            lastScene &&
+            runtime.sceneId === lastScene.id &&
+            runtime.actionIndex >= (lastScene.actions as readonly unknown[]).length - 1 &&
+            navigationSceneTarget(String(runtime.sceneId)) === undefined
+          )
+            return unchanged();
           trackNavigation(controller.fastForward(command));
         } else {
           void controller.advance(command);
@@ -1048,10 +1061,10 @@ export function createDsl4NavigationSession({
         if ((!paused && runtime.status !== 'running') || typeof runtime.sceneId !== 'string')
           return unchanged();
         const target = navigationSceneTarget(runtime.sceneId);
-        if (target === undefined && (branchesSceneOrder || paused)) return unchanged();
+        if (target === undefined) return unchanged();
         const failure = resumeHistory();
         if (failure) return commandFailure(failure.code, failure.message);
-        trackNavigation(controller.fastForward(command, {sceneId: target ?? null, paused}));
+        trackNavigation(controller.fastForward(command, {sceneId: target, paused}));
         return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
       }
       if (defaultNavigationKeysEnabled && historyState?.mode === 'history') {
@@ -1109,13 +1122,16 @@ export function createDsl4NavigationSession({
       const failure = historyFailure(result);
       return commandFailure(failure.code, failure.message);
     }
+    const oldestVisit = historyState.sceneVisits[0];
     if (
       command === 'history.previousScene' &&
       !result.changed &&
       sceneOrder &&
-      sceneOrder.historyStart > 0
+      sceneOrder.historyStart > 0 &&
+      oldestVisit &&
+      oldestVisit.sceneId !== scenes[0]?.id
     ) {
-      // The oldest scene of this playback is reached: go on into the scenes finished before it.
+      // A playback started partway through the story can still rewind into saved progress.
       listRewind = {cursor: sceneOrder.historyStart, saved: historyState};
       return rewindInSceneOrder(command);
     }
@@ -1151,6 +1167,12 @@ export function createDsl4NavigationSession({
     if (command === 'history.previousAction') return unchanged();
     const known = new Set(scenes.map(({id}) => String(id)));
     const step = command === 'history.previousScene' ? -1 : 1;
+    if (
+      step === -1 &&
+      listRewind.cursor < sceneOrder.historyStart &&
+      sceneOrder.scenes[listRewind.cursor] === scenes[0]?.id
+    )
+      return unchanged();
     let cursor = listRewind.cursor + step;
     while (
       cursor >= 0 &&
