@@ -136,6 +136,7 @@ export function createDsl4CaptionComposition(options: {
         text.style.textAlign = 'center';
       }
       root.hidden = true;
+      root.style.display = 'none';
       theme.append(text);
       root.append(theme);
       nodes.set(target, {text, theme});

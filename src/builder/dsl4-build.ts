@@ -1,4 +1,10 @@
 import {
+  dsl4StoryPresentationRuntimeCapability,
+  dsl4StoryPresentationRuntimeCode,
+  dsl4StoryPresentationRuntimeMessage,
+  dsl4UsesSharedStoryPresentation,
+} from '../dsl4/story-presentation-capability.js';
+import {
   dsl4FirstNarrationStoryPath,
   dsl4NarrationRuntimeCapability,
 } from '../dsl4/narration-capability.js';
@@ -497,13 +503,15 @@ export async function buildDsl4RuntimeComponent(options: {
       );
     }
   }
+  const needsSharedPresentation = dsl4UsesSharedStoryPresentation(storyDocument);
   const needsNarration = dsl4FirstNarrationStoryPath(storyDocument) !== null;
   const needsPresentationEffects = dsl4FirstPresentationEffectStoryPath(storyDocument) !== null;
   const textInterpolationCapability = dsl4RequiredTextInterpolationRuntimeCapability(storyDocument);
   const needsTitleScreen = storyDocument.titleScreen !== undefined;
   const needsMacroSource = parsed.usesActionMacros && distributionProfile === 'source';
   if (
-    (needsNarration ||
+    (needsSharedPresentation ||
+      needsNarration ||
       needsPresentationEffects ||
       textInterpolationCapability ||
       needsTitleScreen ||
@@ -516,6 +524,19 @@ export async function buildDsl4RuntimeComponent(options: {
           channel === 'bundled' ? 'kubohiroyakamishibai4' : 'kubohiroyakamishibairuntime4'
         ]
       : undefined;
+    if (
+      needsSharedPresentation &&
+      !dsl4HasRuntimeCapability(
+        runtimeExtensionSource,
+        runtimeUrl,
+        dsl4StoryPresentationRuntimeCapability,
+      )
+    ) {
+      throw new Dsl4BuildError(dsl4StoryPresentationRuntimeMessage, {
+        stage: 'dsl4-runtime-capability',
+        code: dsl4StoryPresentationRuntimeCode,
+      });
+    }
     if (
       needsNarration &&
       !dsl4HasRuntimeCapability(runtimeExtensionSource, runtimeUrl, dsl4NarrationRuntimeCapability)

@@ -14,6 +14,7 @@ import {authorDsl4BlockSourceSb3} from '../src/builder/dsl4-block-source-author.
 import {exportDsl4BlockSourcesToYaml} from '../src/builder/dsl4-block-source-export.js';
 import {serializeDsl4CanonicalDocument} from '../src/builder/dsl4-validate.js';
 import {dsl4NarrationRuntimeCapability} from '../src/dsl4/narration-capability.js';
+import {dsl4StoryPresentationRuntimeCapability} from '../src/dsl4/story-presentation-capability.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../src/dsl4/presentation-effects-gate.js';
 import {dsl4VariableExpressionRuntimeCapability} from '../src/dsl4/core-action-block-codec.js';
 import {
@@ -186,7 +187,8 @@ scenes:
   upstairs: []
   outside: []
 `;
-  const project = authored(source);
+  assert.throws(() => authored(source), {code: 'K4-STORY-PRESENTATION-RUNTIME-001'});
+  const project = authored(source, dsl4StoryPresentationRuntimeCapability);
   const [, choice] = blockWith(blocksOf(project), `${runtimePrefix}choice`);
   assert.equal(comparable(extracted(project)), comparable(source));
 

@@ -125,6 +125,8 @@ import {
   readDsl4PackagedTitleScreen,
 } from '../../dist/dsl4/platform/packaged-story-camera.js';
 import {dsl4TitleScreenRuntimeCapability} from '../../dist/dsl4/story-document.js';
+import {dsl4StoryPresentationRuntimeCapability} from '../../dist/dsl4/story-presentation-capability.js';
+import type {Dsl4CaptionMode} from '../../dist/dsl4/caption-mode.js';
 import {
   createDsl4UserMediaGate,
   supportsDsl4UserMediaGate,
@@ -757,6 +759,7 @@ class KamishibaiDsl4RuntimeExtension {
   /** The setVariable block reads its "expression" type. */
   readonly variableExpressionCapability = dsl4VariableExpressionRuntimeCapability;
   readonly titleScreenCapability = dsl4TitleScreenRuntimeCapability;
+  readonly storyPresentationCapability = dsl4StoryPresentationRuntimeCapability;
   /** Writers check this marker before giving the declarations the runtime's own opcodes. */
   readonly unifiedDeclarationsCapability = dsl4UnifiedDeclarationsRuntimeCapability;
   /** Whether the palette offers the "use this part" block; it follows the loaded project. */
@@ -1773,7 +1776,8 @@ class KamishibaiDsl4RuntimeExtension {
           return;
         }
         if (this.shell || this.selectedProject) {
-          const previousLocalization = this.playbackFeatures().localization;
+          const {localization: previousLocalization, captions} = this.playbackFeatures();
+          const previousCaptionMode = captions?.getMode();
           const project =
             this.selectedProject ??
             normalizeDsl4VmProjectSnapshot(
@@ -1791,6 +1795,7 @@ class KamishibaiDsl4RuntimeExtension {
                 showTitle: false,
                 forceStory: true,
                 previousLocalization,
+                previousCaptionMode,
               }),
             'compute-mode-change',
           );
@@ -1906,7 +1911,11 @@ class KamishibaiDsl4RuntimeExtension {
         ...(DSL4_AUTHORING_PROFILE ? {onOpenStoryFile: () => this.openStoryFile()} : {}),
         onReturnToTitle: () =>
           this.enqueue(
-            () => this.restart({previousLocalization: this.playbackFeatures().localization}),
+            () =>
+              this.restart({
+                previousLocalization: this.playbackFeatures().localization,
+                previousCaptionMode: this.playbackFeatures().captions?.getMode(),
+              }),
             'return-to-title',
           ),
         canOpenCamera: () => this.runtimeDockCameraButton() !== null,
@@ -1956,8 +1965,9 @@ class KamishibaiDsl4RuntimeExtension {
     const settings = this.ensurePlaybackSettings();
     if (!settings || settings.getContext() === context) return;
     const features = this.playbackFeatures();
-    // Keep the current speech running while its language settings are changed for the next cue.
-    if (context === 'playback' && !features.localization) this.pauseForSettings();
+    // Keep the current speech running while settings are changed for the next cue.
+    if (context === 'playback' && !features.localization && !features.captions)
+      this.pauseForSettings();
     settings.show({features, locale: this.titleLocale, context});
   }
 
@@ -2473,6 +2483,7 @@ class KamishibaiDsl4RuntimeExtension {
           forceStory: true,
           resume,
           previousLocalization: this.playbackFeatures().localization,
+          previousCaptionMode: this.playbackFeatures().captions?.getMode(),
         }),
       'story-reload',
     );
@@ -2986,12 +2997,14 @@ class KamishibaiDsl4RuntimeExtension {
     forceStory = false,
     resume,
     previousLocalization,
+    previousCaptionMode,
   }: {
     projectOverride?: Readonly<Record<string, unknown>> | null;
     showTitle?: boolean;
     forceStory?: boolean;
     resume?: {save: unknown; slot: string} | undefined;
     previousLocalization?: Dsl4PlaybackFeatures['localization'];
+    previousCaptionMode?: Dsl4CaptionMode | undefined;
   } = {}) {
     await this.stop('project-restart');
     this.hideAllDisplayTargets();
@@ -3225,10 +3238,9 @@ class KamishibaiDsl4RuntimeExtension {
         );
       }
       shell = shellCandidate as RuntimeEntryAppShell;
-      copyDsl4LocalizedPlaybackSelection(
-        previousLocalization,
-        shell.runtimeHost.getPlaybackFeatures?.()?.localization,
-      );
+      const features = shell.runtimeHost.getPlaybackFeatures?.();
+      copyDsl4LocalizedPlaybackSelection(previousLocalization, features?.localization);
+      if (previousCaptionMode !== undefined) features?.captions?.setMode(previousCaptionMode);
     } catch (error) {
       if (binaryRuntime) {
         try {

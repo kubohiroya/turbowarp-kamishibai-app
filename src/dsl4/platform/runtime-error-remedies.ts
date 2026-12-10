@@ -805,6 +805,21 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-STORY-PRESENTATION-RUNTIME-001$/u,
+    title: [
+      '共通演出に未対応のランタイムです',
+      'This runtime does not support shared story presentation',
+    ],
+    explanation: [
+      'この台本では、BGMループ、舞台ボタン、暗転・明転レイヤー、字幕形式、終演表示のいずれかを使っています。',
+      'The script uses looped music, stage buttons, overlay transitions, caption layouts, or an ending card.',
+    ],
+    recovery: [
+      'これらの機能を含む紙芝居AppのSB3を使い、再度書き出してください。',
+      'Export the story again with a Kamishibai App SB3 that supports these features.',
+    ],
+  },
+  {
     when: /^K4-TITLE-SCREEN-RUNTIME-001$/u,
     title: [
       '起動画面の作品情報に未対応です',

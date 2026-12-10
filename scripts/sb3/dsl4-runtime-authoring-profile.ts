@@ -37,6 +37,10 @@ import {createDsl4PreviewProtocolSession} from '../../dist/dsl4/preview-protocol
 import {loadDsl4RuntimeComponent} from '../../dist/dsl4/runtime-artifact-loader.js';
 import {appShellLocales} from './app-shell-locales.ts';
 import {dsl4TitleScreenRuntimeCapability} from '../../dist/dsl4/story-document.js';
+import {
+  dsl4StoryPresentationRuntimeCapability,
+  dsl4UsesSharedStoryPresentation,
+} from '../../dist/dsl4/story-presentation-capability.js';
 
 type AuthoringRuntimeMount = Readonly<{
   addEventListener?: unknown;
@@ -729,8 +733,10 @@ export function installDsl4RuntimeAuthoringProfile(
               subtleCrypto: globalThis.crypto?.subtle,
             });
             if (
-              runtimeComponent.storyDocument.titleScreen === undefined ||
-              source.includes(dsl4TitleScreenRuntimeCapability)
+              (runtimeComponent.storyDocument.titleScreen === undefined ||
+                source.includes(dsl4TitleScreenRuntimeCapability)) &&
+              (!dsl4UsesSharedStoryPresentation(runtimeComponent.storyDocument) ||
+                source.includes(dsl4StoryPresentationRuntimeCapability))
             ) {
               runtimeExtensionSource = source;
             }

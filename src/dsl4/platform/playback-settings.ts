@@ -588,7 +588,10 @@ export function createDsl4PlaybackSettings(options: {
     openStoryFile.textContent = text.openStoryFile;
     sourceFormats.textContent = text.sourceFormats;
     pausedNote.textContent = text.paused;
-    pausedNote.hidden = context !== 'playback' || features.localization !== undefined;
+    pausedNote.hidden =
+      context !== 'playback' ||
+      features.localization !== undefined ||
+      features.captions !== undefined;
 
     const localization = features.localization;
     const selection = localization?.getSelection();
