@@ -44,6 +44,8 @@ Copyright © 2026 Hiroya Kubo.
 | キー                  | 必須 | 役割                              |
 | --------------------- | ---- | --------------------------------- |
 | `kamishibai`          | 必須 | 文字列`'4.0'`                     |
+| `titleScreen`         | 任意 | タイトル画面の作品情報と素材クレジット |
+| `ending`              | 任意 | 自然終演のカードとタイトル復帰     |
 | `assets`              | 任意 | 型付きアセットの宣言              |
 | `actors`              | 任意 | actorと初期costumeの対応          |
 | `cover`               | 任意 | 表紙の背景とBGM                   |
@@ -105,6 +107,38 @@ sourceのpair順を保持します。JSON Schemaは`scenes`のshapeと件数を�
 DSL 4.0対応のparser、converter、formatter、serializer、editorは、scene keyのアルファベット順、数値順、
 その他の順序への並べ替えを行ってはいけません。scene keyを並べ替えるとschema-validなまま台本の実行意味が
 変わります。parse、serialize、parseのround tripでもpair順と`StoryDocument.scenes`の順序を維持します。
+
+### 2.2 作品情報、素材クレジット、終演
+
+```yaml
+titleScreen:
+  title: ある夜の物語
+  credits:
+    - title: One Croquette Riddim
+      author: irieweb537
+      source: https://pixabay.com/music/one-croquette-riddim-127848/
+      license: Pixabay Content License
+      licenseUrl: https://pixabay.com/service/license-summary/
+ending:
+  card:
+    title: おしまい
+    message: ご覧いただきありがとうございました。
+    seconds: 5
+    backgroundColor: '#172323'
+    textColor: '#ffffff'
+    showCredits: true
+  returnToTitle: true
+```
+
+`titleScreen.credits`には素材名と著作者を記載します。`source`は出典、`license`と`licenseUrl`はライセンス名と
+参照先です。リンクはHTTPSを使い、素材クレジットの表示中に選択した時だけ開きます。タイトルの「素材クレジット」と
+終演カードは同じ項目を台本の順序で表示します。`showCredits: false`でカードの素材クレジットを省略できます。
+
+自然に最終場面を終えるとカードが表示され、指定秒数の経過または「次へ」で閉じます。
+`card`は省略でき、`card: {}`では5秒間、`おしまい`（英語UIでは`The End`）を上記の既定色で表示します。
+カードを閉じた後は `returnToTitle: true` で開始できるタイトル画面へ戻り、省略時は従来どおりメニューへ進みます。
+途中停止、場面スキップによる終了、エラーではカードと自動復帰は行いません。分割ブロック台本では
+「起動画面の作品情報」と「自然終演の設定」の各ブロックに保存されます。
 
 ## 3. アセット
 

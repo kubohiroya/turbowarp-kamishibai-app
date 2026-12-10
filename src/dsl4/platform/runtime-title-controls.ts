@@ -30,6 +30,12 @@ interface Dsl4RuntimeUiElement {
 }
 
 import {createAppShellTitleControls, resolveAppShellLocale} from '@kubohiroya/turbowarp-app-shell';
+import type {Dsl4PreviewDocument, Dsl4PreviewElement} from '../preview-dom.js';
+import {
+  createDsl4StoryCardPresenter,
+  dsl4StoryCreditsLabels,
+  readDsl4StoryCredits,
+} from './story-ending.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -224,7 +230,32 @@ export function createDsl4RuntimeTitleControls(options: {
   root.appendChild(credits);
 
   let storyCredits: Record<string, unknown> = {};
+  let materialCredits: ReturnType<typeof readDsl4StoryCredits> = [];
+  const creditCard = createDsl4StoryCardPresenter(
+    document as unknown as Dsl4PreviewDocument,
+    mount as unknown as Dsl4PreviewElement,
+  );
+  const materialCreditsButton = createElement.call(document, 'button');
+  materialCreditsButton.type = 'button';
+  materialCreditsButton.setAttribute('data-dsl4-title-action', 'credits');
+  materialCreditsButton.style.cssText =
+    'position:absolute;top:4%;left:4%;pointer-events:auto;padding:.4em .65em;border:1px solid #8ccfbb;border-radius:.4em;background:#c6eadf;color:#005f50;cursor:pointer;font:inherit;font-size:clamp(11px,2.35cqw,24px);';
+  const openCredits = (event: {stopPropagation?: () => void}) => {
+    event.stopPropagation?.();
+    if (!materialCredits.length) return;
+    void creditCard
+      .showCredits(materialCredits, locale)
+      .then((closed) => {
+        if (closed) materialCreditsButton.focus?.();
+      })
+      .catch((error: unknown) => options.onError?.(error));
+  };
+  materialCreditsButton.addEventListener('click', openCredits);
+  root.appendChild(materialCreditsButton);
   const renderCredits = () => {
+    materialCreditsButton.textContent = dsl4StoryCreditsLabels[locale];
+    materialCreditsButton.hidden = materialCredits.length === 0;
+    materialCreditsButton.style.display = materialCredits.length ? '' : 'none';
     const text = (key: string) => {
       const value = storyCredits[key];
       return typeof value === 'string' ? value.trim() : '';
@@ -435,6 +466,7 @@ export function createDsl4RuntimeTitleControls(options: {
       return controls.show(nextLocale === undefined ? undefined : locale);
     },
     hide: () => {
+      creditCard.clear();
       // The title can be hidden just before the story's preparation blocks the page, so the wait
       // ends only once frames run again rather than here.
       if (busy && nextFrame) nextFrame(() => nextFrame(() => setBusy(false)));
@@ -442,7 +474,9 @@ export function createDsl4RuntimeTitleControls(options: {
       return controls.hide();
     },
     setStoryTitleScreen(value: unknown) {
+      creditCard.clear();
       storyCredits = isRecord(value) ? value : {};
+      materialCredits = readDsl4StoryCredits(value);
       renderCredits();
     },
     /** Offer the saved games, and say "from the beginning" on the start action, while true. */
@@ -456,6 +490,9 @@ export function createDsl4RuntimeTitleControls(options: {
       renderStart();
     },
     dispose: () => {
+      creditCard.clear();
+      materialCreditsButton.removeEventListener('click', openCredits);
+      materialCreditsButton.remove();
       setBusy(false);
       openStoryFile?.removeEventListener('click', onOpenStoryFileClick);
       openStoryFile?.remove();

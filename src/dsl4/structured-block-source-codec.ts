@@ -62,6 +62,7 @@ const dsl4BlockAuthoringEditorIcon =
 export const dsl4ConfigDefinitionKeys = new Set([
   'controls',
   'titleScreen',
+  'ending',
   'viewport',
   'assets',
   'cover',
@@ -109,6 +110,7 @@ const definitionSpecs: readonly DefinitionSpec[] = [
     defaultValue: '{"params":{},"actions":[]}',
   },
   {opcode: 'titleScreen', path: ['titleScreen'], defaultValue: '{}'},
+  {opcode: 'ending', path: ['ending'], defaultValue: '{"card":{}}'},
   {opcode: 'cover', path: ['cover'], defaultValue: '{"backdrop":"Backdrop"}'},
   {
     opcode: 'loading',

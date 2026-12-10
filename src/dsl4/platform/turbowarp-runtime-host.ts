@@ -67,6 +67,7 @@ import {createDsl4ScratchPoseFeedbackAdapter} from './scratch-pose-feedback-adap
 import {createDsl4SvgTextPlatform} from './svg-text-action-port.js';
 import {createDsl4TurboWarpActorPlatform} from './turbowarp-actor-adapter.js';
 import {createDsl4TurboWarpCrossfadePlatform} from './turbowarp-crossfade-platform.js';
+import {readDsl4StoryEnding} from './story-ending.js';
 import type {Dsl4AudioMixer} from './audio-mixer.js';
 import {dsl4NoPlaybackFeatures} from '../playback-features.js';
 import {
@@ -2350,6 +2351,9 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
     },
     getPlaybackFeatures() {
       return session.getPlaybackFeatures?.() ?? dsl4NoPlaybackFeatures;
+    },
+    getStoryEnding() {
+      return readDsl4StoryEnding(successfulStartup.runtimeComponent.storyDocument);
     },
     getTitleScreen() {
       const story = successfulStartup.runtimeComponent.storyDocument;

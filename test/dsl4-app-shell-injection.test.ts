@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {test} from 'vitest';
+import {test, vi} from 'vitest';
 
 import {createDsl4LoadingScreenPresenter} from '../src/dsl4/platform/loading-screen-presenter.js';
 import {
@@ -8,6 +8,10 @@ import {
 } from '../src/dsl4/platform/runtime-application-menu.js';
 import {createDsl4RuntimeSourceChooser} from '../src/dsl4/platform/runtime-source-chooser.js';
 import {createDsl4RuntimeTitleControls} from '../src/dsl4/platform/runtime-title-controls.js';
+import {
+  createDsl4StoryCardPresenter,
+  readDsl4StoryEnding,
+} from '../src/dsl4/platform/story-ending.js';
 import type {FakeElement} from './helpers/fake-dom.ts';
 import {
   createFakeDocument,
@@ -88,6 +92,37 @@ test('title controls render injected Kamishibai copy, icon, and stage-relative c
 
   controls.dispose();
   assert.equal(findByAttribute(mount, 'data-dsl4-title-controls', 'true').length, 0);
+});
+
+test('times an end card and cancels the older card without affecting its replacement', async () => {
+  const {document, mount} = stageMount();
+  const ending = readDsl4StoryEnding({
+    ending: {card: {seconds: 0.5, showCredits: false}},
+    titleScreen: {credits: [{title: 'Theme', author: 'Composer'}]},
+  });
+  assert.ok(ending);
+  vi.useFakeTimers();
+  const presenter = createDsl4StoryCardPresenter(
+    document as unknown as Parameters<typeof createDsl4StoryCardPresenter>[0],
+    mount as unknown as Parameters<typeof createDsl4StoryCardPresenter>[1],
+  );
+  try {
+    const first = presenter.showEnding(ending, 'ja');
+    await vi.advanceTimersByTimeAsync(250);
+    const second = presenter.showEnding(ending, 'en');
+    assert.equal(await first, false);
+    const card = requireByAttribute(mount, 'data-dsl4-ending-card', 'true');
+    assert.equal(card.getAttribute('aria-label'), 'The End');
+    assert.equal(findByAttribute(card, 'data-dsl4-story-credit-list', 'true').length, 0);
+    await vi.advanceTimersByTimeAsync(250);
+    assert.equal(findByAttribute(mount, 'data-dsl4-ending-card', 'true').length, 1);
+    await vi.advanceTimersByTimeAsync(250);
+    assert.equal(await second, true);
+    assert.equal(findByAttribute(mount, 'data-dsl4-ending-card', 'true').length, 0);
+  } finally {
+    presenter.clear();
+    vi.useRealTimers();
+  }
 });
 
 test('title controls invoke injected actions and report their failures', async () => {

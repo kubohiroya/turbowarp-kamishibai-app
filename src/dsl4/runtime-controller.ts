@@ -2177,7 +2177,7 @@ export function createDsl4RuntimeController({
             completeScene(String(scene.id));
             status = 'finished';
             currentActionIndex = actions.length;
-            emit('runtime.finish');
+            emit('runtime.finish', pendingSkip ? {} : {natural: true});
             completeQuiesce(currentSceneIndex, currentActionIndex, 'finished', false);
             break;
           }
@@ -2642,7 +2642,7 @@ export function createDsl4RuntimeController({
     }
     status = 'finished';
     emit('navigation.advance', {fromStoryPath, toStoryPath: null, reason});
-    emit('runtime.finish');
+    emit('runtime.finish', reason === 'navigation.nextAction' ? {natural: true} : {});
     return Promise.resolve(snapshot());
   }
 

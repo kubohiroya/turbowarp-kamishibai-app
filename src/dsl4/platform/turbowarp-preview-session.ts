@@ -67,7 +67,10 @@ type Dsl4PreviewSessionOptions = Dsl4TurboWarpRuntimeEnvironmentOptions & {
   runtimeComponent?: unknown;
   resetManagedPresentation: () => unknown | Promise<unknown>;
   resolveRuntimeComponent?: (request: Readonly<Record<string, unknown>>) => unknown;
-  onEvent?: (event: Readonly<Record<string, unknown>>) => unknown;
+  onEvent?: (
+    event: Readonly<Record<string, unknown>>,
+    storyDocument: Readonly<Record<string, unknown>>,
+  ) => unknown;
   inputTarget?: unknown;
   stagePointerTarget?: unknown;
   runtimeVersion?: unknown;
@@ -279,10 +282,11 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
               diagnostic && isRecord(diagnostic)
                 ? {...event, diagnostic: {...diagnostic, failureContext: details.failureContext}}
                 : event,
+              storyDocument,
             );
             return;
           }
-          options.onEvent?.(event);
+          options.onEvent?.(event, storyDocument);
         },
         onInputError: options.onInputError,
         poseNavigationPolicyEnabled: featureFlags.dsl4PoseFeedbackModes,

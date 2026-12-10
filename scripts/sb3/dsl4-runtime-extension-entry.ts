@@ -127,6 +127,10 @@ import {
 import {dsl4TitleScreenRuntimeCapability} from '../../dist/dsl4/story-document.js';
 import {dsl4StoryPresentationRuntimeCapability} from '../../dist/dsl4/story-presentation-capability.js';
 import type {Dsl4CaptionMode} from '../../dist/dsl4/caption-mode.js';
+import type {
+  createDsl4StoryCardPresenter,
+  Dsl4StoryEnding,
+} from '../../dist/dsl4/platform/story-ending.js';
 import {
   createDsl4UserMediaGate,
   supportsDsl4UserMediaGate,
@@ -327,6 +331,7 @@ interface RuntimeEntryRuntimeHost extends RuntimeEntryRuntimeInvoker {
   }): Promise<{status: string; diagnostic?: unknown; failureContext?: unknown}>;
   stop?(reason?: string): unknown;
   prepareMenu(): unknown | Promise<unknown>;
+  getStoryEnding(): Dsl4StoryEnding | null;
   attach(target: unknown): unknown;
   attachStagePointer?(target: unknown): unknown;
   /** Probed: save points need a story with a verified identity. */
@@ -771,6 +776,7 @@ class KamishibaiDsl4RuntimeExtension {
   previewNavigationSnackbar: ReturnType<
     typeof import('../../dist/dsl4/platform/navigation-snackbar.js').createDsl4NavigationSnackbar
   > | null = null;
+  previewStoryCard: ReturnType<typeof createDsl4StoryCardPresenter> | null = null;
   previewLiveReload: (RuntimeEntryRuntimeInvoker & RuntimeEntryDisposable) | null;
   previewDebugExecution: RuntimeEntryDisposable | null;
   previewGenerationComponents: RuntimeEntryGenerationComponents | null;
@@ -2957,6 +2963,8 @@ class KamishibaiDsl4RuntimeExtension {
     this.cameraPermission.release();
     this.previewNavigationSnackbar?.dispose();
     this.previewNavigationSnackbar = null;
+    this.previewStoryCard?.clear();
+    this.previewStoryCard = null;
     const previewShell = this.previewShell;
     const previewLiveReload = this.previewLiveReload;
     const previewDebugExecution = this.previewDebugExecution;
@@ -2988,7 +2996,7 @@ class KamishibaiDsl4RuntimeExtension {
     if (failures.length > 1) {
       throw new AggregateError(failures, 'DSL 4.0 runtime cleanup failed');
     }
-    if (['running', 'starting', 'title'].includes(this.status)) this.status = 'stopped';
+    if (['running', 'starting', 'title', 'ending'].includes(this.status)) this.status = 'stopped';
   }
 
   async restart({
@@ -3066,10 +3074,12 @@ class KamishibaiDsl4RuntimeExtension {
       subtleCrypto: globalThis.crypto?.subtle,
     });
     let shell: RuntimeEntryAppShell;
+    let naturallyFinished = false;
     const runStory = async (save?: unknown, slot = dsl4DefaultSaveSlot) => {
       this.ensureStageCameraRotation();
       this.playbackShake?.requestPermission();
       this.pendingStart = null;
+      naturallyFinished = false;
       shell.hideTitle();
       this.hideScratchTitle();
       this.status = 'starting';
@@ -3096,6 +3106,19 @@ class KamishibaiDsl4RuntimeExtension {
         const exited = result.status === 'stopped' && this.exitRequestedShell === shell;
         if (this.exitRequestedShell === shell) this.exitRequestedShell = null;
         if (result.status === 'finished' || exited) {
+          if (result.status === 'finished' && naturallyFinished) {
+            const ending = shell.runtimeHost.getStoryEnding();
+            if (ending) {
+              this.playbackShake?.setPlaying(false);
+              this.settingsPause = null;
+              this.playbackSettings?.hide();
+              this.saveList?.hide();
+              this.status = 'ending';
+              if (!(await shell.showStoryEnding(ending, this.titleLocale)) || this.shell !== shell)
+                return;
+              if (ending.returnToTitle) return true;
+            }
+          }
           await shell.runtimeHost.prepareMenu();
           if (this.shell !== shell) return;
           turboWarpHost.startHats('event_whenbroadcastreceived', {
@@ -3125,8 +3148,19 @@ class KamishibaiDsl4RuntimeExtension {
     const startRuntime = (save?: unknown, slot?: string) => {
       if (started || this.shell !== shell) return;
       started = true;
-      const completion = runStory(save, slot).finally(() => {
-        if (this.storyRun === completion) this.storyRun = null;
+      const completion = runStory(save, slot).then((returnToTitle) => {
+        if (this.storyRun !== completion) return;
+        this.storyRun = null;
+        if (returnToTitle && this.shell === shell) {
+          void this.enqueue(() => {
+            if (this.shell !== shell) return;
+            const features = this.playbackFeatures();
+            return this.restart({
+              previousLocalization: features.localization,
+              previousCaptionMode: features.captions?.getMode(),
+            });
+          }, 'natural-end-return-to-title');
+        }
       });
       this.storyRun = completion;
       return completion;
@@ -3175,6 +3209,12 @@ class KamishibaiDsl4RuntimeExtension {
             : {}),
           runtime: turboWarpHost.runtime,
           audioMixer: this.audioMixer,
+          onEvent(event: Readonly<Record<string, unknown>>) {
+            if (event.type === 'runtime.finish') {
+              const details = event.details as {natural?: boolean} | undefined;
+              naturallyFinished = details?.natural === true;
+            }
+          },
           ...(productionFeatureFlags.dsl4CompletedSceneNavigation
             ? {
                 sceneProgress: {

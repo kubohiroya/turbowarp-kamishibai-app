@@ -3426,6 +3426,43 @@ scenes:
   assert.equal(controller.getState().status, 'finished');
 });
 
+test('only a natural finish or a regular advance through the last action opens an ending', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+ending: {card: {}, returnToTitle: true}
+scenes:
+  final:
+    - wait: 1
+`);
+  const natural = createDsl4RuntimeController({storyDocument, port: {wait() {}}});
+  const naturalEnd = await natural.start();
+  assert.equal(naturalEnd.status, 'finished');
+  assert.deepEqual(
+    traceOf(natural)
+      .filter(({type}) => type === 'runtime.finish')
+      .map(({details}) => details),
+    [{natural: true}],
+  );
+
+  for (const method of ['advance', 'advanceScene', 'stop'] as const) {
+    const pending = deferred();
+    const controller = createDsl4RuntimeController({
+      storyDocument,
+      port: {wait: () => pending.promise},
+    });
+    const run = controller.start();
+    await controller[method]();
+    pending.resolve();
+    await run;
+    assert.deepEqual(
+      traceOf(controller)
+        .filter(({type}) => type === 'runtime.finish')
+        .map(({details}) => details),
+      method === 'advance' ? [{natural: true}] : method === 'advanceScene' ? [{}] : [],
+    );
+  }
+});
+
 test('rehearsal nextScene cancels the current scene and enters the following scene', async () => {
   const pending = deferred();
   const effects: unknown[] = [];

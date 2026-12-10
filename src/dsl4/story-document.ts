@@ -617,6 +617,7 @@ export function createStoryDocument(
     }
   }
   const titleScreen = story.titleScreen as Record<string, unknown> | undefined;
+  const ending = story.ending as Record<string, unknown> | undefined;
   const presentation = Object.hasOwn(story, 'presentation')
     ? (cloneValue(story.presentation) as Record<string, unknown>)
     : undefined;
@@ -645,6 +646,7 @@ export function createStoryDocument(
   }
   for (const [field, value] of [
     ['titleScreen', titleScreen],
+    ['ending', ending],
     ['presentation', presentation],
     ['audio', audio],
   ] as Array<[string, Record<string, unknown> | undefined]>) {
@@ -727,6 +729,7 @@ export function createStoryDocument(
     version: '4.0',
     metadata: {sourceId},
     ...(titleScreen === undefined ? {} : {titleScreen: cloneValue(titleScreen)}),
+    ...(ending === undefined ? {} : {ending: cloneValue(ending)}),
     ...(story.viewport === undefined ? {} : {viewport: resolveDsl4Viewport(story.viewport)}),
     assets,
     actors: cloneValue(story.actors ?? {}),

@@ -28,6 +28,8 @@ import {createDsl4FailedCreationOwners} from '../dsl4/failed-creation-owners.js'
 import {createDsl4AssetObserverWaits} from '../dsl4/asset-cleanup-owners.js';
 import {loadDsl4BrowserRuntimeComponent} from './dsl4-browser-runtime-component.js';
 
+import {createDsl4StoryCardPresenter, readDsl4StoryEnding} from '../dsl4/platform/story-ending.js';
+
 const standardRuntimeExtensionId = 'kubohiroyakamishibai4';
 const runtimeFailureTitles = Object.freeze({
   en: 'Kamishibai runtime error',
@@ -262,6 +264,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
   let titleControls: ReturnType<typeof createDsl4RuntimeTitleControls> | null = null;
   let errorIndicator: ReturnType<typeof createDsl4RuntimeErrorIndicator> | null = null;
   let navigationSnackbar: ReturnType<typeof createDsl4NavigationSnackbar> | null = null;
+  let storyCard: ReturnType<typeof createDsl4StoryCardPresenter> | null = null;
   let applicationLocale = resolveAppShellLocale(globalObject.navigator);
   let removeLocaleListener: (() => void) | undefined;
   let restoreScratchCompatibility: (() => void) | null = null;
@@ -298,6 +301,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
     message: 'Local preview browser runtime cleanup failed',
     steps: [
       () => removeLocaleListener?.(),
+      () => storyCard?.clear(),
       () => {
         playbackSettings?.dispose();
         playbackSettings = null;
@@ -428,6 +432,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             : ((canvas as unknown as HTMLCanvasElement)
                 .parentElement as unknown as Dsl4PreviewElement);
         let applicationScreen: 'menu' | 'title' | null = null;
+        let finishHandled = false;
         const showApplicationMenu = () => {
           if (disposeRequested || disposed) return;
           applicationScreen = 'menu';
@@ -435,7 +440,16 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
           activeStage.showApplicationMenu(applicationLocale);
           applicationMenu?.show(applicationLocale);
         };
+        const showApplicationTitle = (mode: 'launch' | 'about') => {
+          if (disposeRequested || disposed) return;
+          applicationScreen = 'title';
+          applicationMenu?.hide();
+          activeStage.showApplicationTitle(applicationLocale);
+          titleControls?.setStoryTitleScreen(bridge?.getTitleScreen());
+          titleControls?.show(applicationLocale, mode);
+        };
         const hideApplicationUi = () => {
+          storyCard?.clear();
           applicationScreen = null;
           playbackSettings?.hide();
           errorIndicator?.hide();
@@ -508,13 +522,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
               throw error;
             }
           },
-          onAbout() {
-            applicationScreen = 'title';
-            applicationMenu?.hide();
-            activeStage.showApplicationTitle(applicationLocale);
-            titleControls?.setStoryTitleScreen(bridge?.getTitleScreen());
-            titleControls?.show(applicationLocale, 'about');
-          },
+          onAbout: () => showApplicationTitle('about'),
           onSettings() {
             playbackSettings ??= createDsl4PlaybackSettings({
               document: options.document,
@@ -551,6 +559,15 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
               '_blank',
               'noopener,noreferrer',
             );
+          },
+          async onStart() {
+            hideApplicationUi();
+            try {
+              await bridge?.restart('storyStart');
+            } catch (error) {
+              showApplicationMenu();
+              throw error;
+            }
           },
           onClose: showApplicationMenu,
           onError: reportError,
@@ -593,7 +610,10 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
           inputTarget: canvas,
           stagePointerTarget: canvas,
           historyNavigationAvailable: options.historyNavigationAvailable,
-          onEvent(event: Readonly<Record<string, unknown>>) {
+          onEvent(
+            event: Readonly<Record<string, unknown>>,
+            storyDocument: Readonly<Record<string, unknown>>,
+          ) {
             if (disposeRequested || disposed) return;
             if (event?.type === 'navigation.input' && isRecord(event.details)) {
               try {
@@ -605,15 +625,39 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
               } catch {
                 // The snackbar cannot interrupt playback.
               }
-            } else if (event?.type === 'runtime.finish') {
+            } else if (event?.type === 'runtime.finish' && !finishHandled) {
+              finishHandled = true;
               navigationSnackbar?.hide();
-              showApplicationMenu();
+              const ending =
+                isRecord(event.details) && event.details.natural === true
+                  ? readDsl4StoryEnding(storyDocument)
+                  : null;
+              if (ending) {
+                storyCard ??= createDsl4StoryCardPresenter(options.document, presentationMount);
+                void storyCard
+                  .showEnding(ending, applicationLocale)
+                  .then((completed) => {
+                    if (!completed) return;
+                    if (ending.returnToTitle) showApplicationTitle('launch');
+                    else showApplicationMenu();
+                  })
+                  .catch(reportError);
+              } else showApplicationMenu();
             } else if (event?.type === 'runtime.fail') {
+              storyCard?.clear();
               navigationSnackbar?.hide();
               showRuntimeFailure(event.diagnostic);
-            } else if (event?.type === 'runtime.start' || event?.type === 'runtime.stop') {
+            } else if (
+              event?.type === 'runtime.start' ||
+              event?.type === 'runtime.resume' ||
+              event?.type === 'runtime.stop'
+            ) {
+              storyCard?.clear();
               navigationSnackbar?.hide();
-              if (event.type === 'runtime.start') errorIndicator?.hide();
+              if (event.type !== 'runtime.stop') {
+                finishHandled = false;
+                errorIndicator?.hide();
+              }
             }
             options.onRuntimeEvent?.(event);
           },

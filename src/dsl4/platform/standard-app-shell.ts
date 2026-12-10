@@ -12,6 +12,7 @@ import {createDsl4IndeterminateProgressIndicator} from './indeterminate-progress
 import {createDsl4LoadingScreenPresenter} from './loading-screen-presenter.js';
 import {createDsl4NavigationSnackbar} from './navigation-snackbar.js';
 import {createDsl4TurboWarpRuntimeHost} from './turbowarp-runtime-host.js';
+import {createDsl4StoryCardPresenter, type Dsl4StoryEnding} from './story-ending.js';
 
 const optionKeys = new Set([
   'createRuntimeHost',
@@ -220,6 +221,7 @@ export async function createDsl4StandardAppShell(
   let progressIndicator: ReturnType<typeof createDsl4IndeterminateProgressIndicator> | null = null;
   let loadingPresenter: ReturnType<typeof createDsl4LoadingScreenPresenter> | null = null;
   let navigationSnackbar: ReturnType<typeof createDsl4NavigationSnackbar> | null = null;
+  let storyCard: ReturnType<typeof createDsl4StoryCardPresenter> | null = null;
 
   function ensureTitleMount() {
     if (disposed || titleOptions === null || titleMount) return titleMount;
@@ -548,6 +550,7 @@ export async function createDsl4StandardAppShell(
   }
 
   const cleanupSteps = [
+    () => storyCard?.clear(),
     {
       run: (reason: string) => runtimeOwner?.dispose(reason),
       isPending: () => runtimeOwner?.hasPendingCleanup?.() ?? false,
@@ -753,6 +756,15 @@ export async function createDsl4StandardAppShell(
     },
     hideTitle() {
       if (!disposed && titleMount) titleMount.style.display = 'none';
+    },
+    showStoryEnding(ending: Dsl4StoryEnding, locale: StandardAppShellLocale) {
+      if (disposed) return Promise.resolve(false);
+      if (!ending.card || options.document === undefined) return Promise.resolve(true);
+      const document = requireDocument(options.document);
+      if (Array.isArray(document.scripts)) return Promise.resolve(true);
+      const mount = requireElement(options.mount ?? document.body, 'mount');
+      storyCard ??= createDsl4StoryCardPresenter(document, mount);
+      return storyCard.showEnding(ending, locale);
     },
     openOfficialWebsite() {
       if (!disposed && titleMount) {
