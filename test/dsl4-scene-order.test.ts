@@ -145,8 +145,8 @@ scenes:
       hasCompleted: () => true,
       complete: (sceneId: string) => completed.push(sceneId),
       onBlocked() {},
-      // An earlier playback finished opening, then a scene this story no longer has, then middle.
-      sceneOrder: () => ['opening', 'removed', 'middle'],
+      // Keep a completed scene from before the opening in the saved order.
+      sceneOrder: () => ['ending', 'opening', 'removed', 'middle'],
     },
     port: {
       wait() {
