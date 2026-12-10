@@ -6,6 +6,16 @@ import {normalizeDsl4AudioTransition, normalizeDsl4VisualTransition} from './tra
 import {resolveDsl4Viewport} from './viewport.js';
 
 export const dsl4TitleScreenRuntimeCapability = '// Kamishibai capabilities: title-screen-v1';
+export const dsl4ScriptLicenseRuntimeCapability = '// Kamishibai capabilities: script-license-v1';
+
+export function dsl4RequiredTitleScreenRuntimeCapability(titleScreen: unknown) {
+  if (titleScreen === undefined) return undefined;
+  return titleScreen !== null &&
+    typeof titleScreen === 'object' &&
+    Object.hasOwn(titleScreen, 'scriptLicense')
+    ? dsl4ScriptLicenseRuntimeCapability
+    : dsl4TitleScreenRuntimeCapability;
+}
 
 export interface SourcePosition {
   line: number;

@@ -1034,7 +1034,6 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   assert.match(englishTitleLines[1] ?? '', /^Version /u);
   assert.deepEqual(englishTitleLines.slice(2), [
     'This application&apos;s source code is provided under the Mozilla Public License 2.0 (MPL-2.0).',
-    'Each story script is subject to the license and terms stated in that file.',
     'Faculty of Policy Planning and Management, Chiba University of Commerce',
     'Hiroya Kubo &lt;hiroya@cuc.ac.jp&gt;',
   ]);
@@ -1051,7 +1050,6 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   );
   assert.deepEqual(localizedLicenseLines, [
     '本アプリのソースコードはMozilla Public License 2.0（MPL-2.0）で提供されています。',
-    '台本ファイルには、各ファイル記載のライセンス・利用条件が適用されます。',
   ]);
   assert.match(
     localizedTitleSvg,

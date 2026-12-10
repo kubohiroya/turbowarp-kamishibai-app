@@ -215,5 +215,3 @@ export function createDsl4StoryCardPresenter(
     clear: () => dismiss?.(false),
   };
 }
-
-export const dsl4StoryCreditsLabels = {en: labels.en.credits, ja: labels.ja.credits} as const;
