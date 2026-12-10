@@ -171,6 +171,29 @@ export function validateDsl4Semantics(
   const scenes = (story.scenes ?? {}) as Record<string, unknown>;
   const branches = (story.branches ?? {}) as Record<string, Record<string, string>[]>;
   const textStyles = (story.textStyles ?? {}) as Record<string, unknown>;
+  const captions = (
+    story.presentation as
+      | {captions?: {modes: string[]; default?: string; textStyles?: Record<string, string>}}
+      | undefined
+  )?.captions;
+  if (captions) {
+    if (captions.default !== undefined && !captions.modes.includes(captions.default)) {
+      issues.push({
+        code: 'K4-CAPTION-MODE-001',
+        path: '$.presentation.captions.default',
+        message: 'The default caption mode must appear in presentation.captions.modes',
+      });
+    }
+    for (const [mode, style] of Object.entries(captions.textStyles ?? {})) {
+      addReferenceIssue(
+        issues,
+        textStyles,
+        style,
+        undefined,
+        `$.presentation.captions.textStyles.${mode}`,
+      );
+    }
+  }
   const bubbleStyles = (story.bubbleStyles ?? {}) as Record<string, Record<string, unknown>>;
   const bubbleClosePolicies = (story.bubbleClosePolicies ?? {}) as Record<
     string,

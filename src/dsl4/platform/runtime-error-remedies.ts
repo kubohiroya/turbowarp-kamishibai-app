@@ -1573,6 +1573,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-CAPTION-MODE-001$/u,
+    title: ['字幕の既定値を確認してください', 'Check the default caption layout'],
+    explanation: [
+      '既定の表示形式が作品の表示形式一覧にありません。',
+      'The default caption layout is absent from the story’s list of available layouts.',
+    ],
+    recovery: [
+      'presentation.captions.default には modes に含まれる表示形式を指定してください。',
+      'Set presentation.captions.default to a layout listed in modes.',
+    ],
+  },
+  {
     when: /^K4-POSE-FEEDBACK-CLASS-001$/u,
     title: ['ポーズ案内のクラス名が重複しています', 'A pose class is listed twice'],
     explanation: [

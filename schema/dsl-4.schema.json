@@ -254,6 +254,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "captions": {"$ref": "#/$defs/captionPresentation"},
         "transitions": {
           "type": "object",
           "additionalProperties": false,
@@ -262,6 +263,24 @@
             "backdrop": {"$ref": "#/$defs/visualTransition"},
             "actorSkin": {"$ref": "#/$defs/visualTransition"},
             "actorVisibility": {"$ref": "#/$defs/visualTransition"}
+          }
+        }
+      }
+    },
+    "captionMode": {"type": "string", "enum": ["bubble", "bottom", "left", "intertitle", "hidden"]},
+    "captionPresentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["modes"],
+      "properties": {
+        "modes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/captionMode"}},
+        "default": {"$ref": "#/$defs/captionMode"},
+        "textStyles": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "bottom": {"$ref": "#/$defs/styleId"},
+            "left": {"$ref": "#/$defs/styleId"},
+            "intertitle": {"$ref": "#/$defs/styleId"}
           }
         }
       }

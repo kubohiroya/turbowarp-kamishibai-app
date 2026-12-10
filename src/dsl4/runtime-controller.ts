@@ -1,3 +1,8 @@
+import {
+  createDsl4CaptionSelection,
+  dsl4CaptionStyleName,
+  type Dsl4CaptionSelection,
+} from './caption-mode.js';
 import {isPlaybackChoiceAction, isPlaybackTextAction} from './playback-text-boundary.js';
 import {normalizeDsl4ContentRuns} from './content-run.js';
 import {evaluateDsl4TextInterpolation, isDsl4TextInterpolation} from './text-interpolation.js';
@@ -236,6 +241,7 @@ export function createDsl4RuntimeController({
   createRestoreStructuredDataIntegration,
   debugExecution,
   skipOverride,
+  captionSelection,
   posePreviewMirroringEnabled = false,
   cameraPreviewControlsEnabled = false,
   poseNavigationPolicyEnabled = false,
@@ -275,6 +281,7 @@ export function createDsl4RuntimeController({
    * the story's `recognition.navigation.allowSkip`.
    */
   skipOverride?: () => boolean | null;
+  captionSelection?: Dsl4CaptionSelection;
   posePreviewMirroringEnabled?: boolean;
   cameraPreviewControlsEnabled?: boolean;
   poseNavigationPolicyEnabled?: boolean;
@@ -492,6 +499,7 @@ export function createDsl4RuntimeController({
     string,
     string | number | boolean
   >;
+  const captions = captionSelection ?? createDsl4CaptionSelection(storyDocument);
   const recognition = (storyDocument.recognition ?? {}) as Readonly<Record<string, unknown>>;
   const poseSequenceRecognition = deepFreeze({
     ...defaultPoseSequenceRecognition,
@@ -1384,7 +1392,18 @@ export function createDsl4RuntimeController({
       const resolvedPolicy = cloneValue(policy) as Record<string, unknown>;
       resolvedArgs = {...resolvedPolicy, ...actionArgs};
     }
-    if (!Object.hasOwn(resolvedArgs, 'styles')) return resolvedArgs;
+    const mode = captions?.getMode();
+    const applyCaptionStyle = (styleArgs: Record<string, unknown>) => {
+      if (!mode || mode === 'bubble' || command === 'think') return styleArgs;
+      const original =
+        typeof styleArgs.bubbleStyle === 'string'
+          ? styleArgs.bubbleStyle
+          : command === 'narration'
+            ? '__dsl4_default_narration__'
+            : '__dsl4_default__';
+      return {...styleArgs, bubbleStyle: dsl4CaptionStyleName(mode, original)};
+    };
+    if (!Object.hasOwn(resolvedArgs, 'styles')) return applyCaptionStyle(resolvedArgs);
     const styleIds = resolvedArgs.styles;
     if (
       !Array.isArray(styleIds) ||
@@ -1405,7 +1424,7 @@ export function createDsl4RuntimeController({
         .filter((field) => Object.hasOwn(resolvedStyle, field))
         .map((field) => [field, resolvedStyle[field]]),
     );
-    return {
+    return applyCaptionStyle({
       ...presentation,
       ...(turboWarpBubbleAdvancedPresentationEnabled && Object.hasOwn(resolvedStyle, 'reveal')
         ? {bubbleReveal: resolvedStyle.reveal}
@@ -1420,7 +1439,7 @@ export function createDsl4RuntimeController({
         resolvedArgs.localizedSpeech === true,
         command === 'narration' ? 'narration' : 'speech',
       ),
-    };
+    });
   }
 
   /**

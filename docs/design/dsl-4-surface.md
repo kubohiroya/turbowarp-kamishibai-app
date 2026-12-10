@@ -1420,6 +1420,20 @@ optionの順に描きます。描く先は`label.actor`、省略するとそのo
       Digit2: ending
 ```
 
+### 字幕の表示形式
+
+`presentation.captions` は作品で使う表示形式と初期表示を指定します。`say` と `narration` の本文・音・待機条件を共有し、上演設定の変更を次の台詞から反映します。字幕言語は別に選べます。
+
+```yaml
+presentation:
+  captions:
+    modes: [bubble, bottom, left, intertitle, hidden]
+    default: bottom
+    textStyles: {bottom: 読みやすい字幕}
+```
+
+`bubble` は台本の通常の表示です。`bottom` は舞台下部、`left` は縦書きの左縁表示、`intertitle` は舞台を幕間カードで覆う表示です。`hidden` では文字を表示せず、文字送り・音声・待機は台本に従います。`textStyles` には各表示の文字・背景色や書体を指定できます。既存の吹き出し型の考えごとは `think` で表示します。`captions` を省略した作品は、従来の表示で再生します。
+
 ### ナレーション
 
 `narration` は話者を指定せずに、地の文やト書きを Bubble で表示します。既定の配置はステージ下部

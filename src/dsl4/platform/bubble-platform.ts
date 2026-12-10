@@ -1,3 +1,6 @@
+import {dsl4CaptionStyleName, getDsl4CaptionConfiguration} from '../caption-mode.js';
+import {createDsl4CaptionComposition} from './caption-surface.js';
+import type {BubbleComposition, BubbleStyleInput} from '@kubohiroya/turbowarp-bubble/composition';
 import {guardDsl4CompositionCreation} from '../creation-cleanup.js';
 import {
   createAssetManagerSvgOverlayImageCapability,
@@ -37,15 +40,15 @@ function defineStyle(
   name: string,
   style: Record<string, unknown>,
 ) {
-  composition.defineStyle(
-    Object.fromEntries([
-      ['name', name],
-      ['textStyle', style.textStyle ?? 'default'],
-      ...bubbleStyleFields
-        .filter((field) => field !== 'textStyle' && Object.hasOwn(style, field))
-        .map((field) => [field, style[field]]),
-    ]),
-  );
+  const definition = Object.fromEntries([
+    ['name', name],
+    ['textStyle', style.textStyle ?? 'default'],
+    ...bubbleStyleFields
+      .filter((field) => field !== 'textStyle' && Object.hasOwn(style, field))
+      .map((field) => [field, style[field]]),
+  ]) as unknown as BubbleStyleInput;
+  composition.defineStyle(definition);
+  return definition;
 }
 
 /** Create the app-shell-owned Bubble composition used by DSL 4.0 say and think actions. */
@@ -102,26 +105,58 @@ export function createDsl4BubblePlatform(options: {
           throw new TypeError(`Bubble composition must provide ${method}`);
         }
       }
-      composition.defineStyle({
-        name: '__dsl4_default__',
+      const config = getDsl4CaptionConfiguration(storyDocument);
+      const alternate = config?.modes.some((mode) => mode !== 'bubble')
+        ? createDsl4CaptionComposition({
+            runtime: options.runtime,
+            audio: options.assetManager as Parameters<
+              typeof createDsl4CaptionComposition
+            >[0]['audio'],
+            textStyles: (storyDocument.textStyles ?? {}) as Record<string, unknown>,
+            scheduler: options.scheduler as Parameters<
+              typeof createDsl4CaptionComposition
+            >[0]['scheduler'],
+          })
+        : undefined;
+      const alternateStyles = new Set<string>();
+      const define = (name: string, style: Record<string, unknown>) => {
+        const definition = defineStyle(composition, name, style);
+        if (!alternate || !config) return;
+        for (const mode of config.modes) {
+          if (mode === 'bubble' || (mode !== 'hidden' && !alternate.usesDom)) continue;
+          const variant = dsl4CaptionStyleName(mode, name);
+          alternateStyles.add(variant);
+          const {textLocale, reveal, audio} = definition;
+          alternate.composition.defineStyle({
+            name: variant,
+            placement: 'FOOTER_LIKE',
+            visualStyle: 'NARRATION',
+            textStyle:
+              (mode === 'hidden' ? definition.textStyle : config.textStyles?.[mode]) ??
+              definition.textStyle,
+            ...(textLocale === undefined ? {} : {textLocale}),
+            ...(reveal === undefined ? {} : {reveal}),
+            ...(audio === undefined ? {} : {audio}),
+          });
+        }
+      };
+      define('__dsl4_default__', {
         textStyle: 'default',
         visualStyle: 'NORMAL',
       });
-      composition.defineStyle({
-        name: '__dsl4_default_think__',
+      define('__dsl4_default_think__', {
         textStyle: 'default',
         visualStyle: 'THINKING',
       });
       if (options.narrationEnabled) {
-        composition.defineStyle({
-          name: '__dsl4_default_narration__',
+        define('__dsl4_default_narration__', {
           textStyle: 'default',
           ...dsl4NarrationBubbleDefaults,
         });
       }
       const styles = (storyDocument.bubbleStyles ?? {}) as Record<string, Record<string, unknown>>;
       for (const name of Object.keys(styles)) {
-        defineStyle(composition, name, composeBubbleStyles([name], styles));
+        define(name, composeBubbleStyles([name], styles));
       }
       const definedCompositions = new Set();
       for (const scene of (storyDocument.scenes ?? []) as ReadonlyArray<Record<string, unknown>>) {
@@ -141,14 +176,41 @@ export function createDsl4BubblePlatform(options: {
           definedCompositions.add(name);
           const style = composeBubbleStyles(styleIds, styles);
           if (localized && isRecord(style.audio)) delete style.audio.voice;
-          defineStyle(
-            composition,
-            name,
-            narration ? {...dsl4NarrationBubbleDefaults, ...style} : style,
-          );
+          define(name, narration ? {...dsl4NarrationBubbleDefaults, ...style} : style);
         }
       }
-      return Object.freeze({composition, releaseAll: () => composition.releaseAll()});
+      if (!alternate)
+        return Object.freeze({composition, releaseAll: () => composition.releaseAll()});
+      const releaseAll = async () => {
+        const released = await Promise.allSettled([
+          composition.releaseAll(),
+          alternate.composition.releaseAll(),
+        ]);
+        const errors = released.flatMap((result) =>
+          result.status === 'rejected' ? [result.reason] : [],
+        );
+        if (errors.length === 1) throw errors[0];
+        if (errors.length > 1)
+          throw new AggregateError(errors, 'Caption and Bubble cleanup failed');
+      };
+      const routed = {
+        ...composition,
+        releaseAll,
+        show(input: unknown) {
+          if (!isRecord(input) || typeof input.styleName !== 'string')
+            return composition.show(input);
+          const isAlternate = input.styleName.startsWith('__dsl4-caption-');
+          if (isAlternate && alternateStyles.has(input.styleName))
+            return alternate.composition.show(
+              input as unknown as Parameters<BubbleComposition['show']>[0],
+            );
+          const styleName = isAlternate
+            ? input.styleName.slice(input.styleName.indexOf('/') + 1)
+            : input.styleName;
+          return composition.show({...input, styleName});
+        },
+      };
+      return Object.freeze({composition: routed, releaseAll});
     },
     'Bubble composition initialization cleanup failed',
   );

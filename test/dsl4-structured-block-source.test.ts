@@ -489,7 +489,14 @@ test('round-trips dedicated declarations and remaining metadata in both runtime 
       },
     },
     controls: {keymaps: {production: {Space: 'navigation.nextAction'}}},
-    presentation: {transitions: {scene: 0}},
+    presentation: {
+      transitions: {scene: 0},
+      captions: {
+        modes: ['bubble', 'bottom', 'hidden'],
+        default: 'bottom',
+        textStyles: {bottom: '本文'},
+      },
+    },
     audio: {bgm: {transition: 0}},
     bubbleStyles: {dialog: {textStyle: '本文'}},
     bubbleClosePolicies: {click: {waitFor: 'advance'}},

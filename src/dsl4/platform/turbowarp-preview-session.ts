@@ -361,7 +361,9 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
     const previousSession = context.previousSession as {
       getPlaybackFeatures?: () => Dsl4PlaybackFeatures | undefined;
     } | null;
-    const previousLocalization = previousSession?.getPlaybackFeatures?.()?.localization;
+    const previousFeatures = previousSession?.getPlaybackFeatures?.();
+    const previousLocalization = previousFeatures?.localization;
+    const previousCaptionMode = previousFeatures?.captions?.getMode();
     let concreteSession: Dsl4NavigationSessionSurface | null = null;
     let initializationPromise: Promise<Dsl4NavigationSessionSurface> | null = null;
     let runPromise: Promise<unknown> | null = null;
@@ -414,6 +416,8 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
             previousLocalization,
             created.getPlaybackFeatures?.()?.localization,
           );
+          if (previousCaptionMode !== undefined)
+            created.getPlaybackFeatures?.()?.captions?.setMode(previousCaptionMode);
           status = stopReason === null ? 'ready' : 'stopped';
           return created;
         })

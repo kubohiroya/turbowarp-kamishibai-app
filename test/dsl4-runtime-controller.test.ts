@@ -3,6 +3,7 @@ import {test} from 'vitest';
 
 import {createDsl4RuntimeController, dsl4CoreActionNames} from '../src/dsl4/index.js';
 import type {RuntimeEvent} from '../src/dsl4/runtime-controller.js';
+import {createDsl4CaptionSelection} from '../src/dsl4/caption-mode.js';
 import {resolveDsl4PlaybackFeatures} from '../src/dsl4/playback-features.js';
 import type {Dsl4RuntimePort} from '../src/dsl4/runtime-port.js';
 import {deferred} from './helpers/async-test-helpers.ts';
@@ -4130,5 +4131,53 @@ scenes:
     'true',
     [{type: 'text', text: '107'}],
     [{type: 'ruby', base: '竹取', reading: 'たけとり'}],
+  ]);
+});
+
+test('selects caption layouts without changing the speech command or its wait and sound', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+assets: {HeroIdle: 'costume:Hero', Intro: sound}
+actors: {Hero: HeroIdle}
+presentation:
+  captions:
+    modes: [bubble, bottom, left, intertitle, hidden]
+    default: bottom
+scenes:
+  opening:
+    - Hero.say: {text: Hello, seconds: 1, waitFor: advance, startSound: Intro}
+    - narration: {text: Morning, seconds: 2}
+`);
+  const captionSelection = requireDefined(
+    createDsl4CaptionSelection(storyDocument),
+    'caption selection',
+  );
+  const calls: PortPayload[] = [];
+  const controller = createDsl4RuntimeController({
+    storyDocument,
+    captionSelection,
+    speechAdvanceTypewriterEnabled: true,
+    port: {
+      say(payload: PortPayload) {
+        calls.push(payload);
+        assert.equal(captionSelection.setMode('hidden'), true);
+        assert.equal(captionSelection.setMode('unsupported'), false);
+      },
+      narration(payload: PortPayload) {
+        calls.push(payload);
+      },
+    },
+  });
+  assert.equal((await controller.start()).status, 'finished');
+  assert.deepEqual(calls, [
+    {
+      target: 'Hero',
+      text: 'Hello',
+      seconds: 1,
+      waitFor: 'advance',
+      startSound: 'Intro',
+      bubbleStyle: '__dsl4-caption-bottom/__dsl4_default__',
+    },
+    {text: 'Morning', seconds: 2, bubbleStyle: '__dsl4-caption-hidden/__dsl4_default_narration__'},
   ]);
 });
