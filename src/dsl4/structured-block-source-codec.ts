@@ -820,6 +820,13 @@ export function createDsl4StructuredBlockSourceDeclaration({
       } else if (name === 'SPEC') {
         inputs[name] = json(value);
         for (const key of Object.keys(extras)) delete extras[key];
+      } else if (
+        command === 'choice' &&
+        name === 'OPTIONS' &&
+        Object.hasOwn(args, 'presentation')
+      ) {
+        inputs[name] = json({options: args.options, presentation: args.presentation});
+        delete extras.presentation;
       } else if (name === 'TEXT' && isDsl4TextInterpolation(args.text)) {
         inputs[name] = '';
       } else if (jsonInputs.has(name)) inputs[name] = json(args[field]);

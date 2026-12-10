@@ -167,6 +167,48 @@ test('places real action blocks in scene substacks and retains metadata and opti
   assert.ok(!Object.hasOwn(decoded.scenes.opening.actions[2]['Hero.moveTo'], 'easing'));
 });
 
+test('round-trips and edits stage choice buttons in the choice block', () => {
+  const source = `
+kamishibai: '4.0'
+scenes:
+  opening:
+    - choice:
+        stableId: doorway
+        presentation:
+          title: どちらに進みますか？
+          layout: row
+          position: top
+          theme: {button: '#502030', cornerRadius: 10}
+        options:
+          stairs: {scene: upstairs, key: KeyA, button: {text: 階段}}
+          door: {scene: outside, button: {text: 扉}}
+        timeout: {seconds: 10, option: door}
+  upstairs: []
+  outside: []
+`;
+  const project = authored(source);
+  const [, choice] = blockWith(blocksOf(project), `${runtimePrefix}choice`);
+  assert.equal(comparable(extracted(project)), comparable(source));
+
+  setInput(
+    choice,
+    'OPTIONS',
+    JSON.stringify({
+      options: {
+        door: {scene: 'outside', button: {text: '庭へ'}},
+        stairs: {scene: 'upstairs', button: {text: '階段へ'}},
+      },
+      presentation: {layout: 'column', position: 'center'},
+    }),
+  );
+  const changed = parse(extracted(project)).scenes.opening[0].choice;
+  assert.deepEqual(Object.keys(changed.options), ['door', 'stairs']);
+  assert.equal(changed.options.door.button.text, '庭へ');
+  assert.deepEqual(changed.presentation, {layout: 'column', position: 'center'});
+  assert.deepEqual(changed.timeout, {seconds: 10, option: 'door'});
+  assert.equal(changed.stableId, 'doorway');
+});
+
 test('round-trips motion and presentation effects through actual YAML-authored SB3 blocks', () => {
   const original = source.replace(
     '      - Hero.say:',

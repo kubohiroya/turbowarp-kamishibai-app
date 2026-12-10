@@ -991,7 +991,7 @@ iconへ反映します。
 | `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                                    |
 | `touchInputToChangeScene` | actor IDからscene IDへのmapping                                                |
 | `poseInputToChangeScene`  | pose IDからscene IDへのmapping                                                 |
-| `choice`                  | `{options, timeout?, stableId?}`。optionごとに`{scene, key?, touch?, pose?, label?, variables?}`。`label`は`{text\|labelId, style, actor?}`。`timeout`は`{seconds, option}` |
+| `choice`                  | `{options, presentation?, timeout?, stableId?}`。optionごとに`{scene, key?, touch?, pose?, label?, button?, variables?}`。`label`は`{text\|labelId, style, actor?}`。`timeout`は`{seconds, option}` |
 
 `transition`は見た目の効果だけを実行し、scene遷移を暗黙に行いません。scene移動には別の`goto`、
 `branch`または入力actionを使います。
@@ -1343,10 +1343,9 @@ sceneへ移動します。どちらもsceneの`recognitionModel`を使い、画�
 
 入力actionへ`stableId`を付ける場合は、遷移mappingを`routes`の下へ移します。
 
-`choice`はキー・タッチ・ポーズを一つのactionで同時に待ち、最初に届いた入力のoptionの`scene`へ
-移動します。各optionは`scene`と、`key`または`touch`の少なくとも一方を持ちます。`pose`は任意です。
-カメラが使えない環境やposeの認識に失敗した場合でもキーかタッチで選べるよう、poseだけのoptionは
-schemaで拒否します。
+`choice`はステージ上のボタン・キー・登場人物へのタッチ・ポーズを同時に待ち、最初に入力が
+届いたoptionの`scene`へ移動します。各optionには`scene`と、`button`、`key`、`touch`のいずれかが
+必要です。`pose`は任意です。カメラや認識モデルが使えない環境でも選べるようにします。
 
 ```yaml
 - StairsLabel.setText: {labelId: takeStairs, style: ChoiceLabel}
@@ -1357,7 +1356,7 @@ schemaで拒否します。
 ```
 
 - 選択が成立した時点で残りの待機をabortするため、遅れて届いたpose結果や二つ目の入力は遷移しません。
-- poseの待機が失敗しても、キーとタッチの待機は続きます。キーまたはタッチの待機が失敗した場合は
+- poseの待機が失敗しても、ボタン、キー、タッチの待機は続きます。これらの待機が失敗した場合は
   `choice`全体が失敗します。
 - 二つのoptionが同じキー・actor・pose labelを使うと`K4-CHOICE-001`で拒否します。`key`は
   navigation keymapとの衝突検査（`K4-KEY-001`）の対象です。`pose`を使うsceneには
@@ -1427,6 +1426,43 @@ optionの順に描きます。描く先は`label.actor`、省略するとそのo
   `actor`は`actors`にある名前でなければなりません。
 - 描いた文言は`setText`と同じく`choice`の後も残ります。セーブは`setText`と同じく文字の状態を
   保存できるhostでのみ取れます。
+
+#### ステージの選択ボタン
+
+optionに`button`を書くと、待機中に作品上へクリック・タップできるボタンを表示します。
+`text`と`labelId`のいずれかを指定できます。`text`はルビや変数埋め込みを含められます。
+`labelId`は表示中の言語に合わせて描き、欠けた翻訳は既定言語のラベルにフォールバックします。
+
+```yaml
+- choice:
+    presentation:
+      title: どちらに進みますか？
+      layout: row
+      position: top
+      theme:
+        panel: '#231b17e8'
+        button: '#70462e'
+        text: '#fff4df'
+        hover: '#8a593d'
+        focus: '#ffd582'
+        cornerRadius: 10
+    options:
+      stairs:
+        scene: upstairs
+        key: KeyA
+        button: {labelId: takeStairs}
+      door:
+        scene: outside
+        button: {text: 扉を開ける}
+```
+
+ボタンはoptionの記述順に並びます。`layout`は`column`（既定）または`row`、
+`position`は`bottom`（既定）、`center`、`top`を指定できます。
+色は6桁またはアルファ付き8桁の16進数で指定し、`cornerRadius`は0〜40 pxです。
+表示時は先頭のボタンにフォーカスが移り、TabとShift+Tabで移動、EnterとSpaceで選択できます。
+同じ待機中に`key`も使えます。選択が成立したとき、タイムアウトしたとき、上演を中断したときに
+ボタンは消えます。ブロック台本では`choice`ブロックの`OPTIONS`に`options`と`presentation`を
+含むJSONを書けます。`presentation`を省略する場合は従来どおり選択肢のマッピングも使えます。
 
 ```yaml
 - keyInputToChangeScene:

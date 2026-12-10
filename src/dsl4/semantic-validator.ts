@@ -616,22 +616,24 @@ export function validateDsl4Semantics(
               undefined,
               `${optionPath}.label.style`,
             );
-            if (isDsl4TextInterpolation(label.text)) {
-              try {
-                const declared = (story.variables ?? {}) as Record<string, unknown>;
-                evaluateDsl4TextInterpolation(
-                  label.text,
-                  (name) => (Object.hasOwn(declared, name) ? declared[name] : undefined),
-                  undefined,
-                  {sourceValidation: true},
-                );
-              } catch (error) {
-                issues.push({
-                  code: 'K4-TEXT-INTERPOLATION-001',
-                  path: `${optionPath}.label.text`,
-                  message: (error as Error).message,
-                });
-              }
+          }
+          for (const field of ['label', 'button'] as const) {
+            const text = (option[field] as Record<string, unknown> | undefined)?.text;
+            if (!isDsl4TextInterpolation(text)) continue;
+            try {
+              const declared = (story.variables ?? {}) as Record<string, unknown>;
+              evaluateDsl4TextInterpolation(
+                text,
+                (name) => (Object.hasOwn(declared, name) ? declared[name] : undefined),
+                undefined,
+                {sourceValidation: true},
+              );
+            } catch (error) {
+              issues.push({
+                code: 'K4-TEXT-INTERPOLATION-001',
+                path: `${optionPath}.${field}.text`,
+                message: (error as Error).message,
+              });
             }
           }
         }

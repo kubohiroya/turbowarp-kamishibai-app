@@ -1612,6 +1612,31 @@ export function createDsl4RuntimeController({
       : {}),
     prepareRecognitionModel: (context: ActionContext) =>
       waitForRecognitionModel(context) ?? undefined,
+    resolveChoiceButton(label, context) {
+      let text = label.text;
+      if (typeof label.labelId === 'string') {
+        if (!localizedPlayback)
+          throw invocationError(
+            'K4-LOCALIZATION-DISABLED',
+            'Localized labels require localized playback',
+          );
+        text = localizedPlayback.resolveLabel(context.sceneId, label.labelId);
+        if (text === undefined)
+          throw invocationError(
+            'K4-LOCALIZATION-LABEL-MISSING',
+            `Missing default localized label ${context.sceneId}/${label.labelId}`,
+          );
+      }
+      if (isDsl4TextInterpolation(text)) {
+        text = evaluateDsl4TextInterpolation(
+          text,
+          context.getVariable,
+          undefined,
+          localizedPlayback ? {locale: localizedPlayback.getFormattingLocale()} : {},
+        );
+      }
+      return normalizeDsl4ContentRuns(text);
+    },
   });
 
   async function refreshLocalizedLabels() {
@@ -1629,6 +1654,12 @@ export function createDsl4RuntimeController({
     labelRefresh = refresh;
     const signal = AbortSignal.any([context.signal, refresh.signal]);
     try {
+      if (
+        currentAction()?.command === 'choice' &&
+        typeof port.refreshChoiceButtons === 'function'
+      ) {
+        await invokePort('refreshChoiceButtons', {}, {...context, signal});
+      }
       for (const [target, label] of visibleLabels) {
         if (signal.aborted || !isCurrent(context.generation)) return;
         if (label.sceneId !== context.sceneId) continue;

@@ -1,3 +1,4 @@
+import type {Dsl4ContentRun} from './content-run.js';
 import {dsl4CoreActionManifest} from './core-action-manifest.js';
 import type {ActionContext} from './runtime-controller.js';
 
@@ -90,6 +91,10 @@ export function createDsl4RuntimeActionDispatcher(options: {
    * the background from scene entry, so this returns at once unless it is still loading.
    */
   prepareRecognitionModel?: (context: Dsl4ActionDispatchContext) => unknown | Promise<unknown>;
+  resolveChoiceButton?: (
+    label: Record<string, unknown>,
+    context: Dsl4ActionDispatchContext,
+  ) => readonly Dsl4ContentRun[];
   /**
    * Evaluate the expression of a `setVariable` against the variables the action started with. Only
    * stories that write a variable from an expression need it.
@@ -112,6 +117,7 @@ export function createDsl4RuntimeActionDispatcher(options: {
     throw new TypeError('poseSelectionRecognition must be an object');
   }
   const poseSelectionRecognition = cloneValue(options.poseSelectionRecognition);
+  const resolveChoiceButton = options.resolveChoiceButton;
   const evaluateValue =
     options.evaluateValue === undefined
       ? undefined
@@ -174,16 +180,17 @@ export function createDsl4RuntimeActionDispatcher(options: {
   }
 
   /**
-   * Race the key, touch and pose waits a choice names, queue the selected option's variable updates
+   * Race the button, key, touch and pose waits, queue the selected option's variable updates
    * and return the scene of the option whose input arrived first. The losing waits are aborted
    * before this returns, so a late pose result cannot commit a second selection. Every option has a
-   * key or touch, so a pose wait that fails (no camera, model error) is dropped while the others
+   * button, key or touch, so a pose wait that fails (no camera, model error) is dropped while the others
    * keep waiting. A timeout is one more wait that selects its option when the seconds pass first, so
    * the option's scene and variable updates apply as if it had been chosen.
    */
   async function dispatchChoice(
     options: Record<string, Record<string, unknown>>,
     timeout: Record<string, unknown> | undefined,
+    presentation: Record<string, unknown> | undefined,
     context: Dsl4ActionDispatchContext,
   ): Promise<string> {
     const owners = {
@@ -211,6 +218,40 @@ export function createDsl4RuntimeActionDispatcher(options: {
       return optionId;
     };
     const branches: {optional: boolean; run: () => Promise<string>}[] = [];
+    const buttons = Object.entries(options).flatMap(([id, option]) => {
+      const label = option.button;
+      return isRecord(label)
+        ? [
+            {
+              id,
+              ...(typeof option.key === 'string' ? {key: option.key} : {}),
+              label: () => {
+                if (resolveChoiceButton === undefined)
+                  throw invalidResult('Choice button text resolver is unavailable');
+                return resolveChoiceButton(label, context);
+              },
+            },
+          ]
+        : [];
+    });
+    if (buttons.length) {
+      const shortcuts = owners.key;
+      const ids = new Set([...buttons.map(({id}) => id), ...shortcuts.values()]);
+      branches.push({
+        optional: false,
+        run: async () => {
+          const selected = await invokePort(
+            'choiceButtonInput',
+            {buttons, presentation, shortcuts},
+            branchContext,
+          );
+          if (typeof selected !== 'string' || !ids.has(selected)) {
+            throw invalidResult(`Invalid choice button result: ${String(selected)}`);
+          }
+          return selected;
+        },
+      });
+    }
     if (owners.key.size) {
       branches.push({
         optional: false,
@@ -294,6 +335,8 @@ export function createDsl4RuntimeActionDispatcher(options: {
             );
         }
       });
+      // Remove the controls and cancel the losing inputs before evaluating variable updates.
+      race.abort();
       await queueOptionVariables(options[optionId], context);
       return String(options[optionId]?.scene ?? '');
     } finally {
@@ -415,7 +458,11 @@ export function createDsl4RuntimeActionDispatcher(options: {
         await queueOptionVariables(option, context);
         return {sceneId: String(option.scene), reason: 'choice'};
       }
-      return {sceneId: await dispatchChoice(options, timeout, context), reason: 'choice'};
+      const presentation = isRecord(args.presentation) ? args.presentation : undefined;
+      return {
+        sceneId: await dispatchChoice(options, timeout, presentation, context),
+        reason: 'choice',
+      };
     }
     if (command === 'setVariable' || command === 'changeVariable' || command === 'toggleVariable') {
       await queueVariableAction(command, String(args.name), args, context);

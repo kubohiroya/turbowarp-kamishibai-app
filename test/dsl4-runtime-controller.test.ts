@@ -1311,6 +1311,64 @@ scenes:
   );
 });
 
+test('stage choice buttons preserve author order and share choice variables and input arbitration', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+variables: {courage: 3, path: none}
+scenes:
+  opening:
+    - choice:
+        presentation: {title: 選んでください, layout: row}
+        options:
+          forest:
+            scene: forest
+            button: {text: {interpolate: {join: ['森 ', {variable: courage}]}}}
+            variables: [{setVariable: {name: path, value: forest}}]
+          home:
+            scene: home
+            button: {text: 家}
+            variables: [{setVariable: {name: path, value: home}}]
+          garden: {scene: garden, key: KeyG}
+  forest: []
+  garden: []
+  home: []
+`);
+  const key = deferred<string>();
+  let keySignal: AbortSignal | undefined;
+  const controller = createDsl4RuntimeController({
+    storyDocument,
+    port: {
+      async choiceButtonInput({buttons, presentation, shortcuts}: PortPayload) {
+        const choices = buttons as {id: string; label(): unknown}[];
+        assert.deepEqual(
+          choices.map(({id}) => id),
+          ['forest', 'home'],
+        );
+        assert.deepEqual(choices[0]?.label(), [{type: 'text', text: '森 3'}]);
+        assert.deepEqual(presentation, {title: '選んでください', layout: 'row'});
+        assert.deepEqual(shortcuts, new Map([['KeyG', 'garden']]));
+        return 'home';
+      },
+      keyInputToChangeScene(_payload: PortPayload, context: ActionContext) {
+        keySignal = signalOf(context);
+        return key.promise;
+      },
+    },
+  });
+
+  await controller.start();
+  assert.equal(keySignal?.aborted, true);
+  key.resolve('KeyG');
+  assert.equal(controller.getState().status, 'finished');
+  assert.equal(requireRecord(controller.getState().variables, 'variables').path, 'home');
+  assert.deepEqual(
+    traceOf(controller)
+      .filter(({type}) => type === 'scene.enter')
+      .map(({sceneId}) => sceneId),
+    ['opening', 'home'],
+  );
+});
+
 test('a choice draws its option labels with setText before waiting for input or timing out', async () => {
   const storyDocument = parseStory(`
 kamishibai: '4.0'

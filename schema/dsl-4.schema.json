@@ -2570,6 +2570,41 @@
         }
       }
     },
+    "choiceButton": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Stage button text, or a labelId from the story's language tracks.",
+      "oneOf": [
+        {"required": ["text"], "properties": {"text": {}}},
+        {"required": ["labelId"], "properties": {"labelId": {}}}
+      ],
+      "properties": {
+        "text": {"$ref": "#/$defs/bodyText"},
+        "labelId": {"$ref": "#/$defs/localizedLineId"}
+      }
+    },
+    "choiceButtonColor": {"type": "string", "pattern": "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"},
+    "choicePresentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {"type": "string", "minLength": 1},
+        "layout": {"type": "string", "enum": ["row", "column"], "default": "column"},
+        "position": {"type": "string", "enum": ["top", "center", "bottom"], "default": "bottom"},
+        "theme": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "panel": {"$ref": "#/$defs/choiceButtonColor"},
+            "button": {"$ref": "#/$defs/choiceButtonColor"},
+            "text": {"$ref": "#/$defs/choiceButtonColor"},
+            "hover": {"$ref": "#/$defs/choiceButtonColor"},
+            "focus": {"$ref": "#/$defs/choiceButtonColor"},
+            "cornerRadius": {"type": "number", "minimum": 0, "maximum": 40}
+          }
+        }
+      }
+    },
     "choiceOption": {
       "type": "object",
       "additionalProperties": false,
@@ -2586,7 +2621,8 @@
             "touch": true
           },
           "required": ["touch"]
-        }
+        },
+        {"properties": {"button": true}, "required": ["button"]}
       ],
       "properties": {
         "scene": {
@@ -2602,8 +2638,9 @@
         },
         "pose": {
           "$ref": "#/$defs/id",
-          "description": "Recognition label that selects this option. Every option also needs a key or touch, so the choice completes without a camera."
+          "description": "Recognition label that selects this option. Every option also needs a key, touch actor or stage button, so the choice completes without a camera."
         },
+        "button": {"$ref": "#/$defs/choiceButton"},
         "label": {
           "$ref": "#/$defs/choiceLabel"
         },
@@ -2641,6 +2678,7 @@
             "$ref": "#/$defs/choiceOption"
           }
         },
+        "presentation": {"$ref": "#/$defs/choicePresentation"},
         "timeout": {
           "type": "object",
           "additionalProperties": false,

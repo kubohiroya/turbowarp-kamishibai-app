@@ -1,3 +1,4 @@
+import {createDsl4StageChoiceButtonPort} from './stage-choice-button-port.js';
 import {createDsl4TurboWarpChoicePointer} from './turbowarp-choice-pointer.js';
 import type {AssetManagerAudioPlayback} from '@kubohiroya/turbowarp-asset-cache/composition';
 import type {TMCompositionOptions} from '@kubohiroya/turbowarp-teachable-machine/composition';
@@ -574,6 +575,12 @@ function validateStoryCapabilities(
                 `Runtime port method is required by the DSL 4.0 story: ${method} (choice ${input})`,
               );
             }
+          }
+          if (isRecord(option.button) && typeof port.choiceButtonInput !== 'function') {
+            throw hostError(
+              'K4-HOST-PORT-MISSING',
+              'Runtime port method is required by the DSL 4.0 story: choiceButtonInput (stage button)',
+            );
           }
           if (isRecord(option.label) && typeof port.setText !== 'function') {
             throw hostError(
@@ -1506,6 +1513,15 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         assetSession.posePreviewPort,
         ['setPosePreviewMirroring'],
         'pose preview port',
+      );
+    }
+    const stageButtons = createDsl4StageChoiceButtonPort(options.runtime);
+    if (stageButtons) {
+      addPortMethods(
+        port,
+        stageButtons,
+        ['choiceButtonInput', 'refreshChoiceButtons'],
+        'stage button port',
       );
     }
     if (options.keySource !== undefined) {

@@ -93,10 +93,14 @@ export function collectDsl4LocalizedSayLines(
       } else if (command.endsWith('.setText') && Object.hasOwn(args, 'labelId')) {
         collectLabel(args, path);
       } else if (command === 'choice' && isRecord(args.options)) {
-        // A choice draws each option label as setText would, so a labelId is a localized label too.
+        // Both actor labels and stage buttons may resolve a scene-local translation.
         for (const [optionId, option] of Object.entries(args.options)) {
-          if (isRecord(option) && isRecord(option.label) && Object.hasOwn(option.label, 'labelId'))
-            collectLabel(option.label, [...path, 'options', optionId, 'label']);
+          if (!isRecord(option)) continue;
+          for (const field of ['label', 'button'] as const) {
+            const label = option[field];
+            if (isRecord(label) && Object.hasOwn(label, 'labelId'))
+              collectLabel(label, [...path, 'options', optionId, field]);
+          }
         }
       } else if (command.endsWith('.say') && Object.hasOwn(args, 'lineId')) {
         const {lineId} = args;
