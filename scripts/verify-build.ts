@@ -37,7 +37,7 @@ const navigationContractPath = path.join(outputDirectory, 'contracts', 'navigati
 const docsSiteUrl = 'https://kubohiroya.github.io/turbowarp-kamishibai-docs/';
 const workshopSiteUrl = `${docsSiteUrl}workshops/`;
 const sampleSiteUrl = 'https://kubohiroya.github.io/turbowarp-kamishibai-samples/';
-const urashimaWebUrl = `${sampleSiteUrl}stories/urashima/web/`;
+const urashimaWebUrl = 'https://kubohiroya.github.io/turbowarp-kamishibai-samples-urashima/';
 
 /** One release the site build produced, paired with the metadata stamped into its SB3. */
 interface SiteReleaseBuild {

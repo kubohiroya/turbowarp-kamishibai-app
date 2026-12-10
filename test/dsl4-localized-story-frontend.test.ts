@@ -66,6 +66,22 @@ test('validate-dsl4 composes split tracks with scene-scoped IDs and keeps the fe
   assert.equal(speeches[1]?.stableId, 'storyStart');
 });
 
+test('retains caption presentation when composing a multilingual story', async () => {
+  const graph = await createDsl4SourceGraph('story.k4.yml', {
+    localizedStoryEnabled: true,
+    readSource: async (sourcePath) => {
+      const text = await readFile(new URL(sourcePath, fixture), 'utf8');
+      if (sourcePath !== 'story.k4.yml') return text;
+      return text + '\npresentation: {captions: {modes: [bubble, bottom], default: bottom}}\n';
+    },
+  });
+  const parsed = graphFrontend.parse(graph, {...graphOptions, sourceId: 'main'});
+  assert.equal(parsed.ok, true, JSON.stringify(parsed.diagnostics));
+  assert.deepEqual(parsed.storyDocument?.presentation, {
+    captions: {modes: ['bubble', 'bottom'], default: 'bottom'},
+  });
+});
+
 test('a bad voice reference points at the included language file', async () => {
   const sourceGraph = await createDsl4SourceGraph('story.k4.yml', {
     localizedStoryEnabled: true,
