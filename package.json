@@ -267,7 +267,7 @@
     "@kubohiroya/turbowarp-sb3-save-format": "0.5.3",
     "@kubohiroya/turbowarp-svg-text": "^0.17.0",
     "@kubohiroya/turbowarp-teachable-machine": "^4.5.0",
-    "@kubohiroya/turbowarp-yaml-json": "0.12.0",
+    "@kubohiroya/turbowarp-yaml-json": "0.12.2",
     "@teachablemachine/pose": "0.8.6",
     "@tensorflow/tfjs": "4.22.0",
     "@turbowarp/scratch-storage": "2.2.0",
