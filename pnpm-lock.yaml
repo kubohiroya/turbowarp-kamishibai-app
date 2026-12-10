@@ -35,8 +35,8 @@ importers:
         specifier: 0.4.1
         version: 0.4.1
       '@kubohiroya/turbowarp-extension-loader':
-        specifier: 0.13.0
-        version: 0.13.0
+        specifier: 0.19.0
+        version: 0.19.0
       '@kubohiroya/turbowarp-extension-manifest':
         specifier: ^0.6.0
         version: 0.6.0
@@ -520,12 +520,12 @@ packages:
     resolution: {integrity: sha512-j8j8EVwJOLMVZ6ngRunNlDEGwifcGcSUiDLGffGrYrigVHF7zQr6hYTtmz4JyB3sno4SiLIdXnXREJ4FkHl8mw==}
     engines: {node: '>=22'}
 
-  '@kubohiroya/turbowarp-extension-loader@0.13.0':
-    resolution: {integrity: sha512-SANKcj9YpUvyZyIkKd68ZgNZP4jz5XVoUOO3498IlauoHyiHoPakY1CH6Mz4D+kArvyBnusp36kaSiO7rOqurg==}
-    engines: {node: '>=26'}
-
   '@kubohiroya/turbowarp-extension-loader@0.16.1':
     resolution: {integrity: sha512-jDrbc+QDRor1fxOg9CtQde7M9qOltxJj+RsS+mCK0awUWmTTPB2zxExVQaOC/jx7xbkiGGQsC+cQ+ngAjTPKnw==}
+    engines: {node: '>=26'}
+
+  '@kubohiroya/turbowarp-extension-loader@0.19.0':
+    resolution: {integrity: sha512-pmbj47k920GXdY1HJ+Flyl86IrS1x0Qo5lg0A/h98pAI+asVBpQlC2KuoSm5mM0sc/vqpoB0U2vnzDivxCmUeQ==}
     engines: {node: '>=26'}
 
   '@kubohiroya/turbowarp-extension-manifest@0.6.0':
@@ -4087,9 +4087,9 @@ snapshots:
 
   '@kubohiroya/turbowarp-document-source@0.4.1': {}
 
-  '@kubohiroya/turbowarp-extension-loader@0.13.0': {}
-
   '@kubohiroya/turbowarp-extension-loader@0.16.1': {}
+
+  '@kubohiroya/turbowarp-extension-loader@0.19.0': {}
 
   '@kubohiroya/turbowarp-extension-manifest@0.6.0': {}
 
