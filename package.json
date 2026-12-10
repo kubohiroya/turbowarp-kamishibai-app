@@ -151,6 +151,10 @@
       "types": "./dist/dsl4/index.d.ts",
       "import": "./dist/dsl4/index.js"
     },
+    "./dsl4/stage-pose-feedback": {
+      "types": "./dist/dsl4/platform/stage-pose-feedback-presenter.d.ts",
+      "import": "./dist/dsl4/platform/stage-pose-feedback-presenter.js"
+    },
     "./package.json": "./package.json",
     "./embedded-yaml": {
       "types": "./dist/dsl4/embedded-yaml-provider.d.ts",

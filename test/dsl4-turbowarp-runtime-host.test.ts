@@ -32,7 +32,12 @@ import {
   createDsl4PackagedRuntimeProject,
 } from './helpers/dsl4-runtime-fixtures.ts';
 import {createDsl4ObjectUrlOwner} from '../src/dsl4/platform/object-url-owner.js';
-import {createFakeDocument, requireFakeElement, type FakeElement} from './helpers/fake-dom.ts';
+import {
+  createFakeDocument,
+  requireByAttribute,
+  requireFakeElement,
+  type FakeElement,
+} from './helpers/fake-dom.ts';
 import {thrown} from './helpers/thrown-error.ts';
 import {okResult} from './helpers/result-outcome.ts';
 import {deferred, waitUntil, withDeadline} from './helpers/async-test-helpers.ts';
@@ -5525,4 +5530,84 @@ test('choice pointer passes through a label overlay and keeps the renderer hit o
   send();
   stop();
   assert.deepEqual(input, ['Stairs']);
+});
+
+test('selects the stage style from the pose block and applies the story theme', async () => {
+  const project = await packagedPoseProject(`
+kamishibai: '4.0'
+assets:
+  HeroIdle: costume:Hero
+  RescuePose:
+    kind: recognitionModel
+    file: pose-models/rescue
+actors: {Hero: HeroIdle}
+recognition:
+  sequence: {timeoutSeconds: 45}
+  feedback:
+    mode: presenter
+    style: stage-overlay
+    classes: [{pose: other, label: '？'}, {pose: help, label: 主役}]
+    guides: {help: {hint: 両手を広げよう}}
+    theme: {background: '#173f58', cornerRadius: 4, density: compact}
+scenes:
+  rescue:
+    recognitionModel: RescuePose
+    actions:
+      - Hero.pose: {steps: [{pose: help}]}
+`);
+  const fixture = platformFixture([]);
+  fixture.tmComposition.registerPoseModel = ({name}: {name: unknown}) => ({
+    name,
+    labels: ['help', 'other'],
+  });
+  fixture.tmComposition.confidenceOf = () => 1;
+  const document = createFakeDocument();
+  Object.assign(document.body, {closest: () => null});
+  const createElement = document.createElement;
+  document.createElement = (tag) => {
+    const node = createElement(tag);
+    const style = node.style;
+    Object.defineProperties(style, {
+      setProperty: {value: (key: string, value: string) => (style[key] = value)},
+      removeProperty: {value: (key: string) => delete style[key]},
+    });
+    return node;
+  };
+  let now = 0;
+  let tick: (() => void) | undefined;
+  const result = await createDsl4TurboWarpRuntimeHost(
+    enabledOptions(project, fixture, {
+      featureFlags: {dsl4Runtime: true, dsl4PoseFeedbackModes: true},
+      poseFeedbackPresenter: {container: document.body, locale: 'ja'},
+      poseNow: () => now,
+      poseSchedule(callback: () => void) {
+        tick = callback;
+        return () => {
+          tick = undefined;
+        };
+      },
+    }),
+  );
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  const host = hostOf(result);
+  const panel = presented(
+    findByDataset(document.body, 'dsl4StagePoseGuide', 'true'),
+    'stage panel',
+  );
+  assert.equal(panel.hidden, true);
+  assert.equal(panel.style['--pose-background'], '#173f58');
+  assert.equal(panel.style['--pose-radius'], '4px');
+  assert.match(panel.style['--pose-padding']!, /0?\.8cqw/u);
+  const playing = host.start();
+  for (let attempts = 0; attempts < 50 && tick === undefined; attempts += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(panel.hidden, false);
+  assert.equal(requireByAttribute(panel, 'role', 'timer').textContent, '残り45秒');
+  now = 1000;
+  requireDefined<() => void>(tick, 'the scheduled pose tick')();
+  assert.equal(reported(await playing, 'the runtime state').status, 'finished');
+  assert.equal(panel.hidden, true);
+  await host.dispose('stage-pose-complete');
+  assert.equal(document.body.children.length, 0);
 });

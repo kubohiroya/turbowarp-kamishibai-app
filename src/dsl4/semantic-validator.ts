@@ -387,6 +387,31 @@ export function validateDsl4Semantics(
       if (!Object.hasOwn(recognition, key)) continue;
       addReferenceIssue(issues, assets, recognition[key], 'sound', `${recognitionPath}.${key}`);
     }
+    const feedback = (recognition.feedback ?? {}) as Record<string, unknown>;
+    const classes = (feedback.classes ?? []) as Array<{pose: string}>;
+    const seenClasses = new Set<string>();
+    for (const [index, {pose}] of classes.entries()) {
+      if (seenClasses.has(pose))
+        issues.push({
+          code: 'K4-POSE-FEEDBACK-CLASS-001',
+          path: `${recognitionPath}.feedback.classes[${index}].pose`,
+          message: `Duplicate pose class ${diagnosticValue(pose)}`,
+        });
+      seenClasses.add(pose);
+    }
+    const guides = (feedback.guides ?? {}) as Record<string, {image?: string}>;
+    for (const [pose, guide] of Object.entries(guides)) {
+      if (guide.image === undefined) continue;
+      const path = `${propertyPath(`${recognitionPath}.feedback.guides`, pose)}.image`;
+      addReferenceIssue(issues, assets, guide.image, 'image', path);
+      const asset = assets[guide.image] as Record<string, unknown> | undefined;
+      if (asset?.loading === 'lazy' || asset?.retention === 'scene')
+        issues.push({
+          code: 'K4-POSE-FEEDBACK-IMAGE-001',
+          path,
+          message: `Pose guide image ${diagnosticValue(guide.image)} must use eager, story-retained loading`,
+        });
+    }
     const preview = (recognition.preview ?? {}) as Record<string, unknown>;
     const previewControls = (preview.controls ?? {}) as Record<string, unknown>;
     const mirroringControl = (previewControls.mirroring ?? {}) as Record<string, unknown>;

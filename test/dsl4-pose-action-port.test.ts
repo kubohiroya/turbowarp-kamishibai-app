@@ -868,3 +868,52 @@ test('refuses a preview position the source frontend never validated', () => {
     /pose action preview position must be one of/u,
   );
 });
+
+test('the stage overlay uses all scores, pauses on a non-leading pose and follows the step deadline', async () => {
+  const states: Array<Readonly<import('../src/dsl4/pose-feedback-policy.js').Dsl4PoseStateEvent>> =
+    [];
+  const {pose, clock, port} = setup({
+    onPoseState: (event: (typeof states)[number]) => states.push(event),
+  });
+  const payload = sequencePayload();
+  const pending = port.waitForPose(
+    {
+      ...payload,
+      recognition: {
+        ...payload.recognition,
+        confidenceThreshold: 0.6,
+        requireTopMatch: true,
+        timeoutSeconds: 45,
+        feedback: {mode: 'presenter', style: 'stage-overlay'},
+        navigation: {allowSkip: true},
+      },
+    },
+    actionContext(),
+  );
+  await flush();
+  assert.equal(states[0]?.panel?.ready, false);
+  assert.equal(states.at(-1)?.panel?.remainingSeconds, 45);
+  pose.confidence.set('help', 0.6);
+  pose.confidence.set('stand', 0.7);
+  clock.advance(200);
+  await flush();
+  assert.deepEqual(states.at(-1)?.panel?.scores, {help: 0.6, stand: 0.7});
+  assert.equal(states.at(-1)?.progress, 0);
+  pose.confidence.set('stand', 0.3);
+  clock.advance(200);
+  await flush();
+  clock.advance(200);
+  await flush();
+  assert.equal(states.at(-1)?.phase, 'charging');
+  assert.equal(states.at(-1)?.progress, 0.12);
+  pose.confidence.set('help', 0.59);
+  clock.advance(200);
+  await flush();
+  assert.equal(states.at(-1)?.progress, 0.12);
+  assert.equal(states.at(-1)?.panel?.canSkip, true);
+  clock.advance(44_200);
+  assert.deepEqual(await pending, {outcome: 'timeout'});
+  assert.equal(states.at(-1)?.panel?.remainingSeconds, 0);
+  assert.equal(states.at(-1)?.phase, 'cancelled');
+  assert.equal(clock.size, 0);
+});

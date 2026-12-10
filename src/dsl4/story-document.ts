@@ -300,9 +300,15 @@ function mapPoseRecognitionSource(
     sourceMap[`/recognition/${field}`] = sourceRangeForNode(fieldNode, lineCounter);
     const nestedFields = {
       modelInitialization: ['policy', 'parallel'],
-      sequence: ['confidenceThreshold', 'fullConfidenceHoldSeconds', 'idleChargePerSecond'],
+      sequence: [
+        'confidenceThreshold',
+        'fullConfidenceHoldSeconds',
+        'idleChargePerSecond',
+        'requireTopMatch',
+        'timeoutSeconds',
+      ],
       selection: ['accumulationPerSecond', 'decayPerSecond', 'scoreThreshold'],
-      feedback: ['mode'],
+      feedback: ['mode', 'style', 'classes', 'guides', 'theme'],
       navigation: ['allowSkip'],
       preview: ['mirroring', 'position', 'opacity', 'overlay', 'controls'],
     }[field];

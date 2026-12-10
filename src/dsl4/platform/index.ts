@@ -21,6 +21,7 @@ export {
   validateDsl4PosePreviewPosition,
 } from './pose-preview-placement.js';
 export {createDsl4PoseFeedbackPresenter} from './pose-feedback-presenter.js';
+export {createDsl4StagePoseFeedbackPresenter} from './stage-pose-feedback-presenter.js';
 export {createDsl4IndeterminateProgressIndicator} from './indeterminate-progress-indicator.js';
 export {createDsl4LoadingScreenPresenter} from './loading-screen-presenter.js';
 export {createDsl4StandardAppShell} from './standard-app-shell.js';

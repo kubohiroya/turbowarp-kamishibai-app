@@ -588,6 +588,40 @@ selectionとしてscore 0から開始します。selectionのresetでsequenceの
 visualなprogressと数値は各tickで更新しますが、live regionはphase、actor、pose、stepのいずれかが変化した
 場合だけ更新します。同じphaseの連続tickを読み上げqueueへ追加しません。
 
+`recognition.feedback.mode: presenter` に `style: stage-overlay` を指定すると、舞台上部に案内パネルを重ねます。上段は成立までの進捗、下段はモデルが返す各クラスの信頼度です。`classes` を指定すると表示名と並び順が固定されます。指定外のクラスはモデル順で末尾に並びます。各ポーズの案内には `title`、`hint`、見本絵の `image` と代替テキスト `imageAlt` を指定できます。見本絵は `kind: image` の先読み素材を参照します。現在の対象にはカメラ印を付け、判定条件を満たすと対象のゲージが緑になります。
+
+```yaml
+recognition:
+  sequence:
+    confidenceThreshold: 0.6
+    fullConfidenceHoldSeconds: 1
+    idleChargePerSecond: 0
+    requireTopMatch: true
+    timeoutSeconds: 45
+  navigation:
+    allowSkip: true
+  feedback:
+    mode: presenter
+    style: stage-overlay
+    classes:
+      - {pose: Hachi, label: 八}
+      - {pose: Other, label: '？'}
+    guides:
+      Hachi: {title: 八のポーズをとろう, hint: 片手で首元を押さえ、反対の手で頭上を払う。}
+    theme:
+      background: '#241a15e8'
+      text: '#fff4e4'
+      border: '#f4c27f88'
+      waiting: '#ffd582'
+      matching: '#a8efbe'
+      cornerRadius: 12
+      density: comfortable
+```
+
+`theme`では `background`、`text`、`secondaryText`、`border`、`waiting`、`matching`、`inactive`、`button` に6桁または8桁の16進色を指定できます。`cornerRadius` は0〜40px、`density` は `compact` または `comfortable` です。各作品が配色や余白を変更しても、認識条件は `sequence` の指定に従います。
+
+`requireTopMatch: true` のときは、対象が最上位で信頼度がしきい値以上の間に進捗が貯まります。同点ではモデルのクラス順を使用します。期限はカメラと認識の準備後に始まります。`timeoutSeconds` を指定したパネルは円弧で残り時間を表示します。期限切れは成立音を鳴らさず次のステップへ進みます。
+
 `waiting`／`charging`の間だけ表示し、`completed`／`cancelled`では値を0へ戻して領域を隠します。terminal
 状態自体はlive regionへ通知してから保持し、次のactive eventで更新します。scene移動、skip、abort、stop、
 live reload、runtime disposeはpose actionの最終`cancelled`を同じrendererへ通し、host disposeではDOMと
