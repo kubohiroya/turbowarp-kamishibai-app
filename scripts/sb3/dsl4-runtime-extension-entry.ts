@@ -124,7 +124,10 @@ import {
   packagedStoryUsesPoseRecognition,
   readDsl4PackagedTitleScreen,
 } from '../../dist/dsl4/platform/packaged-story-camera.js';
-import {dsl4TitleScreenRuntimeCapability} from '../../dist/dsl4/story-document.js';
+import {
+  dsl4ScriptLicenseRuntimeCapability,
+  dsl4TitleScreenRuntimeCapability,
+} from '../../dist/dsl4/story-document.js';
 import {dsl4StoryPresentationRuntimeCapability} from '../../dist/dsl4/story-presentation-capability.js';
 import type {Dsl4CaptionMode} from '../../dist/dsl4/caption-mode.js';
 import type {
@@ -764,6 +767,7 @@ class KamishibaiDsl4RuntimeExtension {
   /** The setVariable block reads its "expression" type. */
   readonly variableExpressionCapability = dsl4VariableExpressionRuntimeCapability;
   readonly titleScreenCapability = dsl4TitleScreenRuntimeCapability;
+  readonly scriptLicenseCapability = dsl4ScriptLicenseRuntimeCapability;
   readonly storyPresentationCapability = dsl4StoryPresentationRuntimeCapability;
   /** Writers check this marker before giving the declarations the runtime's own opcodes. */
   readonly unifiedDeclarationsCapability = dsl4UnifiedDeclarationsRuntimeCapability;

@@ -31,11 +31,7 @@ interface Dsl4RuntimeUiElement {
 
 import {createAppShellTitleControls, resolveAppShellLocale} from '@kubohiroya/turbowarp-app-shell';
 import type {Dsl4PreviewDocument, Dsl4PreviewElement} from '../preview-dom.js';
-import {
-  createDsl4StoryCardPresenter,
-  dsl4StoryCreditsLabels,
-  readDsl4StoryCredits,
-} from './story-ending.js';
+import {createDsl4StoryCardPresenter, readDsl4StoryCredits} from './story-ending.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -62,6 +58,10 @@ const titleConfigLabels = Object.freeze({en: 'Config', ja: '設定'});
 const titleRestartLabels = Object.freeze({en: 'Play from the beginning', ja: '最初から再生'});
 const titleOpenStoryFileLabels = Object.freeze({en: 'Open story file', ja: '台本ファイルを開く'});
 const titleSaveListLabels = Object.freeze({en: 'Saved games', ja: 'セーブデータ一覧'});
+const titleRightsLabels = {
+  en: {script: 'Story script', materials: 'Story assets', showCredits: 'Show credits'},
+  ja: {script: '作品の台本', materials: '作品の素材', showCredits: 'クレジットを表示'},
+} as const;
 
 /**
  * The action band leaves space above for the work's title, subtitle and author, and below for
@@ -89,6 +89,11 @@ const titleCreditsCss =
   'position:absolute;inset:20.5% 10% auto;height:22.5%;display:flex;flex-direction:column;justify-content:center;gap:min(.65cqw,.87cqh);text-align:center;color:#17463d;';
 const titleCreditLineCss =
   'margin:0;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+const titleRightsCss =
+  'position:absolute;top:78.8%;left:4%;right:4%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:.65em;text-align:center;color:#4d6b64;font:clamp(10px,2cqw,17px)/1.25 sans-serif;';
+const titleMaterialsCss = 'display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;';
+const titleMaterialsButtonCss =
+  'pointer-events:auto;min-height:28px;padding:0 .12em;border:0;background:transparent;color:#285f51;cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:.17em;';
 
 function fitTitleLine(element: Dsl4RuntimeUiElement, text: string, maximum: number) {
   // Estimate a conservative width in ems, allowing for wide Latin and full-width glyphs.
@@ -235,11 +240,22 @@ export function createDsl4RuntimeTitleControls(options: {
     document as unknown as Dsl4PreviewDocument,
     mount as unknown as Dsl4PreviewElement,
   );
+  const rights = createElement.call(document, 'div');
+  rights.setAttribute('data-dsl4-title-rights', 'true');
+  rights.style.cssText = titleRightsCss;
+  const scriptLicense = createElement.call(document, 'span');
+  scriptLicense.setAttribute('data-dsl4-title-field', 'script-license');
+  scriptLicense.style.cssText = 'max-width:100%;overflow-wrap:anywhere;';
+  const divider = createElement.call(document, 'span');
+  divider.textContent = '/';
+  divider.setAttribute('aria-hidden', 'true');
+  const materials = createElement.call(document, 'span');
+  materials.style.cssText = titleMaterialsCss;
+  const materialLabel = createElement.call(document, 'span');
   const materialCreditsButton = createElement.call(document, 'button');
   materialCreditsButton.type = 'button';
   materialCreditsButton.setAttribute('data-dsl4-title-action', 'credits');
-  materialCreditsButton.style.cssText =
-    'position:absolute;top:4%;left:4%;pointer-events:auto;padding:.4em .65em;border:1px solid #8ccfbb;border-radius:.4em;background:#c6eadf;color:#005f50;cursor:pointer;font:inherit;font-size:clamp(11px,2.35cqw,24px);';
+  materialCreditsButton.style.cssText = titleMaterialsButtonCss;
   const openCredits = (event: {stopPropagation?: () => void}) => {
     event.stopPropagation?.();
     if (!materialCredits.length) return;
@@ -251,15 +267,26 @@ export function createDsl4RuntimeTitleControls(options: {
       .catch((error: unknown) => options.onError?.(error));
   };
   materialCreditsButton.addEventListener('click', openCredits);
-  root.appendChild(materialCreditsButton);
+  materials.appendChild(materialLabel);
+  materials.appendChild(materialCreditsButton);
+  rights.appendChild(scriptLicense);
+  rights.appendChild(divider);
+  rights.appendChild(materials);
   const renderCredits = () => {
-    materialCreditsButton.textContent = dsl4StoryCreditsLabels[locale];
-    materialCreditsButton.hidden = materialCredits.length === 0;
-    materialCreditsButton.style.display = materialCredits.length ? '' : 'none';
     const text = (key: string) => {
       const value = storyCredits[key];
       return typeof value === 'string' ? value.trim() : '';
     };
+    const license = text('scriptLicense');
+    const hasMaterials = materialCredits.length > 0;
+    const labels = titleRightsLabels[locale];
+    rights.style.display = license || hasMaterials ? 'flex' : 'none';
+    scriptLicense.textContent = license ? `${labels.script} ${license}` : '';
+    scriptLicense.style.display = license ? '' : 'none';
+    divider.style.display = license && hasMaterials ? '' : 'none';
+    materials.style.display = hasMaterials ? 'inline-flex' : 'none';
+    materialLabel.textContent = labels.materials;
+    materialCreditsButton.textContent = labels.showCredits;
     const authorName = text('author');
     const titleSize = fitTitleLine(workTitle, text('title'), 7.5);
     const creditScale = Math.max(3, titleSize);
@@ -447,6 +474,7 @@ export function createDsl4RuntimeTitleControls(options: {
       config.setAttribute('aria-label', text);
     }
   };
+  root.appendChild(rights);
   renderStart();
 
   return Object.freeze({
@@ -492,7 +520,7 @@ export function createDsl4RuntimeTitleControls(options: {
     dispose: () => {
       creditCard.clear();
       materialCreditsButton.removeEventListener('click', openCredits);
-      materialCreditsButton.remove();
+      rights.remove();
       setBusy(false);
       openStoryFile?.removeEventListener('click', onOpenStoryFileClick);
       openStoryFile?.remove();

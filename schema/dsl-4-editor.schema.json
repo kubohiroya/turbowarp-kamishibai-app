@@ -84,6 +84,11 @@
         "author": {
           "type": "string"
         },
+        "scriptLicense": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
         "credits": {
           "type": "array",
           "minItems": 1,
@@ -5471,6 +5476,21 @@
           "anyOf": [
             {
               "type": "string"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "scriptLicense": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"

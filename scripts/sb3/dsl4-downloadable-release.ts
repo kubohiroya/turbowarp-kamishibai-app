@@ -304,7 +304,6 @@ function titleAssets(): readonly [
   <text x="240" y="58" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">Version {{VERSION}} ({{BUILD_DATE}})</text>
   <line x1="27" y1="244" x2="453" y2="244" stroke="#b9ddd2" stroke-width="1"/>
   <text x="240" y="268" text-anchor="middle" font-family="sans-serif" font-size="9.5" fill="#4d6b64">{{ABOUT_LICENSE_APP_LINE_1}} {{ABOUT_LICENSE_APP_LINE_2}}</text>
-  <text x="240" y="284" text-anchor="middle" font-family="sans-serif" font-size="9.5" fill="#4d6b64">{{ABOUT_LICENSE_STORY_LINE_1}} {{ABOUT_LICENSE_STORY_LINE_2}}</text>
   <text x="240" y="308" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_AUTHOR_ORGANIZATION_LINE_1}} {{ABOUT_AUTHOR_ORGANIZATION_LINE_2}}</text>
   <text x="240" y="323" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_AUTHOR_NAME}} &lt;{{ABOUT_AUTHOR_EMAIL}}&gt;</text>
 </svg>`,
@@ -320,7 +319,6 @@ function titleAssets(): readonly [
   <text x="240" y="58" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">Version {{VERSION}} ({{BUILD_DATE}})</text>
   <line x1="27" y1="244" x2="453" y2="244" stroke="#b9ddd2" stroke-width="1"/>
   <text x="240" y="268" text-anchor="middle" font-family="sans-serif" font-size="9.5" fill="#4d6b64">{{ABOUT_LICENSE_APP_LINE_1}}{{ABOUT_LICENSE_APP_LINE_2}}</text>
-  <text x="240" y="284" text-anchor="middle" font-family="sans-serif" font-size="9.5" fill="#4d6b64">{{ABOUT_LICENSE_STORY_LINE_1}}{{ABOUT_LICENSE_STORY_LINE_2}}</text>
   <text x="240" y="322" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#4d6b64">{{ABOUT_AUTHOR_ORGANIZATION_LINE_1}} {{ABOUT_AUTHOR_ORGANIZATION_LINE_2}}　{{ABOUT_AUTHOR_NAME}} &lt;{{ABOUT_AUTHOR_EMAIL}}&gt;</text>
 </svg>`,
     240,

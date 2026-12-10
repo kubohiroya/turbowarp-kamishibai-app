@@ -41,7 +41,7 @@ import {
 } from '../dsl4/recognition-actions.js';
 
 import {canonicalizeDsl4Source} from '../dsl4/source-canonicalizer.js';
-import {dsl4TitleScreenRuntimeCapability} from '../dsl4/story-document.js';
+import {dsl4RequiredTitleScreenRuntimeCapability} from '../dsl4/story-document.js';
 import {
   dsl4BlockSourceBundleExtensionId,
   Dsl4BlockSourceError,
@@ -219,8 +219,10 @@ function writeAuthoredProject(
     form === 'bundle' ? dsl4BlockSourceBundleExtensionId : dsl4BlockSourceRuntimeExtensionId
   ];
   if (
-    modules.some(({source}) => source.titleScreen !== undefined) &&
-    !dsl4HasRuntimeCapability(undefined, runtimeUrl, dsl4TitleScreenRuntimeCapability)
+    modules.some(({source}) => {
+      const capability = dsl4RequiredTitleScreenRuntimeCapability(source.titleScreen);
+      return capability && !dsl4HasRuntimeCapability(undefined, runtimeUrl, capability);
+    })
   ) {
     fail(
       'Story title information requires a current Kamishibai authoring runtime.',

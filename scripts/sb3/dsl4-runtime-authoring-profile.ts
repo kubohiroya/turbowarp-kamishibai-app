@@ -36,7 +36,7 @@ import {
 import {createDsl4PreviewProtocolSession} from '../../dist/dsl4/preview-protocol.js';
 import {loadDsl4RuntimeComponent} from '../../dist/dsl4/runtime-artifact-loader.js';
 import {appShellLocales} from './app-shell-locales.ts';
-import {dsl4TitleScreenRuntimeCapability} from '../../dist/dsl4/story-document.js';
+import {dsl4RequiredTitleScreenRuntimeCapability} from '../../dist/dsl4/story-document.js';
 import {
   dsl4StoryPresentationRuntimeCapability,
   dsl4UsesSharedStoryPresentation,
@@ -781,9 +781,11 @@ export function installDsl4RuntimeAuthoringProfile(
               fetch: globalThis.fetch?.bind(globalThis),
               subtleCrypto: globalThis.crypto?.subtle,
             });
+            const titleScreenCapability = dsl4RequiredTitleScreenRuntimeCapability(
+              runtimeComponent.storyDocument.titleScreen,
+            );
             if (
-              (runtimeComponent.storyDocument.titleScreen === undefined ||
-                source.includes(dsl4TitleScreenRuntimeCapability)) &&
+              (!titleScreenCapability || source.includes(titleScreenCapability)) &&
               (!dsl4UsesSharedStoryPresentation(runtimeComponent.storyDocument) ||
                 source.includes(dsl4StoryPresentationRuntimeCapability))
             ) {

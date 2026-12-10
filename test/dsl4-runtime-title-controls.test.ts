@@ -130,15 +130,35 @@ test('splits the title into a prominent start action and a quieter website actio
   const subtitle = requireByAttribute(root, 'data-dsl4-title-field', 'subtitle');
   const author = requireByAttribute(root, 'data-dsl4-title-field', 'author');
   assert.equal(title.style.display, 'none');
+  const rights = requireByAttribute(root, 'data-dsl4-title-rights', 'true');
+  const license = requireByAttribute(rights, 'data-dsl4-title-field', 'script-license');
+  const materials = requireByAttribute(rights, 'data-dsl4-title-action', 'credits');
+  const divider = requireByAttribute(rights, 'aria-hidden', 'true');
+  assert.equal(rights.style.display, 'none');
   controls.setStoryTitleScreen({
     title: '浦島太郎',
     subtitle: '竜宮城の物語',
     author: '海野 なぎさ',
+    scriptLicense: 'MPL-2.0',
+    credits: [{title: 'Theme', author: 'Composer'}],
   });
   assert.equal(title.textContent, '浦島太郎');
   assert.equal(subtitle.textContent, '竜宮城の物語');
   assert.equal(author.textContent, '作　海野 なぎさ');
+  assert.equal(rights.style.display, 'flex');
+  assert.equal(license.textContent, '作品の台本 MPL-2.0');
+  assert.equal(divider.textContent, '/');
+  assert.equal(divider.style.display, '');
+  assert.equal(materials.textContent, 'クレジットを表示');
   controls.show('en');
+  assert.equal(license.textContent, 'Story script MPL-2.0');
+  assert.equal(materials.textContent, 'Show credits');
+  controls.setStoryTitleScreen({credits: [{title: 'Theme', author: 'Composer'}]});
+  assert.equal(rights.style.display, 'flex');
+  assert.equal(license.style.display, 'none');
+  assert.equal(divider.style.display, 'none');
+  controls.setStoryTitleScreen({author: '海野 なぎさ'});
+  assert.equal(rights.style.display, 'none');
   assert.equal(author.textContent, 'By 海野 なぎさ');
   controls.setStoryTitleScreen({title: '海の向こうから聞こえてきた忘れられない夏の約束'});
   assert.match(requireString(title.style.fontSize, 'fitted title size'), /^min\(3\.\d+cqw/u);

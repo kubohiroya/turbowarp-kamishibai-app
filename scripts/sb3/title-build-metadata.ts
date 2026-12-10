@@ -321,6 +321,19 @@ async function svgAssetContainsPlaceholder(
   return svg.includes(placeholder);
 }
 
+async function legacyStoryLicenseReplacements(
+  assetsDirectory: string,
+  costume: Sb3MutableAsset,
+  lines: readonly string[],
+) {
+  const firstLine = '{{ABOUT_LICENSE_STORY_LINE_1}}';
+  if (!(await svgAssetContainsPlaceholder(assetsDirectory, costume, firstLine))) return [];
+  return [
+    [firstLine, escapeXml(String(lines[0]))],
+    ['{{ABOUT_LICENSE_STORY_LINE_2}}', escapeXml(String(lines[1]))],
+  ];
+}
+
 async function stampTitleSource(
   sourceDirectory: string,
   faviconPath: string,
@@ -405,8 +418,11 @@ async function stampTitleSource(
     ['{{ABOUT_TITLE}}', escapeXml(localized.about.title)],
     ['{{ABOUT_LICENSE_APP_LINE_1}}', escapeXml(String(titleLines.en.licenseApp[0]))],
     ['{{ABOUT_LICENSE_APP_LINE_2}}', escapeXml(String(titleLines.en.licenseApp[1]))],
-    ['{{ABOUT_LICENSE_STORY_LINE_1}}', escapeXml(String(titleLines.en.licenseStory[0]))],
-    ['{{ABOUT_LICENSE_STORY_LINE_2}}', escapeXml(String(titleLines.en.licenseStory[1]))],
+    ...(await legacyStoryLicenseReplacements(
+      assetsDirectory,
+      titleCostume,
+      titleLines.en.licenseStory,
+    )),
     [
       '{{ABOUT_AUTHOR_ORGANIZATION_LINE_1}}',
       escapeXml(String(titleLines.en.authorOrganization[0])),
@@ -444,8 +460,11 @@ async function stampTitleSource(
       ['{{ABOUT_TITLE}}', escapeXml(localized.about.title)],
       ['{{ABOUT_LICENSE_APP_LINE_1}}', escapeXml(String(titleLines.ja.licenseApp[0]))],
       ['{{ABOUT_LICENSE_APP_LINE_2}}', escapeXml(String(titleLines.ja.licenseApp[1]))],
-      ['{{ABOUT_LICENSE_STORY_LINE_1}}', escapeXml(String(titleLines.ja.licenseStory[0]))],
-      ['{{ABOUT_LICENSE_STORY_LINE_2}}', escapeXml(String(titleLines.ja.licenseStory[1]))],
+      ...(await legacyStoryLicenseReplacements(
+        assetsDirectory,
+        runtimeTitleCostumes[0] as Sb3MutableAsset,
+        titleLines.ja.licenseStory,
+      )),
       [
         '{{ABOUT_AUTHOR_ORGANIZATION_LINE_1}}',
         escapeXml(String(titleLines.ja.authorOrganization[0])),

@@ -513,6 +513,7 @@ test('round-trips dedicated declarations and remaining metadata in both runtime 
       title: '海の向こうの約束',
       subtitle: '夏の物語',
       author: '海野 なぎさ',
+      scriptLicense: 'CC BY 4.0',
       credits: [{title: 'Music', author: 'Composer', source: 'https://example.test/music'}],
     },
     ending: {

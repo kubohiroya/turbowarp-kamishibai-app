@@ -113,6 +113,7 @@ DSL 4.0対応のparser、converter、formatter、serializer、editorは、scene 
 ```yaml
 titleScreen:
   title: ある夜の物語
+  scriptLicense: CC BY 4.0
   credits:
     - title: One Croquette Riddim
       author: irieweb537
@@ -130,8 +131,11 @@ ending:
   returnToTitle: true
 ```
 
+`titleScreen.scriptLicense`には、その作品の台本に適用するライセンス名を記載します。タイトル下部の「作品の台本」に表示し、
+素材クレジットもあるときは同じ行に並べます。設定を省略した項目は表示しません。
+
 `titleScreen.credits`には素材名と著作者を記載します。`source`は出典、`license`と`licenseUrl`はライセンス名と
-参照先です。リンクはHTTPSを使い、素材クレジットの表示中に選択した時だけ開きます。タイトルの「素材クレジット」と
+参照先です。リンクはHTTPSを使い、素材クレジットの表示中に選択した時だけ開きます。タイトルの「クレジットを表示」と
 終演カードは同じ項目を台本の順序で表示します。`showCredits: false`でカードの素材クレジットを省略できます。
 
 自然に最終場面を終えるとカードが表示され、指定秒数の経過または「次へ」で閉じます。
