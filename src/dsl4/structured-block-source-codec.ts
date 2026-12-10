@@ -157,6 +157,7 @@ const argumentFields: Readonly<Record<string, string>> = {
   MESSAGE: 'message',
   EFFECT: 'effect',
   SCOPE: 'scope',
+  HOLD: 'holdSeconds',
   PARAMS: 'params',
   SCENE: 'scene',
   BRANCH: 'branch',
@@ -786,7 +787,9 @@ export function createDsl4StructuredBlockSourceDeclaration({
       const name = argument.name;
       const field = argumentFields[name] ?? '';
       if (name === 'TARGET') inputs[name] = target;
-      else if ((command === 'video' || command === 'audio') && name === 'SOURCE_TYPE') {
+      else if (command === 'transition' && name === 'LAYER') {
+        inputs[name] = args.layer ?? 'brightness';
+      } else if ((command === 'video' || command === 'audio') && name === 'SOURCE_TYPE') {
         inputs[name] = Object.hasOwn(args, 'url') ? 'url' : 'asset';
       } else if ((command === 'video' || command === 'audio') && name === 'SOURCE') {
         inputs[name] = args.url ?? args.asset ?? '';
@@ -1646,8 +1649,9 @@ export function readDsl4StructuredBlockSource(
     const args = Object.fromEntries(
       spec.arguments.map(({name}) => [
         name,
-        (command === 'audio' || command === 'audioControl') &&
-        ['FADEIN', 'VOLUME', 'FADEOUT'].includes(name) &&
+        (((command === 'audio' || command === 'audioControl') &&
+          ['FADEIN', 'VOLUME', 'FADEOUT'].includes(name)) ||
+          (command === 'transition' && ['LAYER', 'HOLD'].includes(name))) &&
         !Object.hasOwn(block.inputs, name)
           ? ''
           : name === 'TEXT' && ['say', 'think', 'setText'].includes(command)

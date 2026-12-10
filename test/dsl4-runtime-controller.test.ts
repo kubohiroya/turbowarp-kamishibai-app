@@ -3444,6 +3444,7 @@ scenes:
     - wait: 30
     - bgm: NextMusic
     - transition: {effect: fadeOut, seconds: 30}
+    - transition: {effect: fadeToWhite, layer: overlay, seconds: 30, holdSeconds: 30}
     - Hero.show: {skin: HeroIdle, x: 0, y: 0, scale: 100}
     - stage: Hidden
   following:
@@ -3484,9 +3485,9 @@ scenes:
         );
         return followingWait.promise;
       },
-      async transition({effect, seconds}: PortPayload) {
-        calls.push(['transition', effect, seconds]);
-        brightness = effect === 'fadeOut' ? -100 : 0;
+      async transition({effect, seconds, layer, holdSeconds}: PortPayload) {
+        calls.push(['transition', effect, seconds, layer, holdSeconds]);
+        if (!layer) brightness = effect === 'fadeOut' ? -100 : 0;
       },
       async show(payload: PortPayload) {
         calls.push(['show', payload.target]);
@@ -3511,7 +3512,8 @@ scenes:
     ['bgm', 'Music'],
     ['sound', 'Effect'],
     ['bgm', 'NextMusic'],
-    ['transition', 'fadeOut', 0],
+    ['transition', 'fadeOut', 0, undefined, undefined],
+    ['transition', 'fadeToWhite', 0, 'overlay', 0],
     ['wait'],
   ]);
   assert.equal(traceOf(controller).filter(({type}) => type === 'action.skip').length, 4);

@@ -982,7 +982,7 @@ iconへ反映します。
 | `wait`                    | 秒数、または`{seconds, stableId?}`                                             |
 | `debugger`                | 引数なし（`debugger:`）                                                        |
 | `broadcastMessageAndWait` | message名、または`{message, saveSafe?, stableId?}`                             |
-| `transition`              | `{effect, seconds, stableId?}`                                                 |
+| `transition`              | `{effect, seconds, layer?, holdSeconds?, stableId?}`                           |
 | `goto`                    | scene ID、または`{scene, stableId?}`                                           |
 | `branch`                  | branch ID、または`{branch, stableId?}`                                         |
 | `setVariable`             | `{name, value}`または`{name, expression}`                                      |
@@ -1007,6 +1007,22 @@ action実行直前に停止し、配布用のplayback runtime・packager・Web P
 [`DSL 4.0 debug execution`](dsl-4-debug-execution.md)を正本とします。
 Standard TurboWarp surfaceは3.2互換の`fadeOut`、`fadeUp`、`fadeToWhite`、`fadeFromWhite`、`reset`を
 Stageのbrightness効果として描画します。actionのskip／cancel時は効果の終端値を同期的に確定してから次へ進みます。
+
+`layer: overlay` を指定すると、舞台の背景と人物を黒または白のレイヤーで覆い、不透明度を変えて暗転・明転を描きます。
+暗転したまま次の場面に移り、背景や人物を入れ替えた後に覆いを外せます。
+`seconds` はフェードの時間、オプションの `holdSeconds` は終端に着いてから次のアクションまで待つ時間です。
+スキップ時は待ち時間を省いて終端に進み、上演終了・停止時は覆いを外します。
+黒は `fadeOut` と `fadeUp`、白は `fadeToWhite` と `fadeFromWhite` で対になります。`reset` で現在の覆いを外せます。
+
+```yaml
+scenes:
+  departure:
+    - transition: {effect: fadeOut, layer: overlay, seconds: 0.8, holdSeconds: 0.4}
+    - goto: return
+  return:
+    - stage: NagayaInterior
+    - transition: {effect: fadeUp, layer: overlay, seconds: 1.0}
+```
 
 `bgm`の`volume`と`stopBgm`、`setBgmVolume`はBGMの音量と終端を台本から制御します。`volume`は0〜100で、
 runtimeはこれを音声voiceの0〜1 gainへ変換します。`stopBgm`は再生中のBGMを止め、秒数を与えるとその時間で

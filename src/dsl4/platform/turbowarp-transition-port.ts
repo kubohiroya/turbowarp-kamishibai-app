@@ -1,3 +1,7 @@
+import type {Dsl4PresentationEffectSurface} from './presentation-effect-port.js';
+
+const maxTimeoutMilliseconds = 2_147_483_647;
+
 const transitionEndpoints = Object.freeze({
   fadeOut: -100,
   fadeUp: 0,
@@ -63,22 +67,123 @@ function validateContext(value: unknown) {
   return signal as unknown as AbortSignal;
 }
 
+type TransitionEffect = keyof typeof transitionEndpoints;
+
 function validatePayload(value: unknown) {
   if (
     !isRecord(value) ||
-    Object.keys(value).some((key) => !['effect', 'seconds'].includes(key)) ||
+    Object.keys(value).some(
+      (key) => !['effect', 'seconds', 'layer', 'holdSeconds'].includes(key),
+    ) ||
     typeof value.effect !== 'string' ||
     !Object.hasOwn(transitionEndpoints, value.effect) ||
     typeof value.seconds !== 'number' ||
     !Number.isFinite(value.seconds) ||
-    value.seconds < 0
+    value.seconds < 0 ||
+    (value.layer !== undefined && value.layer !== 'overlay') ||
+    (value.holdSeconds !== undefined &&
+      (value.layer !== 'overlay' ||
+        typeof value.holdSeconds !== 'number' ||
+        !Number.isFinite(value.holdSeconds) ||
+        value.holdSeconds < 0))
   ) {
     throw transitionError(
       'K4-TRANSITION-PORT-001',
       'transition must provide a supported effect and non-negative seconds',
     );
   }
-  return value as unknown as {effect: keyof typeof transitionEndpoints; seconds: number};
+  return value as unknown as {
+    effect: TransitionEffect;
+    seconds: number;
+    layer?: 'overlay';
+    holdSeconds?: number;
+  };
+}
+
+type TransitionTiming = {scheduler?: unknown; now?: () => number; frameMilliseconds?: number};
+
+function createTransitionTimeline(options: TransitionTiming) {
+  const scheduler = validateScheduler(options.scheduler ?? defaultScheduler());
+  const now = options.now ?? (() => performance.now());
+  if (typeof now !== 'function') throw new TypeError('transition now must be a function');
+  const frameMilliseconds = options.frameMilliseconds ?? 50;
+  if (!Number.isFinite(frameMilliseconds) || frameMilliseconds <= 0) {
+    throw new TypeError('transition frameMilliseconds must be positive');
+  }
+  let active: (() => void) | null = null;
+
+  return {
+    finish() {
+      active?.();
+    },
+    run(
+      seconds: number,
+      holdSeconds: number,
+      paint: (progress: number) => void,
+      signal: AbortSignal,
+    ) {
+      const duration = seconds * 1000;
+      const end = duration + holdSeconds * 1000;
+      if (end === 0) {
+        paint(1);
+        return Promise.resolve();
+      }
+      return new Promise<void>((resolve, reject) => {
+        const startedAt = now();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        let settled = false;
+        let holding = false;
+        function settle(error?: unknown, commit = true) {
+          if (settled) return;
+          settled = true;
+          if (timer !== undefined) scheduler.clearTimeout(timer);
+          signal.removeEventListener('abort', abort);
+          if (active === finish) active = null;
+          try {
+            if (commit && !holding) paint(1);
+          } catch (failure) {
+            reject(failure);
+            return;
+          }
+          if (error === undefined) resolve();
+          else reject(error);
+        }
+        const finish = () => settle();
+        const abort = () => settle(abortError());
+        const tick = () => {
+          if (settled) return;
+          const elapsed = Math.max(0, now() - startedAt);
+          if (elapsed >= end) {
+            finish();
+            return;
+          }
+          try {
+            if (!holding) paint(duration === 0 ? 1 : Math.min(1, elapsed / duration));
+            holding = elapsed >= duration;
+            timer = scheduler.setTimeout(
+              tick,
+              holding
+                ? Math.min(maxTimeoutMilliseconds, end - elapsed)
+                : Math.min(frameMilliseconds, duration - elapsed),
+            );
+          } catch (error) {
+            settle(error, false);
+          }
+        };
+        active = finish;
+        signal.addEventListener('abort', abort, {once: true});
+        if (signal.aborted) abort();
+        else if (duration === 0) tick();
+        else {
+          try {
+            timer = scheduler.setTimeout(tick, Math.min(frameMilliseconds, duration));
+          } catch (error) {
+            settle(error, false);
+          }
+        }
+      });
+    },
+  };
 }
 
 /**
@@ -109,15 +214,8 @@ export function createDsl4TurboWarpTransitionPort(options: {
   const stage = stageCandidate as Record<string, unknown> & {
     setEffect: (effect: string, value: number) => void;
   };
-  const scheduler = validateScheduler(options.scheduler ?? defaultScheduler());
-  const now = options.now ?? (() => performance.now());
-  if (typeof now !== 'function') throw new TypeError('transition now must be a function');
-  const frameMilliseconds = options.frameMilliseconds ?? 50;
-  if (!Number.isFinite(frameMilliseconds) || frameMilliseconds <= 0) {
-    throw new TypeError('transition frameMilliseconds must be positive');
-  }
+  const timeline = createTransitionTimeline(options);
   let disposed = false;
-  let active: {finish: () => void} | null = null;
 
   function currentBrightness() {
     const value = isRecord(stage.effects) ? stage.effects.brightness : 0;
@@ -130,59 +228,140 @@ export function createDsl4TurboWarpTransitionPort(options: {
       const input = validatePayload(payload);
       const signal = validateContext(context);
       if (signal.aborted) throw abortError();
-      active?.finish();
+      if (input.layer === 'overlay') {
+        throw transitionError('K4-PRESENTATION-EFFECT-002', 'Stage overlay is unavailable');
+      }
+      timeline.finish();
       const start = currentBrightness();
       const endpoint = transitionEndpoints[input.effect];
-      const durationMilliseconds = input.seconds * 1000;
-      if (durationMilliseconds === 0 || start === endpoint) {
-        stage.setEffect('brightness', endpoint);
-        return Promise.resolve();
-      }
-      return new Promise((resolve, reject) => {
-        const startedAt = Number(now());
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        let settled = false;
-        const cleanup = () => {
-          if (timer !== undefined) scheduler.clearTimeout(timer);
-          timer = undefined;
-          signal.removeEventListener('abort', handleAbort);
-          if (active === operation) active = null;
-        };
-        const finish = () => {
-          if (settled) return;
-          settled = true;
-          stage.setEffect('brightness', endpoint);
-          cleanup();
-          resolve(undefined);
-        };
-        const handleAbort = () => {
-          if (settled) return;
-          settled = true;
-          stage.setEffect('brightness', endpoint);
-          cleanup();
-          reject(abortError());
-        };
-        const tick = () => {
-          timer = undefined;
-          if (settled) return;
-          const elapsed = Math.max(0, Number(now()) - startedAt);
-          const progress = Math.min(1, elapsed / durationMilliseconds);
-          stage.setEffect('brightness', start + (endpoint - start) * progress);
-          if (progress >= 1) finish();
-          else timer = scheduler.setTimeout(tick, frameMilliseconds);
-        };
-        const operation = {finish};
-        active = operation;
-        signal.addEventListener('abort', handleAbort, {once: true});
-        timer = scheduler.setTimeout(tick, frameMilliseconds);
-        if (signal.aborted) handleAbort();
-      });
+      return timeline.run(
+        start === endpoint ? 0 : input.seconds,
+        0,
+        (progress) => stage.setEffect('brightness', start + (endpoint - start) * progress),
+        signal,
+      );
     },
     dispose() {
       if (disposed) return;
       disposed = true;
-      active?.finish();
-      active = null;
+      timeline.finish();
+    },
+  });
+}
+
+const overlayColors = {black: '#000000', white: '#ffffff'} as const;
+export type Dsl4StageOverlayState = Readonly<{
+  color: keyof typeof overlayColors;
+  opacity: number;
+}> | null;
+
+function validateOverlayState(value: unknown): Dsl4StageOverlayState {
+  if (value === undefined || value === null) return null;
+  if (
+    !isRecord(value) ||
+    Object.keys(value).some((key) => key !== 'color' && key !== 'opacity') ||
+    (value.color !== 'black' && value.color !== 'white') ||
+    typeof value.opacity !== 'number' ||
+    !Number.isFinite(value.opacity) ||
+    value.opacity <= 0 ||
+    value.opacity > 1
+  ) {
+    throw new TypeError('Invalid saved stage overlay');
+  }
+  return {color: value.color, opacity: value.opacity};
+}
+
+/** Retain one cover over the stage while its backdrop and actors change under it. */
+export function createDsl4StageOverlayTransitionPort(
+  options: TransitionTiming & {
+    getSurface(): Dsl4PresentationEffectSurface | undefined;
+  },
+) {
+  const timeline = createTransitionTimeline({frameMilliseconds: 16, ...options});
+  let state: Dsl4StageOverlayState = null;
+  let cover: ReturnType<NonNullable<Dsl4PresentationEffectSurface['createOverlay']>> | undefined;
+  let disposed = false;
+
+  function remove() {
+    cover?.dispose();
+    cover = undefined;
+    state = null;
+  }
+
+  function paint(color: keyof typeof overlayColors, opacity: number) {
+    if (opacity <= 0) {
+      remove();
+      return;
+    }
+    if (!cover || state?.color !== color) {
+      const surface = options.getSurface();
+      const next = surface?.createOverlay?.(overlayColors[color]);
+      if (!next?.setOpacity) {
+        next?.dispose();
+        throw transitionError('K4-PRESENTATION-EFFECT-002', 'Stage overlay is unavailable');
+      }
+      try {
+        next.setOpacity(opacity);
+        remove();
+      } catch (error) {
+        next.dispose();
+        throw error;
+      }
+      cover = next;
+    } else {
+      cover.setOpacity!(opacity);
+    }
+    state = {color, opacity};
+  }
+
+  function clear() {
+    try {
+      timeline.finish();
+    } finally {
+      remove();
+    }
+  }
+
+  return Object.freeze({
+    transition(payload: unknown, context: unknown) {
+      if (disposed) throw transitionError('K4-TRANSITION-PORT-004', 'transition port is disposed');
+      const input = validatePayload(payload);
+      const signal = validateContext(context);
+      if (signal.aborted) throw abortError();
+      timeline.finish();
+      const color =
+        input.effect === 'reset'
+          ? (state?.color ?? 'black')
+          : input.effect === 'fadeToWhite' || input.effect === 'fadeFromWhite'
+            ? 'white'
+            : 'black';
+      const endpoint = input.effect === 'fadeOut' || input.effect === 'fadeToWhite' ? 1 : 0;
+      const start =
+        state?.color === color
+          ? state.opacity
+          : input.effect === 'fadeUp' || input.effect === 'fadeFromWhite'
+            ? 1
+            : 0;
+      if (input.seconds > 0) paint(color, start);
+      return timeline.run(
+        start === endpoint ? 0 : input.seconds,
+        input.holdSeconds ?? 0,
+        (progress) => paint(color, start + (endpoint - start) * progress),
+        signal,
+      );
+    },
+    capture: () => (state === null ? null : {...state}),
+    validate: validateOverlayState,
+    apply(saved: Dsl4StageOverlayState) {
+      timeline.finish();
+      if (saved) paint(saved.color, saved.opacity);
+      else remove();
+    },
+    clear,
+    dispose() {
+      if (disposed) return;
+      clear();
+      disposed = true;
     },
   });
 }

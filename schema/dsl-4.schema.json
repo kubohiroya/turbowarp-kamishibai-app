@@ -2392,7 +2392,17 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["effect", "seconds"],
+      "dependencies": {"holdSeconds": ["layer"]},
       "properties": {
+        "layer": {
+          "const": "overlay",
+          "description": "Cover the stage with a black or white layer. Omitting this property uses Stage brightness."
+        },
+        "holdSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Optional time to wait at the overlay opacity endpoint before the next action."
+        },
         "stableId": {
           "$ref": "#/$defs/stableId"
         },

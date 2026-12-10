@@ -118,9 +118,11 @@ export const dsl4TurboWarpCoreActionBlockSpecs = Object.freeze([
   block('broadcastMessageAndWait', 'broadcast [MESSAGE] and wait', [
     argument('MESSAGE', 'string', 'message'),
   ]),
-  block('transition', 'transition [EFFECT] for [SECONDS] seconds', [
+  block('transition', 'transition [EFFECT] using [LAYER] for [SECONDS] seconds hold [HOLD]', [
     argument('EFFECT', 'string', 'fadeOut', 'dsl4TransitionEffect'),
+    argument('LAYER', 'string', 'brightness', 'dsl4TransitionLayer'),
     argument('SECONDS', 'number', 1),
+    argument('HOLD', 'string', ''),
   ]),
   block(
     'presentationEffect',
@@ -332,6 +334,11 @@ export function validateBlockArguments(
           spec.command === 'show' &&
           ['ROTATION', 'DIRECTION'].includes(name) &&
           !Object.hasOwn(args, name)
+        ) &&
+        !(
+          spec.command === 'transition' &&
+          ['LAYER', 'HOLD'].includes(name) &&
+          !Object.hasOwn(args, name)
         ),
     );
   const actual = Object.keys(args).sort();
@@ -448,11 +455,16 @@ export function sourceValueForBlock(
       return null;
     case 'broadcastMessageAndWait':
       return String(args.MESSAGE);
-    case 'transition':
+    case 'transition': {
+      const layer = String(args.LAYER ?? '');
+      const hold = String(args.HOLD ?? '').trim();
       return {
         effect: String(args.EFFECT),
         seconds: numberValue(args.SECONDS, 'SECONDS'),
+        ...(layer && layer !== 'brightness' ? {layer} : {}),
+        ...(hold ? {holdSeconds: numberValue(hold, 'HOLD')} : {}),
       };
+    }
     case 'presentationEffect':
       return {
         scope: String(args.SCOPE),

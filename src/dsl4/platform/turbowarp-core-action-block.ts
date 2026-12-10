@@ -119,6 +119,7 @@ export function createDsl4TurboWarpCoreActionBlockSurface(
         acceptReporters: true,
         items: ['fadeOut', 'fadeUp', 'fadeToWhite', 'fadeFromWhite', 'reset'],
       },
+      dsl4TransitionLayer: {acceptReporters: false, items: ['brightness', 'overlay']},
       dsl4PresentationEffectScope: {acceptReporters: true, items: ['stage', 'presentation']},
       dsl4MoveEasing: {
         acceptReporters: true,

@@ -1,13 +1,43 @@
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
 
-import {createDsl4TurboWarpTransitionPort} from '../src/dsl4/platform/turbowarp-transition-port.js';
+import {
+  createDsl4StageOverlayTransitionPort,
+  createDsl4TurboWarpTransitionPort,
+} from '../src/dsl4/platform/turbowarp-transition-port.js';
 import {thrown} from './helpers/thrown-error.ts';
 
-function fixture(initialBrightness = 0) {
+function clockFixture() {
   let now = 0;
   let nextId = 1;
   const timers = new Map();
+  return {
+    timing: {
+      now: () => now,
+      scheduler: {
+        setTimeout(callback: () => void) {
+          const id = nextId++;
+          timers.set(id, callback);
+          return id;
+        },
+        clearTimeout(id: number) {
+          timers.delete(id);
+        },
+      },
+      frameMilliseconds: 50,
+    },
+    tick(milliseconds: number) {
+      now += milliseconds;
+      const callbacks = [...timers.values()];
+      timers.clear();
+      for (const callback of callbacks) callback();
+    },
+    pendingCount: () => timers.size,
+  };
+}
+
+function fixture(initialBrightness = 0) {
+  const clock = clockFixture();
   const calls: [string, number][] = [];
   const stage = {
     isStage: true,
@@ -19,31 +49,29 @@ function fixture(initialBrightness = 0) {
   };
   const port = createDsl4TurboWarpTransitionPort({
     runtimeHost: {getStageTarget: () => stage},
-    now: () => now,
-    scheduler: {
-      setTimeout(callback: () => void) {
-        const id = nextId++;
-        timers.set(id, callback);
-        return id;
-      },
-      clearTimeout(id: number) {
-        timers.delete(id);
-      },
-    },
-    frameMilliseconds: 50,
+    ...clock.timing,
   });
-  return {
-    calls,
-    port,
-    stage,
-    tick(milliseconds: number) {
-      now += milliseconds;
-      const callbacks = [...timers.values()];
-      timers.clear();
-      for (const callback of callbacks) callback();
-    },
-    pendingCount: () => timers.size,
-  };
+  return {...clock, calls, port, stage};
+}
+
+function overlayFixture() {
+  const clock = clockFixture();
+  const overlays = new Map<string, number>();
+  const target = {animate: () => assert.fail('The opacity timeline owns rendering')};
+  const port = createDsl4StageOverlayTransitionPort({
+    getSurface: () => ({
+      target,
+      createOverlay(color) {
+        return {
+          target,
+          setOpacity: (opacity) => overlays.set(color, opacity),
+          dispose: () => overlays.delete(color),
+        };
+      },
+    }),
+    ...clock.timing,
+  });
+  return {...clock, port, overlays};
 }
 
 function context(controller = new AbortController()) {
@@ -108,4 +136,64 @@ test('rejects unsupported effects and malformed TurboWarp contracts', () => {
     () => current.port.transition({effect: 'reset', seconds: 0}, context().value),
     /disposed/u,
   );
+});
+
+test('keeps black and white covers at the fade endpoint, then releases them over the next scene', async () => {
+  for (const [out, up, hex, color] of [
+    ['fadeOut', 'fadeUp', '#000000', 'black'],
+    ['fadeToWhite', 'fadeFromWhite', '#ffffff', 'white'],
+  ] as const) {
+    const {port, overlays, tick, pendingCount} = overlayFixture();
+    let completed = false;
+    const fadeOut = port
+      .transition({effect: out, seconds: 1, layer: 'overlay', holdSeconds: 0.25}, context().value)
+      .then(() => (completed = true));
+
+    tick(500);
+    assert.deepEqual([...overlays], [[hex, 0.5]]);
+    tick(500);
+    assert.deepEqual([...overlays], [[hex, 1]]);
+    tick(249);
+    await Promise.resolve();
+    assert.equal(completed, false);
+    tick(1);
+    await fadeOut;
+    assert.deepEqual(port.capture(), {color, opacity: 1});
+    assert.equal(pendingCount(), 0);
+
+    const fadeIn = port.transition({effect: up, seconds: 1, layer: 'overlay'}, context().value);
+    tick(500);
+    assert.deepEqual([...overlays], [[hex, 0.5]]);
+    tick(500);
+    await fadeIn;
+    assert.equal(overlays.size, 0);
+    assert.equal(port.capture(), null);
+  }
+});
+
+test('commits the cover on skip and validates, restores and releases its saved state', async () => {
+  const {port, overlays, tick, pendingCount} = overlayFixture();
+  const active = context();
+  const fadeOut = port.transition(
+    {effect: 'fadeToWhite', seconds: 1, layer: 'overlay', holdSeconds: 45},
+    active.value,
+  );
+  tick(250);
+  active.controller.abort('navigation.nextAction');
+  assert.deepEqual(port.capture(), {color: 'white', opacity: 1});
+  await assert.rejects(fadeOut, (error) => thrown(error).name === 'AbortError');
+  assert.equal(pendingCount(), 0);
+
+  const saved = port.validate(port.capture());
+  await port.transition({effect: 'reset', layer: 'overlay', seconds: 0}, context().value);
+  assert.equal(overlays.size, 0);
+  port.apply(saved);
+  assert.deepEqual([...overlays], [['#ffffff', 1]]);
+  assert.throws(
+    () => port.validate({color: 'white', opacity: 150}),
+    /Invalid saved stage overlay/u,
+  );
+  port.dispose();
+  assert.equal(overlays.size, 0);
+  assert.equal(pendingCount(), 0);
 });

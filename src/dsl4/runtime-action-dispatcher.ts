@@ -58,6 +58,9 @@ function finishPresentationArgs(command: string, args: Record<string, unknown>) 
   if (command === 'animate') {
     return {...args, seconds: 0, delaySeconds: 0, background: false};
   }
+  if (command === 'transition' && Object.hasOwn(args, 'holdSeconds')) {
+    return {...args, seconds: 0, holdSeconds: 0};
+  }
   if (instantNavigationActions.has(command)) return {...args, seconds: 0};
   return args;
 }
@@ -431,7 +434,7 @@ export function createDsl4RuntimeActionDispatcher(options: {
       : command === 'say' || command === 'think' || command === 'narration'
         ? resolveSpeechStyle(command, args)
         : rehearsalSceneSkip && command === 'transition'
-          ? {...args, seconds: 0}
+          ? finishPresentationArgs(command, args)
           : args;
     await invokePort(command, target === null ? {...portArgs} : {target, ...portArgs}, context);
     return null;

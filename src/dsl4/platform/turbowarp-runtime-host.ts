@@ -15,6 +15,7 @@ import {
   type Dsl4PresentationEffectSurface,
 } from './presentation-effect-port.js';
 import {createDsl4PresentationSavePort} from './presentation-save-port.js';
+import {createDsl4StageOverlayTransitionPort} from './turbowarp-transition-port.js';
 import {
   createDsl4PresentationMediaSave,
   validateDsl4MediaRestoreSupport,
@@ -684,6 +685,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
   let videoPort: ReturnType<typeof createDsl4VideoActionPort> | null = null;
   let crossfadePlatform: ReturnType<typeof createDsl4TurboWarpCrossfadePlatform> | null = null;
   let presentationEffects: ReturnType<typeof createDsl4PresentationEffectPort> | null = null;
+  let stageOverlay: ReturnType<typeof createDsl4StageOverlayTransitionPort> | null = null;
   let svgTextPlatform: ReturnType<typeof createDsl4SvgTextPlatform> | null = null;
   let bubblePlatform: ReturnType<typeof createDsl4BubblePlatform> | null = null;
   let scratchPoseFeedbackAdapter: ReturnType<typeof createDsl4ScratchPoseFeedbackAdapter> | null =
@@ -696,13 +698,13 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
   const inputArbitration = createDsl4InputArbitration();
   const featureFlags = resolveDsl4FeatureFlags(options.featureFlags);
   const audioMixer = readAudioMixer(options.audioMixer);
-  const videoScenes = component.storyDocument.scenes as readonly {
-    actions: readonly {command: string}[];
+  const scenes = component.storyDocument.scenes as readonly {
+    actions: readonly {command: string; args?: unknown}[];
   }[];
   const videoAssets = component.storyDocument.assets as Record<string, {kind?: string}>;
   if (
     !featureFlags.dsl4Video &&
-    (videoScenes.some((scene) =>
+    (scenes.some((scene) =>
       scene.actions.some(
         (action) => action.command === 'video' || action.command === 'videoControl',
       ),
@@ -1230,6 +1232,12 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     }
 
     const port: Record<string, Dsl4RuntimePortOperation | undefined> = {};
+    const activeStageOverlay = createDsl4StageOverlayTransitionPort({
+      getSurface: () =>
+        options.presentationEffectSurfaces?.stage ??
+        createDsl4TurboWarpPresentationEffectSurfaces(options.runtime).stage,
+    });
+    stageOverlay = activeStageOverlay;
     if (featureFlags.dsl4PresentationEffects) {
       presentationEffects = createDsl4PresentationEffectPort(
         options.presentationEffectSurfaces ??
@@ -1364,6 +1372,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         })),
       ],
       video: () => videoPort,
+      stageOverlay: activeStageOverlay,
       media: createDsl4PresentationMediaSave({
         bgm: crossfadePlatform,
         requireBgmAsset(asset) {
@@ -1533,6 +1542,25 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         );
       }
       port[method] = (injectedPort[method] as Dsl4RuntimePortOperation).bind(hostPort);
+    }
+    const legacyTransition = port.transition;
+    const hasOverlayTransitions = scenes.some((scene) =>
+      scene.actions.some(
+        (action) =>
+          action.command === 'transition' &&
+          isRecord(action.args) &&
+          action.args.layer === 'overlay',
+      ),
+    );
+    if (legacyTransition || hasOverlayTransitions) {
+      port.transition = (payload, context) => {
+        if (payload.layer === 'overlay') return activeStageOverlay.transition(payload, context);
+        if (legacyTransition) return legacyTransition(payload, context);
+        throw hostError(
+          'K4-HOST-PORT-MISSING',
+          'Runtime port method is required by the DSL 4.0 story: transition',
+        );
+      };
     }
     if (!Object.hasOwn(port, 'wait')) {
       const schedule = options.waitSchedule ?? defaultWaitSchedule;
@@ -1765,6 +1793,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
 
     publishRuntimeLifecycleObserver((event) => {
       if (event.type === 'runtime.start') {
+        activeStageOverlay.clear();
         presentationSave.discardNavigationMedia();
         latestPoseState = null;
         void storyCameraLifecycle
@@ -1777,6 +1806,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         event.type === 'runtime.fail' ||
         event.type === 'runtime.stop'
       ) {
+        activeStageOverlay.clear();
         presentationSave.discardNavigationMedia();
         crossfadePlatform?.stopLoopingBgm();
         mediaPort?.stopAllLoops();
@@ -1811,6 +1841,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
           latestPoseState = null;
         },
         () => presentationSave.discardNavigationMedia(),
+        () => stageOverlay?.dispose(),
         () => broadcastActionPort?.dispose(),
         () => mediaPort?.dispose(),
         () => videoPort?.dispose(),
@@ -1859,6 +1890,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
           latestPoseState = null;
         },
         () => viewportOwner.dispose(),
+        () => stageOverlay?.dispose(),
         () => broadcastActionPort?.dispose(),
         () => mediaPort?.dispose(),
         () => videoPort?.dispose(),
