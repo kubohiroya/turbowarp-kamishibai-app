@@ -15,6 +15,9 @@
     "titleScreen": {
       "$ref": "#/$defs/titleScreen"
     },
+    "ending": {
+      "$ref": "#/$defs/ending"
+    },
     "viewport": {
       "$ref": "#/$defs/viewport"
     },
@@ -80,8 +83,99 @@
         },
         "author": {
           "type": "string"
+        },
+        "credits": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/storyCredit"
+          }
         }
       }
+    },
+    "storyCredit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "author"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "source": {
+          "$ref": "#/$defs/storyCreditLink"
+        },
+        "license": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "licenseUrl": {
+          "$ref": "#/$defs/storyCreditLink"
+        }
+      },
+      "dependentRequired": {
+        "licenseUrl": [
+          "license"
+        ]
+      }
+    },
+    "storyCreditLink": {
+      "type": "string",
+      "pattern": "^https://[^\\s]+$",
+      "maxLength": 2048
+    },
+    "ending": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "card": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "message": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "seconds": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 120
+            },
+            "backgroundColor": {
+              "$ref": "#/$defs/endingColor"
+            },
+            "textColor": {
+              "$ref": "#/$defs/endingColor"
+            },
+            "showCredits": {
+              "type": "boolean"
+            }
+          }
+        },
+        "returnToTitle": {
+          "type": "boolean"
+        }
+      }
+    },
+    "endingColor": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
     },
     "viewport": {
       "type": "object",
@@ -476,6 +570,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "captions": {
+          "$ref": "#/$defs/captionPresentation"
+        },
         "transitions": {
           "type": "object",
           "additionalProperties": false,
@@ -491,6 +588,51 @@
             },
             "actorVisibility": {
               "$ref": "#/$defs/visualTransition"
+            }
+          }
+        }
+      }
+    },
+    "captionMode": {
+      "type": "string",
+      "enum": [
+        "bubble",
+        "bottom",
+        "left",
+        "intertitle",
+        "hidden"
+      ]
+    },
+    "captionPresentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modes"
+      ],
+      "properties": {
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/captionMode"
+          }
+        },
+        "default": {
+          "$ref": "#/$defs/captionMode"
+        },
+        "textStyles": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "bottom": {
+              "$ref": "#/$defs/styleId"
+            },
+            "left": {
+              "$ref": "#/$defs/styleId"
+            },
+            "intertitle": {
+              "$ref": "#/$defs/styleId"
             }
           }
         }
@@ -3141,6 +3283,10 @@
             "restart": {
               "type": "boolean"
             },
+            "loop": {
+              "type": "boolean",
+              "description": "Repeat this BGM across scenes until it is stopped, replaced, or the story ends."
+            },
             "volume": {
               "$ref": "#/$defs/bgmVolume"
             }
@@ -3229,7 +3375,21 @@
         "effect",
         "seconds"
       ],
+      "dependencies": {
+        "holdSeconds": [
+          "layer"
+        ]
+      },
       "properties": {
+        "layer": {
+          "const": "overlay",
+          "description": "Cover the stage with a black or white layer. Omitting this property uses Stage brightness."
+        },
+        "holdSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Optional time to wait at the overlay opacity endpoint before the next action."
+        },
         "stableId": {
           "$ref": "#/$defs/stableId"
         },
@@ -3423,6 +3583,94 @@
         }
       }
     },
+    "choiceButton": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Stage button text, or a labelId from the story's language tracks.",
+      "oneOf": [
+        {
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "text": {}
+          }
+        },
+        {
+          "required": [
+            "labelId"
+          ],
+          "properties": {
+            "labelId": {}
+          }
+        }
+      ],
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/bodyText"
+        },
+        "labelId": {
+          "$ref": "#/$defs/localizedLineId"
+        }
+      }
+    },
+    "choiceButtonColor": {
+      "type": "string",
+      "pattern": "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+    },
+    "choicePresentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "layout": {
+          "type": "string",
+          "enum": [
+            "row",
+            "column"
+          ],
+          "default": "column"
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "top",
+            "center",
+            "bottom"
+          ],
+          "default": "bottom"
+        },
+        "theme": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "panel": {
+              "$ref": "#/$defs/choiceButtonColor"
+            },
+            "button": {
+              "$ref": "#/$defs/choiceButtonColor"
+            },
+            "text": {
+              "$ref": "#/$defs/choiceButtonColor"
+            },
+            "hover": {
+              "$ref": "#/$defs/choiceButtonColor"
+            },
+            "focus": {
+              "$ref": "#/$defs/choiceButtonColor"
+            },
+            "cornerRadius": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 40
+            }
+          }
+        }
+      }
+    },
     "choiceOption": {
       "type": "object",
       "additionalProperties": false,
@@ -3445,6 +3693,14 @@
           "required": [
             "touch"
           ]
+        },
+        {
+          "properties": {
+            "button": true
+          },
+          "required": [
+            "button"
+          ]
         }
       ],
       "properties": {
@@ -3461,7 +3717,10 @@
         },
         "pose": {
           "$ref": "#/$defs/id",
-          "description": "Recognition label that selects this option. Every option also needs a key or touch, so the choice completes without a camera."
+          "description": "Recognition label that selects this option. Every option also needs a key, touch actor or stage button, so the choice completes without a camera."
+        },
+        "button": {
+          "$ref": "#/$defs/choiceButton"
         },
         "label": {
           "$ref": "#/$defs/choiceLabel"
@@ -3507,6 +3766,9 @@
           "additionalProperties": {
             "$ref": "#/$defs/choiceOption"
           }
+        },
+        "presentation": {
+          "$ref": "#/$defs/choicePresentation"
         },
         "timeout": {
           "type": "object",
@@ -5217,8 +5479,239 @@
               "$ref": "#/$defs/storyConstantReference"
             }
           ]
+        },
+        "credits": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/editorAction_storyCredit"
+          }
         }
       }
+    },
+    "editorAction_storyCredit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "author"
+      ],
+      "properties": {
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "author": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_storyCreditLink"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "license": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "licenseUrl": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_storyCreditLink"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        }
+      },
+      "dependentRequired": {
+        "licenseUrl": [
+          "license"
+        ]
+      }
+    },
+    "editorAction_storyCreditLink": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^https://[^\\s]+$",
+          "maxLength": 2048
+        },
+        {
+          "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
+        }
+      ]
+    },
+    "editorAction_ending": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "card": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "message": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "seconds": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 120
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "backgroundColor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_endingColor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "textColor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_endingColor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "showCredits": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            }
+          }
+        },
+        "returnToTitle": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        }
+      }
+    },
+    "editorAction_endingColor": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^#[0-9A-Fa-f]{6}$"
+        },
+        {
+          "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
+        }
+      ]
     },
     "editorAction_viewport": {
       "type": "object",
@@ -6153,6 +6646,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "captions": {
+          "$ref": "#/$defs/editorAction_captionPresentation"
+        },
         "transitions": {
           "type": "object",
           "additionalProperties": false,
@@ -6200,6 +6696,111 @@
               "anyOf": [
                 {
                   "$ref": "#/$defs/editorAction_visualTransition"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "editorAction_captionMode": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "bubble",
+            "bottom",
+            "left",
+            "intertitle",
+            "hidden"
+          ]
+        },
+        {
+          "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
+        }
+      ]
+    },
+    "editorAction_captionPresentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modes"
+      ],
+      "properties": {
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/editorAction_captionMode"
+              },
+              {
+                "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
+              }
+            ]
+          }
+        },
+        "default": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_captionMode"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "textStyles": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "bottom": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_styleId"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "left": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_styleId"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "intertitle": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_styleId"
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -12140,6 +12741,20 @@
                     }
                   ]
                 },
+                "loop": {
+                  "anyOf": [
+                    {
+                      "type": "boolean",
+                      "description": "Repeat this BGM across scenes until it is stopped, replaced, or the story ends."
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "volume": {
                   "anyOf": [
                     {
@@ -12376,7 +12991,41 @@
         "effect",
         "seconds"
       ],
+      "dependencies": {
+        "holdSeconds": [
+          "layer"
+        ]
+      },
       "properties": {
+        "layer": {
+          "anyOf": [
+            {
+              "const": "overlay",
+              "description": "Cover the stage with a black or white layer. Omitting this property uses Stage brightness."
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "holdSeconds": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "description": "Optional time to wait at the overlay opacity endpoint before the next action."
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
@@ -12800,6 +13449,204 @@
         }
       }
     },
+    "editorAction_choiceButton": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Stage button text, or a labelId from the story's language tracks.",
+      "oneOf": [
+        {
+          "required": [
+            "text"
+          ],
+          "properties": {
+            "text": {}
+          }
+        },
+        {
+          "required": [
+            "labelId"
+          ],
+          "properties": {
+            "labelId": {}
+          }
+        }
+      ],
+      "properties": {
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_bodyText"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "labelId": {
+          "$ref": "#/$defs/editorAction_localizedLineId"
+        }
+      }
+    },
+    "editorAction_choiceButtonColor": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^#(?:[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+        },
+        {
+          "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
+        }
+      ]
+    },
+    "editorAction_choicePresentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "layout": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "row",
+                "column"
+              ],
+              "default": "column"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "position": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "top",
+                "center",
+                "bottom"
+              ],
+              "default": "bottom"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "theme": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "panel": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_choiceButtonColor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "button": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_choiceButtonColor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "text": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_choiceButtonColor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "hover": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_choiceButtonColor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "focus": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_choiceButtonColor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "cornerRadius": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 40
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
     "editorAction_choiceOption": {
       "type": "object",
       "additionalProperties": false,
@@ -12821,6 +13668,14 @@
           },
           "required": [
             "touch"
+          ]
+        },
+        {
+          "properties": {
+            "button": true
+          },
+          "required": [
+            "button"
           ]
         }
       ],
@@ -12870,7 +13725,7 @@
           "anyOf": [
             {
               "$ref": "#/$defs/editorAction_id",
-              "description": "Recognition label that selects this option. Every option also needs a key or touch, so the choice completes without a camera."
+              "description": "Recognition label that selects this option. Every option also needs a key, touch actor or stage button, so the choice completes without a camera."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -12879,6 +13734,9 @@
               "$ref": "#/$defs/storyConstantReference"
             }
           ]
+        },
+        "button": {
+          "$ref": "#/$defs/editorAction_choiceButton"
         },
         "label": {
           "$ref": "#/$defs/editorAction_choiceLabel"
@@ -12944,6 +13802,9 @@
           "additionalProperties": {
             "$ref": "#/$defs/editorAction_choiceOption"
           }
+        },
+        "presentation": {
+          "$ref": "#/$defs/editorAction_choicePresentation"
         },
         "timeout": {
           "type": "object",
