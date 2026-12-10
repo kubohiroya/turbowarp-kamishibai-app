@@ -38,8 +38,8 @@ importers:
         specifier: 0.13.0
         version: 0.13.0
       '@kubohiroya/turbowarp-extension-manifest':
-        specifier: ^0.6.0
-        version: 0.6.0
+        specifier: ^0.10.0
+        version: 0.10.0
       '@kubohiroya/turbowarp-kvs':
         specifier: ^0.7.0
         version: 0.7.0
@@ -528,8 +528,8 @@ packages:
     resolution: {integrity: sha512-jDrbc+QDRor1fxOg9CtQde7M9qOltxJj+RsS+mCK0awUWmTTPB2zxExVQaOC/jx7xbkiGGQsC+cQ+ngAjTPKnw==}
     engines: {node: '>=26'}
 
-  '@kubohiroya/turbowarp-extension-manifest@0.6.0':
-    resolution: {integrity: sha512-GnNFESu2EeyrFkuxOQoFsEta3HwnNjen0PJm7DOOy2wPuqItqaogEUq80ccnJ/GwfVwfMS9V5Eddsga5CbF+Mw==}
+  '@kubohiroya/turbowarp-extension-manifest@0.10.0':
+    resolution: {integrity: sha512-wVfguUWhAeMu3mDQCURSHGILdq6YN9CnkCISokbUV26c13FP0Y/Q30sMPs/ktrndIXIpVWlJu+KG9RzB7ydGPA==}
     engines: {node: '>=24'}
 
   '@kubohiroya/turbowarp-extension-manifest@0.8.0':
@@ -4091,7 +4091,7 @@ snapshots:
 
   '@kubohiroya/turbowarp-extension-loader@0.16.1': {}
 
-  '@kubohiroya/turbowarp-extension-manifest@0.6.0': {}
+  '@kubohiroya/turbowarp-extension-manifest@0.10.0': {}
 
   '@kubohiroya/turbowarp-extension-manifest@0.8.0': {}
 
