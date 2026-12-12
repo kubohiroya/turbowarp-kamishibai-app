@@ -128,7 +128,7 @@ export function bindDsl4ProjectSourceFrontend(
   frontend: Dsl4SourceFrontend,
   project: unknown,
 ): Dsl4SourceFrontend {
-  // Preview parsing needs names and owners, not retained blocks, archive payloads or storage.
+  // Keep backdrop identities for distinguishing the App template from authored artwork.
   const context =
     isRecord(project) && Array.isArray(project.targets)
       ? deepFreeze({
@@ -138,6 +138,7 @@ export function bindDsl4ProjectSourceFrontend(
             costumes: Array.isArray(target.costumes)
               ? target.costumes.filter(isRecord).map((costume) => ({
                   name: typeof costume.name === 'string' ? costume.name : undefined,
+                  md5ext: typeof costume.md5ext === 'string' ? costume.md5ext : undefined,
                   bitmapResolution: costume.bitmapResolution === 2 ? 2 : 1,
                 }))
               : [],

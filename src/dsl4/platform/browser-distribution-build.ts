@@ -1,3 +1,4 @@
+import {installDsl4AppScreenBackdrops} from '../app-screen-backdrops.js';
 import {
   dsl4StoryPresentationRuntimeCapability,
   dsl4StoryPresentationRuntimeCode,
@@ -552,6 +553,7 @@ export async function createDsl4BrowserDistributionSb3(options: {
     );
   }
   installRuntimeExtensionSource(outputProject, options.runtimeExtensionSource);
+  installDsl4AppScreenBackdrops(outputProject, archive, component.storyDocument);
   const loadOptions = {
     maxSourceBytes,
     maxAssetFiles,

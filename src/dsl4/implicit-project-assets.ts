@@ -1,3 +1,8 @@
+import {
+  hasDsl4StockAppScreenCostumes,
+  isDsl4AppScreenCostumeName,
+  isDsl4BlankStageCostume,
+} from './app-screen-backdrops.js';
 import {collectDsl4DefinitionReferences, definitionRecord} from './definition-references.js';
 import type {Dsl4DefinitionPath} from './definition-references.js';
 
@@ -117,9 +122,12 @@ export function resolveDsl4ImplicitProjectAssets(
     fail('表紙の既定値に使うStageを一意に解決できません', ['cover']);
   if (!Object.hasOwn(story, 'cover') && stages.length === 1) {
     const stage = stages[0]!;
-    const backdrop = Array.isArray(stage.costumes)
-      ? definitionRecord(stage.costumes[0]).name
-      : undefined;
+    const costumes = Array.isArray(stage.costumes)
+      ? stage.costumes.map(definitionRecord).filter((costume) => !isDsl4BlankStageCostume(costume))
+      : [];
+    const backdrop = hasDsl4StockAppScreenCostumes(costumes)
+      ? costumes.find(({name}) => !isDsl4AppScreenCostumeName(name))?.name
+      : costumes[0]?.name;
     const sound = Array.isArray(stage.sounds) ? definitionRecord(stage.sounds[0]).name : undefined;
     if (typeof backdrop === 'string')
       story.cover = {

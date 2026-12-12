@@ -1,4 +1,10 @@
 import {
+  dsl4AppScreenRuntimeCapability,
+  readDsl4AppScreenBackdrop,
+  type Dsl4AppScreen,
+} from '../../dist/dsl4/app-screen-backdrops.js';
+import {createDsl4AppScreenBackdropSurface} from '../../dist/dsl4/platform/app-screen-backdrop-surface.js';
+import {
   dsl4RuntimePaletteGroups,
   dsl4RuntimeTranslations,
   localizeDsl4ExtensionInfo,
@@ -769,6 +775,7 @@ class KamishibaiDsl4RuntimeExtension {
   readonly titleScreenCapability = dsl4TitleScreenRuntimeCapability;
   readonly scriptLicenseCapability = dsl4ScriptLicenseRuntimeCapability;
   readonly storyPresentationCapability = dsl4StoryPresentationRuntimeCapability;
+  readonly appScreenCapability = dsl4AppScreenRuntimeCapability;
   /** Writers check this marker before giving the declarations the runtime's own opcodes. */
   readonly unifiedDeclarationsCapability = dsl4UnifiedDeclarationsRuntimeCapability;
   /** Whether the palette offers the "use this part" block; it follows the loaded project. */
@@ -829,6 +836,7 @@ class KamishibaiDsl4RuntimeExtension {
   exitRequestedShell: RuntimeEntryAppShell | null = null;
 
   titleControls: ReturnType<typeof createDsl4RuntimeTitleControls> | null;
+  private appScreenBackdrop?: ReturnType<typeof createDsl4AppScreenBackdropSurface>;
   sourceChooser: RuntimeEntrySourceChooser | null;
   sourceChoiceReturn: 'title' | 'settings' | null = null;
   /** The camera the person granted on the title, held for as long as the story runs. */
@@ -921,7 +929,10 @@ class KamishibaiDsl4RuntimeExtension {
       // The skip choice belongs to one story; a new project starts from what its story says.
       this.playbackPreferences.setSkipOverride(null);
       queueMicrotask(() => {
-        if (this.status === 'ready') void this.refreshReadyTitleScreen();
+        if (this.status === 'ready') {
+          this.setAppScreenBackdrop('title', this.titleLocale, {useCostumeFallback: false});
+          void this.refreshReadyTitleScreen();
+        }
         this.computeSettings?.dispose();
         this.computeSettings = null;
         this.ensureComputeSettings();
@@ -1464,14 +1475,11 @@ class KamishibaiDsl4RuntimeExtension {
     this.titleLocale = locale;
     this.applicationMenu?.setLocale(locale);
     this.playbackSettings?.setLocale(locale);
-    const stage = this.turboWarpHost.getStageTarget() as RuntimeEntryStageTarget | null;
     const onTitle = this.status === 'title' || this.status === 'ready';
-    if (onTitle) this.titleControls?.show(locale);
-    const costume = this.status === 'menu' ? 'Menu' : onTitle ? 'Title' : null;
-    if (!costume) return;
-    const name = locale === 'ja' ? `${costume}Runtime` : costume;
-    if (stage?.sprite?.costumes?.some((candidate) => candidate?.name === name))
-      this.setTargetCostume(stage, name);
+    if (onTitle) {
+      this.titleControls?.show(locale);
+      this.setAppScreenBackdrop('title', locale);
+    } else if (this.status === 'menu') this.setAppScreenBackdrop('menu', locale);
   }
 
   actionInvoker(): RuntimeEntryActionInvoker {
@@ -1694,7 +1702,7 @@ class KamishibaiDsl4RuntimeExtension {
         onAbout: () => this.showAbout(),
         onSettings: () => {
           if (!this.ensurePlaybackSettings()) return;
-          this.hideScratchMenu();
+          this.hideScratchMenu({keepBackdrop: true});
           this.openPlaybackSettings('menu');
         },
         initialLocale: this.titleLocale,
@@ -2542,9 +2550,30 @@ class KamishibaiDsl4RuntimeExtension {
     }
   }
 
-  setScratchTitleBackdrop(locale: RuntimeEntryLocale) {
+  setAppScreenBackdrop(
+    screen: Dsl4AppScreen,
+    locale: RuntimeEntryLocale,
+    {useCostumeFallback = true} = {},
+  ) {
+    const {extensionStorage} = this.turboWarpHost.runtime as {extensionStorage?: unknown};
+    const url = readDsl4AppScreenBackdrop(extensionStorage, screen, locale);
+    if (url) {
+      const renderer = this.Scratch.vm.renderer;
+      if (renderer) {
+        this.appScreenBackdrop ??= createDsl4AppScreenBackdropSurface(renderer);
+        this.appScreenBackdrop.show(screen, url);
+      }
+      return;
+    }
+    this.appScreenBackdrop?.hide();
+    if (!useCostumeFallback) return;
     const stage = this.turboWarpHost.getStageTarget() as RuntimeEntryStageTarget | null;
-    this.setTargetCostume(stage, locale === 'ja' ? 'TitleRuntime' : 'Title');
+    const name = screen === 'title' ? 'Title' : 'Menu';
+    this.setTargetCostume(stage, locale === 'ja' ? name + 'Runtime' : name);
+  }
+
+  setScratchTitleBackdrop(locale: RuntimeEntryLocale) {
+    this.setAppScreenBackdrop('title', locale);
   }
 
   showScratchTitle(locale: RuntimeEntryLocale, mode: Dsl4RuntimeTitleMode = 'launch') {
@@ -2744,6 +2773,7 @@ class KamishibaiDsl4RuntimeExtension {
   }
 
   hideScratchTitle() {
+    this.appScreenBackdrop?.hide('title');
     this.cameraTitleGeneration += 1;
     // A hidden title button keeps the focus it got from the click, and the story's keymap ignores
     // keys aimed at a button: Space would not advance the story the title just started.
@@ -2758,10 +2788,9 @@ class KamishibaiDsl4RuntimeExtension {
 
   showScratchMenu(locale: RuntimeEntryLocale) {
     this.previewShell?.setReloadVisible(false);
-    const stage = this.turboWarpHost.getStageTarget() as RuntimeEntryStageTarget | null;
     this.hideScratchTitle();
     this.sourceChooser?.hide();
-    this.setTargetCostume(stage, locale === 'ja' ? 'MenuRuntime' : 'Menu');
+    this.setAppScreenBackdrop('menu', locale);
     const menu = this.ensureApplicationMenu();
     menu?.setReloadEnabled(
       this.selectedProject !== null || this.shell !== null || this.previewHasCurrent,
@@ -2789,7 +2818,8 @@ class KamishibaiDsl4RuntimeExtension {
     this.setStageCursor('pointer');
   }
 
-  hideScratchMenu() {
+  hideScratchMenu({keepBackdrop = false} = {}) {
+    if (!keepBackdrop) this.appScreenBackdrop?.hide('menu');
     this.applicationMenu?.hide();
     this.setStageCursor('auto');
   }
@@ -3135,7 +3165,7 @@ class KamishibaiDsl4RuntimeExtension {
           this.status = 'menu';
           if (this.playbackSettings?.getContext() === 'playback') {
             this.settingsPause = null;
-            this.hideScratchMenu();
+            this.hideScratchMenu({keepBackdrop: true});
             this.openPlaybackSettings('menu');
           }
           return;
