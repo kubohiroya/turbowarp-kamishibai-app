@@ -90,7 +90,7 @@ const titleCreditsCss =
 const titleCreditLineCss =
   'margin:0;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
 const titleRightsCss =
-  'position:absolute;top:78.8%;left:4%;right:4%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:.65em;text-align:center;color:#4d6b64;font:clamp(10px,2cqw,17px)/1.25 sans-serif;';
+  'position:absolute;top:78.8%;left:4%;right:4%;transform:translateY(-50%);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:.65em;text-align:center;color:#4d6b64;font:max(10px,2cqw)/1.25 sans-serif;';
 const titleMaterialsCss = 'display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;';
 const titleMaterialsButtonCss =
   'pointer-events:auto;min-height:28px;padding:0 .12em;border:0;background:transparent;color:#285f51;cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:.17em;';
