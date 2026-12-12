@@ -224,7 +224,7 @@ async function startFixtureServer(
 }
 
 test(
-  'keeps title actions below the Player green flag and usable after startup in Chromium',
+  'layers title actions and scales story rights with the Stage in Chromium',
   {timeout: 30_000},
   async () => {
     const directory = await mkdtemp(path.join(tmpdir(), 'dsl4-title-stacking-'));
@@ -242,10 +242,10 @@ test(
       `<!doctype html><meta charset="utf-8">
       <style>
         /* Match the GUI canvas mount and its later, unindexed startup overlay. */
-        #stage-wrapper {position:relative;width:480px;height:360px}
-        #stage {position:relative;width:480px;height:360px;overflow:hidden}
-        #canvas-mount {position:relative;width:480px;height:360px}
-        canvas {width:480px;height:360px}
+        #stage-wrapper {position:relative;width:480px;aspect-ratio:4/3}
+        #stage {position:relative;overflow:hidden}
+        #canvas-mount {position:relative}
+        #stage, #canvas-mount, canvas {width:100%;height:100%}
         #green-flag {position:absolute;inset:0;background:#0004;cursor:pointer}
         #modal {position:absolute;inset:0;z-index:510;background:white;display:none}
       </style>
@@ -257,7 +257,8 @@ test(
         const controls = createDsl4RuntimeTitleControls({document,mount,
           locales:{en:{website:'Official Website',close:'Close'},ja:{website:'公式Webサイト',close:'閉じる'}},
           onWebsite(){state.websites++},onClose(){}});
-        controls.show();
+        controls.setStoryTitleScreen({scriptLicense:'MPL-2.0', credits:[{title:'Theme'}]});
+        controls.show('ja');
         document.querySelector('#green-flag').onclick = event => {state.starts++;event.currentTarget.remove()};
         document.querySelector('canvas').onclick = () => state.canvasClicks++;
         globalThis.titleStacking = {state,controls,ready:true};
@@ -295,6 +296,34 @@ test(
         (await evaluateRecord(client, 'globalThis.titleStacking.state')).canvasClicks,
         1,
       );
+      const titleClient = client;
+      const readRightsFonts = (stageWidth: number) =>
+        evaluateRecord(
+          titleClient,
+          `(() => {
+            document.querySelector('#stage-wrapper').style.width = '${stageWidth}px';
+            const license = document.querySelector('[data-dsl4-title-field="script-license"]');
+            const button = document.querySelector('[data-dsl4-title-action="credits"]');
+            return {
+              license: getComputedStyle(license).fontSize,
+              materials: getComputedStyle(button.previousElementSibling).fontSize,
+              button: getComputedStyle(button).fontSize,
+            };
+          })()`,
+        );
+      const normalFonts = {license: '16px', materials: '16px', button: '16px'};
+      assert.deepEqual(await readRightsFonts(320), {
+        license: '10px',
+        materials: '10px',
+        button: '10px',
+      });
+      assert.deepEqual(await readRightsFonts(800), normalFonts);
+      assert.deepEqual(await readRightsFonts(1440), {
+        license: '28.8px',
+        materials: '28.8px',
+        button: '28.8px',
+      });
+      assert.deepEqual(await readRightsFonts(800), normalFonts);
       await client.evaluate('document.querySelector("#modal").style.display="block"');
       assert.equal((await evaluateRecord(client, hit)).id, 'modal');
       assert.deepEqual(client.exceptions, []);
