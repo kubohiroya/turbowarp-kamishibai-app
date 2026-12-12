@@ -1743,4 +1743,4 @@ bubbleStyles:
 
 従来の `frameIntervalSeconds` は1フレームあたりの秒数として引き続き使えます。両方指定した場合は `periodSeconds` を優先します。周期と間隔は0より大きい有限数が必要です。画像素材の登録と参照検証は従来どおりです。
 
-実行には [Bubble #140](https://github.com/kubohiroya/turbowarp-bubble/issues/140) の対応版が必要です。App側は指定値をBubbleへ渡し、既定値はBubble側で適用します。切り戻しは設定対応をrevertして直前のBubble依存に戻します。
+実行には Bubble 0.23.0 以降が必要です（[Bubble #140](https://github.com/kubohiroya/turbowarp-bubble/issues/140)）。App側は指定値をBubbleへ渡し、既定値はBubble側で適用します。切り戻しは設定対応をrevertして直前のBubble依存に戻します。
