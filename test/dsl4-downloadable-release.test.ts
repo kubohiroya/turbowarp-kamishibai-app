@@ -34,6 +34,10 @@ import {
   loadDsl4RuntimeComponent,
 } from '../src/dsl4/index.js';
 import {dsl4StandardProductionFeatureFlags} from '../src/dsl4/feature-flags.js';
+import {
+  isDsl4BlankStageCostume,
+  readDsl4AppScreenBackdrop,
+} from '../src/dsl4/app-screen-backdrops.js';
 import {dsl4RuntimeProvenance} from '../src/dsl4/runtime-provenance.js';
 import {createDsl4RuntimeBannerURI, dsl4RuntimeBlockIconURI} from '../src/dsl4/runtime-icon.js';
 import {
@@ -212,12 +216,29 @@ function blockOf(target: Sb3Target, id: string): Record<string, unknown> {
   return requireRecord(target.blocks[id], `the ${id} block`);
 }
 
-/** The costume a case names on a target. */
-function costumeOf(target: {costumes: Sb3Costume[]}, name: string): Sb3Costume {
-  return requireDefined(
-    target.costumes.find((costume) => costume.name === name),
-    `the ${name} costume`,
+function appScreenSvg(url: string | undefined) {
+  assert(
+    url && url.startsWith('data:image/svg+xml;base64,'),
+    'The app screen must be an SVG data URL.',
   );
+  return Buffer.from(url.split(',')[1] ?? '', 'base64').toString('utf8');
+}
+
+function assertAppScreenOverlay(
+  globals: {document: FakeDocument | null},
+  screen: 'title' | 'menu',
+  locale: 'en' | 'ja',
+) {
+  const overlays = shellBody(globals).children.filter(
+    (element) => element.dataset.dsl4AppScreenBackdrop,
+  );
+  assert.deepEqual(
+    overlays.map((element) => element.dataset.dsl4AppScreenBackdrop),
+    [screen],
+  );
+  const image = requireFirst(overlays, 'the app background overlay');
+  const title = locale === 'ja' ? />TurboWarp紙芝居</u : />TurboWarp Kamishibai</u;
+  assert.match(appScreenSvg(image.src), title);
 }
 
 const releasePins = JSON.parse(
@@ -343,7 +364,7 @@ ${endingSource}controls:
 assets:
   EndCover:
     kind: backdrop
-    name: Menu
+    name: Backdrop
   ActorSkin: costume:Actor
 actors:
   Actor: ActorSkin
@@ -384,7 +405,7 @@ ${sceneSource}
             id: 'EndCover',
             kind: 'backdrop',
             loading: 'eager',
-            source: {type: 'project', name: 'Menu'},
+            source: {type: 'project', name: 'Backdrop'},
           },
         ],
       },
@@ -482,7 +503,7 @@ controls:
 assets:
   EndCover:
     kind: backdrop
-    name: Menu
+    name: Backdrop
 cover:
   backdrop: EndCover
 scenes:
@@ -592,11 +613,16 @@ function installUnsandboxedScriptDom({withTitleUi = false} = {}) {
  * The renderer surface a packaged story needs: Scratch costumes plus every method Bubble uses to
  * draw speech, which it validates when the runtime host builds its composition.
  */
-function fakeRenderer() {
+function fakeRenderer(document?: FakeDocument | null) {
   let nextId = 1;
   return {
-    addOverlay() {},
-    removeOverlay() {},
+    canvas: document?.createElement('canvas'),
+    addOverlay(element: FakeElement) {
+      document?.body.appendChild(element);
+    },
+    removeOverlay(element: FakeElement) {
+      element.remove();
+    },
     draw() {},
     createSVGSkin() {
       return nextId++;
@@ -609,10 +635,18 @@ function fakeRenderer() {
     getCurrentSkinSize() {
       return [0, 0];
     },
+    getSkinSize() {
+      return [480, 360];
+    },
+    getDrawableOrder() {
+      return 0;
+    },
     getNativeSize() {
       return [480, 360];
     },
     updateDrawablePosition() {},
+    updateDrawableDirectionScale() {},
+    updateDrawableEffect() {},
     updateDrawableScale() {},
     updateDrawableSkinId() {},
     updateDrawableVisible() {},
@@ -1021,9 +1055,8 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
     'base64',
   ).toString('utf8');
   const stage = stageOf(project);
-  const title = costumeOf(stage, 'Title');
-  assert(title, 'The release Stage must contain a Title backdrop.');
-  const titleSvg = strFromU8(entryOf(archive, title.md5ext));
+  assert.equal(project.extensionStorage[bundleExtensionId]?.formatVersion, 1);
+  const titleSvg = appScreenSvg(readDsl4AppScreenBackdrop(project.extensionStorage, 'title', 'en'));
   assert.match(titleSvg, /font-size="15"[^>]*>TurboWarp Kamishibai</u);
   assert.match(titleSvg, /y="58"[^>]*>Version /u);
   assert.doesNotMatch(titleSvg, /Kamishibai DSL 4\.0/u);
@@ -1037,8 +1070,9 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
     'Faculty of Policy Planning and Management, Chiba University of Commerce',
     'Hiroya Kubo &lt;hiroya@cuc.ac.jp&gt;',
   ]);
-  const localizedTitle = costumeOf(stage, 'TitleRuntime');
-  const localizedTitleSvg = strFromU8(entryOf(archive, localizedTitle.md5ext));
+  const localizedTitleSvg = appScreenSvg(
+    readDsl4AppScreenBackdrop(project.extensionStorage, 'title', 'ja'),
+  );
   assert.match(
     localizedTitleSvg,
     /y="40"[^>]*>TurboWarp紙芝居<\/text>\s*<text[^>]*y="58"[^>]*>Version /u,
@@ -1057,15 +1091,21 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   );
   assert.doesNotMatch(localizedTitleSvg, />千葉商科大学<\/text>\s*<text[^>]*>総合政策学部</u);
   assert.doesNotMatch(localizedTitleSvg, /\{\{/u);
-  const menuSvg = strFromU8(entryOf(archive, costumeOf(stage, 'Menu').md5ext));
-  const localizedMenuSvg = strFromU8(entryOf(archive, costumeOf(stage, 'MenuRuntime').md5ext));
+  const menuSvg = appScreenSvg(readDsl4AppScreenBackdrop(project.extensionStorage, 'menu', 'en'));
+  const localizedMenuSvg = appScreenSvg(
+    readDsl4AppScreenBackdrop(project.extensionStorage, 'menu', 'ja'),
+  );
   assert.match(menuSvg, />TurboWarp Kamishibai</u);
   assert.match(localizedMenuSvg, />TurboWarp紙芝居</u);
   assert.doesNotMatch(menuSvg, />Open|>Reload|>About|>Language/u);
   assert.doesNotMatch(localizedMenuSvg, />台本を開く|>もう一度|>アプリ情報|>言語/u);
+  assert.equal(stage.costumes.length, 1);
+  const blankBackdrop = requireDefined(stage.costumes[0], 'the blank Stage backdrop');
+  assert(isDsl4BlankStageCostume(blankBackdrop));
+  assert.match(strFromU8(entryOf(archive, blankBackdrop.md5ext)), /^<svg [^>]+\/>$/u);
   assert.deepEqual(
-    stage.costumes.map(({name}) => name),
-    ['Title', 'TitleRuntime', 'Menu', 'MenuRuntime'],
+    Object.keys(archive).filter((filename) => filename.endsWith('.svg')),
+    [blankBackdrop.md5ext],
   );
   assert.deepEqual(
     project.targets.map(({name}) => name),
@@ -1995,8 +2035,8 @@ test('opens the non-embedded title and menu without validating a packaged story 
     vm.setCompilerOptions({enabled: false});
     vm.securityManager.canLoadExtensionFromProject = () => true;
     vm.securityManager.getSandboxMode = () => 'unsandboxed';
+    vm.runtime.renderer = fakeRenderer(restoreGlobals.document);
     await loadProjectQuietly(vm, result.archive);
-    vm.runtime.renderer = fakeRenderer();
     const originalToJSON = vm.toJSON.bind(vm);
     vm.toJSON = () => {
       const project = projectOf(JSON.parse(originalToJSON()));
@@ -2007,6 +2047,7 @@ test('opens the non-embedded title and menu without validating a packaged story 
 
     assert.equal(await extensionReporter(vm, 'versionReporter'), releasePins.release.version);
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'ready');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
     assert.deepEqual(JSON.parse(await extensionReporter(vm, 'binaryBackingStatusReporter')), {
       surface: null,
       backing: null,
@@ -2061,11 +2102,7 @@ test('opens the non-embedded title and menu without validating a packaged story 
       'the queried element',
     ).click();
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
-    assert.equal(
-      vm.runtime.getTargetForStage().sprite.costumes[vm.runtime.getTargetForStage().currentCostume]
-        .name,
-      'Title',
-    );
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
     assert.equal(titleControls.style.display, 'block');
     assert.equal(
       findByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-shell', 'true').length,
@@ -2116,11 +2153,7 @@ test('opens the non-embedded title and menu without validating a packaged story 
         })),
       )}`,
     );
-    assert.equal(
-      vm.runtime.getTargetForStage().sprite.costumes[vm.runtime.getTargetForStage().currentCostume]
-        .name,
-      'Menu',
-    );
+    assertAppScreenOverlay(restoreGlobals, 'menu', 'en');
 
     vm.greenFlag();
     const secondTitleDeadline = Date.now() + 5_000;
@@ -2153,11 +2186,7 @@ test('opens the non-embedded title and menu without validating a packaged story 
     }
     assert.equal(closeBroadcastStarts, 0, 'The DOM close action must close the title directly.');
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    assert.equal(
-      vm.runtime.getTargetForStage().sprite.costumes[vm.runtime.getTargetForStage().currentCostume]
-        .name,
-      'Menu',
-    );
+    assertAppScreenOverlay(restoreGlobals, 'menu', 'en');
     assert.equal(titleControls.style.display, 'none');
   } finally {
     vm.quit();
@@ -2190,7 +2219,7 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
         nextSkinId += 1;
       }
     }
-    vm.runtime.renderer = fakeRenderer();
+    vm.runtime.renderer = fakeRenderer(restoreGlobals.document);
 
     vm.greenFlag();
     const titleDeadline = Date.now() + 5_000;
@@ -2224,8 +2253,7 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
 
     await extensionReporter(vm, 'closeTitle');
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    const stage = vm.runtime.getTargetForStage();
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'Menu');
+    assertAppScreenOverlay(restoreGlobals, 'menu', 'en');
     assert.equal(titleControls.style.display, 'none');
     const applicationMenus = findByAttribute(
       shellBody(restoreGlobals),
@@ -2277,7 +2305,7 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
     );
     aboutButton.click();
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'Title');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
     assert.equal(applicationMenu.style.display, 'none');
     assert.equal(titleControls.style.display, 'block');
     assert.equal(
@@ -2286,7 +2314,7 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
     );
     await extensionReporter(vm, 'closeTitle');
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'Menu');
+    assertAppScreenOverlay(restoreGlobals, 'menu', 'en');
     assert.equal(applicationMenu.style.display, 'block');
 
     const reloadButton = requireFirst(
@@ -2323,7 +2351,7 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'Title');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
     assert.equal(titleControls.style.display, 'block');
     assert.equal(applicationMenu.style.display, 'none');
     assert.deepEqual(
@@ -2366,7 +2394,7 @@ controls:
 assets:
   EndCover:
     kind: backdrop
-    name: Menu
+    name: Backdrop
 cover:
   backdrop: EndCover
 scenes:
@@ -2951,7 +2979,7 @@ scenes:
       assert.equal(await extensionReporter(vm, 'statusReporter'), 'running');
       const stage = vm.runtime.getTargetForStage();
       const droppedBackdrop = {
-        ...stage.sprite.costumes.find(({name}: {name: string}) => name === 'Menu'),
+        ...stage.sprite.costumes[0],
         name: 'DroppedBackdrop',
         assetId: 'dropped-backdrop',
         skinId: 1001,
@@ -3200,7 +3228,7 @@ test('shows an end card once, reopens the title, and cancels the next card on st
   }
 });
 
-test('localizes the Stage title using the host language ahead of the browser language', async () => {
+test('localizes the app title and menu using the host language ahead of the browser language', async () => {
   const result = await buildRelease();
   const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
   const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
@@ -3220,10 +3248,9 @@ test('localizes the Stage title using the host language ahead of the browser lan
     vm.setCompilerOptions({enabled: false});
     vm.securityManager.canLoadExtensionFromProject = () => true;
     vm.securityManager.getSandboxMode = () => 'unsandboxed';
+    vm.runtime.renderer = fakeRenderer(restoreGlobals.document);
     await loadProjectQuietly(vm, result.archive);
-    const stage = vm.runtime.getTargetForStage();
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'Title');
-    vm.runtime.renderer = fakeRenderer();
+    assertAppScreenOverlay(restoreGlobals, 'title', 'ja');
 
     vm.greenFlag();
     const titleDeadline = Date.now() + 5_000;
@@ -3233,7 +3260,7 @@ test('localizes the Stage title using the host language ahead of the browser lan
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'TitleRuntime');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'ja');
     const titleControls = requireFirst(
       findByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-controls', 'true'),
       'the queried element',
@@ -3294,7 +3321,7 @@ test('localizes the Stage title using the host language ahead of the browser lan
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'MenuRuntime');
+    assertAppScreenOverlay(restoreGlobals, 'menu', 'ja');
     const applicationMenu = requireByAttribute(
       shellBody(restoreGlobals),
       'data-dsl4-application-menu',
@@ -3322,7 +3349,7 @@ test('localizes the Stage title using the host language ahead of the browser lan
       ),
       'Open',
     );
-    assert.equal(stage.sprite.costumes[stage.currentCostume].name, 'Menu');
+    assertAppScreenOverlay(restoreGlobals, 'menu', 'en');
   } finally {
     await vm.setLocale(previousLocale, {});
     vm.quit();

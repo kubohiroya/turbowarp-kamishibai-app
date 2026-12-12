@@ -7,6 +7,12 @@ import process from 'node:process';
 
 import {strFromU8, unzipSync} from 'fflate';
 import {
+  installDsl4AppScreenBackdrops,
+  isDsl4AppScreenCostumeName,
+  readDsl4AppScreenBackdrop,
+} from '../../dist/dsl4/app-screen-backdrops.js';
+import {dsl4RuntimeExtensionMetadata} from '../../dist/dsl4/runtime-provenance.js';
+import {
   appShellCommon,
   appShellLocales,
   appShellTitleLines,
@@ -55,6 +61,7 @@ interface Sb3Block {
 /** The project.json this step reads and rewrites. */
 interface Sb3Project {
   readonly targets: Sb3Target[];
+  readonly extensionStorage?: unknown;
 }
 
 /** The staged SB3 source manifest, whose archive entry list is rewritten as assets are stamped. */
@@ -63,7 +70,8 @@ interface Sb3SourceManifest {
 }
 
 /** The project the stamping step rewrites, whose asset identities change as it goes. */
-interface MutableSb3Project {
+interface MutableSb3Project extends Record<string, unknown> {
+  readonly extensionStorage?: Record<string, unknown>;
   readonly targets: {
     readonly isStage?: boolean;
     readonly name?: string;
@@ -171,7 +179,7 @@ export function resolveTitleBuildMetadata({
 /**
  * The stamped `Version … (YYYY/MM/DD)` label of a built SB3.
  *
- * Current builds carry it only in the Title backdrop, which is what the title shows. Releases up to
+ * Current builds carry it in the App title SVG, which is what the title shows. Releases up to
  * 4.0.22 also stamped it into a disconnected `setTextValue about.version` block; those archives are
  * immutable, so that block stays the authority wherever it exists.
  */
@@ -205,13 +213,7 @@ function readTitleVersionLabel(project: Sb3Project, titleSvg: string) {
   return String(labels[0]);
 }
 
-export function readTitleBuildMetadataFromSb3(archiveBytes: Uint8Array) {
-  const archive = unzipSync(new Uint8Array(archiveBytes));
-  assert(archive['project.json'], 'The SB3 archive must contain project.json.');
-  const project: Sb3Project = JSON.parse(strFromU8(archive['project.json']));
-  const stages = project.targets.filter((target) => target.isStage);
-  assert.equal(stages.length, 1, 'The SB3 archive must contain exactly one Stage target.');
-  const stageCostumes = stages[0]?.costumes ?? [];
+function readLegacyTitleSvg(stageCostumes: Sb3Asset[], archive: Record<string, Uint8Array>) {
   const titleCostumes = stageCostumes.filter((costume) => costume.name === 'Title');
   assert.equal(titleCostumes.length, 1, 'The Stage must contain exactly one Title backdrop.');
   assert.equal(
@@ -223,7 +225,20 @@ export function readTitleBuildMetadataFromSb3(archiveBytes: Uint8Array) {
   assert.equal(titleCostume.dataFormat, 'svg', 'The Title backdrop must be an SVG asset.');
   const titleAsset = archive[titleCostume.md5ext];
   assert(titleAsset, `The SB3 archive is missing the Title asset: ${titleCostume.md5ext}`);
-  const versionLabel = readTitleVersionLabel(project, strFromU8(titleAsset));
+  return strFromU8(titleAsset);
+}
+
+export function readTitleBuildMetadataFromSb3(archiveBytes: Uint8Array) {
+  const archive = unzipSync(new Uint8Array(archiveBytes));
+  assert(archive['project.json'], 'The SB3 archive must contain project.json.');
+  const project: Sb3Project = JSON.parse(strFromU8(archive['project.json']));
+  const stages = project.targets.filter((target) => target.isStage);
+  assert.equal(stages.length, 1, 'The SB3 archive must contain exactly one Stage target.');
+  const appTitle = readDsl4AppScreenBackdrop(project.extensionStorage, 'title', 'en');
+  const titleSvg = appTitle
+    ? Buffer.from(appTitle.slice(appTitle.indexOf(',') + 1), 'base64').toString('utf8')
+    : readLegacyTitleSvg(stages[0]?.costumes ?? [], archive);
+  const versionLabel = readTitleVersionLabel(project, titleSvg);
   const metadataMatches = [
     ...versionLabel.matchAll(/Version ([0-9A-Za-z.+-]+) \((\d{4}\/\d{2}\/\d{2})\)/gu),
   ];
@@ -332,6 +347,46 @@ async function legacyStoryLicenseReplacements(
     [firstLine, escapeXml(String(lines[0]))],
     ['{{ABOUT_LICENSE_STORY_LINE_2}}', escapeXml(String(lines[1]))],
   ];
+}
+
+async function moveStampedAppScreenBackdrops(
+  sourceDirectory: string,
+  project: MutableSb3Project,
+  sourceManifest: Sb3SourceManifest,
+  stageCostumes: Sb3MutableAsset[],
+) {
+  if (!project.extensionStorage?.kubohiroyakamishibai4) return;
+  const assetsDirectory = path.join(sourceDirectory, 'assets');
+  const filenames = stageCostumes
+    .filter(({name}) => isDsl4AppScreenCostumeName(name))
+    .map(({md5ext}) => md5ext);
+  const archive: Record<string, Uint8Array> = Object.fromEntries(
+    await Promise.all(
+      filenames.map(async (filename) => [
+        filename,
+        await readFile(path.join(assetsDirectory, filename)),
+      ]),
+    ),
+  );
+  const runtimeSource = await readFile(
+    path.join(sourceDirectory, 'extensions', `${dsl4RuntimeExtensionMetadata.id}.js`),
+    'utf8',
+  );
+  installDsl4AppScreenBackdrops(project, archive, {}, runtimeSource);
+  assert(
+    readDsl4AppScreenBackdrop(project.extensionStorage, 'title', 'en'),
+    'The stamped app screens must be installed in the release extension storage.',
+  );
+  const removedFiles = filenames.filter((filename) => !Object.hasOwn(archive, filename));
+  sourceManifest.archiveEntries = sourceManifest.archiveEntries.filter(
+    (filename) => !removedFiles.includes(filename),
+  );
+  await Promise.all(removedFiles.map((filename) => rm(path.join(assetsDirectory, filename))));
+  for (const [filename, bytes] of Object.entries(archive)) {
+    if (sourceManifest.archiveEntries.includes(filename)) continue;
+    await writeFile(path.join(assetsDirectory, filename), bytes);
+    sourceManifest.archiveEntries.push(filename);
+  }
 }
 
 async function stampTitleSource(
@@ -538,6 +593,7 @@ async function stampTitleSource(
     }
   }
 
+  await moveStampedAppScreenBackdrops(sourceDirectory, project, sourceManifest, stageCostumes);
   const resolvedProjectSource = `${JSON.stringify(project, null, 2)}\n`;
   for (const placeholder of Object.keys(projectPlaceholders)) {
     assert(

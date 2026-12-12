@@ -162,7 +162,10 @@ test('ships the Standard artifact as one compact static extension bundle', async
   assert.equal(contract.standardArtifact.embeddedStoryPreview, false);
   assert.deepEqual(project.extensions, memberExtensionIds);
   assert.deepEqual(Object.keys(project.extensionURLs), memberExtensionIds);
-  assert.deepEqual(Object.keys(project.extensionStorage), [runtimeComponentId]);
+  assert.deepEqual(Object.keys(project.extensionStorage), [extensionId]);
+  assert.deepEqual(Object.keys(project.extensionStorage[extensionId].components), [
+    runtimeComponentId,
+  ]);
   const appPackage = JSON.parse(await readRepositoryFile('package.json'));
   assert.deepEqual(bundleManifest.extensionBundles, [
     {

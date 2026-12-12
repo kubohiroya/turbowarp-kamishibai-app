@@ -1,3 +1,4 @@
+import {installDsl4AppScreenBackdrops} from '../dsl4/app-screen-backdrops.js';
 import {
   dsl4StoryPresentationRuntimeCapability,
   dsl4StoryPresentationRuntimeCode,
@@ -468,6 +469,8 @@ export function authorDsl4BlockSourceSb3({
     dsl4FirstNarrationStoryPath((parsed as {storyDocument?: unknown}).storyDocument) !== null,
     dsl4UsesSharedStoryPresentation((parsed as {storyDocument?: unknown}).storyDocument),
   );
+  if (isRecord(parsed.storyDocument))
+    installDsl4AppScreenBackdrops(prepared.authoredProject, prepared.archive, parsed.storyDocument);
   const readBack = extractDsl4BlockSourcesFromProject(prepared.authoredProject);
   const reparsed = sourceFrontend.parse(readBack.sources[readBack.entryPath] ?? '', {
     sourceId,
@@ -566,6 +569,8 @@ export async function authorDsl4BlockSourceGraphSb3({
     dsl4FirstNarrationStoryPath((parsed as {storyDocument?: unknown}).storyDocument) !== null,
     dsl4UsesSharedStoryPresentation((parsed as {storyDocument?: unknown}).storyDocument),
   );
+  if (isRecord(parsed.storyDocument))
+    installDsl4AppScreenBackdrops(prepared.authoredProject, prepared.archive, parsed.storyDocument);
   const readBack = extractDsl4BlockSourcesFromProject(prepared.authoredProject);
   const graph = await createDsl4BlockSourceGraph(readBack, sourceGraph.limits);
   const reparsed = graphFrontend.parse(graph, parseOptions);

@@ -1485,6 +1485,11 @@ test(
         `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`,
         'localized release title',
       );
+      await waitForEvaluation(
+        client,
+        `document.querySelector('img[data-dsl4-app-screen-backdrop=title]')?.naturalWidth > 0`,
+        'release title background image',
+      );
       assert.equal(
         await client.evaluate(
           `document.querySelector('[data-dsl4-runtime-error=true]')?.style.display === 'flex'`,
@@ -1664,16 +1669,15 @@ test(
           : [];
         return {
           stageCostume: stage.getCostumes()[stage.currentCostume].name,
+          titleBackdrop: document.querySelector('img[data-dsl4-app-screen-backdrop=title]')?.naturalWidth,
           simplifiedDialogCount: document.querySelectorAll('[data-dsl4-title-shell=true]').length,
           startVisible: Boolean(document.querySelector('[data-dsl4-title-action=start]')?.getBoundingClientRect().width),
           closeLineCenterOffsets
         };
       })()`,
       );
-      assert.match(
-        requireString(aboutState.stageCostume, 'the evaluated stageCostume'),
-        /^Title(?:Runtime)?$/u,
-      );
+      assert.equal(aboutState.stageCostume, 'Backdrop');
+      assert.equal(aboutState.titleBackdrop, 480);
       assert.equal(aboutState.simplifiedDialogCount, 0);
       assert.equal(aboutState.startVisible, false);
       const closeLineCenterOffsets = requireArray(
@@ -1714,6 +1718,7 @@ test(
           inputWebkitDirectory: input?.webkitdirectory,
           iconFilters: icons.map((icon) => getComputedStyle(icon).filter),
           stageCostume: stage.getCostumes()[stage.currentCostume].name,
+          menuBackdrop: document.querySelector('img[data-dsl4-app-screen-backdrop=menu]')?.naturalWidth,
           errorVisible:
             document.querySelector('[data-dsl4-runtime-error=true]')?.style.display === 'flex',
         };
@@ -1732,10 +1737,8 @@ test(
         iconFilters.every((filter) => filter !== 'none'),
         true,
       );
-      assert.match(
-        requireString(menu.stageCostume, 'the evaluated stageCostume'),
-        /^Menu(?:Runtime)?$/u,
-      );
+      assert.equal(menu.stageCostume, 'Backdrop');
+      assert.equal(menu.menuBackdrop, 480);
       assert.equal(menu.errorVisible, false);
       assert.deepEqual(client.exceptions, []);
     } finally {
@@ -3696,13 +3699,7 @@ test(
       try {
         await waitForEvaluation(
           pageClient,
-          `(() => {
-            const runtime = globalThis.Scratch?.vm?.runtime;
-            const stage = runtime?.getTargetForStage?.();
-            return /^Menu(?:Runtime)?$/.test(
-              stage?.getCostumes?.()[stage.currentCostume]?.name ?? '',
-            );
-          })()`,
+          `document.querySelector('img[data-dsl4-app-screen-backdrop=menu]')?.naturalWidth > 0`,
           'external-source story completion menu',
         );
       } catch (error) {
@@ -3714,6 +3711,9 @@ test(
           return {
             costume: stage?.getCostumes?.()[stage.currentCostume]?.name,
             status: document.querySelector('#dsl4-preview-status')?.textContent,
+            appBackdropCount: document.querySelectorAll('img[data-dsl4-app-screen-backdrop]').length,
+            appScreenNames: Object.keys(runtime?.extensionStorage?.kubohiroyakamishibai4?.appScreenBackdrops ?? {}),
+            menuVisible: document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block',
             targets: runtime?.targets?.map((target) => ({name: target.getName?.(), visible: target.visible})),
           };
         })()`,

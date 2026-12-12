@@ -261,7 +261,10 @@ interface Dsl4RuntimeExtensionBuildOutput {
 
 /** The packaged project the runtime component installer returns, as far as this module rewrites it. */
 interface Dsl4PackagedRuntimeProject {
-  readonly extensionStorage: Record<string, {application?: {mode: string}}>;
+  readonly extensionStorage: Record<
+    string,
+    {components: Record<string, {application?: {mode: string}}>}
+  >;
 }
 
 function md5(contents: Buffer | string) {
@@ -382,8 +385,7 @@ function stageTarget(
         shadow: false,
         topLevel: false,
       },
-      // Clicking the Stage still invokes the same `closeTitle` command as Start. The
-      // version shown on the title lives in the Title backdrop, which the build stamps and reads.
+      // Clicking the Stage invokes the same `closeTitle` command as Start.
       titleStageClick: {
         opcode: 'event_whenstageclicked',
         next: 'titleStageClickClose',
@@ -465,7 +467,7 @@ async function createProject(assets: ReturnType<typeof titleAssets>) {
       [runtimeExtensionId, `embedded-extension:${runtimeExtensionPath}`],
       ...externalExtensionMembers.map((member) => [member.id, `embedded-extension:${member.path}`]),
     ]),
-    extensionStorage: {},
+    extensionStorage: {[extensionId]: {formatVersion: 1}},
     meta: {
       semver: '3.0.0',
       vm: '0.2.0-turbowarp-c4823421cb7c17d8d8a89878851ce1668c26a21f',
@@ -517,17 +519,18 @@ async function createProject(assets: ReturnType<typeof titleAssets>) {
     assetBundle,
     // `poseNetBundle` is a packaged-runtime input the installer's declared options do not name yet.
     {
-      channel: 'unbundled',
+      // Stage artwork and the runtime component share the final bundle storage.
+      channel: 'bundled',
       ...limits,
       poseNetBundle,
       subtleCrypto: webcrypto.subtle,
     } as unknown as Parameters<typeof installDsl4PackagedRuntimeComponent>[5],
   );
-  (
-    (installed as unknown as Dsl4PackagedRuntimeProject).extensionStorage[runtimeExtensionId] as {
-      application?: {mode: string};
-    }
-  ).application = {mode: 'menu'};
+  const component = (installed as unknown as Dsl4PackagedRuntimeProject).extensionStorage[
+    extensionId
+  ]?.components[runtimeExtensionId];
+  assert(component, 'The app release must contain the bundled Kamishibai runtime component.');
+  component.application = {mode: 'menu'};
   // Menu bootstraps carry no complete story YAML, so they must not expose its navigation marker.
   removeDsl4EmbeddedYamlHats(installed as unknown as Record<string, unknown>);
   return installed;

@@ -145,13 +145,7 @@ test(
       const titleShown = `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`;
       const menuShown = `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`;
       const stageAnimating = 'globalThis.Scratch?.vm?.renderer?.canvas?.getAnimations().length > 0';
-      const renderedBackdropIsTitle = `(() => {
-        const {vm} = globalThis.Scratch;
-        const stage = vm.runtime.getTargetForStage();
-        const skin = vm.renderer._allDrawables[stage.drawableID]._skin;
-        return stage.getCostumes().some(({name, skinId}) =>
-          (name === 'Title' || name === 'TitleRuntime') && skinId === skin.id);
-      })()`;
+      const renderedBackdropIsTitle = `Boolean(document.querySelector('[data-dsl4-app-screen-backdrop=title]'))`;
       const settled = (expression: string) =>
         page
           .waitForFunction(expression, null, {timeout: 2_000})
@@ -161,7 +155,7 @@ test(
       await page.waitForFunction(titleShown, null, {timeout: 30_000});
       const restartFromGreenFlag = async () => {
         // Observe the renderer at the start of project preparation, before the new story
-        // has restored the title overlay. Reading the Stage costume index can be stale.
+        // has restored the title controls.
         await page.evaluate(`(() => {
           delete document.documentElement.dataset.restartBackdropIsTitle;
           const {vm} = globalThis.Scratch;

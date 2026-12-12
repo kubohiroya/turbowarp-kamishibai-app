@@ -1,3 +1,4 @@
+import {installDsl4AppScreenBackdrops} from '../dsl4/app-screen-backdrops.js';
 import {installDsl4EmbeddedYamlHat} from '../dsl4/embedded-yaml-hat.js';
 import {
   Dsl4AssetBundleError,
@@ -461,6 +462,7 @@ export async function embedDsl4RuntimeComponentInSb3(
     runtimeArtifact,
     options,
   );
+  installDsl4AppScreenBackdrops(outputProject, archive, storyDocument);
   return {bytes: serializeSb3(archive, outputProject), project: outputProject};
 }
 
@@ -482,5 +484,6 @@ export async function embedDsl4PackagedRuntimeComponentInSb3(
     assetBundle,
     options,
   );
+  installDsl4AppScreenBackdrops(outputProject, archive, storyDocument);
   return {bytes: serializeSb3(archive, outputProject), project: outputProject};
 }

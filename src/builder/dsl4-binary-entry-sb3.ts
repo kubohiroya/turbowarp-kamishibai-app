@@ -1,3 +1,4 @@
+import {installDsl4AppScreenBackdrops} from '../dsl4/app-screen-backdrops.js';
 import {unzipSync} from 'fflate';
 
 import {
@@ -159,6 +160,7 @@ export async function embedDsl4BinaryEntryRuntimeComponentInSb3(
       binaryBundle.descriptor,
       options,
     );
+    installDsl4AppScreenBackdrops(outputProject, archive, storyDocument);
     provider = await createDsl4OneShotBinaryEntryProvider(storyDocument, binaryBundle.descriptor, {
       maxFiles: maxAssetFiles,
       maxFileBytes: maxAssetFileBytes,

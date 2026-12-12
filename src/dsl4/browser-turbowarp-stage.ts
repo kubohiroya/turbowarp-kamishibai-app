@@ -1,3 +1,4 @@
+import {readDsl4AppScreenBackdrop, type Dsl4AppScreen} from './app-screen-backdrops.js';
 import {fitDsl4Stage} from './browser-stage-layout.js';
 import {createTurboWarpRuntimeHost} from '@kubohiroya/turbowarp-runtime-adapter';
 
@@ -90,6 +91,11 @@ interface Dsl4BrowserTurboWarpStageTarget {
   sprite?: {costumes?: Dsl4BrowserTurboWarpCostume[]};
   getCostumes?(): Dsl4BrowserTurboWarpCostume[];
   setCostume?(index: number): unknown;
+}
+
+interface Dsl4BrowserAppScreenBackdrop {
+  show(screen: Dsl4AppScreen, url: string): boolean;
+  hide(): void;
 }
 
 function requiredFunction<T extends Dsl4BrowserTurboWarpFunction>(value: unknown, name: string): T {
@@ -192,6 +198,7 @@ export function createDsl4BrowserTurboWarpStage(options: {
   viewport?: unknown;
   hostLayout?: boolean;
   prepareVm?: (vm: Dsl4BrowserTurboWarpVm) => unknown | Promise<unknown>;
+  createAppScreenBackdrop?: (renderer: unknown) => Dsl4BrowserAppScreenBackdrop;
 }) {
   if (!isRecord(options)) throw new TypeError('TurboWarp browser stage options are required');
   const document = validateDocument(options.document);
@@ -224,6 +231,12 @@ export function createDsl4BrowserTurboWarpStage(options: {
   }
   if (options.prepareVm !== undefined && typeof options.prepareVm !== 'function') {
     throw new TypeError('prepareVm must be a function');
+  }
+  if (
+    options.createAppScreenBackdrop !== undefined &&
+    typeof options.createAppScreenBackdrop !== 'function'
+  ) {
+    throw new TypeError('createAppScreenBackdrop must be a function');
   }
   let baseProjectBytes = projectBytes(options.projectBytes, maximum);
 
@@ -307,6 +320,7 @@ export function createDsl4BrowserTurboWarpStage(options: {
   let vmCandidate: unknown = null;
   let runtimeHost: ReturnType<typeof createTurboWarpRuntimeHost> | null = null;
   let renderer: unknown = null;
+  let appBackdrop: Dsl4BrowserAppScreenBackdrop | undefined;
   let audioEngine: unknown = null;
   let storage: unknown = null;
   let bitmapAdapter: unknown = null;
@@ -603,40 +617,43 @@ export function createDsl4BrowserTurboWarpStage(options: {
     return Object.freeze({canvas: getCanvas(), stageLayers});
   }
 
-  function showApplicationMenu(locale: 'en' | 'ja') {
+  function showApplicationScreen(screen: Dsl4AppScreen, locale: 'en' | 'ja') {
     if (status !== 'ready' || !runtimeHost) {
       throw new TypeError('TurboWarp browser stage is not ready');
     }
-    const stage = runtimeHost.getStageTarget() as Dsl4BrowserTurboWarpStageTarget;
-    const costumeName = locale === 'ja' ? 'MenuRuntime' : 'Menu';
-    const stageCostumes = stage?.sprite?.costumes ?? stage?.getCostumes?.() ?? [];
-    const stageIndex = stageCostumes.findIndex(
-      (costume: Dsl4BrowserTurboWarpCostume) => costume?.name === costumeName,
-    );
-    if (stageIndex >= 0) stage.setCostume?.(stageIndex);
+    const {extensionStorage} = runtimeHost.runtime as {extensionStorage?: unknown};
+    const url = readDsl4AppScreenBackdrop(extensionStorage, screen, locale);
+    if (url) appBackdrop ??= options.createAppScreenBackdrop?.(renderer);
+    if (!url || !appBackdrop?.show(screen, url)) {
+      appBackdrop?.hide();
+      const stage = runtimeHost.getStageTarget() as Dsl4BrowserTurboWarpStageTarget;
+      const name = screen === 'title' ? 'Title' : 'Menu';
+      const costumeName = locale === 'ja' ? name + 'Runtime' : name;
+      const stageCostumes = stage?.sprite?.costumes ?? stage?.getCostumes?.() ?? [];
+      const stageIndex = stageCostumes.findIndex(
+        (costume: Dsl4BrowserTurboWarpCostume) => costume?.name === costumeName,
+      );
+      if (stageIndex >= 0) stage.setCostume?.(stageIndex);
+    }
     canvas.style.cursor = 'pointer';
   }
 
+  function showApplicationMenu(locale: 'en' | 'ja') {
+    showApplicationScreen('menu', locale);
+  }
+
   function showApplicationTitle(locale: 'en' | 'ja') {
-    if (status !== 'ready' || !runtimeHost) {
-      throw new TypeError('TurboWarp browser stage is not ready');
-    }
-    const stage = runtimeHost.getStageTarget() as Dsl4BrowserTurboWarpStageTarget;
-    const costumeName = locale === 'ja' ? 'TitleRuntime' : 'Title';
-    const stageCostumes = stage?.sprite?.costumes ?? stage?.getCostumes?.() ?? [];
-    const stageIndex = stageCostumes.findIndex(
-      (costume: Dsl4BrowserTurboWarpCostume) => costume?.name === costumeName,
-    );
-    if (stageIndex >= 0) stage.setCostume?.(stageIndex);
-    canvas.style.cursor = 'pointer';
+    showApplicationScreen('title', locale);
   }
 
   function hideApplicationOverlay() {
     if (status !== 'ready') throw new TypeError('TurboWarp browser stage is not ready');
+    appBackdrop?.hide();
     canvas.style.cursor = 'auto';
   }
 
   function dispose() {
+    appBackdrop?.hide();
     if (disposePromise) return disposePromise;
     disposeRequested = true;
     disposed = true;
