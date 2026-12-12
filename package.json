@@ -252,7 +252,7 @@
     "@kubohiroya/turbowarp-app-shell": "^0.6.1",
     "@kubohiroya/turbowarp-asset-cache": "^0.10.1",
     "@kubohiroya/turbowarp-async-input": "^0.15.0",
-    "@kubohiroya/turbowarp-bubble": "^0.22.4",
+    "@kubohiroya/turbowarp-bubble": "^0.23.0",
     "@kubohiroya/turbowarp-camera-source": "^0.26.0",
     "@kubohiroya/turbowarp-document-data": "0.8.2",
     "@kubohiroya/turbowarp-document-source": "0.4.1",

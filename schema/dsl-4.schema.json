@@ -1681,7 +1681,7 @@
     "bubbleContinueIndicator": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["frames", "frameIntervalSeconds"],
+      "required": ["frames"],
       "properties": {
         "frames": {
           "type": "array",
@@ -1689,6 +1689,17 @@
           "items": {
             "$ref": "#/$defs/assetId"
           }
+        },
+        "periodSeconds": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 2,
+          "description": "全フレームを一巡する秒数。frameIntervalSecondsより優先する。"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["crossfade", "blink"],
+          "default": "crossfade"
         },
         "frameIntervalSeconds": {
           "type": "number",
