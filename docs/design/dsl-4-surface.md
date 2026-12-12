@@ -565,6 +565,11 @@ Bubble Compositionでは
 `restCharacterIntervalSeconds`で文字送りを指定できます。本文、完了条件、吹き出し開始時の音声は
 セリフごとに異なるため、`text`、`seconds`、`waitFor`、`startSound`をstyleへ含めません。
 
+Bubble 0.23.1では、セリフのしっぽを吹き出し輪郭上で話し手の表示範囲に最も近い点から、
+スプライト中心と上端との中点へ向けます。先端はスプライトの手前で止め、`distance`（既定12）と
+線幅分の隙間を確保します。画面端での位置補正・移動・拡大縮小後も再計算し、本体との重なりや
+間隔不足ではしっぽを省きます。DSLでstyleを指定しない通常のセリフにも適用されます。
+
 SVG Text 0.4では`textStyles`は文字レイヤーだけを担当し、吹き出しの方向は持ちません。3.2の
 `svgTextStyle`に含まれる`DIRECTION`は、converterがそのstyleを使うsay／think用`bubbleStyles`の
 `placement`へ移します。DSL4を直接記述する場合も、吹き出し位置は`bubbleStyles.placement`で指定します。
