@@ -27,6 +27,8 @@ export interface Dsl4RuntimePort {
   [operation: string]: unknown;
   /** Finish or cancel every presentation transition the platform still owns. */
   finishPresentationTransitions?(reason: string): unknown;
+  /** Hide the previous backdrop until a stage action supplies the destination backdrop. */
+  hideSceneBackdrop?(): unknown;
   /** Hide the story's actors between scenes; the host installs it when an actor platform exists. */
   hideSceneActors?(
     request: Readonly<{actors: readonly string[]; from: string | null; to: string; reason: string}>,

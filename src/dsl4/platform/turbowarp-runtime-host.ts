@@ -1064,6 +1064,26 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     const displayBindings = new Map<string, string>();
     const imageComposition = assetSession.assetManagerComposition;
     const imageAssetLifecycle = assetSession.lifecycle;
+    let hiddenBackdrop: {stage: Record<string, unknown>; ghost: number} | null = null;
+    let backdropGeneration = 0;
+    const restoreBackdrop = () => {
+      if (!hiddenBackdrop) return;
+      const {stage, ghost} = hiddenBackdrop;
+      if (typeof stage.setEffect === 'function') stage.setEffect('ghost', ghost);
+      hiddenBackdrop = null;
+    };
+    const hideSceneBackdrop = () => {
+      backdropGeneration += 1;
+      const stage = turboWarpHost.getStageTarget();
+      if (!isRecord(stage) || typeof stage.setEffect !== 'function') {
+        throw hostError('K4-HOST-BACKDROP-RESET-001', 'The Stage cannot hide its backdrop');
+      }
+      if (!hiddenBackdrop) {
+        const ghost = isRecord(stage.effects) ? Number(stage.effects.ghost ?? 0) : 0;
+        hiddenBackdrop = {stage, ghost};
+      }
+      stage.setEffect('ghost', 100);
+    };
     const createEffectPlayback =
       audioMixer === undefined || typeof imageComposition.createAudioPlayback !== 'function'
         ? undefined
@@ -1075,8 +1095,10 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       ...imageComposition,
       ...(createEffectPlayback === undefined ? {} : {createAudioPlayback: createEffectPlayback}),
       async applyToStage(name: string) {
+        const generation = backdropGeneration;
         await imageComposition.applyToStage(name);
         displayBindings.set('$stage', name);
+        if (generation === backdropGeneration) restoreBackdrop();
       },
       async applyToTarget(name: string, target: unknown) {
         await imageComposition.applyToTarget(name, target);
@@ -1363,9 +1385,13 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     port.hideSceneActors = (payload) => {
       videoPort?.clear();
       audioPort?.clear();
-      if (payload.reason === 'start') activeActorPlatform.resetImplicitActorCostumes();
+      if (payload.reason === 'start') {
+        restoreBackdrop();
+        activeActorPlatform.resetImplicitActorCostumes();
+      }
       hideStoryActors();
     };
+    port.hideSceneBackdrop = hideSceneBackdrop;
     addPortMethods(port, audioPort, ['audio', 'audioControl'], 'audio action port');
     if (videoPort) addPortMethods(port, videoPort, ['video', 'videoControl'], 'video action port');
     const presentationSave = createDsl4PresentationSavePort({
@@ -1826,6 +1852,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         activeStageOverlay.clear();
         presentationSave.discardNavigationMedia();
         crossfadePlatform?.stopLoopingBgm();
+        restoreBackdrop();
         mediaPort?.stopAllLoops();
         videoPort?.clear();
         audioPort?.clear();
@@ -1861,6 +1888,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         () => stageOverlay?.dispose(),
         () => broadcastActionPort?.dispose(),
         () => mediaPort?.dispose(),
+        () => restoreBackdrop(),
         () => videoPort?.dispose(),
         () => audioPort?.dispose(),
         () => crossfadePlatform?.dispose(),
