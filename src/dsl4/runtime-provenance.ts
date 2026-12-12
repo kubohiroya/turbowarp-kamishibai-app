@@ -58,7 +58,7 @@ export const dsl4RuntimeProvenance = Object.freeze([
   {
     title: 'Bubble',
     source: '@kubohiroya/turbowarp-bubble',
-    version: '0.23.0',
+    version: '0.23.1',
     copyright: 'Hiroya Kubo',
     license: 'MPL-2.0',
   },
