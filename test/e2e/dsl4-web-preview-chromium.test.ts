@@ -296,9 +296,10 @@ test(
         (await evaluateRecord(client, 'globalThis.titleStacking.state')).canvasClicks,
         1,
       );
+      const titleClient = client;
       const readRightsFonts = (stageWidth: number) =>
         evaluateRecord(
-          client,
+          titleClient,
           `(() => {
             document.querySelector('#stage-wrapper').style.width = '${stageWidth}px';
             const license = document.querySelector('[data-dsl4-title-field="script-license"]');
