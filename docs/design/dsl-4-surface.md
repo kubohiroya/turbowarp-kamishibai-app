@@ -1725,3 +1725,22 @@ DSL 4.0 の `say`、`think`、`setText` の本文と `choice` の各optionの `l
 `text-interpolation-format-v1` に対応したランタイムが必要です。ブロック台本へ書き出すときは、
 これらのレポーターを持つ `text-interpolation-format-blocks-v1` も必要です（4.0.53 は書式を扱えますが
 レポーターを持たないため、書き出しを `K4-TEXT-INTERPOLATION-RUNTIME-001` で止めます）。
+
+### Bubbleの続きマーク
+
+`bubbleStyles.<style>.continueIndicator` で、画像フレームに加えて周期と切り替え方式を指定できます。
+
+```yaml
+bubbleStyles:
+  dialogue:
+    continueIndicator:
+      frames: [Next1, Next2]
+      periodSeconds: 2
+      mode: crossfade
+```
+
+`periodSeconds` は全フレームを一巡する秒数で、▼と▽の2枚なら「▼→▽→▼」の往復時間です。周期設定省略時は2秒、`mode` 省略時は `crossfade`（クロスフェード）。`blink`（ブリンク）も選べます。両方式とも各フレームに均等に時間を割り当てます。
+
+従来の `frameIntervalSeconds` は1フレームあたりの秒数として引き続き使えます。両方指定した場合は `periodSeconds` を優先します。周期と間隔は0より大きい有限数が必要です。画像素材の登録と参照検証は従来どおりです。
+
+実行には [Bubble #140](https://github.com/kubohiroya/turbowarp-bubble/issues/140) の対応版が必要です。App側は指定値をBubbleへ渡し、既定値はBubble側で適用します。切り戻しは設定対応をrevertして直前のBubble依存に戻します。
