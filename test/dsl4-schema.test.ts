@@ -1905,3 +1905,43 @@ test.each([
   assert.equal(result.ok, false);
   assert.ok(result.diagnostics.some(({code}) => code.startsWith('K4-SCHEMA')));
 });
+
+test('accepts configurable continue indicator cycles and rejects invalid values', () => {
+  const source = (settings: string) => `
+kamishibai: '4.0'
+assets:
+  HeroIdle: costume:Hero
+  Next1: {kind: image, file: next-1.png}
+  Next2: {kind: image, file: next-2.png}
+actors:
+  Hero: HeroIdle
+bubbleStyles:
+  dialogue:
+    continueIndicator: {frames: [Next1, Next2]${settings}}
+scenes:
+  start:
+    - Hero.say: {text: hello, styles: [dialogue], waitFor: advance}
+`;
+  for (const settings of [
+    '',
+    ', periodSeconds: 2',
+    ', periodSeconds: 4, mode: blink',
+    ', mode: crossfade',
+    ', frameIntervalSeconds: 0.2',
+    ', frameIntervalSeconds: 0.2, periodSeconds: 4',
+  ]) {
+    const result = dsl4TestSourceFrontend.parse(source(settings));
+    assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  }
+  for (const settings of [
+    ', periodSeconds: 0',
+    ', periodSeconds: -1',
+    ', periodSeconds: .inf',
+    ', periodSeconds: fast',
+    ', mode: fade',
+    ', frameIntervalSeconds: 0',
+  ]) {
+    const result = dsl4TestSourceFrontend.parse(source(settings));
+    assert.equal(result.ok, false, settings);
+  }
+});
