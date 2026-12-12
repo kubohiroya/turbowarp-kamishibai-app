@@ -1,4 +1,5 @@
 import {createDsl4BrowserStagePresentationEffectSurfaces} from '../dsl4/platform/presentation-effect-surfaces.js';
+import {createDsl4AppScreenBackdropSurface} from '../dsl4/platform/app-screen-backdrop-surface.js';
 import {resolveAppShellLocale} from '@kubohiroya/turbowarp-app-shell';
 import {createDsl4BrowserPreviewRuntimeBridge} from '../dsl4/browser-preview-runtime-bridge.js';
 import {
@@ -402,6 +403,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
           mount: options.mount,
           projectBytes: retainedProjectBytes,
           platform: options.platform,
+          createAppScreenBackdrop: createDsl4AppScreenBackdropSurface,
           ...((component.storyDocument as Readonly<Record<string, unknown>>).viewport === undefined
             ? {}
             : {viewport: (component.storyDocument as Readonly<Record<string, unknown>>).viewport}),
