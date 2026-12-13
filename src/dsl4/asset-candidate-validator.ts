@@ -72,6 +72,7 @@ interface AssetCandidateStoryAction {
   readonly command?: unknown;
   readonly args?: {
     readonly steps?: readonly {readonly pose?: unknown}[];
+    readonly cycle?: {readonly poses?: readonly unknown[]};
     readonly routes?: Readonly<Record<string, unknown>>;
   };
 }
@@ -172,6 +173,9 @@ function referencedRecognitionLabels(
     if (scene.recognitionModel !== assetId) continue;
     for (const action of scene.actions ?? []) {
       if (action.command === 'pose') {
+        for (const pose of action.args?.cycle?.poses ?? []) {
+          if (typeof pose === 'string') labels.add(pose);
+        }
         for (const step of action.args?.steps ?? []) {
           if (typeof step.pose === 'string') labels.add(step.pose);
         }

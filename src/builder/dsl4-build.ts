@@ -10,6 +10,7 @@ import {
 } from '../dsl4/narration-capability.js';
 import {dsl4ActionMacrosRuntimeCapability} from '../dsl4/action-macros.js';
 import {dsl4RequiredTextInterpolationRuntimeCapability} from '../dsl4/text-interpolation.js';
+import {dsl4StoryUsesPoseCycles} from '../dsl4/pose-cycle.js';
 import {
   dsl4FirstPresentationEffectStoryPath,
   dsl4HasPresentationEffectsRuntime,
@@ -468,6 +469,15 @@ export async function buildDsl4RuntimeComponent(options: {
   }
   if (!parsed.ok) failDiagnostics(parsed.diagnostics, 'dsl4-parse');
   let storyDocument = parsed.storyDocument;
+  if (
+    dsl4StoryUsesPoseCycles(storyDocument) &&
+    (!localPreviewRuntime || !featureFlags.dsl4PoseCycles)
+  ) {
+    throw new Dsl4BuildError('Timed pose cycles require preview-dsl4 --enable-pose-cycles.', {
+      stage: 'dsl4-runtime-capability',
+      code: 'K4-POSE-CYCLE-FLAG-001',
+    });
+  }
   if (storyDocument.localization) {
     const base = readSb3(baseSb3Bytes).project;
     const extensionId =

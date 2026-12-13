@@ -962,6 +962,21 @@ test('authors pose steps as a C-block of pose/skin/sound step blocks and reads e
   assert.throws(read, /at least one pose step/u);
 });
 
+test('round-trips timed pose cycles through both block source forms', () => {
+  const cycle = {poses: ['Wave', 'Bow'], count: 2, maxGapSeconds: 4};
+  const actions = [{'Hero.pose': {cycle, stableId: 'waveCycle'}}];
+  for (const form of ['runtime', 'bundle'] as const) {
+    const blocks = createDsl4StructuredBlockSourceDeclaration({
+      source: {kamishibai: '4.0', scenes: {opening: actions}},
+      form,
+      hatId: 'hat',
+    });
+    const project = {targets: [{isStage: true, name: 'Stage', blocks}]};
+    const decoded = parse(extractDsl4BlockSourcesFromProject(project).sources['Stage.k4.yml']!);
+    assert.deepEqual(decoded.scenes.opening, actions);
+  }
+});
+
 test('ships editor definitions for scenes and option substacks without relying on a newer base', () => {
   const project = authored();
   assert.ok(project.extensions.includes(dsl4BlockAuthoringExtensionId));

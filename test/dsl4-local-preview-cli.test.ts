@@ -369,6 +369,16 @@ test('allows preview presentation effects only with the explicit opt-in', () => 
   assert.deepEqual(optedIn.featureFlags, {dsl4Runtime: true, dsl4PresentationEffects: true});
 });
 
+test('opts this local preview into timed pose cycles', () => {
+  const defaults = parsedOptions(parseCliArguments(previewArguments()), 'preview-dsl4');
+  assert.equal(defaults.featureFlags, undefined);
+  const optedIn = parsedOptions(
+    parseCliArguments(previewArguments(['--enable-pose-cycles'])),
+    'preview-dsl4',
+  );
+  assert.deepEqual(optedIn.featureFlags, {dsl4Runtime: true, dsl4PoseCycles: true});
+});
+
 test('parses preview-dsl4 defaults and rejects unsafe arguments', () => {
   const parsed = parseCliArguments(previewArguments(['--port', '0', '--replace-existing']));
   assert.equal(parsed.action, 'preview-dsl4');

@@ -94,3 +94,10 @@ recovery、full rebuild表示を確認します。
 
 rollbackは本module、browser client、builder export、test、本文をrevertします。shared watcher、protocol、runtime、
 Web Preview、production artifactのformat migrationはありません。
+
+## 6. 任意のポーズ反復認識
+
+`preview-dsl4 --watch --enable-pose-cycles` は、起動時に既定OFFの `dsl4PoseCycles` を有効化します。
+この場合だけ同梱Teachable Machine runtimeとbackendをloopback配信し、browser ownerに反復認識を許可します。
+通常の配布用ビルドは反復を受理しません。設定例と切り戻しは
+[ポーズ反復認識の使用マニュアル](../dsl4-pose-cycles.ja.md)を参照してください。

@@ -212,6 +212,7 @@ export function createDsl4NavigationSession({
   onInputError,
   structuredDataIntegrationEnabled = false,
   posePreviewMirroringEnabled = false,
+  poseCyclesEnabled = false,
   cameraPreviewControlsEnabled = false,
   poseNavigationPolicyEnabled = false,
   speechAdvanceTypewriterEnabled = false,
@@ -261,6 +262,7 @@ export function createDsl4NavigationSession({
     ((error: unknown, context: Readonly<{command: string; code: string}>) => unknown) | undefined;
   structuredDataIntegrationEnabled?: boolean;
   posePreviewMirroringEnabled?: boolean;
+  poseCyclesEnabled?: boolean;
   cameraPreviewControlsEnabled?: boolean;
   poseNavigationPolicyEnabled?: boolean;
   speechAdvanceTypewriterEnabled?: boolean;
@@ -633,6 +635,7 @@ export function createDsl4NavigationSession({
           }
         : {}),
       posePreviewMirroringEnabled,
+      poseCyclesEnabled,
       cameraPreviewControlsEnabled,
       poseNavigationPolicyEnabled,
       speechAdvanceTypewriterEnabled,

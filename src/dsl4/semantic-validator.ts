@@ -5,6 +5,7 @@ import {
   validateDsl4ActionRegistrySnapshot,
 } from './action-registry.js';
 import {composeBubbleStyles, dsl4NarrationPlacements} from './bubble-style.js';
+import {isDsl4PoseCycle} from './pose-cycle.js';
 import {isDsl4VideoUrl} from './video-source.js';
 import {resolveDsl4Viewport} from './viewport.js';
 
@@ -799,7 +800,15 @@ export function validateDsl4Semantics(
           }
         } else if (opcode === 'pose') {
           usesPoseRecognition = true;
-          const steps = (value as Record<string, unknown>).steps as {
+          const poseArgs = value as Record<string, unknown>;
+          if (poseArgs.cycle !== undefined && !isDsl4PoseCycle(poseArgs.cycle)) {
+            issues.push({
+              code: 'K4-POSE-CYCLE-001',
+              path: `${actionPath}.cycle`,
+              message: 'A pose cycle needs a maxGapSeconds greater than its holdSeconds',
+            });
+          }
+          const steps = (poseArgs.steps ?? []) as {
             pose: string;
             skin?: string;
             sound?: string;

@@ -8,9 +8,11 @@ import {
 } from '@kubohiroya/turbowarp-async-input/composition';
 
 import {createDsl4PoseActionPort} from '../src/dsl4/platform/index.js';
+import {createDsl4RuntimeController} from '../src/dsl4/runtime-controller.js';
 import {thrown} from './helpers/thrown-error.ts';
 import {requireRecord} from './helpers/require-value.ts';
 import {deferred} from './helpers/async-test-helpers.ts';
+import {dsl4TestSourceFrontend} from './helpers/dsl4-test-frontend.ts';
 
 /** One accumulated-pose event the fake composition publishes, as the composition declares it. */
 type PoseEvent = Readonly<AccumulatedPoseChangedEventV1>;
@@ -221,6 +223,101 @@ function setup(overrides: {tm?: Record<string, unknown>} & Record<string, unknow
 }
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+for (const labels of [
+  ['A', 'B'],
+  ['A', 'B', 'C'],
+]) {
+  test(`advances the story after two timed ${labels.length}-pose cycles`, async () => {
+    const story = dsl4TestSourceFrontend.parse(`
+kamishibai: '4.0'
+assets:
+  HeroIdle: costume:Hero
+  DemoPose:
+    kind: recognitionModel
+    file: pose-models/demo
+actors:
+  Hero: HeroIdle
+scenes:
+  opening:
+    recognitionModel: DemoPose
+    actions:
+      - Hero.pose:
+          cycle:
+            poses: [${labels.join(', ')}]
+            count: 2
+            maxGapSeconds: 0.6
+            holdSeconds: 0.08
+  success:
+    - Hero.say: {text: Finished, seconds: 0.1}
+`);
+    assert.equal(story.ok, true);
+    if (!story.ok) return;
+
+    let currentPose = '';
+    const states: PoseState[] = [];
+    const {pose, clock, port} = setup({
+      tm: {currentPose: () => currentPose},
+      onPoseState: (event: unknown) => states.push(poseState(event)),
+    });
+    pose.labels.set('DemoPose', labels);
+    const reached: string[] = [];
+    const options = {
+      storyDocument: story.storyDocument,
+      port: {waitForPose: port.waitForPose, say: () => reached.push('success')},
+    };
+    assert.throws(() => createDsl4RuntimeController(options), {code: 'K4-POSE-CYCLE-FLAG-001'});
+    const controller = createDsl4RuntimeController({...options, poseCyclesEnabled: true});
+    const observe = async (label: string, duration = 100) => {
+      currentPose = label;
+      for (const name of labels) pose.confidence.set(name, name === label ? 0.9 : 0.05);
+      clock.advance(duration);
+      await flush();
+    };
+    const hold = async (label: string) => {
+      await observe(label);
+      await observe(label);
+    };
+    const finishLap = async () => {
+      for (const label of [...labels.slice(1), labels[0]!]) await hold(label);
+    };
+
+    const firstRun = controller.start();
+    await flush();
+    assert.equal(clock.size, 1);
+    await hold(labels[0]!);
+    await finishLap();
+    assert.equal(states.at(-1)?.progress, 0.5);
+    await controller.stop();
+    await firstRun;
+    assert.equal(states.at(-1)?.phase, 'cancelled');
+    assert.equal(clock.size, 0);
+    assert.deepEqual(reached, []);
+
+    const secondRun = controller.start();
+    await flush();
+    assert.equal(states.at(-1)?.progress, 0);
+    await hold(labels[0]!);
+    await finishLap();
+    assert.equal(states.at(-1)?.progress, 0.5);
+    await hold(labels[0]!);
+    assert.equal(states.at(-1)?.progress, 0.5);
+    assert.deepEqual(reached, []);
+
+    await observe('', 700);
+    assert.equal(states.at(-1)?.progress, 0);
+    await hold(labels[1]!);
+    assert.equal(states.at(-1)?.progress, 0);
+    await hold(labels[0]!);
+    await finishLap();
+    assert.deepEqual(reached, []);
+    await finishLap();
+    assert.equal((await secondRun).status, 'finished');
+    assert.deepEqual(reached, ['success']);
+    assert.equal(states.at(-1)?.phase, 'completed');
+    await port.dispose();
+  });
+}
 
 test('charges one Actor pose from elapsed confidence and controls recognition feedback sounds', async () => {
   const {pose, clock, sounds, port} = setup();
@@ -916,4 +1013,53 @@ test('the stage overlay uses all scores, pauses on a non-leading pose and follow
   assert.equal(states.at(-1)?.panel?.remainingSeconds, 0);
   assert.equal(states.at(-1)?.phase, 'cancelled');
   assert.equal(clock.size, 0);
+});
+
+test('cycle feedback retains the stage overlay and action deadline', async () => {
+  const states: Array<Readonly<import('../src/dsl4/pose-feedback-policy.js').Dsl4PoseStateEvent>> =
+    [];
+  let currentPose = 'help';
+  const {pose, clock, port} = setup({
+    tm: {currentPose: () => currentPose},
+    onPoseState: (event: (typeof states)[number]) => states.push(event),
+  });
+  const payload = sequencePayload();
+  const pending = port.waitForPose(
+    {
+      ...payload,
+      cycle: {poses: ['help', 'stand'], count: 1, maxGapSeconds: 2, holdSeconds: 0.1},
+      recognition: {
+        ...payload.recognition,
+        timeoutSeconds: 1,
+        feedback: {mode: 'presenter', style: 'stage-overlay'},
+      },
+    },
+    actionContext(),
+  );
+  await flush();
+  pose.confidence.set('help', 0.4);
+  pose.confidence.set('stand', 0.3);
+  for (let i = 0; i < 2; i++) {
+    clock.advance(100);
+    await flush();
+  }
+  assert.equal(states.at(-1)?.pose, 'help');
+  assert.equal(states.at(-1)?.phase, 'waiting');
+  pose.confidence.set('help', 0.9);
+  for (let i = 0; i < 3; i++) {
+    clock.advance(100);
+    await flush();
+  }
+  assert.equal(states.at(-1)?.pose, 'stand');
+  assert.equal(states.at(-1)?.progress, 0);
+  assert.deepEqual(states.at(-1)?.panel?.scores, {help: 0.9, stand: 0.3});
+  assert.equal(states.at(-1)?.panel?.remainingSeconds, 0.5);
+  currentPose = 'stand';
+  pose.confidence.set('stand', 0.9);
+  clock.advance(500);
+  assert.deepEqual(await pending, {outcome: 'timeout'});
+  assert.equal(states.at(-1)?.phase, 'cancelled');
+  assert.equal(states.at(-1)?.panel?.remainingSeconds, 0);
+  assert.equal(clock.size, 0);
+  await port.dispose();
 });

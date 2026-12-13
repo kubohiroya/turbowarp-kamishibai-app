@@ -1,3 +1,4 @@
+import {createDsl4PoseCycle, isDsl4PoseCycle} from '../pose-cycle.js';
 import {validateCompositionMethods} from './composition-contract.js';
 import {createDsl4PoseStateEvent, type Dsl4StagePoseState} from '../pose-feedback-policy.js';
 import {
@@ -135,6 +136,10 @@ function validateSequencePayload(value: unknown) {
   if (!isRecord(value) || !isRecord(value.recognition)) {
     throw portError('K4-POSE-PORT-001', 'waitForPose payload is invalid');
   }
+  const cycle = value.cycle;
+  if (cycle !== undefined && !isDsl4PoseCycle(cycle)) {
+    throw portError('K4-POSE-PORT-001', 'waitForPose cycle is invalid');
+  }
   const recognition = value.recognition;
   const feedback = recognition.feedback === undefined ? {} : recognition.feedback;
   const navigation = recognition.navigation === undefined ? {} : recognition.navigation;
@@ -164,6 +169,7 @@ function validateSequencePayload(value: unknown) {
     throw portError('K4-POSE-PORT-001', 'stepIndex must be less than stepCount');
   }
   return {
+    cycle,
     target: requireString(value.target, 'target'),
     pose: requireString(value.pose, 'pose'),
     stepIndex,
@@ -385,7 +391,7 @@ export function createDsl4PoseActionPort(options: {
   }
 
   function publishPoseState(
-    input: ReturnType<typeof validateSequencePayload>,
+    input: {target: string; pose: string; stepIndex: number},
     phase: 'waiting' | 'charging' | 'completed' | 'cancelled',
     confidence: number,
     progress: number,
@@ -516,6 +522,14 @@ export function createDsl4PoseActionPort(options: {
       }
     }
     return labels;
+  }
+
+  function readConfidence(pose: string) {
+    const confidence = Number(tmComposition.confidenceOf(pose));
+    if (!Number.isFinite(confidence) || confidence < 0 || confidence > 1) {
+      throw portError('K4-POSE-PORT-007', 'TM returned an invalid confidence');
+    }
+    return confidence;
   }
 
   function waitForAbortableOperation(
@@ -683,10 +697,14 @@ export function createDsl4PoseActionPort(options: {
       if (externalSignal.aborted || actionSignal.aborted) {
         throw abortError('pose sequence was cancelled');
       }
-      const labels = requireKnownPoses(input.recognitionModel, [input.pose]);
+      const labels = requireKnownPoses(input.recognitionModel, input.cycle?.poses ?? [input.pose]);
       if (activeSequence) {
         throw portError('K4-POSE-PORT-006', 'another Actor pose sequence is already active');
       }
+      const cycleTracker = input.cycle && createDsl4PoseCycle(input.cycle);
+      const cycleComposition =
+        input.cycle &&
+        validateCompositionMethods(options.tmComposition, 'TM composition', ['currentPose']);
 
       const operation = createOperation(externalSignal);
       activeSequence = operation;
@@ -696,6 +714,7 @@ export function createDsl4PoseActionPort(options: {
       let confidence = 0;
       let progress = 0;
       let statePublished = false;
+      const feedback = {target: input.target, pose: input.pose, stepIndex: input.stepIndex};
       let timedOut = false;
       let deadline: number | undefined;
       let scores = Object.fromEntries(labels.map((label) => [label, 0]));
@@ -718,7 +737,7 @@ export function createDsl4PoseActionPort(options: {
           : undefined;
       let terminalPhase = 'cancelled' as 'completed' | 'cancelled';
       try {
-        publishPoseState(input, 'waiting', confidence, progress, panelState(now(), false));
+        publishPoseState(feedback, 'waiting', confidence, progress, panelState(now(), false));
         statePublished = true;
         notifyPoseCursor(true, 'pose-sequence');
         if (displacedSelection) await displacedSelection.done;
@@ -730,13 +749,43 @@ export function createDsl4PoseActionPort(options: {
         if (input.timeoutSeconds !== undefined)
           deadline = previousTime + input.timeoutSeconds * 1000;
         if (input.stageOverlay)
-          publishPoseState(input, 'waiting', confidence, progress, panelState(previousTime, true));
+          publishPoseState(
+            feedback,
+            'waiting',
+            confidence,
+            progress,
+            panelState(previousTime, true),
+          );
         let previousMatch = false;
         while (progress < 1) {
           const timestamp = (await waitForTick(operation.controller.signal)) as number;
           if (deadline !== undefined && timestamp >= deadline) {
             timedOut = true;
             return {outcome: 'timeout'};
+          }
+          if (cycleTracker && cycleComposition) {
+            const currentPose = cycleComposition.currentPose();
+            scores = Object.fromEntries(labels.map((label) => [label, readConfidence(label)]));
+            const state = cycleTracker.sample(timestamp, (pose) => ({
+              confidence: scores[pose]!,
+              matches:
+                currentPose === pose &&
+                scores[pose]! > 0 &&
+                scores[pose]! >= input.confidenceThreshold,
+            }));
+            feedback.pose = state.pose;
+            feedback.stepIndex = state.stepIndex;
+            confidence = state.confidence;
+            progress = state.progress;
+            if (state.matches && input.chargeSound) startChargeSound(input.chargeSound);
+            publishPoseState(
+              feedback,
+              state.matches ? 'charging' : 'waiting',
+              confidence,
+              progress,
+              panelState(timestamp, true),
+            );
+            continue;
           }
           const elapsedSeconds = Math.max(0, (timestamp - previousTime) / 1000);
           previousTime = timestamp;
@@ -774,7 +823,7 @@ export function createDsl4PoseActionPort(options: {
           previousMatch = match;
           progress = Math.min(1, progress);
           publishPoseState(
-            input,
+            feedback,
             match ? 'charging' : 'waiting',
             confidence,
             progress,
@@ -792,7 +841,7 @@ export function createDsl4PoseActionPort(options: {
         if (statePublished) {
           statePublished = false;
           publishPoseState(
-            input,
+            feedback,
             terminalPhase,
             confidence,
             progress,

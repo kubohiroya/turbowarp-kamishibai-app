@@ -511,3 +511,44 @@ test('requires an explicit profile, channel, and every finite source and asset l
     }
   });
 });
+
+test('accepts cycles only for an explicitly enabled local preview build', async () => {
+  const source = validSource
+    .replace(
+      'controls:',
+      `  PlayerSkin:
+    kind: costume
+    target: Player
+    file: assets/opening.svg
+actors:
+  Player: PlayerSkin
+controls:`,
+    )
+    .replace(
+      '- stage: OpeningImage',
+      '- Player.pose: {cycle: {poses: [A, B], count: 2, maxGapSeconds: 4}}',
+    );
+  await withProject(source, async (directory) => {
+    await writeFile(
+      path.join(directory, 'pose-models/rescue/metadata.json'),
+      '{"labels":["A","B"]}',
+    );
+    for (const extra of [
+      {},
+      {localPreviewRuntime: true},
+      {featureFlags: {dsl4Runtime: true, dsl4PoseCycles: true}},
+    ]) {
+      await assert.rejects(
+        buildDsl4RuntimeComponent(buildOptions(directory, 'bundled', extra)),
+        (error) => thrown(error).code === 'K4-POSE-CYCLE-FLAG-001',
+      );
+    }
+    const built = await buildDsl4RuntimeComponent(
+      buildOptions(directory, 'bundled', {
+        localPreviewRuntime: true,
+        featureFlags: {dsl4Runtime: true, dsl4PoseCycles: true},
+      }),
+    );
+    assert.equal(componentOf(built).ok, true);
+  });
+});
