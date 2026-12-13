@@ -28,6 +28,7 @@ import {bubbleStyleNameForStyleIds, composeBubbleStyles} from './bubble-style.js
 import {deepFreeze, sourceOriginForStoryPath} from './story-document.js';
 import {mapDsl4RuntimeExpressionError} from './expression-diagnostics.js';
 import {encodeDsl4StoryPathSegment} from './story-path.js';
+import {dsl4StoryUsesPoseCycles, isDsl4PoseCycle} from './pose-cycle.js';
 import {
   createDsl4RuntimeActionDispatcher,
   type Dsl4ActionDispatchResult,
@@ -243,6 +244,7 @@ export function createDsl4RuntimeController({
   skipOverride,
   captionSelection,
   posePreviewMirroringEnabled = false,
+  poseCyclesEnabled = false,
   cameraPreviewControlsEnabled = false,
   poseNavigationPolicyEnabled = false,
   speechAdvanceTypewriterEnabled = false,
@@ -283,6 +285,7 @@ export function createDsl4RuntimeController({
   skipOverride?: () => boolean | null;
   captionSelection?: Dsl4CaptionSelection;
   posePreviewMirroringEnabled?: boolean;
+  poseCyclesEnabled?: boolean;
   cameraPreviewControlsEnabled?: boolean;
   poseNavigationPolicyEnabled?: boolean;
   speechAdvanceTypewriterEnabled?: boolean;
@@ -414,6 +417,11 @@ export function createDsl4RuntimeController({
   }
 
   const scenes = storyDocument.scenes as ReadonlyArray<Readonly<Record<string, unknown>>>;
+  if (!poseCyclesEnabled && dsl4StoryUsesPoseCycles(storyDocument)) {
+    const error = new TypeError('dsl4PoseCycles must be enabled for timed pose cycles');
+    Object.defineProperty(error, 'code', {value: 'K4-POSE-CYCLE-FLAG-001'});
+    throw error;
+  }
   const transitionDefaults = resolveDsl4TransitionDefaults(storyDocument);
   let pendingSceneCrossfade: {
     sceneId: string;
@@ -1487,7 +1495,14 @@ export function createDsl4RuntimeController({
     {target, args}: Readonly<{target: string | null; args: Record<string, unknown>}>,
     context: ActionContext,
   ) {
-    const steps = args.steps as ReadonlyArray<Readonly<Record<string, string>>>;
+    const {cycle} = args;
+    if (cycle !== undefined && !isDsl4PoseCycle(cycle)) {
+      throw new TypeError('Invalid timed pose cycle');
+    }
+    const steps: ReadonlyArray<Readonly<Record<string, string>>> =
+      cycle === undefined
+        ? (args.steps as ReadonlyArray<Readonly<Record<string, string>>>)
+        : [{pose: cycle.poses[0]!}];
     const recognitionModel = String(currentScene()?.recognitionModel ?? '');
     for (const [stepIndex, step] of steps.entries()) {
       if (context.fastForward) {
@@ -1552,6 +1567,7 @@ export function createDsl4RuntimeController({
               ...poseSequenceRecognition,
               navigation: {allowSkip: allowSkip()},
             }),
+            ...(cycle === undefined ? {} : {cycle}),
           },
           stepContext,
         );

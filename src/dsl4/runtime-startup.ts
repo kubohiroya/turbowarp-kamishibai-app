@@ -72,6 +72,7 @@ export type RuntimeStartupContext = Readonly<{
     dsl4Debugger: boolean;
     dsl4EditorDebugger?: boolean;
     dsl4PoseFeedbackModes: boolean;
+    dsl4PoseCycles?: boolean;
     dsl4PosePreviewMirroring: boolean;
     dsl4CameraPreviewControls: boolean;
     dsl4SpeechAdvanceTypewriter: boolean;
@@ -499,6 +500,7 @@ export async function createDsl4RuntimeStartup(
       ...(options.onEvent === undefined ? {} : {onEvent: options.onEvent}),
       ...(options.onInputError === undefined ? {} : {onInputError: options.onInputError}),
       poseNavigationPolicyEnabled: featureFlags.dsl4PoseFeedbackModes,
+      poseCyclesEnabled: featureFlags.dsl4PoseCycles,
       structuredDataIntegrationEnabled: featureFlags.structuredDataIntegrationEnabled,
       localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
       preferredStoryLanguages: options.preferredStoryLanguages,

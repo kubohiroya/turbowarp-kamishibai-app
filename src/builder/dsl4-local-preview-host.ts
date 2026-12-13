@@ -290,6 +290,20 @@ function rewriteServedModuleSource(source: string) {
   return rewriteServedBrowserModuleSource(source, browserModuleSpecifierReplacements);
 }
 
+const poseRuntimePath = '/runtime/teachable-machine.js';
+const tmPackage = '@kubohiroya/turbowarp-teachable-machine';
+const poseRuntimeFiles = new Map([
+  [poseRuntimePath, `${tmPackage}/runtime`],
+  ['/runtime/backend-webgpu.js', `${tmPackage}/dist/backend-webgpu.js`],
+  ['/runtime/backend-wasm.js', `${tmPackage}/dist/backend-wasm.js`],
+  ...[
+    'tfjs-backend-wasm.wasm',
+    'tfjs-backend-wasm-simd.wasm',
+    'tfjs-backend-wasm-threaded-simd.wasm',
+    'tfjs-backend-wasm-threaded-simd.worker.js',
+  ].map((file) => [`/runtime/wasm/${file}`, `${tmPackage}/wasm-assets/${file}`] as const),
+]);
+
 function previewHtml(
   sourceDisplayName: string,
   runtimeOwner: 'protocol' | 'browser',
@@ -303,6 +317,7 @@ function previewHtml(
   presentationEffectsEnabled = false,
   localizedStoryEnabled = true,
   actionMacrosEnabled = false,
+  poseCyclesEnabled = false,
 ) {
   const safeName = sourceDisplayName.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
   const runtimeDescription =
@@ -314,7 +329,7 @@ function previewHtml(
       ? '/runtime/browser.js'
       : '/modules/builder/dsl4-local-preview-client.js';
   return `<!doctype html>
-<html lang="en" data-dsl4-max-project-bytes="${runtimeLimits.maxProjectBytes}" data-dsl4-max-project-json-bytes="${runtimeLimits.maxProjectJsonBytes}" data-dsl4-max-asset-files="${runtimeLimits.maxAssetFiles}" data-dsl4-max-total-asset-bytes="${runtimeLimits.maxTotalAssetBytes}"${narrativeControlEnabled ? ' data-dsl4-narrative-control="true"' : ''}${actionMacrosEnabled ? ' data-dsl4-action-macros="true"' : ''}${presentationEffectsEnabled ? ' data-dsl4-presentation-effects="true"' : ''}${localizedStoryEnabled ? '' : ' data-dsl4-localized-story="false"'}>
+<html lang="en" data-dsl4-max-project-bytes="${runtimeLimits.maxProjectBytes}" data-dsl4-max-project-json-bytes="${runtimeLimits.maxProjectJsonBytes}" data-dsl4-max-asset-files="${runtimeLimits.maxAssetFiles}" data-dsl4-max-total-asset-bytes="${runtimeLimits.maxTotalAssetBytes}"${narrativeControlEnabled ? ' data-dsl4-narrative-control="true"' : ''}${actionMacrosEnabled ? ' data-dsl4-action-macros="true"' : ''}${presentationEffectsEnabled ? ' data-dsl4-presentation-effects="true"' : ''}${localizedStoryEnabled ? '' : ' data-dsl4-localized-story="false"'}${poseCyclesEnabled ? ' data-dsl4-pose-cycles="true"' : ''}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -335,6 +350,7 @@ function previewHtml(
       <p>Watching <strong id="dsl4-local-preview-source-name">${safeName}</strong>. ${runtimeDescription}</p>
       <section id="dsl4-local-preview-runtime" aria-label="Project preview runtime"></section>
     </main>
+    ${poseCyclesEnabled ? `<script src="${poseRuntimePath}"></script>` : ''}
     <script type="module" src="${clientPath}"></script>
   </body>
 </html>\n`;
@@ -1124,6 +1140,7 @@ export function createDsl4LocalPreviewHost(options: {
     return operation;
   }
 
+  const poseCyclesEnabled = runtimeOwner === 'browser' && featureFlags.dsl4PoseCycles;
   const server = createServer((request, response) => {
     void (async () => {
       const requestUrl = new URL(request.url ?? '/', origin ?? 'http://127.0.0.1');
@@ -1149,6 +1166,7 @@ export function createDsl4LocalPreviewHost(options: {
           featureFlags.dsl4PresentationEffects,
           featureFlags.dsl4LocalizedStory,
           featureFlags.dsl4ActionMacros,
+          poseCyclesEnabled,
         );
         const browserRuntimeSources =
           runtimeOwner === 'browser' ? "; worker-src 'self' blob:; font-src 'self' data:" : '';
@@ -1182,19 +1200,20 @@ export function createDsl4LocalPreviewHost(options: {
         else response.end(browserRuntimeBundleBytes);
         return;
       }
-      const requestedModule =
-        modulePath(requestUrl.pathname) ?? vendorModulePath(requestUrl.pathname);
+      const poseRuntimeSpecifier = poseCyclesEnabled && poseRuntimeFiles.get(requestUrl.pathname);
+      const requestedModule = poseRuntimeSpecifier
+        ? new URL(import.meta.resolve(poseRuntimeSpecifier))
+        : (modulePath(requestUrl.pathname) ?? vendorModulePath(requestUrl.pathname));
       if (!requestedModule) {
         writeJson(response, 404, {error: {code: 'K4-PREVIEW-HOST-NOT-FOUND'}});
         return;
       }
       let body;
       try {
-        const source = await readFile(requestedModule, 'utf8');
-        body = Buffer.from(
-          requestUrl.pathname.startsWith('/modules/') ? rewriteServedModuleSource(source) : source,
-          'utf8',
-        );
+        body = await readFile(requestedModule);
+        if (requestUrl.pathname.startsWith('/modules/')) {
+          body = Buffer.from(rewriteServedModuleSource(body.toString('utf8')), 'utf8');
+        }
       } catch {
         writeJson(response, 404, {error: {code: 'K4-PREVIEW-HOST-NOT-FOUND'}});
         return;
@@ -1202,7 +1221,10 @@ export function createDsl4LocalPreviewHost(options: {
       response.writeHead(200, {
         'cache-control': 'no-store',
         'content-length': body.length,
-        'content-type': 'text/javascript; charset=utf-8',
+        'content-type':
+          poseRuntimeSpecifier && requestUrl.pathname.endsWith('.wasm')
+            ? 'application/wasm'
+            : 'text/javascript; charset=utf-8',
         'x-content-type-options': 'nosniff',
       });
       if (request.method === 'HEAD') response.end();

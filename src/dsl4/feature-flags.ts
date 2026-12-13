@@ -25,6 +25,7 @@ const featureFlagKeys = new Set([
   'dsl4Debugger',
   'dsl4EditorDebugger',
   'dsl4PoseFeedbackModes',
+  'dsl4PoseCycles',
   'dsl4PosePreviewMirroring',
   'dsl4CameraPreviewControls',
   'dsl4UserMediaPermissionGate',
@@ -62,6 +63,7 @@ export const dsl4DefaultFeatureFlags = deepFreeze({
   dsl4Debugger: false,
   dsl4EditorDebugger: false,
   dsl4PoseFeedbackModes: false,
+  dsl4PoseCycles: false,
   dsl4PosePreviewMirroring: false,
   dsl4CameraPreviewControls: false,
   dsl4UserMediaPermissionGate: false,
@@ -176,6 +178,9 @@ export function resolveDsl4FeatureFlags(input: unknown = {}) {
   }
   if (resolved.dsl4PlaybackTextNavigation && !resolved.dsl4PlaybackNavigationBoundaries) {
     throw new TypeError('dsl4PlaybackTextNavigation requires dsl4PlaybackNavigationBoundaries');
+  }
+  if (resolved.dsl4PoseCycles && !resolved.dsl4Runtime) {
+    throw new TypeError('dsl4PoseCycles requires dsl4Runtime');
   }
   if (resolved.dsl4Video && !resolved.dsl4Runtime) {
     throw new TypeError('dsl4Video requires dsl4Runtime');

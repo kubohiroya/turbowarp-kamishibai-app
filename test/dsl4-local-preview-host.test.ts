@@ -1030,6 +1030,7 @@ test('serves copied browser and project artifacts through separate authenticated
     assert.equal(bundleResponse.headers.get('cache-control'), 'no-store');
     assert.equal(bundleResponse.headers.get('cross-origin-resource-policy'), 'same-origin');
     assert.equal(await bundleResponse.text(), expectedBundle);
+    assert.equal((await fetch(`${launchUrl.origin}/runtime/teachable-machine.js`)).status, 404);
 
     const disconnectedProject = await fetch(`${launchUrl.origin}/api/runtime-project`, {
       method: 'POST',
@@ -1088,6 +1089,43 @@ test('serves copied browser and project artifacts through separate authenticated
     const disposed = await host.dispose();
     assert.equal(disposed.runtimeArtifacts, null);
     await runtime.liveReload.dispose();
+    await rm(projectRoot, {recursive: true, force: true});
+  }
+});
+
+test('serves the local Teachable Machine runtime when a browser preview opts into pose cycles', async () => {
+  const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'dsl4-pose-cycle-host-'));
+  const sourceManifestPath = path.join(projectRoot, 'project.source.json');
+  const manifest = {formatVersion: 1, mode: 'external', sourceId: 'main', path: 'story.k4.yml'};
+  await Promise.all([
+    writeFile(sourceManifestPath, JSON.stringify(manifest)),
+    writeFile(path.join(projectRoot, manifest.path), validSource),
+  ]);
+  const host = createDsl4LocalPreviewHost({
+    projectRoot,
+    sourceManifestPath,
+    sourceManifest: manifest,
+    sourceFrontend: frontend,
+    featureFlags: {dsl4Runtime: true, dsl4PoseCycles: true},
+    maxSourceBytes: 4096,
+    runtimeOwner: 'browser',
+    projectBytes: Uint8Array.of(0x50, 0x4b, 0x03, 0x04),
+    browserBundleBytes: new TextEncoder().encode('export {};'),
+  });
+  try {
+    await host.start();
+    const {origin} = launchUrlOf(host);
+    const html = await fetch(origin);
+    assert.match(headerOf(html, 'content-security-policy'), /script-src 'self'/u);
+    const body = await html.text();
+    assert.match(body, /data-dsl4-pose-cycles="true"/u);
+    assert.match(body, /<script src="\/runtime\/teachable-machine\.js"><\/script>/u);
+    const runtime = await fetch(`${origin}/runtime/teachable-machine.js`);
+    assert.equal(runtime.status, 200);
+    assert.match(headerOf(runtime, 'content-type'), /text\/javascript/u);
+    assert.match(await runtime.text(), /Teachable Machine Pose/u);
+  } finally {
+    await host.dispose();
     await rm(projectRoot, {recursive: true, force: true});
   }
 });

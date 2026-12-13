@@ -3398,13 +3398,33 @@
     "poseArgs": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["steps"],
+      "oneOf": [
+        {"required": ["steps"], "properties": {"steps": true}},
+        {"required": ["cycle"], "properties": {"cycle": true}}
+      ],
       "properties": {
         "stableId": {"$ref": "#/$defs/stableId"},
         "steps": {
           "type": "array",
           "minItems": 1,
           "items": {"$ref": "#/$defs/poseStep"}
+        },
+        "cycle": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["poses", "count", "maxGapSeconds"],
+          "properties": {
+            "poses": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 3,
+              "uniqueItems": true,
+              "items": {"$ref": "#/$defs/id"}
+            },
+            "count": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+            "maxGapSeconds": {"type": "number", "exclusiveMinimum": 0},
+            "holdSeconds": {"type": "number", "exclusiveMinimum": 0}
+          }
         }
       }
     },

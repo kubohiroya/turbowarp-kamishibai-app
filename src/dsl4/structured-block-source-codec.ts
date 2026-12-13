@@ -829,6 +829,9 @@ export function createDsl4StructuredBlockSourceDeclaration({
       ) {
         inputs[name] = json({options: args.options, presentation: args.presentation});
         delete extras.presentation;
+      } else if (command === 'pose' && name === 'STEPS' && Object.hasOwn(args, 'cycle')) {
+        inputs[name] = json({cycle: args.cycle});
+        delete extras.cycle;
       } else if (name === 'TEXT' && isDsl4TextInterpolation(args.text)) {
         inputs[name] = '';
       } else if (jsonInputs.has(name)) inputs[name] = json(args[field]);

@@ -556,8 +556,10 @@ export function sourceValueForBlock(
       return {steps: parseJson(args.STEPS, limits)};
     case 'setText':
       return {text: String(args.TEXT), style: String(args.STYLE)};
-    case 'pose':
-      return {steps: parseJson(args.STEPS, limits)};
+    case 'pose': {
+      const value = parseJson(args.STEPS, limits);
+      return isRecord(value) && Object.hasOwn(value, 'cycle') ? value : {steps: value};
+    }
     default:
       throw blockError('K4-BLOCK-ACTION-001', `Unknown TurboWarp action block: ${command}`);
   }

@@ -304,3 +304,27 @@ test('rejects unsafe, ambiguous, and mismatched pose weights paths', async () =>
     );
   }
 });
+
+for (const missingLabel of ['A', 'B', 'C']) {
+  test(`rejects a cycle model missing label ${missingLabel}`, async () => {
+    const document = structuredClone(storyDocument);
+    const scenes = document.scenes as {actions: unknown[]}[];
+    scenes[0]!.actions = [
+      {
+        target: 'Hero',
+        command: 'pose',
+        args: {cycle: {poses: ['A', 'B', 'C'], count: 1, maxGapSeconds: 4}},
+      },
+    ];
+    await assert.rejects(
+      validateDsl4AssetCandidate({
+        storyDocument: document,
+        asset: asset('Rescue'),
+        files: poseFiles(['A', 'B', 'C'].filter((label) => label !== missingLabel)),
+        signal: new AbortController().signal,
+        ...limits,
+      }),
+      (error) => thrown(error).code === 'K4-ASSET-POSE-LABEL-001',
+    );
+  });
+}

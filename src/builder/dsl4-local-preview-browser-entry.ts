@@ -48,6 +48,7 @@ const presentationEffectsEnabled =
   globalThis.document?.documentElement?.dataset?.dsl4PresentationEffects === 'true';
 const localizedStoryEnabled =
   globalThis.document?.documentElement?.dataset?.dsl4LocalizedStory !== 'false';
+const poseCyclesEnabled = globalThis.document?.documentElement?.dataset?.dsl4PoseCycles === 'true';
 const client = createDsl4LocalPreviewBrowserBootstrap({
   globalObject: globalThis,
   sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
@@ -59,6 +60,7 @@ const client = createDsl4LocalPreviewBrowserBootstrap({
     dsl4NarrativeControl: narrativeControlEnabled,
     dsl4LocalizedStory: localizedStoryEnabled,
     dsl4PresentationEffects: presentationEffectsEnabled,
+    dsl4PoseCycles: poseCyclesEnabled,
   },
   getTMRuntime: resolveTMRuntime,
   maxProjectBytes: configuredLimit('dsl4MaxProjectBytes'),

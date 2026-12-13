@@ -290,6 +290,7 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         },
         onInputError: options.onInputError,
         poseNavigationPolicyEnabled: featureFlags.dsl4PoseFeedbackModes,
+        poseCyclesEnabled: featureFlags.dsl4PoseCycles,
         structuredDataIntegrationEnabled: featureFlags.structuredDataIntegrationEnabled,
         posePreviewMirroringEnabled:
           featureFlags.dsl4PosePreviewMirroring || cameraMirroringControlEnabled,

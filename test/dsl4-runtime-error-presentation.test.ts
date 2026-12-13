@@ -208,6 +208,8 @@ test('union validation does not prescribe the type of a rejected alternative', (
 
 test('script mistakes name the correction instead of reporting an undetermined cause', () => {
   const expected: [string, RegExp][] = [
+    ['K4-POSE-CYCLE-FLAG-001', /--enable-pose-cycles/u],
+    ['K4-POSE-CYCLE-001', /maxGapSeconds/u],
     ['K4-INCLUDE-CYCLE', /include/u],
     ['K4-INCLUDE-LIMIT-001', /include/u],
     ['K4-INCLUDE-ROOT-ONLY', /include/u],

@@ -500,7 +500,9 @@ export async function runDsl4LocalPreviewCommand(
             maxAssetFiles,
             maxTotalAssetBytes,
             featureFlags,
-            ...(featureFlags.dsl4PresentationEffects || featureFlags.dsl4LocalizedStory
+            ...(featureFlags.dsl4PresentationEffects ||
+            featureFlags.dsl4LocalizedStory ||
+            featureFlags.dsl4PoseCycles
               ? {localPreviewRuntime: true}
               : {}),
             ...graphOptions,
