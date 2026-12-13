@@ -14,6 +14,30 @@ import {
 } from '../bubble-style.js';
 import type {Dsl4CompositionMethod, Dsl4ForwardedFactory} from './composition-contract.js';
 
+const defaultContinueIndicator = Object.freeze({
+  frames: Object.freeze(['__dsl4_continue_on__', '__dsl4_continue_dim__']),
+  frameIntervalSeconds: 0.5,
+});
+
+/** Register the default cue in the story-owned asset session before Bubble validates its styles. */
+export async function prepareDsl4DefaultBubbleIndicator(
+  assetManager: Record<'registerEmbeddedAsset', Dsl4CompositionMethod>,
+) {
+  await Promise.all(
+    defaultContinueIndicator.frames.map((name, index) =>
+      assetManager.registerEmbeddedAsset({
+        name,
+        nameMode: 'literal',
+        mimeType: 'image/svg+xml',
+        sourceName: `${name}.svg`,
+        bytes: new TextEncoder().encode(
+          `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="18" viewBox="0 0 20 18"><path d="M2 4h16l-8 10z" fill="#575E75" opacity="${index === 0 ? 1 : 0.25}"/></svg>`,
+        ),
+      }),
+    ),
+  );
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -143,10 +167,12 @@ export function createDsl4BubblePlatform(options: {
       define('__dsl4_default__', {
         textStyle: 'default',
         visualStyle: 'NORMAL',
+        continueIndicator: defaultContinueIndicator,
       });
       define('__dsl4_default_think__', {
         textStyle: 'default',
         visualStyle: 'THINKING',
+        continueIndicator: defaultContinueIndicator,
       });
       if (options.narrationEnabled) {
         define('__dsl4_default_narration__', {

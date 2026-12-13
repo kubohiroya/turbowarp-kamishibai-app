@@ -5,6 +5,7 @@ import {
   type Dsl4AppScreen,
 } from '../../dist/dsl4/app-screen-backdrops.js';
 import {createDsl4AppScreenBackdropSurface} from '../../dist/dsl4/platform/app-screen-backdrop-surface.js';
+import {readDsl4LoadedProject, readDsl4ProjectStartup} from '../../dist/dsl4/project-startup.js';
 import {
   dsl4RuntimePaletteGroups,
   dsl4RuntimeTranslations,
@@ -187,7 +188,7 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.87';
+const extensionVersion = '4.0.89';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
@@ -850,6 +851,7 @@ class KamishibaiDsl4RuntimeExtension {
   cameraControls: Dsl4CameraControlsController | null;
   stageCameraRotation: ReturnType<typeof connectDsl4StageCameraRotation> = null;
   cameraTitleGeneration = 0;
+  projectStartupGeneration = 0;
 
   constructor(Scratch: RuntimeEntryScratch) {
     this.Scratch = Scratch;
@@ -908,12 +910,14 @@ class KamishibaiDsl4RuntimeExtension {
     this.cameraPermissionGate = null;
     this.cameraPermissionContainer = null;
     this.cameraControls = null;
-    this.turboWarpHost.onRuntimeEvent('PROJECT_STOP_ALL', () =>
-      this.enqueue(() => this.stop('project-stop-all'), 'shutdown'),
-    );
+    this.turboWarpHost.onRuntimeEvent('PROJECT_STOP_ALL', () => {
+      this.projectStartupGeneration += 1;
+      return this.enqueue(() => this.stop('project-stop-all'), 'shutdown');
+    });
     // The first title is drawn from here, before the project exists, so the camera step cannot
     // read the story yet. The project arriving is the moment it can.
     this.turboWarpHost.onRuntimeEvent('PROJECT_LOADED', () => {
+      const startupGeneration = ++this.projectStartupGeneration;
       // The GUI clears camera providers at the project boundary. Its old registration handle
       // cannot be revived with update(), so release it and register after all boundary handlers.
       this.cameraTitleGeneration += 1;
@@ -933,13 +937,25 @@ class KamishibaiDsl4RuntimeExtension {
       // The skip choice belongs to one story; a new project starts from what its story says.
       this.playbackPreferences.setSkipOverride(null);
       queueMicrotask(() => {
-        if (this.status === 'ready') {
-          this.setAppScreenBackdrop('title', this.titleLocale, {useCostumeFallback: false});
-          void this.refreshReadyTitleScreen();
-        }
+        if (startupGeneration !== this.projectStartupGeneration) return;
         this.computeSettings?.dispose();
         this.computeSettings = null;
         this.ensureComputeSettings();
+        void this.enqueue(async () => {
+          const project = await readDsl4LoadedProject(
+            () => this.Scratch.vm.toJSON(),
+            () => startupGeneration === this.projectStartupGeneration,
+          );
+          if (startupGeneration !== this.projectStartupGeneration) return;
+          if (project && readDsl4ProjectStartup(project) === 'story') {
+            this.hideScratchTitle();
+            return this.restart({showTitle: false, forceStory: true});
+          }
+          if (this.status === 'ready') {
+            this.setAppScreenBackdrop('title', this.titleLocale, {useCostumeFallback: false});
+            await this.refreshReadyTitleScreen();
+          }
+        }, 'project-direct-start');
       });
       this.retryCameraPermissionGateAfterStack();
       this.refreshSectionBlockVisibility();
@@ -976,7 +992,9 @@ class KamishibaiDsl4RuntimeExtension {
     this.installPlaybackSettingsShortcut();
     this.hideRuntimeDockInPlayer();
     this.ensureComputeSettings();
-    this.ensureTitleControls()?.show(this.titleLocale);
+    if (this.projectStartup() !== 'story') {
+      this.ensureTitleControls()?.show(this.titleLocale);
+    }
     this.ensureCameraPermissionGate(this.titleLocale);
     // Static bundle members register synchronously after this member. Retry after that stack,
     // before the first paint, so a temporary permission fallback does not mask Camera Source.
@@ -1103,6 +1121,11 @@ class KamishibaiDsl4RuntimeExtension {
             VALUE: {type: ArgumentType.STRING, defaultValue: ''},
           },
           hideFromPalette: true,
+        },
+        {
+          opcode: 'startStory',
+          blockType: BlockType.COMMAND,
+          text: 'start story without the title menu',
         },
         {
           opcode: 'showTitle',
@@ -1426,6 +1449,15 @@ class KamishibaiDsl4RuntimeExtension {
   }
 
   setTextValue() {}
+
+  projectStartup() {
+    const runtime = this.turboWarpHost.runtime as {extensionStorage?: unknown} | undefined;
+    return readDsl4ProjectStartup({extensionStorage: runtime?.extensionStorage});
+  }
+
+  startStory() {
+    return this.enqueue(() => this.restart({showTitle: false, forceStory: true}), 'direct-start');
+  }
 
   showTitle() {
     return this.enqueue(() => this.restart(), 'initialization');

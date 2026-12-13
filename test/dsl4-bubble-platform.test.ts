@@ -2,6 +2,72 @@ import assert from 'node:assert/strict';
 import {test} from 'vitest';
 
 import {createDsl4BubblePlatform} from '../src/dsl4/platform/index.js';
+import {prepareDsl4DefaultBubbleIndicator} from '../src/dsl4/platform/bubble-platform.js';
+import type {BubbleSvgOverlayImageCapability} from '@kubohiroya/turbowarp-bubble/turbowarp-adapter';
+
+test('SVG bubbles resolve and release images through the story-owned asset session', async () => {
+  let released = false;
+  const requested: unknown[] = [];
+  let capability: BubbleSvgOverlayImageCapability | undefined;
+  const assetManager = {
+    isRegistered: () => true,
+    getMimeType: () => 'image/svg+xml',
+    async resolveDOMImageResource(name: unknown) {
+      requested.push(name);
+      return {
+        url: 'blob:story-cue',
+        width: 20,
+        height: 18,
+        mimeType: 'image/svg+xml',
+        release() {
+          released = true;
+        },
+      };
+    },
+  };
+  const platform = createDsl4BubblePlatform({
+    runtime: {renderer: {}},
+    storyDocument: {version: '4.0'},
+    assetManager,
+    textCapability: {},
+    createComposition(_runtime: unknown, options: Readonly<Record<string, unknown>>) {
+      capability = options.svgOverlayImageCapability as BubbleSvgOverlayImageCapability;
+      return {defineStyle() {}, async show() {}, async releaseAll() {}};
+    },
+  });
+  assert.ok(capability);
+  assert.equal(capability.isRegistered('cue'), true);
+  const image = await capability.resolveImage('cue');
+  assert.deepEqual(requested, ['cue']);
+  assert.equal(image.src, 'blob:story-cue');
+  assert.equal(image.svgSecurity, 'sanitized');
+  await image.release?.();
+  assert.equal(released, true);
+  await platform.releaseAll();
+});
+
+const defaultIndicator = {
+  frames: ['__dsl4_continue_on__', '__dsl4_continue_dim__'],
+  frameIntervalSeconds: 0.5,
+};
+
+test('the default continue cue has two registered triangle frames for the waiting animation', async () => {
+  const registered: Record<string, unknown>[] = [];
+  await prepareDsl4DefaultBubbleIndicator({
+    async registerEmbeddedAsset(input: unknown) {
+      registered.push(input as Record<string, unknown>);
+    },
+  });
+  assert.deepEqual(
+    registered.map(({name}) => name),
+    defaultIndicator.frames,
+  );
+  for (const frame of registered) {
+    assert.equal(frame.mimeType, 'image/svg+xml');
+    assert.match(new TextDecoder().decode(frame.bytes as Uint8Array), /M2 4h16l-8 10z/);
+  }
+  assert.notDeepEqual(registered[0]?.bytes, registered[1]?.bytes);
+});
 
 test('maps DSL 4.0 bubble styles into one host-owned Bubble composition', async () => {
   const definitions: unknown[] = [];
@@ -52,8 +118,18 @@ test('maps DSL 4.0 bubble styles into one host-owned Bubble composition', async 
 
   assert.equal(platform.composition, composition);
   assert.deepEqual(definitions, [
-    {name: '__dsl4_default__', textStyle: 'default', visualStyle: 'NORMAL'},
-    {name: '__dsl4_default_think__', textStyle: 'default', visualStyle: 'THINKING'},
+    {
+      name: '__dsl4_default__',
+      textStyle: 'default',
+      visualStyle: 'NORMAL',
+      continueIndicator: defaultIndicator,
+    },
+    {
+      name: '__dsl4_default_think__',
+      textStyle: 'default',
+      visualStyle: 'THINKING',
+      continueIndicator: defaultIndicator,
+    },
     {
       name: 'dialogue',
       textStyle: 'dialogue-text',
