@@ -1537,3 +1537,80 @@ test('a hidden subtitle keeps the advance wait without opening a bubble', async 
   await pending;
   assert.deepEqual(fake.bubbleCalls, []);
 });
+
+for (const command of ['say', 'think', 'narration'] as const) {
+  test(`${command} keeps a paused navigation preview idle and resumes the continue animation`, async () => {
+    const hero = fakeActor();
+    const clock = manualScheduler();
+    const shown: Record<string, unknown>[] = [];
+    let closed = 0;
+    const platform = createDsl4TurboWarpActorPlatform({
+      runtimeHost: createTestTurboWarpRuntimeHost({
+        targets: [{id: 'stage', isStage: true}, hero.target],
+      }),
+      scheduler: clock.scheduler,
+      speechAdvanceTypewriterEnabled: true,
+      bubbleComposition: {
+        async show(input: Record<string, unknown>) {
+          shown.push(input);
+          return {
+            async setText(text: unknown) {
+              input.text = text;
+            },
+            async setAnimationMode(mode: unknown) {
+              input.animationMode = mode;
+            },
+            async close() {
+              closed += 1;
+            },
+          };
+        },
+        async releaseAll() {},
+      },
+    });
+    const port = createDsl4ActorActionPort({
+      host: platform.host,
+      resolveActor: platform.resolveActor,
+      speechAdvanceTypewriterEnabled: true,
+      composition: {
+        isRegistered: () => false,
+        getMimeType() {},
+        applyToTarget() {},
+      },
+    });
+    const payload = {
+      ...(command === 'narration' ? {} : {target: 'Hero'}),
+      text: '一時停止中のセリフ',
+      waitFor: 'advance',
+    };
+    const preview = new AbortController();
+    await port[command](payload, {signal: preview.signal, previewNavigationText: true});
+    assert.equal(shown[0]?.text, payload.text);
+    assert.equal(shown[0]?.animationMode, 'idle');
+    clock.advance(5000);
+    await settleBubble();
+    assert.equal(closed, 0);
+    assert.equal(shown.length, 1);
+    assert.equal(shown[0]?.animationMode, 'idle');
+    preview.abort();
+    await settleBubble();
+    assert.equal(closed, 1);
+
+    let advance!: (result: unknown) => void;
+    const advancePromise = new Promise((resolve) => {
+      advance = resolve;
+    });
+    const resumed = port[command](payload, {
+      signal: new AbortController().signal,
+      createAdvanceWait: () => ({promise: advancePromise, cancel() {}}),
+    });
+    await settleBubble();
+    assert.equal(shown[1]?.text, payload.text);
+    assert.equal(shown[1]?.animationMode, 'awaiting-continue');
+    advance({outcome: 'advance'});
+    await resumed;
+    assert.equal(closed, 2);
+    assert.equal(clock.pendingCount(), 0);
+    platform.dispose();
+  });
+}
