@@ -491,8 +491,8 @@ test(
         ),
         [
           'playback.togglePause',
-          'navigation.nextAction',
           'history.previousAction',
+          'navigation.nextAction',
           'history.previousScene',
           'navigation.nextScene',
         ],
