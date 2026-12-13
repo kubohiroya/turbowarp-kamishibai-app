@@ -60,6 +60,7 @@ const labels = {
     keyNone: 'なし',
     keysReset: 'キーの設定を元に戻す',
     command: {
+      'playback.togglePause': '再生・一時停止',
       'navigation.nextAction': 'アクションを先に進める',
       'history.previousAction': 'アクションを前に戻す',
       'navigation.nextScene': '次のシーンに進める',
@@ -128,6 +129,7 @@ const labels = {
     keyNone: 'None',
     keysReset: 'Reset keys',
     command: {
+      'playback.togglePause': 'Play / pause',
       'navigation.nextAction': 'Next action',
       'history.previousAction': 'Back before the action',
       'navigation.nextScene': 'Next scene',
@@ -194,6 +196,7 @@ function requireMount(value: unknown) {
 
 /** The order the key controls are listed in; commands not listed here follow by name. */
 const commandOrder = [
+  'playback.togglePause',
   'navigation.nextAction',
   'history.previousAction',
   'history.previousScene',

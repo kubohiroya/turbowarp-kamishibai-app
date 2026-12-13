@@ -640,9 +640,10 @@ export async function createDsl4StandardAppShell(
           }
           if (
             event.type === 'runtime.quiesce' ||
+            event.type === 'navigation.pause' ||
             (event.type === 'navigation.reposition' && details.transient !== true)
           ) {
-            showPauseButton(true, event.type === 'navigation.reposition');
+            showPauseButton(true, event.type !== 'runtime.quiesce');
           } else if (event.type === 'runtime.restore') {
             showPauseButton(details.status === 'paused');
           } else if (

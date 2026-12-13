@@ -606,6 +606,7 @@ export function createDsl4RuntimeController({
   let rehearsalSceneSkip: {sceneIndex: number; reason: 'rehearsal.skipScene'} | null = null;
   type NavigationSkip = {
     reason: string;
+    paused: boolean;
     sceneIndex: number;
     destination?: {sceneId: string | null; paused: boolean};
     toNextText?: {canSkipScene: (sceneId: string) => boolean};
@@ -942,6 +943,7 @@ export function createDsl4RuntimeController({
       type === 'runtime.fail' ||
       type === 'runtime.stop' ||
       (navigationSkip &&
+        !navigationSkip.paused &&
         !navigationSkip.destination &&
         !navigationSkip.toNextText &&
         navigationSkip.committed &&
@@ -2175,11 +2177,20 @@ export function createDsl4RuntimeController({
           navigationSkip?.toNextText &&
           !navigationSkip.toNextText.canSkipScene(String(scene.id))
         ) {
+          if (navigationSkip.paused) {
+            const skip = navigationSkip;
+            reposition(String(scene.id), {actionIndex: 0, reason: skip.reason, transient: true});
+            emit('navigation.pause', {reason: skip.reason});
+            await previewRepositionedText();
+            settleNavigationSkip(skip);
+            break;
+          }
           settleNavigationSkip();
         }
         const skip = navigationSkip;
         const sceneSkip = skip?.sceneIndex === currentSceneIndex ? skip : null;
-        const pendingSkip = skip?.toNextText ? skip : sceneSkip;
+        const pendingSkip =
+          skip?.toNextText || (skip?.paused && !skip.destination) ? skip : sceneSkip;
         if (currentActionIndex + 1 >= actions.length) {
           if (pendingSkip?.destination?.sceneId) {
             if (!(await enterNavigationDestination(pendingSkip, activeRunId))) break;
@@ -2303,6 +2314,24 @@ export function createDsl4RuntimeController({
             fail(error);
             break;
           }
+        }
+        if (
+          pendingSkip?.paused &&
+          !pendingSkip.destination &&
+          (pendingSkip.toNextText
+            ? isPlaybackChoiceAction(currentAction() ?? undefined) ||
+              (pendingSkip.committed && isPlaybackTextAction(currentAction() ?? undefined))
+            : pendingSkip.committed)
+        ) {
+          reposition(String(scene.id), {
+            actionIndex: currentActionIndex,
+            reason: pendingSkip.reason,
+            transient: true,
+          });
+          emit('navigation.pause', {reason: pendingSkip.reason});
+          await previewRepositionedText();
+          settleNavigationSkip(pendingSkip);
+          break;
         }
         if (applyingRehearsalSceneState && !isRehearsalSceneStatefulAction(currentAction())) {
           try {
@@ -2817,9 +2846,13 @@ export function createDsl4RuntimeController({
     reason: string,
     destination?: {sceneId: string | null; paused: boolean},
     toNextText?: {canSkipScene: (sceneId: string) => boolean},
+    paused = false,
   ) {
     const scene = currentScene();
-    if (!scene || (status !== 'running' && !((destination || toNextText) && status === 'paused'))) {
+    if (
+      !scene ||
+      (status !== 'running' && !((destination || toNextText || paused) && status === 'paused'))
+    ) {
       return Promise.resolve(snapshot());
     }
     if (navigationSkip) return navigationSkip.completion.promise;
@@ -2842,6 +2875,7 @@ export function createDsl4RuntimeController({
     const expectedRun = runId;
     const skip: NavigationSkip = {
       reason,
+      paused,
       sceneIndex: currentSceneIndex,
       ...(destination ? {destination} : {}),
       ...(toNextText ? {toNextText} : {}),
@@ -2855,7 +2889,7 @@ export function createDsl4RuntimeController({
         if (staleRun) await staleRun;
         if (navigationSkip === skip && runId === expectedRun && status === 'paused') {
           currentActionIndex = actionIndex;
-          void resume(reason, !resumingTextPreview);
+          void resume(reason, paused || !resumingTextPreview);
         } else {
           settleNavigationSkip(skip);
         }
@@ -2973,6 +3007,24 @@ export function createDsl4RuntimeController({
       ...(textPreview ? {textPreview} : {}),
       ...(transient ? {transient} : {}),
     });
+    return snapshot();
+  }
+
+  /** Pause at the same safe boundary used by settings, without retaining a reload token. */
+  async function pausePlayback(mode: 'finish-only' | 'cancel-replay-safe') {
+    if (status !== 'running' || quiesceRequest) return snapshot();
+    // Settings or saving may take over the gate while a finish-only action completes.
+    const candidateId = Number.MAX_SAFE_INTEGER;
+    const ownsPause = () => quiesceRequest?.candidateId === candidateId;
+    const pending = quiesce({candidateId, mode, bounded: true});
+    try {
+      await pending;
+      if (!ownsPause()) return snapshot();
+    } finally {
+      if (ownsPause()) quiesceRequest = null;
+    }
+    if (snapshot().status === 'paused') emit('navigation.pause', {reason: 'playback.togglePause'});
+    await previewRepositionedText();
     return snapshot();
   }
 
@@ -3436,6 +3488,7 @@ export function createDsl4RuntimeController({
     advanceScene,
     fastForward,
     previewRepositionedText,
+    pausePlayback,
     prepareRepositionedScene,
     resetScenePresentation,
     navigate,

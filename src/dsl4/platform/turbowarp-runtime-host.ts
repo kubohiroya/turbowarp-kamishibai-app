@@ -1862,6 +1862,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       if (
         featureFlags.dsl4PlaybackNavigationBoundaries &&
         (event.type === 'runtime.quiesce' ||
+          event.type === 'navigation.pause' ||
           (event.type === 'navigation.reposition' && details.transient !== true) ||
           (event.type === 'navigation.advanceScene' && details.paused === true))
       ) {

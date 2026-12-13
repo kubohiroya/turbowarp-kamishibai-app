@@ -75,6 +75,7 @@ test('key bindings belong to the device and survive a reload; damaged ones are d
   preferences.subscribe(() => (notified += 1));
   preferences.setKeyBinding('history.previousAction', 'KeyB');
   assert.equal(notified, 1);
+  preferences.setKeyBinding('playback.togglePause', 'KeyP');
   assert.throws(
     () => preferences.setKeyBinding('navigation.nextAction', 'Escape'),
     /cannot be bound/u,
@@ -83,6 +84,7 @@ test('key bindings belong to the device and survive a reload; damaged ones are d
   assert.deepEqual(reloaded.getKeyBindings(), {
     'navigation.nextAction': 'Enter',
     'history.previousAction': 'KeyB',
+    'playback.togglePause': 'KeyP',
   });
   reloaded.setKeyBinding('navigation.nextAction', null);
   reloaded.resetKeyBindings();
@@ -221,4 +223,22 @@ test('a story without a keymap shows no key controls', () => {
   const {settings, root} = mountSettings(null);
   settings.show({features: dsl4NoPlaybackFeatures, locale: 'en', context: 'playback'});
   assert.equal(requireByAttribute(root, 'data-dsl4-settings-section', 'keys').hidden, true);
+});
+
+test('Esc settings expose Play / pause with Space and can rebind and reset it', () => {
+  const keymap = {ArrowRight: 'navigation.nextAction', Space: 'playback.togglePause'};
+  const {document, settings, root} = mountSettings({story: keymap, effective: keymap});
+  settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'playback'});
+  const command = 'playback.togglePause';
+  const codes = () => requireByAttribute(root, 'data-dsl4-settings-key-codes', command).textContent;
+  assert.equal(
+    requireByAttribute(root, 'data-dsl4-settings-key-name', command).textContent,
+    '再生・一時停止',
+  );
+  assert.equal(codes(), 'スペース');
+  requireByAttribute(root, 'data-dsl4-settings-key-change', command).click();
+  document.dispatchKey('KeyP');
+  assert.equal(codes(), 'P');
+  requireByAttribute(root, 'data-dsl4-settings-keys-reset', 'true').click();
+  assert.equal(codes(), 'スペース');
 });

@@ -321,7 +321,7 @@ export function createDsl4KeymapInputAdapter({
       return false;
     }
     const pointerType = typeof event.pointerType === 'string' ? event.pointerType : 'unknown';
-    if (pointerType === 'touch') edgeDoubleTap?.reset();
+    if (pointerType === 'touch' || pointerType === 'mouse') edgeDoubleTap?.reset();
     try {
       cancelPointer?.(deepFreeze({pointerType}));
     } catch (error) {
