@@ -77,6 +77,7 @@ const forwardCommands = new Set([
 ]);
 
 const inputMovement = new Map<string, 'forward' | 'back'>([
+  ['playback.togglePause', 'forward'],
   ['navigation.nextAction', 'forward'],
   ['navigation.nextScene', 'forward'],
   ['history.nextScene', 'forward'],
@@ -525,7 +526,10 @@ export function createDsl4NavigationSession({
 
   function handleRuntimeEvent(event: RuntimeEvent & Readonly<Record<string, unknown>>) {
     if (playbackNavigationBoundariesEnabled) {
-      if (event.type === 'navigation.reposition' && event.details.transient !== true) {
+      if (
+        (event.type === 'navigation.reposition' && event.details.transient !== true) ||
+        event.type === 'navigation.pause'
+      ) {
         pausedForNavigation = true;
       } else if (
         event.type === 'navigation.advanceScene' &&
@@ -901,7 +905,7 @@ export function createDsl4NavigationSession({
       const resumed =
         before.status === 'paused' &&
         after.status === 'running' &&
-        textForwardCommands.has(command);
+        (textForwardCommands.has(command) || command === 'playback.togglePause');
       const restarted =
         direction === 'back' && before.status === 'running' && after.status === 'paused';
       if (!changedScene && before.actionPath === after.actionPath && !resumed && !restarted) return;
@@ -988,6 +992,22 @@ export function createDsl4NavigationSession({
     const paused = runtime.status === 'paused';
     const unchanged = () =>
       deepFreeze({ok: true, changed: false, state: snapshot(), diagnostics: []});
+    if (command === 'playback.togglePause') {
+      if (paused) {
+        const failure = resumeHistory();
+        if (failure) return commandFailure(failure.code, failure.message);
+        void controller.resume('navigation.resume');
+      } else if (runtime.status === 'running') {
+        const action = actionsByPath.get(String(runtime.actionPath)) ?? null;
+        const mode = actionQuiesceMode(action);
+        if (mode !== 'finish-only' && mode !== 'cancel-replay-safe')
+          throw new TypeError('resolveActionQuiesceMode returned an invalid mode');
+        trackNavigation(controller.pausePlayback(mode));
+      } else {
+        return unchanged();
+      }
+      return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
+    }
     if (textNavigationEnabled && textForwardCommands.has(command)) {
       if (!paused && runtime.status !== 'running') return unchanged();
       if (!paused) {
@@ -1020,25 +1040,36 @@ export function createDsl4NavigationSession({
               ),
           );
       const hasTextDestination = !atChoice && (hasLaterText || hasTextInAnotherScene);
-      if (!hasTextDestination && !paused) return unchanged();
+      if (!hasTextDestination) return unchanged();
       const failure = resumeHistory();
       if (failure) return commandFailure(failure.code, failure.message);
-      if (!hasTextDestination) {
-        void controller.resume(command);
-      } else {
-        trackNavigation(
-          controller.fastForward(command, undefined, {
+      trackNavigation(
+        controller.fastForward(
+          command,
+          undefined,
+          {
             canSkipScene: (sceneId) =>
               !sceneProgress ||
               (paused && sceneId === runtime.sceneId) ||
               sceneProgress.hasCompleted(sceneId),
-          }),
-        );
-      }
+          },
+          paused,
+        ),
+      );
       return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
     }
     if (command === 'navigation.nextAction') {
-      if (historyState?.mode === 'history' || (playbackNavigationBoundariesEnabled && paused)) {
+      if (playbackNavigationBoundariesEnabled && paused) {
+        const lastScene = scenes.at(-1);
+        if (
+          runtime.sceneId === lastScene?.id &&
+          runtime.actionIndex >= (lastScene.actions as readonly unknown[]).length - 1
+        )
+          return unchanged();
+        const failure = resumeHistory();
+        if (failure) return commandFailure(failure.code, failure.message);
+        trackNavigation(controller.fastForward(command, undefined, undefined, true));
+      } else if (historyState?.mode === 'history') {
         const failure = resumeHistory();
         if (failure) return commandFailure(failure.code, failure.message);
         void controller.resume(command);
@@ -1282,7 +1313,8 @@ export function createDsl4NavigationSession({
             const command = inputAdapter.getKeymap()[code];
             if (
               command !== undefined &&
-              ((sceneProgress && forwardCommands.has(command)) ||
+              (command === 'playback.togglePause' ||
+                (sceneProgress && forwardCommands.has(command)) ||
                 (textNavigationEnabled &&
                   (textForwardCommands.has(command) || command === 'history.previousAction')) ||
                 (defaultNavigationKeysEnabled &&

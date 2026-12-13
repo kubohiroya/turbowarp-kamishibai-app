@@ -14,7 +14,7 @@ interface TouchPointer {
 function touchPoint(event: TouchPointer) {
   const {clientX: x, clientY: y, pointerId: id, timeStamp: time} = event;
   if (
-    event.pointerType !== 'touch' ||
+    (event.pointerType !== 'touch' && event.pointerType !== 'mouse') ||
     typeof x !== 'number' ||
     typeof y !== 'number' ||
     typeof id !== 'number' ||
@@ -23,7 +23,7 @@ function touchPoint(event: TouchPointer) {
   ) {
     return undefined;
   }
-  return {x, y, id, time};
+  return {x, y, id, time, pointerType: event.pointerType};
 }
 
 function distance(a: {x: number; y: number}, b: {x: number; y: number}) {
@@ -77,7 +77,7 @@ export function attachDsl4StageEdgeDoubleTap(
   }
 
   function onPointerDown(event: PointerEvent) {
-    if (event.pointerType !== 'touch') return;
+    if (event.pointerType !== 'touch' && event.pointerType !== 'mouse') return;
     if (!event.isPrimary) {
       reset();
       return;
@@ -110,6 +110,7 @@ export function attachDsl4StageEdgeDoubleTap(
     const previous = pending?.point;
     if (
       previous &&
+      previous.pointerType === up.pointerType &&
       previous.code === up.code &&
       up.time - previous.time <= doubleTapInterval &&
       distance(up, previous) <= doubleTapMotionLimit

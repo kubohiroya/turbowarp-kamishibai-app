@@ -168,7 +168,7 @@ scenes:
   );
 });
 
-test('keeps authored bindings, nulls, and story inputs ahead of the four playback defaults', () => {
+test('migrates the legacy Space alias while preserving other authored keys and story inputs', () => {
   const story = parseStory(`
 kamishibai: '4.0'
 controls:
@@ -191,13 +191,15 @@ scenes:
   assert.equal(production.canonicalKeymap, '{"Space":"navigation.nextAction"}');
   assert.equal(production.historyEnabled, false);
   assert.deepEqual(applyDsl4DefaultNavigationKeys(story, 'production', production.keymap), {
-    Space: 'navigation.nextAction',
+    ArrowRight: 'navigation.nextAction',
+    Space: 'playback.togglePause',
   });
 
   const rehearsal = resolvedProfile(resolveDsl4ControlProfile(story, 'rehearsal'));
   assert.deepEqual(applyDsl4DefaultNavigationKeys(story, 'rehearsal', rehearsal.keymap), {
     ArrowLeft: 'history.previousAction',
     ArrowRight: 'navigation.nextAction',
+    Space: 'playback.togglePause',
   });
 });
 

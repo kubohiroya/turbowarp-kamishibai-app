@@ -1266,21 +1266,21 @@ scenes:
     },
     {
       direction: 'forward',
-      movement: 'resume',
-      sceneNumber: 1,
-      actionNumber: 1,
-      actionCommand: 'wait',
-    },
-    {
-      direction: 'forward',
       movement: 'action',
       sceneNumber: 1,
       actionNumber: 2,
       actionCommand: 'wait',
     },
     {
+      direction: 'forward',
+      movement: 'action',
+      sceneNumber: 1,
+      actionNumber: 3,
+      actionCommand: 'wait',
+    },
+    {
       direction: 'back',
-      movement: 'actionStart',
+      movement: 'action',
       sceneNumber: 1,
       actionNumber: 2,
       actionCommand: 'wait',
@@ -1574,6 +1574,10 @@ scenes:
   assert(!calls.includes(32));
   assert(session.handleKeyDown(keyEvent('ArrowRight')));
   await session.whenInputIdle();
+  assert.equal(runtimeStateOf(session.getState()).status, 'paused');
+  assert(!calls.includes(32));
+  assert(session.handleKeyDown(keyEvent('Space')));
+  await session.whenInputIdle();
   await waitFor(() => calls.includes(32), 'the ending action did not start');
   await session.dispose();
   await running;
@@ -1726,11 +1730,9 @@ scenes:
       await press('ArrowLeft');
       completed = false;
       await press('ArrowRight');
-      await waitFor(
-        () => waits.filter((seconds) => seconds === 2).length === 2,
-        'subtitle wait did not resume',
-      );
-      assert.equal(runtimeStateOf(session.getState()).status, 'running');
+      assert.equal(rendered.at(-1), 'second');
+      assert.equal(waits.filter((seconds) => seconds === 2).length, 1);
+      assert.equal(runtimeStateOf(session.getState()).status, 'paused');
       await press('ArrowLeft');
       assert.equal(rendered.at(-1), 'first', 'the subtitle still being displayed is excluded');
       assert.deepEqual(
