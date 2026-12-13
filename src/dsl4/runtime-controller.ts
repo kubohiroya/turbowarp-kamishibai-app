@@ -1267,6 +1267,9 @@ export function createDsl4RuntimeController({
         reason,
       }),
     );
+    if (reason === 'navigation.nextScene' || reason === 'rehearsal.skipScene') {
+      port.hideSceneBackdrop?.();
+    }
     applyPosePreviewMirroring(nextScene);
     bindStructuredScene(sceneId, actionIndex);
     currentSceneIndex = nextIndex;
@@ -2872,6 +2875,16 @@ export function createDsl4RuntimeController({
     return navigate(String(nextScene.id), {reason});
   }
 
+  /** Clear scene visuals after a manual move, including a restored history snapshot. */
+  function resetScenePresentation(reason: string, sceneId = String(currentScene()?.id)) {
+    labelRefresh?.abort();
+    visibleLabels.clear();
+    port.hideSceneActors?.(
+      deepFreeze({actors: storyActorIds, from: String(currentScene()?.id), to: sceneId, reason}),
+    );
+    port.hideSceneBackdrop?.();
+  }
+
   /** Move to an action start without executing it or restoring non-position state. */
   function reposition(
     sceneId: string,
@@ -2905,18 +2918,8 @@ export function createDsl4RuntimeController({
     try {
       beginStructuredStory();
       releaseStructuredAction(reason);
-      if (target.sceneIndex !== currentSceneIndex || actionIndex === 0) {
-        labelRefresh?.abort();
-        visibleLabels.clear();
-        port.hideSceneActors?.(
-          deepFreeze({
-            actors: storyActorIds,
-            from: String(currentScene()?.id),
-            to: sceneId,
-            reason,
-          }),
-        );
-        port.hideSceneBackdrop?.();
+      if (!transient && (target.sceneIndex !== currentSceneIndex || actionIndex === 0)) {
+        resetScenePresentation(reason, sceneId);
       }
       const targetScene = scenes[target.sceneIndex];
       if (targetScene) applyPosePreviewMirroring(targetScene);
@@ -3418,6 +3421,7 @@ export function createDsl4RuntimeController({
     fastForward,
     previewRepositionedText,
     prepareRepositionedScene,
+    resetScenePresentation,
     navigate,
     reposition,
     resume,

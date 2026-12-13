@@ -803,9 +803,11 @@ function enabledOptions(
   };
 }
 
-test('scene navigation hides actors and backdrops until the destination backdrop is applied', async () => {
-  const project = await packagedProject(
-    `
+test.each([false, true])(
+  'scene navigation hides actors and backdrops (history restoration: %s)',
+  async (boundaries) => {
+    const project = await packagedProject(
+      `
 kamishibai: '4.0'
 assets:
   Beach: backdrop
@@ -828,55 +830,61 @@ scenes:
     - stage: Beach
     - wait: 60
 `,
-    {historyNavigationAvailable: true},
-  );
-  const log: LogEntry[] = [];
-  const fixture = platformFixture(log);
-  const stage = requireRecord(fixture.runtime.targets[0], 'the stage');
-  const effects: Record<string, number> = {ghost: 25};
-  stage.effects = effects;
-  stage.setEffect = (name: string, value: number) => {
-    effects[name] = value;
-  };
-  let waits = 0;
-  const result = await createDsl4TurboWarpRuntimeHost(
-    enabledOptions(project, fixture, {
-      historyNavigationAvailable: true,
-      historyLimits: {maxActionEntries: 20, maxSceneVisits: 20},
-      waitSchedule() {
-        waits += 1;
-        return () => {};
-      },
-    }),
-  );
-  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
-  const host = hostOf(result);
-  const run = host.start();
-  await waitUntil(() => waits === 1);
-  assert.equal(effects.ghost, 25);
-  host.dispatchCommand('navigation.nextScene');
-  await waitUntil(() => waits === 2);
-  assert.equal(effects.ghost, 100);
-  assert.deepEqual(log.filter(([name]) => name === 'actor.visible').at(-1), [
-    'actor.visible',
-    false,
-  ]);
-  host.dispatchCommand('navigation.nextAction');
-  await waitUntil(() => waits === 3);
-  assert.equal(effects.ghost, 25);
-  host.dispatchCommand('history.previousScene');
-  assert.equal(effects.ghost, 100);
-  host.dispatchCommand('history.previousScene');
-  assert.equal(effects.ghost, 100);
-  host.dispatchCommand('navigation.nextAction');
-  await waitUntil(() => waits === 4);
-  assert.equal(effects.ghost, 25);
-  host.dispatchCommand('history.previousScene');
-  assert.equal(effects.ghost, 100);
-  await host.dispose('test-complete');
-  await run;
-  assert.equal(effects.ghost, 25);
-});
+      {historyNavigationAvailable: true},
+    );
+    const log: LogEntry[] = [];
+    const fixture = platformFixture(log);
+    const stage = requireRecord(fixture.runtime.targets[0], 'the stage');
+    const effects: Record<string, number> = {ghost: 25};
+    stage.effects = effects;
+    stage.setEffect = (name: string, value: number) => {
+      effects[name] = value;
+    };
+    let waits = 0;
+    const result = await createDsl4TurboWarpRuntimeHost(
+      enabledOptions(project, fixture, {
+        featureFlags: {dsl4Runtime: true, dsl4PlaybackNavigationBoundaries: boundaries},
+        historyNavigationAvailable: true,
+        historyLimits: {maxActionEntries: 20, maxSceneVisits: 20},
+        waitSchedule() {
+          waits += 1;
+          return () => {};
+        },
+      }),
+    );
+    assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+    const host = hostOf(result);
+    const press = async (code: string) => {
+      assert.equal(host.handleKeyDown({code, preventDefault() {}, stopPropagation() {}}), true);
+      await host.whenInputIdle();
+    };
+    const run = host.start();
+    await waitUntil(() => waits === 1);
+    assert.equal(effects.ghost, 25);
+    await press('ArrowDown');
+    await waitUntil(() => waits === 2);
+    assert.equal(effects.ghost, 100);
+    assert.deepEqual(log.filter(([name]) => name === 'actor.visible').at(-1), [
+      'actor.visible',
+      false,
+    ]);
+    await press('Space');
+    await waitUntil(() => waits === 3);
+    assert.equal(effects.ghost, 25);
+    await press('ArrowUp');
+    assert.equal(effects.ghost, 100);
+    await press('ArrowUp');
+    assert.equal(effects.ghost, 100);
+    await press('Space');
+    await waitUntil(() => waits === 4);
+    assert.equal(effects.ghost, 25);
+    await press('ArrowUp');
+    assert.equal(effects.ghost, 100);
+    await host.dispose('test-complete');
+    await run;
+    assert.equal(effects.ghost, 25);
+  },
+);
 
 test('defaults OFF without inspecting project or any TurboWarp dependency', async () => {
   let factoryCalls = 0;

@@ -786,6 +786,9 @@ export function createDsl4NavigationSession({
           if (restore.signal.aborted) return;
           await transaction.finalize();
           finalized = true;
+          if (!showText && actionIndex === 0 && !restore.signal.aborted) {
+            controller.resetScenePresentation(command);
+          }
           if (showText && !restore.signal.aborted) await controller.previewRepositionedText();
         } finally {
           if (presentationRestore === restore) presentationRestore = null;

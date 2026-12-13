@@ -3452,13 +3452,20 @@ scenes:
     });
     const run = controller.start();
     await controller[method]();
+    if (method === 'advanceScene') {
+      assert.equal(controller.getState().status, 'running');
+      assert.equal(
+        traceOf(controller).some(({type}) => type === 'runtime.finish'),
+        false,
+      );
+    }
     pending.resolve();
     await run;
     assert.deepEqual(
       traceOf(controller)
         .filter(({type}) => type === 'runtime.finish')
         .map(({details}) => details),
-      method === 'advance' ? [{natural: true}] : method === 'advanceScene' ? [{}] : [],
+      method === 'stop' ? [] : [{natural: true}],
     );
   }
 });

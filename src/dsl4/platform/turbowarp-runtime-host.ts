@@ -1078,10 +1078,8 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       if (!isRecord(stage) || typeof stage.setEffect !== 'function') {
         throw hostError('K4-HOST-BACKDROP-RESET-001', 'The Stage cannot hide its backdrop');
       }
-      if (!hiddenBackdrop) {
-        const ghost = isRecord(stage.effects) ? Number(stage.effects.ghost ?? 0) : 0;
-        hiddenBackdrop = {stage, ghost};
-      }
+      const ghost = isRecord(stage.effects) ? Number(stage.effects.ghost ?? 0) : 0;
+      if (!hiddenBackdrop || ghost !== 100) hiddenBackdrop = {stage, ghost};
       stage.setEffect('ghost', 100);
     };
     const createEffectPlayback =
