@@ -683,7 +683,8 @@ scenes:
         }
         await waitFor(at('running', 1));
         await expect.poll(heroIsDrawn, {timeout: 10_000}).toBe(true);
-        await page.keyboard.press('ArrowRight');
+        // Complete the speech input; forward navigation is locked before this scene is viewed.
+        await page.keyboard.press('Enter');
         await waitFor(at('running', 3));
         await expect.poll(heroIsDrawn, {timeout: 10_000}).toBe(false);
         // Returning crosses the wait and the hide action to show the previous dialogue.
