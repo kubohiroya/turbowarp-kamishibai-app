@@ -1317,6 +1317,21 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
 
   // Speech bubbles and transitions.
   {
+    when: /^K4-BUBBLE-PLAYBACK-STATE$/u,
+    title: [
+      '吹き出しの一時停止を反映できませんでした',
+      'The bubble playback state could not be updated',
+    ],
+    explanation: [
+      '作品の一時停止・再開に合わせた吹き出しの表示更新に失敗しました。',
+      'Updating the bubble display to match pausing or resuming the story failed.',
+    ],
+    recovery: [
+      '作品を読み込み直して再生してください。繰り返す場合は、診断情報をコピーして報告してください。',
+      'Reload the work and play it again. If this repeats, copy the diagnostic information and report it.',
+    ],
+  },
+  {
     when: /^K4-NARRATION-(?:DISABLED|RUNTIME-001)$/u,
     title: ['ナレーションを利用できません', 'Narration is unavailable'],
     explanation: [
