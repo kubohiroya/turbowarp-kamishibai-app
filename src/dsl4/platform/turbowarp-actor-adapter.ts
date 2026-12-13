@@ -392,7 +392,12 @@ export function createDsl4TurboWarpActorPlatform(options: {
     return validateActor(matches[0]);
   }
 
-  function createSpeech(kind: 'say' | 'think' | 'narration', target: unknown, speech: unknown) {
+  function createSpeech(
+    kind: 'say' | 'think' | 'narration',
+    target: unknown,
+    speech: unknown,
+    context?: unknown,
+  ) {
     if (kind === 'think' && !speechAdvanceTypewriterEnabled) {
       throw adapterError('K4-TW-ACTOR-002', 'think is disabled');
     }
@@ -449,6 +454,9 @@ export function createDsl4TurboWarpActorPlatform(options: {
       }
     }
     const waitForAdvance = value.waitFor === 'advance';
+    // A navigation preview keeps the line visible while playback is paused.
+    const previewNavigationText = isRecord(context) && context.previewNavigationText === true;
+    const continueAnimationMode = previewNavigationText ? 'idle' : 'awaiting-continue';
     const duration = Object.hasOwn(value, 'seconds')
       ? durationMilliseconds(value.seconds as number, kind)
       : null;
@@ -617,7 +625,11 @@ export function createDsl4TurboWarpActorPlatform(options: {
               bubbleStyle === '__dsl4_default__' && kind === 'think'
                 ? '__dsl4_default_think__'
                 : bubbleStyle,
-            animationMode: fullyRevealed && waitForAdvance ? 'awaiting-continue' : 'talking',
+            animationMode: previewNavigationText
+              ? 'idle'
+              : fullyRevealed && waitForAdvance
+                ? continueAnimationMode
+                : 'talking',
             ...(bubbleReveal === null ? {} : {reveal: {...bubbleReveal, intervalSeconds: 0}}),
           });
           bubbleHandle = createdHandle;
@@ -628,7 +640,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
         } else {
           await bubbleHandle.setText(visibleText);
           if (fullyRevealed && waitForAdvance) {
-            await bubbleHandle.setAnimationMode('awaiting-continue');
+            await bubbleHandle.setAnimationMode(continueAnimationMode);
           }
         }
       });
@@ -650,7 +662,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
     };
     const markBubbleRevealComplete = async () => {
       if (bubbleReveal === null || bubbleRevealedCount < bubbleRevealChunks.length) return;
-      if (waitForAdvance) await bubbleHandle?.setAnimationMode('awaiting-continue');
+      if (waitForAdvance) await bubbleHandle?.setAnimationMode(continueAnimationMode);
     };
     const scheduleBubbleReveal = () => {
       if (
@@ -1296,19 +1308,19 @@ export function createDsl4TurboWarpActorPlatform(options: {
       });
     },
 
-    createSay(target: unknown, speech: unknown) {
-      return createSpeech('say', target, speech);
+    createSay(target: unknown, speech: unknown, context?: unknown) {
+      return createSpeech('say', target, speech, context);
     },
 
-    createThink(target: unknown, speech: unknown) {
-      return createSpeech('think', target, speech);
+    createThink(target: unknown, speech: unknown, context?: unknown) {
+      return createSpeech('think', target, speech, context);
     },
 
-    createNarration(speech: unknown) {
+    createNarration(speech: unknown, context?: unknown) {
       const stage = runtimeHost
         .targets()
         .find((target) => isRecord(target) && target.isStage === true);
-      return createSpeech('narration', stage, speech);
+      return createSpeech('narration', stage, speech, context);
     },
   });
 
