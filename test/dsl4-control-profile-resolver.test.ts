@@ -253,3 +253,33 @@ test('profile diagnostics use the versioned K4 envelope', () => {
   );
   assert.ok(diagnostic.range.start.line >= 1);
 });
+
+for (const spaceCommand of ['rehearsal.skipPose', 'navigation.nextAction']) {
+  test(`standard playback migrates legacy controls including ${spaceCommand}`, () => {
+    const story = parseStory(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      Space: ${spaceCommand}
+      KeyP: rehearsal.skipPose
+      ArrowRight: rehearsal.skipAction
+      ArrowDown: rehearsal.skipScene
+      ArrowLeft: history.previousAction
+      ArrowUp: history.previousScene
+scenes:
+  opening: []
+`);
+    const authored = resolvedProfile(
+      resolveDsl4ControlProfile(story, 'production', {historyNavigationAvailable: true}),
+    );
+    assert.deepEqual(applyDsl4DefaultNavigationKeys(story, 'production', authored.keymap), {
+      Space: 'playback.togglePause',
+      ArrowLeft: 'history.previousAction',
+      ArrowRight: 'navigation.nextAction',
+      ArrowUp: 'history.previousScene',
+      ArrowDown: 'navigation.nextScene',
+    });
+    assert.equal(authored.keymap.KeyP, 'rehearsal.skipPose', 'the verified story is not rewritten');
+  });
+}

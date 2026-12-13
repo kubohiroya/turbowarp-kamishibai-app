@@ -1,3 +1,4 @@
+import {normalizeDsl4PlaybackCommand} from './playback-controls.js';
 import {deepFreeze, sourceOriginForStoryPath} from './story-document.js';
 
 const zeroRange = deepFreeze({
@@ -51,18 +52,23 @@ function declaredKeymaps(storyDocument: Readonly<Record<string, unknown>>) {
   );
 }
 
-/** Add fallback keys after verifying the artifact. Authored bindings and story input keep priority. */
+/** Normalize standard playback after artifact verification, preserving authored keys and story input. */
 export function applyDsl4DefaultNavigationKeys(
   storyDocument: Readonly<Record<string, unknown>>,
   profile: string,
   keymap: Readonly<Record<string, string>>,
 ) {
   const declared = declaredKeymaps(storyDocument)[profile] ?? {};
-  // Older stories used Space as an alias for forward. Keep forward on the arrow and
-  // reserve that default alias for playback, while retaining other authored bindings.
-  if (keymap.Space === 'navigation.nextAction') {
-    keymap = Object.fromEntries(Object.entries(keymap).filter(([code]) => code !== 'Space'));
-  }
+  // Normalize old story controls before both input dispatch and settings read them.
+  keymap = Object.fromEntries(
+    Object.entries(keymap).flatMap(([code, command]) => {
+      const canonical = normalizeDsl4PlaybackCommand(command);
+      // Space used to advance a line or skip a pose; it now defaults to play/pause.
+      if (canonical === null || (code === 'Space' && canonical === 'navigation.nextAction'))
+        return [];
+      return [[code, canonical]];
+    }),
+  );
   const boundCommands = new Set(Object.values(keymap));
   const storyInput = new Set<string>();
   const scenes = storyDocument.scenes as readonly {actions: readonly StoryInputAction[]}[];
@@ -83,7 +89,7 @@ export function applyDsl4DefaultNavigationKeys(
       Object.entries(defaultPlaybackKeymap).filter(
         ([code, command]) =>
           (!Object.hasOwn(declared, code) ||
-            (code === 'Space' && declared.Space === 'navigation.nextAction')) &&
+            (declared[code] !== null && !Object.hasOwn(keymap, code))) &&
           !boundCommands.has(command) &&
           !storyInput.has(code),
       ),

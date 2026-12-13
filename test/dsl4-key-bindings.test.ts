@@ -1,3 +1,11 @@
+import {
+  dsl4PlaybackCommands,
+  normalizeDsl4PlaybackKeyBindings,
+} from '../src/dsl4/playback-controls.js';
+import {
+  applyDsl4DefaultNavigationKeys,
+  resolveDsl4ControlProfile,
+} from '../src/dsl4/control-profile-resolver.js';
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
 
@@ -10,6 +18,8 @@ import {
 } from '../src/dsl4/platform/playback-preferences.js';
 import {createDsl4PlaybackSettings} from '../src/dsl4/platform/playback-settings.js';
 import {dsl4TestSourceFrontend as frontend} from './helpers/dsl4-test-frontend.ts';
+import {requireSession} from './helpers/result-outcome.ts';
+import {requireRecord} from './helpers/require-value.ts';
 import {createFakeDocument, requireByAttribute, type FakeElement} from './helpers/fake-dom.ts';
 
 // Sorted by key, as the control profile resolver hands it to the session.
@@ -162,7 +172,13 @@ function mountSettings(
     if (current) {
       current = {
         story: current.story,
-        effective: {...applyDsl4KeyBindings(current.story, preferences.getKeyBindings())},
+        effective: {
+          ...applyDsl4KeyBindings(
+            current.story,
+            normalizeDsl4PlaybackKeyBindings(preferences.getKeyBindings()),
+            dsl4PlaybackCommands,
+          ),
+        },
       };
     }
   });
@@ -188,9 +204,9 @@ test('Esc settings list the story commands with their keys, and move one to a pr
     requireByAttribute(root, 'data-dsl4-settings-key-codes', command).textContent;
   const row = (command: string) =>
     requireByAttribute(root, 'data-dsl4-settings-key-name', command).textContent ?? '';
-  assert.match(row('navigation.nextAction'), /アクションを先に進める/u);
-  assert.match(row('history.previousAction'), /アクションを前に戻す/u);
-  assert.match(row('navigation.nextScene'), /次のシーンに進める/u);
+  assert.match(row('navigation.nextAction'), /次のセリフ・字幕へ/u);
+  assert.match(row('history.previousAction'), /前のセリフ・字幕へ/u);
+  assert.match(row('navigation.nextScene'), /次のシーンへ/u);
   assert.equal(codes('navigation.nextAction'), '→ / スペース');
   assert.equal(codes('navigation.nextScene'), 'N');
   const reset = requireByAttribute(root, 'data-dsl4-settings-keys-reset', 'true');
@@ -241,4 +257,137 @@ test('Esc settings expose Play / pause with Space and can rebind and reset it', 
   assert.equal(codes(), 'P');
   requireByAttribute(root, 'data-dsl4-settings-keys-reset', 'true').click();
   assert.equal(codes(), 'スペース');
+});
+
+test('Esc lists exactly the five standard controls for a migrated story and saved keys', () => {
+  const parsed = frontend.parse(`kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      Space: navigation.nextAction
+      KeyP: rehearsal.skipPose
+      ArrowRight: rehearsal.skipAction
+      ArrowDown: rehearsal.skipScene
+      ArrowLeft: history.previousAction
+      ArrowUp: history.previousScene
+scenes:
+  opening: []
+`);
+  assert(parsed.ok);
+  const profile = resolveDsl4ControlProfile(parsed.storyDocument, 'production', {
+    historyNavigationAvailable: true,
+  });
+  assert(profile.ok && 'keymap' in profile);
+  const keymap = applyDsl4DefaultNavigationKeys(
+    parsed.storyDocument,
+    'production',
+    profile.keymap as Readonly<Record<string, string>>,
+  );
+  const {document, preferences, settings, root} = mountSettings({story: keymap, effective: keymap});
+  settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'playback'});
+  const names = (element: FakeElement = root): string[] => [
+    ...(element.attributes.has('data-dsl4-settings-key-name') ? [element.textContent] : []),
+    ...element.children.flatMap((child) => names(child)),
+  ];
+  assert.deepEqual(names(), [
+    '再生・一時停止',
+    '前のセリフ・字幕へ',
+    '次のセリフ・字幕へ',
+    '前のシーンへ',
+    '次のシーンへ',
+  ]);
+  const codes = (command: string) =>
+    requireByAttribute(root, 'data-dsl4-settings-key-codes', command).textContent;
+  assert.deepEqual(dsl4PlaybackCommands.map(codes), ['スペース', '←', '→', '↑', '↓']);
+  preferences.setKeyBinding('rehearsal.skipPose', 'Space');
+  preferences.setKeyBinding('rehearsal.skipAction', 'KeyN');
+  settings.refresh();
+  assert.equal(codes('playback.togglePause'), 'スペース');
+  assert.equal(codes('navigation.nextAction'), 'N');
+  requireByAttribute(root, 'data-dsl4-settings-key-change', 'navigation.nextAction').click();
+  document.dispatchKey('Enter');
+  assert.equal(
+    codes('navigation.nextAction'),
+    'Enter',
+    'a current binding wins over a saved legacy alias',
+  );
+  requireByAttribute(root, 'data-dsl4-settings-keys-reset', 'true').click();
+  assert.deepEqual(dsl4PlaybackCommands.map(codes), ['スペース', '←', '→', '↑', '↓']);
+  settings.show({features: dsl4NoPlaybackFeatures, locale: 'en', context: 'title'});
+  assert.deepEqual(names(), [
+    'Play / pause',
+    'Previous dialogue / caption',
+    'Next dialogue / caption',
+    'Previous scene',
+    'Next scene',
+  ]);
+});
+
+test('standard playback can assign a control without an authored default key', async () => {
+  const parsed = frontend.parse(`kamishibai: '4.0'
+controls:
+  keymaps:
+    production: {ArrowLeft: null, ArrowUp: null, ArrowDown: null}
+assets: {HeroIdle: 'costume:Hero'}
+actors: {Hero: HeroIdle}
+scenes:
+  opening:
+    - Hero.say: {text: line1, waitFor: advance}
+    - Hero.say: {text: line2, waitFor: advance}
+    - Hero.say: {text: line3, waitFor: advance}
+`);
+  assert(parsed.ok);
+  const shown: string[] = [];
+  const created = createDsl4NavigationSession({
+    storyDocument: parsed.storyDocument,
+    controlProfile: 'production',
+    defaultNavigationKeysEnabled: true,
+    playbackNavigationBoundariesEnabled: true,
+    playbackTextNavigationEnabled: true,
+    speechAdvanceTypewriterEnabled: true,
+    port: {
+      say(
+        {text}: {text: string},
+        {signal, previewNavigationText}: {signal: AbortSignal; previewNavigationText?: boolean},
+      ) {
+        shown.push(text);
+        if (previewNavigationText) return;
+        return new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve(), {once: true}),
+        );
+      },
+    },
+  });
+  assert(created.ok && 'session' in created);
+  const session = requireSession(created) as ReturnType<typeof requireSession> & {
+    getKeymaps(): {story: Record<string, string>; effective: Record<string, string>};
+    setKeyBindings(bindings: Record<string, string> | null): void;
+    dispose(): Promise<unknown>;
+  };
+  assert(!Object.values(session.getKeymaps().story).includes('history.previousAction'));
+  session.setKeyBindings({'history.previousAction': 'KeyB', 'rehearsal.skipPose': 'KeyP'});
+  assert.equal(session.getKeymaps().effective.KeyB, 'history.previousAction');
+  assert.equal(session.getKeymaps().effective.KeyP, undefined);
+  const running = session.start();
+  try {
+    await Promise.resolve();
+    session.handleKeyDown(
+      Object.assign(new Event('keydown', {cancelable: true}), {code: 'ArrowRight'}),
+    );
+    await session.whenInputIdle();
+    assert.equal(shown.at(-1), 'line2');
+    for (const code of ['Space', 'ArrowRight', 'KeyB']) {
+      const event = Object.assign(new Event('keydown', {cancelable: true}), {code});
+      assert(session.handleKeyDown(event));
+      await session.whenInputIdle();
+      const runtime = requireRecord(session.getState().runtime, 'runtime');
+      assert.equal(shown.at(-1), code === 'ArrowRight' ? 'line3' : 'line2', code);
+      assert.equal(runtime.status, 'paused');
+    }
+    session.setKeyBindings(null);
+    assert.equal(session.getKeymaps().effective.KeyB, undefined);
+  } finally {
+    await session.dispose();
+    await running;
+  }
 });
