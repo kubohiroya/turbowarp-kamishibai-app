@@ -3962,12 +3962,12 @@ scenes:
           steps:
             - pose: help
             - pose: help
-      - wait: 60
+      - Hero.say: {text: Ready, waitFor: advance}
       - bgm: Cue
       - transition: {effect: fadeOut, seconds: 30}
       - Hero.hide: {}
   ending:
-    - wait: 60
+    - wait: 0.05
 `;
     await Promise.all([
       writeFile(sourceManifestPath, `${JSON.stringify(manifest)}\n`),
@@ -4247,22 +4247,12 @@ scenes:
           },
           'The active pose preview must cover the complete stage.',
         );
-        const hiddenBeforeFirstSkip = await client.evaluate(
-          "globalThis.dsl4LocalPreviewCapabilityFixture.metrics.previewVisibilityChanges.filter((display) => display === 'none').length",
-        );
-        assert.equal(hiddenBeforeFirstSkip, 1, 'Story camera startup must keep preview hidden.');
-        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
-        await waitForEvaluation(
-          client,
-          "globalThis.dsl4LocalPreviewCapabilityFixture?.events.filter(({type}) => type === 'pose.step.skip').length === 1",
-          'browser-owned pose-step rehearsal skip',
-        );
         assert.equal(
           await client.evaluate(
             "globalThis.dsl4LocalPreviewCapabilityFixture.metrics.previewVisibilityChanges.filter((display) => display === 'none').length",
           ),
-          hiddenBeforeFirstSkip,
-          'The camera preview must remain visible between pose steps.',
+          1,
+          'Story camera startup must keep preview hidden.',
         );
         await pressKey(client, {
           key: 'ArrowRight',
@@ -4272,7 +4262,7 @@ scenes:
         await waitForEvaluation(
           client,
           "globalThis.dsl4LocalPreviewCapabilityFixture?.events.some(({type, actionPath}) => type === 'action.start' && actionPath === '/scenes/opening/actions/3')",
-          'browser-owned action rehearsal skip',
+          'browser-owned next dialogue',
         );
         await pressKey(client, {
           key: 'ArrowDown',
@@ -4282,13 +4272,8 @@ scenes:
         await waitForEvaluation(
           client,
           "globalThis.dsl4LocalPreviewCapabilityFixture?.events.some(({type, actionPath}) => type === 'action.start' && actionPath === '/scenes/ending/actions/0')",
-          'browser-owned scene rehearsal skip',
+          'browser-owned next scene',
         );
-        await pressKey(client, {
-          key: 'ArrowRight',
-          code: 'ArrowRight',
-          windowsVirtualKeyCode: 39,
-        });
         await waitForEvaluation(
           client,
           "globalThis.dsl4LocalPreviewCapabilityFixture?.events.some(({type}) => type === 'runtime.finish')",
@@ -4335,7 +4320,7 @@ scenes:
         const page = await evaluateRecord(
           client,
           `({
-          body: document.body.textContent,
+          body: document.body.innerText,
           fixture: globalThis.dsl4LocalPreviewCapabilityFixture,
           applicationMenu: (() => {
             const button = document.querySelector('[data-dsl4-menu-action="settings"]');
@@ -4404,21 +4389,16 @@ scenes:
         '/scenes/opening/actions/6',
         '/scenes/ending/actions/0',
       ]);
-      const rehearsalEvents = await client.evaluate(`
+      const navigationEvents = await client.evaluate(`
         globalThis.dsl4LocalPreviewCapabilityFixture.events
           .filter(({type}) => ['pose.step.skip', 'pose.step.timeout', 'action.cancel', 'action.skip'].includes(type))
           .map(({type, actionPath, details}) => ({type, actionPath, reason: details.reason}))
       `);
-      assert.deepEqual(rehearsalEvents, [
-        {
-          type: 'pose.step.skip',
-          actionPath: '/scenes/opening/actions/2',
-          reason: 'rehearsal.skipPose',
-        },
+      assert.deepEqual(navigationEvents, [
         {
           type: 'action.cancel',
           actionPath: '/scenes/opening/actions/2',
-          reason: 'rehearsal.skipAction',
+          reason: 'navigation.nextAction',
         },
         {
           type: 'pose.step.timeout',
@@ -4433,12 +4413,7 @@ scenes:
         {
           type: 'action.cancel',
           actionPath: '/scenes/opening/actions/3',
-          reason: 'rehearsal.skipScene',
-        },
-        {
-          type: 'action.cancel',
-          actionPath: '/scenes/ending/actions/0',
-          reason: 'rehearsal.skipAction',
+          reason: 'navigation.nextScene',
         },
       ]);
       assert.equal(observed.started, true);
