@@ -406,6 +406,9 @@ export function createDsl4RuntimeController({
   if (port.hideSceneActors !== undefined && typeof port.hideSceneActors !== 'function') {
     throw new TypeError('hideSceneActors runtime port method must be a function');
   }
+  if (port.hideSceneBackdrop !== undefined && typeof port.hideSceneBackdrop !== 'function') {
+    throw new TypeError('hideSceneBackdrop runtime port method must be a function');
+  }
   if (port.createSceneCrossfade !== undefined && typeof port.createSceneCrossfade !== 'function') {
     throw new TypeError('createSceneCrossfade runtime port method must be a function');
   }
@@ -1264,6 +1267,9 @@ export function createDsl4RuntimeController({
         reason,
       }),
     );
+    if (reason === 'navigation.nextScene' || reason === 'rehearsal.skipScene') {
+      port.hideSceneBackdrop?.();
+    }
     applyPosePreviewMirroring(nextScene);
     bindStructuredScene(sceneId, actionIndex);
     currentSceneIndex = nextIndex;
@@ -2864,30 +2870,19 @@ export function createDsl4RuntimeController({
   ): Promise<Readonly<Record<string, unknown>>> {
     if (status !== 'running') return Promise.resolve(snapshot());
     const nextScene = scenes[currentSceneIndex + 1];
-    if (nextScene) return navigate(String(nextScene.id), {reason});
+    // There is no next scene at the end; do not trigger the shell's completion/restart flow.
+    if (!nextScene) return Promise.resolve(snapshot());
+    return navigate(String(nextScene.id), {reason});
+  }
 
-    const fromStoryPath = storyPathAt(currentSceneIndex, currentActionIndex);
-    const action = currentAction();
-    finishPresentationTransitions(reason);
-    actionAbortController?.abort(reason);
-    pendingVariableWrites = [];
-    generation += 1;
-    if (action) emit('action.cancel', {reason});
-    runId += 1;
-    runPromise = null;
-    try {
-      releaseStructuredAction(reason);
-      endStructuredStory('runtime-finished');
-    } catch (error) {
-      fail(error);
-      return Promise.resolve(snapshot());
-    }
-    currentActionIndex = ((currentScene()?.actions ?? []) as ReadonlyArray<unknown>).length;
-    actionAbortController = null;
-    status = 'finished';
-    emit('navigation.advanceScene', {fromStoryPath, toStoryPath: null, reason});
-    emit('runtime.finish');
-    return Promise.resolve(snapshot());
+  /** Clear scene visuals after a manual move, including a restored history snapshot. */
+  function resetScenePresentation(reason: string, sceneId = String(currentScene()?.id)) {
+    labelRefresh?.abort();
+    visibleLabels.clear();
+    port.hideSceneActors?.(
+      deepFreeze({actors: storyActorIds, from: String(currentScene()?.id), to: sceneId, reason}),
+    );
+    port.hideSceneBackdrop?.();
   }
 
   /** Move to an action start without executing it or restoring non-position state. */
@@ -2923,6 +2918,9 @@ export function createDsl4RuntimeController({
     try {
       beginStructuredStory();
       releaseStructuredAction(reason);
+      if (!transient && (target.sceneIndex !== currentSceneIndex || actionIndex === 0)) {
+        resetScenePresentation(reason, sceneId);
+      }
       const targetScene = scenes[target.sceneIndex];
       if (targetScene) applyPosePreviewMirroring(targetScene);
       bindStructuredScene(sceneId, actionIndex);
@@ -3023,6 +3021,7 @@ export function createDsl4RuntimeController({
     if (action) emit('action.cancel', {reason});
     try {
       releaseStructuredAction(reason);
+      port.hideSceneBackdrop?.();
     } catch (error) {
       fail(error);
       return Promise.resolve(snapshot());
@@ -3422,6 +3421,7 @@ export function createDsl4RuntimeController({
     fastForward,
     previewRepositionedText,
     prepareRepositionedScene,
+    resetScenePresentation,
     navigate,
     reposition,
     resume,

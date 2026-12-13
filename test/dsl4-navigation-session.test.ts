@@ -694,6 +694,7 @@ scenes:
 test('integrates chronological scene navigation, future truncation, and non-retroactive variables', async () => {
   const waits: ReturnType<typeof deferred<void>>[] = [];
   let presentationState = 'initial';
+  let backdropVisible = true;
   const story = parseStory(`
 kamishibai: '4.0'
 ${controls}
@@ -715,6 +716,12 @@ scenes:
     historyNavigationAvailable: true,
     historyLimits: {maxActionEntries: 20, maxSceneVisits: 20},
     port: {
+      hideSceneActors() {
+        presentationState = 'hidden';
+      },
+      hideSceneBackdrop() {
+        backdropVisible = false;
+      },
       wait: (
         _payload: unknown,
         context: {
@@ -725,6 +732,7 @@ scenes:
         const nextScore = Number(context.getVariable('score')) + 1;
         context.setVariable('score', nextScore);
         presentationState = `wait-${nextScore}`;
+        backdropVisible = true;
         const pending = deferred<void>();
         waits.push(pending);
         return pending.promise;
@@ -753,6 +761,9 @@ scenes:
     ['ArrowUp', 'middle'],
     ['ArrowUp', 'opening'],
     ['ArrowDown', 'middle'],
+    ['ArrowDown', 'ending'],
+    ['ArrowDown', 'ending'],
+    ['ArrowUp', 'middle'],
   ];
   for (const [code, expectedScene] of historyKeys) {
     session.handleKeyDown(keyEvent(code));
@@ -760,7 +771,8 @@ scenes:
     assert.equal(runtimeStateOf(session.getState()).status, 'paused');
     assert.equal(runtimeStateOf(session.getState()).sceneId, expectedScene);
     assert.equal(runtimeStateOf(session.getState()).variables.score, 4);
-    assert.equal(presentationState, 'wait-4');
+    assert.equal(presentationState, 'hidden');
+    assert.equal(backdropVisible, false);
   }
 
   session.handleKeyDown(keyEvent('Space'));
@@ -793,6 +805,55 @@ scenes:
   assert.equal(historyOf(stopped).actionEntries.length, 0);
   assert.equal(historyOf(stopped).sceneVisits.length, 0);
   for (const wait of waits) wait.resolve();
+});
+
+test('next-scene keys stay at the final scene without finishing or restarting playback', async () => {
+  const pending = deferred<void>();
+  let signal: AbortSignal | undefined;
+  const events: string[] = [];
+  const session = requireSession(
+    createDsl4NavigationSession({
+      storyDocument: parseStory(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      ArrowDown: navigation.nextScene
+scenes:
+  opening: []
+  ending:
+    - wait: 60
+`),
+      controlProfile: 'production',
+      port: {
+        wait(_payload: unknown, context: {signal: AbortSignal}) {
+          signal = context.signal;
+          return pending.promise;
+        },
+      },
+      onEvent(event) {
+        events.push(String(event.type));
+      },
+    }),
+  );
+  const run = session.start();
+  await waitFor(() => signal !== undefined, 'the final scene did not start');
+  const before = runtimeStateOf(session.getState());
+  for (let count = 0; count < 3; count += 1) {
+    assert.equal(session.handleKeyDown(keyEvent('ArrowDown')), true);
+    await session.whenInputIdle();
+    assert.deepEqual(runtimeStateOf(session.getState()), before);
+  }
+  assert.equal(signal?.aborted, false);
+  assert.equal(events.includes('runtime.finish'), false);
+  pending.resolve();
+  await run;
+  assert.equal(runtimeStateOf(session.getState()).status, 'finished');
+  session.handleKeyDown(keyEvent('ArrowDown'));
+  await session.whenInputIdle();
+  assert.equal(runtimeStateOf(session.getState()).sceneId, 'ending');
+  assert.equal(events.filter((type) => type === 'scene.enter').length, 2);
+  session.dispose();
 });
 
 test('can reposition from a finished runtime and releases input and history on dispose', async () => {
