@@ -876,6 +876,11 @@ scenes:
     await press('ArrowUp');
     assert.equal(effects.ghost, 100);
     await press('Space');
+    if (boundaries) {
+      assert.equal(requireRecord(host.getState().runtime, 'runtime').status, 'paused');
+      assert.equal(waits, 3, 'forward keeps the selected destination paused');
+      await host.resumePlayback();
+    }
     await waitUntil(() => waits === 4);
     assert.equal(effects.ghost, 25);
     await press('ArrowUp');
