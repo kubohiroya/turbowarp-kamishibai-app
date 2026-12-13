@@ -1382,7 +1382,7 @@ duration数を同じ構造に固定し、少なくとも一つのdurationを正�
 `Actor.pose.steps`は配列の全要素を上から順に実行します。各stepは`skin`を先に適用し、`pose`の
 チャージ完了を待ち、`sound`を鳴らしてから次へ進みます。`skin`と`sound`は省略できます。
 
-任意の実験機能`Actor.pose.cycle`では、同じシーンのTeachable Machineモデルが持つ相異なる2〜3種類のラベルを指定します。
+任意設定`Actor.pose.cycle`では、同じシーンのTeachable Machineモデルが持つ相異なる2〜3種類のラベルを指定します。
 先頭ポーズに戻ると1周です。次のポーズの確定までに`maxGapSeconds`を超えると、完了した周回も0に戻ります。
 各ポーズは、モデルで最も確からしいラベルとして`recognition.sequence.confidenceThreshold`を満たす状態が
 `holdSeconds`（省略時は0.15秒）続くと確定します。目標の`count`に達すると次の命令へ進みます。
@@ -1396,7 +1396,7 @@ duration数を同じ構造に固定し、少なくとも一つのdurationを正�
       holdSeconds: 0.15
 ```
 
-`cycle`と`steps`のどちらか一方を指定します。試作フラグは既定OFFです。ローカルで試す手順は
+`cycle`と`steps`のどちらか一方を指定します。機能は既定ONで、`cycle`を指定した命令だけが反復を待ちます。利用・配布・明示OFFの手順は
 [ポーズ反復認識の使用マニュアル](../dsl4-pose-cycles.ja.md)にあります。
 
 `poseInputToChangeScene`と`imageInputToChangeScene`は同時に待つ候補であり、最初に選ばれた1件だけの

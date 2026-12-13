@@ -296,7 +296,8 @@ DSL 4.0 build-dsl4 options:
 
 DSL 4.0 preview-dsl4 options:
   --watch                         Keep watching the selected source (required)
-  --enable-pose-cycles            Enable experimental timed pose cycles for this preview
+  --enable-pose-cycles            Compatibility option; pose cycles are enabled by default
+  --disable-pose-cycles           Reject pose cycles in this preview
   --enable-presentation-effects   Accepted for compatibility; presentation effects are on
   --enable-source-includes        Accepted for compatibility; include is always watched
   --max-source-files N            Maximum files in the include graph (default: 64)
@@ -1348,6 +1349,7 @@ function parsePreviewDsl4Arguments(rest: string[]): Dsl4PreviewCliOptions {
     '--enable-source-includes',
     '--enable-presentation-effects',
     '--enable-pose-cycles',
+    '--disable-pose-cycles',
     '--allow-large-preview-artifacts',
   ]);
   const requiredValueOptions = new Set([
@@ -1387,7 +1389,14 @@ function parsePreviewDsl4Arguments(rest: string[]): Dsl4PreviewCliOptions {
   }
   requireCliValueOptions(values, requiredValueOptions);
   const presentationEffectsEnabled = flags.has('--enable-presentation-effects');
-  const poseCyclesEnabled = flags.has('--enable-pose-cycles');
+  if (flags.has('--enable-pose-cycles') && flags.has('--disable-pose-cycles')) {
+    throw new Sb3BuilderError('Use only one pose cycles option.', {stage: 'cli'});
+  }
+  const poseCyclesOverride = flags.has('--disable-pose-cycles')
+    ? false
+    : flags.has('--enable-pose-cycles')
+      ? true
+      : undefined;
   const positiveInteger = (option: string) => readCliInteger(values, option, 1);
   const port = values.has('--port') ? Number(values.get('--port')) : 0;
   if (!Number.isSafeInteger(port) || port < 0 || port > 65_535) {
@@ -1489,12 +1498,12 @@ function parsePreviewDsl4Arguments(rest: string[]): Dsl4PreviewCliOptions {
     maxProjectBytes,
     maxProjectJsonBytes,
     allowLargePreviewArtifacts,
-    ...(presentationEffectsEnabled || poseCyclesEnabled
+    ...(presentationEffectsEnabled || poseCyclesOverride !== undefined
       ? {
           featureFlags: {
             dsl4Runtime: true,
             ...(presentationEffectsEnabled ? {dsl4PresentationEffects: true} : {}),
-            ...(poseCyclesEnabled ? {dsl4PoseCycles: true} : {}),
+            ...(poseCyclesOverride === undefined ? {} : {dsl4PoseCycles: poseCyclesOverride}),
           },
         }
       : {}),

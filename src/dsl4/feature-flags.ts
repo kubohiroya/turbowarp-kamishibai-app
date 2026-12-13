@@ -63,7 +63,8 @@ export const dsl4DefaultFeatureFlags = deepFreeze({
   dsl4Debugger: false,
   dsl4EditorDebugger: false,
   dsl4PoseFeedbackModes: false,
-  dsl4PoseCycles: false,
+  // Availability alone never starts recognition; a story must declare Actor.pose.cycle.
+  dsl4PoseCycles: true,
   dsl4PosePreviewMirroring: false,
   dsl4CameraPreviewControls: false,
   dsl4UserMediaPermissionGate: false,
@@ -110,6 +111,7 @@ export const dsl4StandardProductionFeatureFlags = deepFreeze({
   dsl4PresentationEffects: true,
   dsl4AppShell: true,
   dsl4PoseFeedbackModes: true,
+  dsl4PoseCycles: true,
   dsl4SpeechAdvanceTypewriter: true,
   dsl4Narration: true,
   dsl4TurboWarpActionSurface: true,
@@ -178,9 +180,6 @@ export function resolveDsl4FeatureFlags(input: unknown = {}) {
   }
   if (resolved.dsl4PlaybackTextNavigation && !resolved.dsl4PlaybackNavigationBoundaries) {
     throw new TypeError('dsl4PlaybackTextNavigation requires dsl4PlaybackNavigationBoundaries');
-  }
-  if (resolved.dsl4PoseCycles && !resolved.dsl4Runtime) {
-    throw new TypeError('dsl4PoseCycles requires dsl4Runtime');
   }
   if (resolved.dsl4Video && !resolved.dsl4Runtime) {
     throw new TypeError('dsl4Video requires dsl4Runtime');

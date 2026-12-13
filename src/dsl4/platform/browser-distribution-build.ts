@@ -1,3 +1,9 @@
+import {
+  dsl4StoryUsesPoseCycles,
+  dsl4PoseCycleRuntimeCapability,
+  dsl4PoseCycleRuntimeCode,
+  dsl4PoseCycleRuntimeMessage,
+} from '../pose-cycle.js';
 import {installDsl4AppScreenBackdrops} from '../app-screen-backdrops.js';
 import {
   dsl4StoryPresentationRuntimeCapability,
@@ -475,6 +481,18 @@ export async function createDsl4BrowserDistributionSb3(options: {
     component,
     (artifactResult as unknown as Dsl4BrowserDistributionArtifactResult).artifact,
   );
+  if (
+    dsl4StoryUsesPoseCycles(component.storyDocument) &&
+    !dsl4HasRuntimeCapability(
+      options.runtimeExtensionSource,
+      isRecord(outputProject.extensionURLs)
+        ? outputProject.extensionURLs.kubohiroyakamishibai4
+        : undefined,
+      dsl4PoseCycleRuntimeCapability,
+    )
+  ) {
+    fail(dsl4PoseCycleRuntimeCode, dsl4PoseCycleRuntimeMessage);
+  }
   if (
     dsl4UsesSharedStoryPresentation(component.storyDocument) &&
     !dsl4HasRuntimeCapability(

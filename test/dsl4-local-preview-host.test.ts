@@ -1093,42 +1093,50 @@ test('serves copied browser and project artifacts through separate authenticated
   }
 });
 
-test('serves the local Teachable Machine runtime when a browser preview opts into pose cycles', async () => {
-  const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'dsl4-pose-cycle-host-'));
-  const sourceManifestPath = path.join(projectRoot, 'project.source.json');
-  const manifest = {formatVersion: 1, mode: 'external', sourceId: 'main', path: 'story.k4.yml'};
-  await Promise.all([
-    writeFile(sourceManifestPath, JSON.stringify(manifest)),
-    writeFile(path.join(projectRoot, manifest.path), validSource),
-  ]);
-  const host = createDsl4LocalPreviewHost({
-    projectRoot,
-    sourceManifestPath,
-    sourceManifest: manifest,
-    sourceFrontend: frontend,
-    featureFlags: {dsl4Runtime: true, dsl4PoseCycles: true},
-    maxSourceBytes: 4096,
-    runtimeOwner: 'browser',
-    projectBytes: Uint8Array.of(0x50, 0x4b, 0x03, 0x04),
-    browserBundleBytes: new TextEncoder().encode('export {};'),
+for (const disabled of [false, true]) {
+  test(`serves pose cycle resources by default and supports explicit disable (${disabled})`, async () => {
+    const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'dsl4-pose-cycle-host-'));
+    const sourceManifestPath = path.join(projectRoot, 'project.source.json');
+    const manifest = {formatVersion: 1, mode: 'external', sourceId: 'main', path: 'story.k4.yml'};
+    await Promise.all([
+      writeFile(sourceManifestPath, JSON.stringify(manifest)),
+      writeFile(path.join(projectRoot, manifest.path), validSource),
+    ]);
+    const host = createDsl4LocalPreviewHost({
+      projectRoot,
+      sourceManifestPath,
+      sourceManifest: manifest,
+      sourceFrontend: frontend,
+      maxSourceBytes: 4096,
+      runtimeOwner: 'browser',
+      ...(disabled ? {featureFlags: {dsl4PoseCycles: false}} : {}),
+      projectBytes: Uint8Array.of(0x50, 0x4b, 0x03, 0x04),
+      browserBundleBytes: new TextEncoder().encode('export {};'),
+    });
+    try {
+      await host.start();
+      const {origin} = launchUrlOf(host);
+      const html = await fetch(origin);
+      assert.match(headerOf(html, 'content-security-policy'), /script-src 'self'/u);
+      const body = await html.text();
+      const runtime = await fetch(`${origin}/runtime/teachable-machine.js`);
+      if (disabled) {
+        assert.doesNotMatch(body, /data-dsl4-pose-cycles="true"/u);
+        assert.doesNotMatch(body, /<script src="\/runtime\/teachable-machine\.js"><\/script>/u);
+        assert.equal(runtime.status, 404);
+      } else {
+        assert.match(body, /data-dsl4-pose-cycles="true"/u);
+        assert.match(body, /<script src="\/runtime\/teachable-machine\.js"><\/script>/u);
+        assert.equal(runtime.status, 200);
+        assert.match(headerOf(runtime, 'content-type'), /text\/javascript/u);
+        assert.match(await runtime.text(), /Teachable Machine Pose/u);
+      }
+    } finally {
+      await host.dispose();
+      await rm(projectRoot, {recursive: true, force: true});
+    }
   });
-  try {
-    await host.start();
-    const {origin} = launchUrlOf(host);
-    const html = await fetch(origin);
-    assert.match(headerOf(html, 'content-security-policy'), /script-src 'self'/u);
-    const body = await html.text();
-    assert.match(body, /data-dsl4-pose-cycles="true"/u);
-    assert.match(body, /<script src="\/runtime\/teachable-machine\.js"><\/script>/u);
-    const runtime = await fetch(`${origin}/runtime/teachable-machine.js`);
-    assert.equal(runtime.status, 200);
-    assert.match(headerOf(runtime, 'content-type'), /text\/javascript/u);
-    assert.match(await runtime.text(), /Teachable Machine Pose/u);
-  } finally {
-    await host.dispose();
-    await rm(projectRoot, {recursive: true, force: true});
-  }
-});
+}
 
 test('streams generations to a browser-owned runtime without creating a Node protocol session', async () => {
   const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'dsl4-browser-runtime-host-'));

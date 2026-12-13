@@ -212,7 +212,7 @@ export function createDsl4NavigationSession({
   onInputError,
   structuredDataIntegrationEnabled = false,
   posePreviewMirroringEnabled = false,
-  poseCyclesEnabled = false,
+  poseCyclesEnabled = true,
   cameraPreviewControlsEnabled = false,
   poseNavigationPolicyEnabled = false,
   speechAdvanceTypewriterEnabled = false,
