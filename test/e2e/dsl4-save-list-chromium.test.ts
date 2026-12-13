@@ -479,7 +479,7 @@ test(
       await press('ArrowUp', 'second', 0);
       await press('ArrowUp', 'opening', 0);
 
-      // The Esc settings list all five commands, and the back key can move.
+      // The Esc settings list playback and the four navigation commands, and the back key can move.
       await page.keyboard.press('Escape');
       const keys = (command: string) =>
         page.evaluate(
@@ -683,8 +683,7 @@ scenes:
         }
         await waitFor(at('running', 1));
         await expect.poll(heroIsDrawn, {timeout: 10_000}).toBe(true);
-        // Complete the speech input; forward navigation is locked before this scene is viewed.
-        await page.keyboard.press('Enter');
+        await page.locator('canvas').click();
         await waitFor(at('running', 3));
         await expect.poll(heroIsDrawn, {timeout: 10_000}).toBe(false);
         // Returning crosses the wait and the hide action to show the previous dialogue.
@@ -698,6 +697,7 @@ scenes:
         await waitFor(at('paused', 0));
         await page.keyboard.press('ArrowRight');
         await waitFor(at('paused', 1));
+        await expect.poll(heroIsDrawn, {timeout: 10_000}).toBe(true);
         await page.keyboard.press('Space');
         await waitFor(at('running', 1));
         await expect.poll(heroIsDrawn, {timeout: 10_000}).toBe(true);

@@ -4566,7 +4566,7 @@ actors:
 controls:
   keymaps:
     production:
-      Space: navigation.nextAction
+      Space: null
 bubbleStyles:
   UpperNarration:
     placement: HEADER_LIKE
@@ -4841,7 +4841,7 @@ scenes:
           ),
           'CANVAS',
         );
-        await pressKey(client, {key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39});
+        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
         await waitForEvaluation(
           client,
           `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(thinkText)})`,
@@ -4852,7 +4852,7 @@ scenes:
 
         // The ruby speech types one unit at a time. A ruby run is one unit, so no sample may show the
         // reading without the whole base, nor part of the base on its own.
-        await pressKey(client, {key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39});
+        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
         const rubySamples: string[] = [];
         const rubyDeadline = Date.now() + 15_000;
         for (;;) {
@@ -4884,7 +4884,7 @@ scenes:
           `the typewriter must show the text before the ruby first: ${rubySamples.join(' / ')}`,
         );
 
-        await pressKey(client, {key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39});
+        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
         await waitForEvaluation(
           client,
           `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(narrationText)})`,
@@ -4902,7 +4902,7 @@ scenes:
         const lowerPosition = await client.evaluate(stagePosition(narrationText));
         assert.equal(typeof lowerPosition === 'number' && lowerPosition > 0.5, true);
 
-        await pressKey(client, {key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39});
+        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
         await waitForEvaluation(
           client,
           `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(upperNarration)})`,

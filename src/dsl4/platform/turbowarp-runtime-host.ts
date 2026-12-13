@@ -50,7 +50,7 @@ import type {Dsl4SubtleCrypto} from '../subtle-crypto.js';
 import {createDsl4TurboWarpPresentationEffectSurfaces} from './presentation-effect-surfaces.js';
 import {createDsl4ActorActionPort} from './actor-action-port.js';
 import {createDsl4AsyncInputActionPort} from './async-input-action-port.js';
-import {createDsl4BubblePlatform} from './bubble-platform.js';
+import {createDsl4BubblePlatform, prepareDsl4DefaultBubbleIndicator} from './bubble-platform.js';
 import {createDsl4CameraPreviewControls} from './camera-preview-controls.js';
 import {createDsl4MediaActionPort} from './media-action-port.js';
 import {createDsl4AudioActionPort} from './audio-action-port.js';
@@ -1177,6 +1177,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         ? {}
         : {createComposition: options.createSvgTextComposition}),
     });
+    await prepareDsl4DefaultBubbleIndicator(assetSession.assetManagerComposition);
     bubblePlatform = createDsl4BubblePlatform({
       runtime: options.runtime,
       storyDocument: component.storyDocument,

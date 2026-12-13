@@ -226,8 +226,23 @@ test('ships the Standard artifact as one compact static extension bundle', async
   assert.doesNotMatch(entrypoint, /kubohiroyaweblink/u);
 
   const opcodes = [...entrypoint.matchAll(/opcode: '([^']+)'/gu)].map((match) => match[1]);
-  assert.deepEqual(opcodes, contract.standardArtifact.runtimeHiddenOpcodes);
-  assert.equal((entrypoint.match(/hideFromPalette: true/gu) ?? []).length, opcodes.length);
+  const commands = contract.standardArtifact.runtimeCommandOpcodes;
+  assert.deepEqual(
+    opcodes.filter((opcode) => !commands.includes(opcode!)),
+    contract.standardArtifact.runtimeHiddenOpcodes,
+  );
+  assert.deepEqual(
+    opcodes.filter((opcode) => commands.includes(opcode!)),
+    commands,
+  );
+  assert.equal(
+    (entrypoint.match(/hideFromPalette: true/gu) ?? []).length,
+    contract.standardArtifact.runtimeHiddenOpcodes.length,
+  );
+  assert.match(
+    entrypoint,
+    /opcode: 'startStory',\s+blockType: BlockType.COMMAND,\s+text: 'start story without the title menu',\s+\}/u,
+  );
   assert.deepEqual(
     sourceVisibleOpcodes,
     dsl4CoreActionManifest

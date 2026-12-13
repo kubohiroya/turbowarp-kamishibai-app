@@ -729,7 +729,10 @@ export async function createDsl4RuntimeBundleSource({
   assert(source, 'The DSL 4.0 runtime bundle source was not generated.');
   const text = String(source)
     .replace(/^ +(?=\t)/gmu, '')
-    .replace('\n// ID:', '\n// Kamishibai capabilities: simple-speech-v1\n// ID:')
+    .replace(
+      '\n// ID:',
+      '\n// Kamishibai capabilities: simple-speech-v1\n// Kamishibai capabilities: direct-story-start-v1\n// ID:',
+    )
     .replace(
       '\n// ID:',
       actionMacrosEnabled ? '\n// Kamishibai capabilities: action-macros-v1\n// ID:' : '\n// ID:',

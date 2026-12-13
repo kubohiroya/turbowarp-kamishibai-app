@@ -2672,7 +2672,12 @@ test('connects camera preview controls, assets, and upstream methods only behind
   hostOf(disabled).stop('test-complete');
   await disabledRun;
   assert.equal(
-    disabledLog.some(([event, id]) => event === 'media.register-embedded' && id !== undefined),
+    disabledLog.some(
+      ([event, id]) =>
+        event === 'media.register-embedded' &&
+        id !== undefined &&
+        !String(id).startsWith('__dsl4_continue_'),
+    ),
     false,
   );
   await hostOf(disabled).dispose('camera-controls-disabled');
@@ -2748,7 +2753,13 @@ test('connects camera preview controls, assets, and upstream methods only behind
     await Promise.resolve();
   }
   assert.equal(nestedChild(mirror, [0]).src, 'blob:control-2');
-  assert.equal(enabledLog.filter(([event]) => event === 'media.register-embedded').length, 3);
+  assert.equal(
+    enabledLog.filter(
+      ([event, id]) =>
+        event === 'media.register-embedded' && !String(id).startsWith('__dsl4_continue_'),
+    ).length,
+    3,
+  );
   hostOf(enabled).stop('test-complete');
   await enabledRun;
   assert.equal(document.body.children.length, 0);
