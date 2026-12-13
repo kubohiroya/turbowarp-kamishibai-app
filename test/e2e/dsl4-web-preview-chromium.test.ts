@@ -337,7 +337,7 @@ test(
 );
 
 test(
-  'turns touch double taps at each stage edge into one matching arrow press in Chromium',
+  'turns touch double taps and mouse double clicks at stage edges into arrow presses in Chromium',
   {timeout: 30_000},
   async () => {
     const profileDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-edge-tap-chromium-'));
@@ -389,6 +389,27 @@ test(
       ];
       const releases = expected.map(([code]) => code);
       assert.deepEqual(await state(), {inputs: expected, releases, singleTaps: 0});
+
+      await client.send('Emulation.setTouchEmulationEnabled', {enabled: false});
+      for (const clickCount of [1, 2]) {
+        for (const type of ['mousePressed', 'mouseReleased']) {
+          await client.send('Input.dispatchMouseEvent', {
+            type,
+            ...requireRecord(right, 'right stage edge'),
+            button: 'left',
+            clickCount,
+          });
+        }
+      }
+      expected.push(['ArrowRight', 'right']);
+      releases.push('ArrowRight');
+      await waitForEvaluation(
+        client,
+        'edgeTapFixture.state.inputs.length === 5',
+        'mouse edge double click',
+      );
+      assert.deepEqual(await state(), {inputs: expected, releases, singleTaps: 0});
+      await client.send('Emulation.setTouchEmulationEnabled', {enabled: true});
 
       await tap(left);
       await waitForEvaluation(client, 'edgeTapFixture.state.singleTaps === 1', 'single edge tap');
@@ -2262,6 +2283,22 @@ test(
       );
       const titleSections = await client.evaluate(settingsSections);
       assert.deepEqual(titleSections, ['saves', 'audio', 'keys']);
+      assert.match(
+        String(
+          await client.evaluate(
+            `document.querySelector('[data-dsl4-settings-key-name="playback.togglePause"]').textContent`,
+          ),
+        ),
+        /Play \/ pause|再生・一時停止/u,
+      );
+      assert.match(
+        String(
+          await client.evaluate(
+            `document.querySelector('[data-dsl4-settings-key-codes="playback.togglePause"]').textContent`,
+          ),
+        ),
+        /Space|スペース/u,
+      );
       await click(client, '[data-dsl4-settings-open=save-list]');
       await waitForEvaluation(
         client,
@@ -2314,6 +2351,50 @@ test(
       await client.send('Emulation.setTouchEmulationEnabled', {enabled: false});
       await pressKey(client, advance);
       await waitForEvaluation(client, resumed, 'resumed playback before opening settings');
+
+      await pressKey(client, advance);
+      await waitForEvaluation(client, `${storyStatus} === 'paused'`, 'Space paused playback');
+      await pressKey(client, {key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39});
+      await waitForEvaluation(
+        client,
+        `${storyStatus} === 'paused' && ${actionNumber} === 3`,
+        'right arrow moved while paused',
+      );
+      const rightEdge = requireRecord(
+        await pointIn(client, stageSelector, {x: 0.98, y: 0.5}),
+        'right edge',
+      );
+      for (const clickCount of [1, 2]) {
+        for (const type of ['mousePressed', 'mouseReleased'])
+          await client.send('Input.dispatchMouseEvent', {
+            type,
+            ...rightEdge,
+            button: 'left',
+            clickCount,
+          });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      assert.equal(
+        await client.evaluate(storyStatus),
+        'paused',
+        'right-edge double click does not resume',
+      );
+      await pressKey(client, escape);
+      await waitForEvaluation(client, settingsOpen, 'settings while manually paused');
+      await pressKey(client, escape);
+      await waitForEvaluation(
+        client,
+        `!(${settingsOpen})`,
+        'closed settings while manually paused',
+      );
+      assert.equal(await client.evaluate(storyStatus), 'paused');
+      await pressKey(client, rewind);
+      await pressKey(client, advance);
+      await waitForEvaluation(
+        client,
+        `${storyStatus} === 'running' && ${actionNumber} === 2`,
+        'Space resumed the selected action',
+      );
 
       assert.deepEqual(await client.evaluate('globalThis.__dsl4MotionPermission'), [true]);
       await pressKey(client, escape);

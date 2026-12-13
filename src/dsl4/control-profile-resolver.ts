@@ -32,6 +32,7 @@ const defaultPlaybackKeymap = Object.freeze({
   ArrowLeft: 'history.previousAction',
   ArrowRight: 'navigation.nextAction',
   ArrowUp: 'history.previousScene',
+  Space: 'playback.togglePause',
 });
 
 type StoryInputAction = Readonly<{
@@ -57,6 +58,11 @@ export function applyDsl4DefaultNavigationKeys(
   keymap: Readonly<Record<string, string>>,
 ) {
   const declared = declaredKeymaps(storyDocument)[profile] ?? {};
+  // Older stories used Space as an alias for forward. Keep forward on the arrow and
+  // reserve that default alias for playback, while retaining other authored bindings.
+  if (keymap.Space === 'navigation.nextAction') {
+    keymap = Object.fromEntries(Object.entries(keymap).filter(([code]) => code !== 'Space'));
+  }
   const boundCommands = new Set(Object.values(keymap));
   const storyInput = new Set<string>();
   const scenes = storyDocument.scenes as readonly {actions: readonly StoryInputAction[]}[];
@@ -76,7 +82,10 @@ export function applyDsl4DefaultNavigationKeys(
     ...Object.fromEntries(
       Object.entries(defaultPlaybackKeymap).filter(
         ([code, command]) =>
-          !Object.hasOwn(declared, code) && !boundCommands.has(command) && !storyInput.has(code),
+          (!Object.hasOwn(declared, code) ||
+            (code === 'Space' && declared.Space === 'navigation.nextAction')) &&
+          !boundCommands.has(command) &&
+          !storyInput.has(code),
       ),
     ),
     ...keymap,
