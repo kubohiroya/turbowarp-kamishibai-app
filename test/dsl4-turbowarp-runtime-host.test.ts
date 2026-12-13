@@ -1,3 +1,4 @@
+import {EventEmitter} from 'node:events';
 import {createDsl4TurboWarpChoicePointer} from '../src/dsl4/platform/turbowarp-choice-pointer.js';
 import assert from 'node:assert/strict';
 import {createDsl4AudioMixer} from '../src/dsl4/platform/audio-mixer.js';
@@ -5881,3 +5882,97 @@ scenes:
   await host.dispose('stage-pose-complete');
   assert.equal(document.body.children.length, 0);
 });
+
+for (const pauseKind of ['key', 'settings', 'vm'] as const) {
+  test(`pausing speech through ${pauseKind} stops the continue animation`, async () => {
+    const project = await packagedProject(`kamishibai: '4.0'
+assets: {HeroIdle: 'costume:Hero'}
+actors: {Hero: HeroIdle}
+scenes:
+  opening:
+    - Hero.say: {text: Hello, waitFor: advance}
+    - wait: 1
+`);
+    const log: LogEntry[] = [];
+    const fixture = platformFixture(log);
+    const events = new EventEmitter();
+    Object.assign(fixture.runtime, {
+      on: events.on.bind(events),
+      removeListener: events.removeListener.bind(events),
+    });
+    const active = new Set<{mode: unknown}>();
+    const created = await createDsl4TurboWarpRuntimeHost(
+      enabledOptions(project, fixture, {
+        featureFlags: {
+          dsl4Runtime: true,
+          dsl4SpeechAdvanceTypewriter: true,
+          dsl4DefaultNavigationKeys: true,
+          dsl4PlaybackNavigationBoundaries: true,
+          dsl4PlaybackTextNavigation: true,
+        },
+        createBubbleComposition() {
+          return {
+            defineStyle() {},
+            async show(input: Readonly<Record<string, unknown>>) {
+              const state = {mode: input.animationMode};
+              active.add(state);
+              return {
+                async setText() {},
+                async setAnimationMode(mode: unknown) {
+                  state.mode = mode;
+                },
+                async close() {
+                  active.delete(state);
+                },
+              };
+            },
+            releaseAll() {
+              active.clear();
+            },
+          };
+        },
+      }),
+    );
+    const host = hostOf(created);
+    const running = host.start();
+    try {
+      await waitUntil(() => [...active].some(({mode}) => mode === 'awaiting-continue'));
+      if (pauseKind === 'key') {
+        assert(host.handleKeyDown({code: 'Space', preventDefault() {}, stopPropagation() {}}));
+        await host.whenInputIdle();
+      } else if (pauseKind === 'vm') {
+        events.emit('RUNTIME_PAUSED');
+        await Promise.resolve();
+      } else {
+        await host.quiesce({candidateId: 1});
+      }
+      if (pauseKind !== 'vm')
+        assert.equal(requireRecord(host.getState().runtime, 'runtime').status, 'paused');
+      assert(![...active].some(({mode}) => mode === 'awaiting-continue'));
+      if (pauseKind === 'vm') {
+        events.emit('RUNTIME_UNPAUSED');
+        await waitUntil(() => [...active].some(({mode}) => mode === 'awaiting-continue'));
+        events.emit('RUNTIME_PAUSED');
+        assert(host.handleKeyDown({code: 'Space', preventDefault() {}, stopPropagation() {}}));
+        await host.whenInputIdle();
+        events.emit('RUNTIME_UNPAUSED');
+        await Promise.resolve();
+        assert(
+          ![...active].some(({mode}) => mode === 'awaiting-continue'),
+          'VM resume preserves the story pause',
+        );
+      }
+      if (pauseKind === 'settings') await host.resumeQuiesce(1);
+      else {
+        assert(host.handleKeyDown({code: 'Space', preventDefault() {}, stopPropagation() {}}));
+        await host.whenInputIdle();
+      }
+      await waitUntil(() => [...active].some(({mode}) => mode === 'awaiting-continue'));
+    } finally {
+      await host.dispose('test-complete');
+      await running;
+      assert.equal(events.listenerCount('RUNTIME_PAUSED'), 0);
+      assert.equal(events.listenerCount('RUNTIME_UNPAUSED'), 0);
+    }
+  });
+}
