@@ -67,6 +67,30 @@ export const dsl4SchemaFieldRemedy: Dsl4ErrorRemedy = {
 };
 
 const remedies: readonly Dsl4ErrorRemedyEntry[] = [
+  {
+    when: /^K4-POSE-CYCLE-FLAG-001$/u,
+    title: ['ポーズ反復認識は無効です', 'Pose cycles are disabled'],
+    explanation: [
+      'この作品は、明示的に有効化したローカルプレビュー専用のポーズ反復認識を使っています。',
+      'This story uses pose cycles, which require an explicitly enabled local preview.',
+    ],
+    recovery: [
+      'preview-dsl4 --watch --enable-pose-cycles で起動してください。配布用ビルドではcycleをstepsに置き換えるか、その命令を外してください。',
+      'Start preview-dsl4 --watch --enable-pose-cycles. For distribution builds, replace cycle with steps or remove the action.',
+    ],
+  },
+  {
+    when: /^K4-POSE-CYCLE-001$/u,
+    title: ['ポーズ反復の設定を確認してください', 'Check the pose cycle settings'],
+    explanation: [
+      'ポーズ反復のラベル・回数・時間が、使える条件を満たしていません。',
+      'The pose cycle labels, count, or timing do not meet the supported constraints.',
+    ],
+    recovery: [
+      '相異なる2〜3種類のposes、正の整数count、正のholdSecondsを指定し、maxGapSecondsをholdSeconds（省略時0.15秒）より大きくしてください。',
+      'Use 2–3 distinct poses, a positive integer count, and a positive holdSeconds. Set maxGapSeconds above holdSeconds (0.15 seconds by default).',
+    ],
+  },
   // Camera and recognition. Only a camera operation may be reported as a camera failure.
   {
     when: ({cameraOperation, names, codes}) =>

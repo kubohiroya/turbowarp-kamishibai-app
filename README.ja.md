@@ -92,9 +92,7 @@ pnpm exec turbowarp-kamishibai export-block-dsl --input block-story.sb3 --output
 `--remove-unused --output-dir NEW_DIR`で、未使用と確定した定義を除いた台本を別出力します。
 SB3内素材の暗黙参照、cover・startSceneIndexの既定値、削除対象と復元手順は[定義・参照の監査ガイド](docs/dsl4-definition-audit.md)を参照してください。
 
-任意の実験機能として、[ポーズ反復認識の使用マニュアル](docs/dsl4-pose-cycles.ja.md)も用意しています。既定OFFで、専用オプションを付けたローカルプレビューで利用できます。
-
-完全なコマンドリファレンス、終了status、release workflowは[メンテナンスガイド](https://kubohiroya.github.io/turbowarp-kamishibai-docs/developer-guides/developer-guide/)を参照してください。開発版の[多言語作品の作り方](docs/dsl4-localized-story-authoring.md)では、言語稿の分割、Editorでの編集、オフライン向けSB3とWeb版の生成を案内します。
+完全なコマンドリファレンス、終了status、release workflowは[メンテナンスガイド](https://kubohiroya.github.io/turbowarp-kamishibai-docs/developer-guides/developer-guide/)を参照してください。開発版の[多言語作品の作り方](docs/dsl4-localized-story-authoring.md)では、言語稿の分割、Editorでの編集、オフライン向けSB3とWeb版の生成を案内します。[ポーズ反復認識の使用マニュアル](docs/dsl4-pose-cycles.ja.md)では、既定OFFの実験機能をローカルプレビューで試す手順を案内します。
 
 ## 仕組み
 
