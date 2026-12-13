@@ -59,9 +59,22 @@ test('settings can take ownership of a playback pause still waiting for a safe b
   }
 });
 
-function setup(text: boolean, splitScenes = false) {
+function setup(text: boolean, splitScenes = false, legacyKeys = false) {
   const parsed = frontend.parse(`kamishibai: '4.0'
-assets: {HeroIdle: 'costume:Hero'}
+${
+  legacyKeys
+    ? `controls:
+  keymaps:
+    production:
+      Space: rehearsal.skipPose
+      KeyP: rehearsal.skipPose
+      ArrowRight: rehearsal.skipAction
+      ArrowDown: rehearsal.skipScene
+      ArrowLeft: history.previousAction
+      ArrowUp: history.previousScene
+`
+    : ''
+}assets: {HeroIdle: 'costume:Hero'}
 actors: {Hero: HeroIdle}
 scenes:
   opening:
@@ -74,6 +87,8 @@ ${[1, 2, 3].map((n) => `${splitScenes && n > 1 ? `  scene${n}:\n` : ''}${text ? 
     storyDocument: parsed.storyDocument,
     controlProfile: 'production',
     defaultNavigationKeysEnabled: true,
+    historyNavigationAvailable: true,
+    historyLimits: {maxActionEntries: 20, maxSceneVisits: 20},
     playbackNavigationBoundariesEnabled: true,
     playbackTextNavigationEnabled: text,
     speechAdvanceTypewriterEnabled: true,
@@ -287,3 +302,62 @@ scenes:
     });
   }
 }
+
+test('legacy story keys use the five playback actions and never dispatch pose-only skips', async () => {
+  const fixture = setup(true, false, true);
+  const {key, state, shown, session} = fixture;
+  try {
+    await Promise.resolve();
+    assert.equal((await key('KeyP')).defaultPrevented, false);
+    assert.equal(state().actionIndex, 0);
+    await key('ArrowRight');
+    assert.equal(state().status, 'running');
+    assert.equal(shown.at(-1), 'line2');
+    await key('Space');
+    assert.equal(state().status, 'paused');
+    await key('ArrowRight');
+    assert.equal(state().status, 'paused');
+    assert.equal(shown.at(-1), 'line3');
+    await key('ArrowLeft');
+    assert.equal(state().status, 'paused');
+    assert.equal(shown.at(-1), 'line2');
+    session.setKeyBindings({
+      'rehearsal.skipPose': 'Space',
+      'rehearsal.skipAction': 'KeyN',
+    });
+    assert.equal((await key('ArrowRight')).defaultPrevented, false);
+    await key('KeyN');
+    assert.equal(state().status, 'paused');
+    assert.equal(shown.at(-1), 'line3');
+    await key('Space');
+    assert.equal(state().status, 'running');
+    session.setKeyBindings({});
+    await key('Space');
+    assert.equal(state().status, 'paused');
+    assert.equal((await key('KeyN')).defaultPrevented, false);
+  } finally {
+    await fixture.dispose();
+  }
+});
+
+test('legacy scene keys and saved aliases use standard scene navigation while paused', async () => {
+  const fixture = setup(true, true, true);
+  const {key, state, session} = fixture;
+  try {
+    await Promise.resolve();
+    await key('Space');
+    await key('ArrowDown');
+    assert.equal(state().sceneId, 'scene2');
+    assert.equal(state().status, 'paused');
+    await key('ArrowUp');
+    assert.equal(state().sceneId, 'opening');
+    assert.equal(state().status, 'paused');
+    session.setKeyBindings({'rehearsal.skipScene': 'KeyS'});
+    assert.equal((await key('ArrowDown')).defaultPrevented, false);
+    await key('KeyS');
+    assert.equal(state().sceneId, 'scene2');
+    assert.equal(state().status, 'paused');
+  } finally {
+    await fixture.dispose();
+  }
+});

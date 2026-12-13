@@ -1,3 +1,4 @@
+import {dsl4PlaybackCommands} from '../playback-controls.js';
 import type {Dsl4PlaybackFeatures} from '../playback-features.js';
 import {isDsl4KeyBindingCode} from '../keymap-overrides.js';
 import type {Dsl4PlaybackPreferences} from './playback-preferences.js';
@@ -61,14 +62,10 @@ const labels = {
     keysReset: 'キーの設定を元に戻す',
     command: {
       'playback.togglePause': '再生・一時停止',
-      'navigation.nextAction': 'アクションを先に進める',
-      'history.previousAction': 'アクションを前に戻す',
-      'navigation.nextScene': '次のシーンに進める',
-      'history.previousScene': '前のシーンに戻す',
-      'history.nextScene': '次のシーンへ進む（履歴）',
-      'rehearsal.skipPose': 'ポーズを飛ばす（リハーサル）',
-      'rehearsal.skipAction': 'アクションを飛ばす（リハーサル）',
-      'rehearsal.skipScene': 'シーンを飛ばす（リハーサル）',
+      'navigation.nextAction': '次のセリフ・字幕へ',
+      'history.previousAction': '前のセリフ・字幕へ',
+      'navigation.nextScene': '次のシーンへ',
+      'history.previousScene': '前のシーンへ',
     } as Record<string, string>,
     key: {
       Space: 'スペース',
@@ -130,14 +127,10 @@ const labels = {
     keysReset: 'Reset keys',
     command: {
       'playback.togglePause': 'Play / pause',
-      'navigation.nextAction': 'Next action',
-      'history.previousAction': 'Back before the action',
+      'navigation.nextAction': 'Next dialogue / caption',
+      'history.previousAction': 'Previous dialogue / caption',
       'navigation.nextScene': 'Next scene',
-      'history.previousScene': 'Back to the scene start',
-      'history.nextScene': 'Next scene (history)',
-      'rehearsal.skipPose': 'Skip the pose (rehearsal)',
-      'rehearsal.skipAction': 'Skip the action (rehearsal)',
-      'rehearsal.skipScene': 'Skip the scene (rehearsal)',
+      'history.previousScene': 'Previous scene',
     } as Record<string, string>,
     key: {
       Space: 'Space',
@@ -192,28 +185,6 @@ function requireMount(value: unknown) {
     throw new TypeError('mount must be a DOM element');
   }
   return value as unknown as HTMLElement;
-}
-
-/** The order the key controls are listed in; commands not listed here follow by name. */
-const commandOrder = [
-  'playback.togglePause',
-  'navigation.nextAction',
-  'history.previousAction',
-  'history.previousScene',
-  'navigation.nextScene',
-  'history.nextScene',
-  'rehearsal.skipPose',
-  'rehearsal.skipAction',
-  'rehearsal.skipScene',
-];
-
-function orderedCommands(keymap: Readonly<Record<string, string>>) {
-  const commands = [...new Set(Object.values(keymap))];
-  const rank = (command: string) => {
-    const index = commandOrder.indexOf(command);
-    return index === -1 ? commandOrder.length : index;
-  };
-  return commands.sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0));
 }
 
 /** A key code as a person reads it: KeyA → A, Digit1 → 1, ArrowRight → →. */
@@ -526,7 +497,7 @@ export function createDsl4PlaybackSettings(options: {
     } catch (error) {
       report(error);
     }
-    const commands = keymaps ? orderedCommands(keymaps.story) : [];
+    const commands = keymaps ? dsl4PlaybackCommands : [];
     keysSection.hidden = commands.length === 0;
     keysHeading.textContent = text.keys;
     keysNote.textContent = text.keysNote;

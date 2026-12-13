@@ -2106,7 +2106,7 @@ test(
           ['project.source.json', JSON.stringify({
             formatVersion: 1, mode: 'external', sourceId: 'main', path: 'story.kamishibai.yaml'
           })],
-          ['story.kamishibai.yaml', "kamishibai: '4.0'\\ncontrols:\\n  keymaps:\\n    production:\\n      Space: navigation.nextAction\\nscenes:\\n  opening:\\n    - wait: 0.05\\n    - wait: 1.5\\n    - wait: 0.05\\n"]
+          ['story.kamishibai.yaml', "kamishibai: '4.0'\\ncontrols:\\n  keymaps:\\n    production:\\n      Space: rehearsal.skipPose\\n      KeyP: rehearsal.skipPose\\n      ArrowRight: rehearsal.skipAction\\n      ArrowDown: rehearsal.skipScene\\nscenes:\\n  opening:\\n    - wait: 0.05\\n    - wait: 1.5\\n    - wait: 0.05\\n"]
         ]);
         const notFound = () => new DOMException('Entry not found', 'NotFoundError');
         const root = {
@@ -2283,6 +2283,46 @@ test(
       );
       const titleSections = await client.evaluate(settingsSections);
       assert.deepEqual(titleSections, ['saves', 'audio', 'keys']);
+      const keySettings = await evaluateRecord(
+        client,
+        `(() => {
+        const root = document.querySelector('[data-dsl4-playback-settings=true]');
+        return {
+          locale: root.getAttribute('lang'),
+          commands: [...root.querySelectorAll('[data-dsl4-settings-key-row]')].map(row => row.getAttribute('data-dsl4-settings-key-row')),
+          names: [...root.querySelectorAll('[data-dsl4-settings-key-name]')].map(row => row.textContent),
+          codes: [...root.querySelectorAll('[data-dsl4-settings-key-codes]')].map(row => row.textContent),
+        };
+      })()`,
+      );
+      assert.deepEqual(keySettings.commands, [
+        'playback.togglePause',
+        'history.previousAction',
+        'navigation.nextAction',
+        'history.previousScene',
+        'navigation.nextScene',
+      ]);
+      const japanese = keySettings.locale === 'ja';
+      assert.deepEqual(
+        keySettings.names,
+        japanese
+          ? [
+              '再生・一時停止',
+              '前のセリフ・字幕へ',
+              '次のセリフ・字幕へ',
+              '前のシーンへ',
+              '次のシーンへ',
+            ]
+          : [
+              'Play / pause',
+              'Previous dialogue / caption',
+              'Next dialogue / caption',
+              'Previous scene',
+              'Next scene',
+            ],
+      );
+      assert.deepEqual(keySettings.codes, [japanese ? 'スペース' : 'Space', '←', '→', '↑', '↓']);
+
       assert.match(
         String(
           await client.evaluate(

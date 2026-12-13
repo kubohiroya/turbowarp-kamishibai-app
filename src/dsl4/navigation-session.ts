@@ -1,3 +1,4 @@
+import {dsl4PlaybackCommands, normalizeDsl4PlaybackKeyBindings} from './playback-controls.js';
 import {dsl4PlainTextFromContentRuns, normalizeDsl4ContentRuns} from './content-run.js';
 import {evaluateDsl4TextInterpolation, isDsl4TextInterpolation} from './text-interpolation.js';
 import {isPlaybackChoiceAction, isPlaybackTextAction} from './playback-text-boundary.js';
@@ -358,7 +359,9 @@ export function createDsl4NavigationSession({
   const playbackKeymap = defaultNavigationKeysEnabled
     ? applyDsl4DefaultNavigationKeys(storyDocument, profile.profile, profile.keymap)
     : profile.keymap;
-  const playbackCommands = new Set(Object.values(playbackKeymap));
+  const playbackCommands = new Set(
+    defaultNavigationKeysEnabled ? dsl4PlaybackCommands : Object.values(playbackKeymap),
+  );
   const historyEnabled =
     profile.historyEnabled ||
     (playbackNavigationBoundariesEnabled && playbackCommands.has('navigation.nextScene')) ||
@@ -1534,7 +1537,15 @@ export function createDsl4NavigationSession({
      * Null restores the authored and default keys.
      */
     setKeyBindings(bindings: Dsl4KeyBindings | null) {
-      inputAdapter.setKeymap(applyDsl4KeyBindings(playbackKeymap, bindings));
+      inputAdapter.setKeymap(
+        defaultNavigationKeysEnabled
+          ? applyDsl4KeyBindings(
+              playbackKeymap,
+              normalizeDsl4PlaybackKeyBindings(bindings),
+              dsl4PlaybackCommands,
+            )
+          : applyDsl4KeyBindings(playbackKeymap, bindings),
+      );
     },
     /** The playback keymap before and after applying the person's bindings. */
     getKeymaps: () => deepFreeze({story: playbackKeymap, effective: inputAdapter.getKeymap()}),
