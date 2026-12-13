@@ -4566,7 +4566,7 @@ actors:
 controls:
   keymaps:
     production:
-      Space: navigation.nextAction
+      Space: null
 bubbleStyles:
   UpperNarration:
     placement: HEADER_LIKE

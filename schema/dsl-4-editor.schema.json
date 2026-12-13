@@ -3104,7 +3104,7 @@
         "$ref": "#/$defs/keyCode"
       },
       "patternProperties": {
-        "^Arrow(?:Up|Down|Left|Right)$": {
+        "^(?:Space|Arrow(?:Up|Down|Left|Right))$": {
           "anyOf": [
             {
               "$ref": "#/$defs/navigationCommand"
@@ -12366,7 +12366,7 @@
         ]
       },
       "patternProperties": {
-        "^Arrow(?:Up|Down|Left|Right)$": {
+        "^(?:Space|Arrow(?:Up|Down|Left|Right))$": {
           "anyOf": [
             {
               "anyOf": [

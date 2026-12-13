@@ -2,7 +2,10 @@ import {test} from 'vitest';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createDsl4ProductionSourceFrontend} from '../dist/builder/dsl4-source-frontend.js';
-import {resolveDsl4ControlProfile} from '../dist/dsl4/control-profile-resolver.js';
+import {
+  applyDsl4DefaultNavigationKeys,
+  resolveDsl4ControlProfile,
+} from '../dist/dsl4/control-profile-resolver.js';
 import {readDsl4LoadedProject, readDsl4ProjectStartup} from '../src/dsl4/project-startup.ts';
 
 test('a speech-only control profile does not bind a key that skips an operation wait', async () => {
@@ -10,7 +13,7 @@ test('a speech-only control profile does not bind a key that skips an operation 
     await readFile(new URL('../schema/dsl-4.schema.json', import.meta.url), 'utf8'),
   );
   const parsed = createDsl4ProductionSourceFrontend(schema).parse(
-    'kamishibai: "4.0"\ncontrols:\n  keymaps:\n    production: {}\nscenes:\n  intro:\n    - wait: 0.01\n',
+    'kamishibai: "4.0"\ncontrols:\n  keymaps:\n    production:\n      Space: null\n      ArrowLeft: null\n      ArrowRight: null\n      ArrowUp: null\n      ArrowDown: null\nscenes:\n  intro:\n    - wait: 0.01\n',
     {sourceId: 'speech-only.k4.yml'},
   );
   assert.equal(parsed.ok, true);
@@ -19,6 +22,10 @@ test('a speech-only control profile does not bind a key that skips an operation 
   assert.equal(profile.ok, true);
   assert.ok('keymap' in profile);
   assert.deepEqual(profile.keymap, {});
+  assert.deepEqual(
+    applyDsl4DefaultNavigationKeys(parsed.storyDocument, 'production', profile.keymap),
+    {},
+  );
 });
 const component = (mode: unknown, startup: unknown) => ({application: {mode, startup}});
 const bundled = (value: unknown) => ({
