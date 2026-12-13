@@ -4606,7 +4606,7 @@ actors:
 controls:
   keymaps:
     production:
-      Space: null
+      Space: navigation.nextAction
 bubbleStyles:
   UpperNarration:
     placement: HEADER_LIKE
@@ -4874,6 +4874,26 @@ scenes:
         assertRenderedSpeechBubble(say, {text: englishSayText, label: 'The say bubble'});
         assert.equal(await client.evaluate('navigator.language'), 'en-GB');
         assert.equal(await client.evaluate('location.search'), '');
+        const visibleCue = `([...document.querySelectorAll('[data-bubble-layer="continue-indicator"], [data-bubble-layer="continue-indicator-next"]')].some(node => getComputedStyle(node).visibility === 'visible'))`;
+        await waitForEvaluation(client, visibleCue, 'the running continue indicator');
+        await client.evaluate("document.querySelector('canvas')?.focus()");
+        await client.evaluate("globalThis.Scratch.vm.runtime.emit('RUNTIME_PAUSED')");
+        await waitForEvaluation(
+          client,
+          `!${visibleCue}`,
+          'the VM-paused continue indicator to stop',
+        );
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        assert.equal(await client.evaluate(visibleCue), false);
+        await client.evaluate("globalThis.Scratch.vm.runtime.emit('RUNTIME_UNPAUSED')");
+        await waitForEvaluation(client, visibleCue, 'the VM-resumed continue indicator');
+
+        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
+        await waitForEvaluation(client, `!${visibleCue}`, 'the paused continue indicator to stop');
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        assert.equal(await client.evaluate(visibleCue), false);
+        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
+        await waitForEvaluation(client, visibleCue, 'the resumed continue indicator');
 
         assert.equal(
           await client.evaluate(
@@ -4881,7 +4901,7 @@ scenes:
           ),
           'CANVAS',
         );
-        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
+        await pressKey(client, {key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
         await waitForEvaluation(
           client,
           `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(thinkText)})`,
@@ -4892,7 +4912,7 @@ scenes:
 
         // The ruby speech types one unit at a time. A ruby run is one unit, so no sample may show the
         // reading without the whole base, nor part of the base on its own.
-        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
+        await pressKey(client, {key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
         const rubySamples: string[] = [];
         const rubyDeadline = Date.now() + 15_000;
         for (;;) {
@@ -4924,7 +4944,7 @@ scenes:
           `the typewriter must show the text before the ruby first: ${rubySamples.join(' / ')}`,
         );
 
-        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
+        await pressKey(client, {key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
         await waitForEvaluation(
           client,
           `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(narrationText)})`,
@@ -4942,7 +4962,7 @@ scenes:
         const lowerPosition = await client.evaluate(stagePosition(narrationText));
         assert.equal(typeof lowerPosition === 'number' && lowerPosition > 0.5, true);
 
-        await pressKey(client, {key: ' ', code: 'Space', windowsVirtualKeyCode: 32});
+        await pressKey(client, {key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13});
         await waitForEvaluation(
           client,
           `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(upperNarration)})`,
@@ -5030,7 +5050,7 @@ scenes:
         const page = await evaluateRecord(
           client,
           `({
-          body: document.body.textContent,
+          body: document.body.innerText,
           fixture: globalThis.dsl4LocalPreviewCapabilityFixture,
           bubble: ${speechBubbleSnapshotExpression}
         })`,

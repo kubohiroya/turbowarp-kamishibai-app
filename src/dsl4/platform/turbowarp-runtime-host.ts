@@ -1,3 +1,4 @@
+import {createDsl4BubblePlaybackState} from './bubble-playback-state.js';
 import {createDsl4StageChoiceButtonPort} from './stage-choice-button-port.js';
 import {createDsl4TurboWarpChoicePointer} from './turbowarp-choice-pointer.js';
 import type {AssetManagerAudioPlayback} from '@kubohiroya/turbowarp-asset-cache/composition';
@@ -727,7 +728,20 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
   let hostPortCandidate: unknown;
   // The actor platform is built before the Bubble platform, which needs the asset session and the
   // SVG Text composition, so speech reaches the composition through this deferring proxy.
-  const bubbleCompositionProxy = Object.freeze({
+  const bubbleCompositionProxy = createDsl4BubblePlaybackState({
+    runtime: options.runtime,
+    onError(error) {
+      try {
+        void Promise.resolve(
+          options.onBackgroundActionError?.(error, {
+            command: 'bubble',
+            code: 'K4-BUBBLE-PLAYBACK-STATE',
+          }),
+        ).catch(() => {});
+      } catch {
+        // An observer cannot interrupt playback-state cleanup.
+      }
+    },
     show(input: unknown) {
       if (!bubblePlatform) throw new TypeError('Bubble platform is not ready');
       return bubblePlatform.composition.show(input);
@@ -1189,6 +1203,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         ? {}
         : {createComposition: options.createBubbleComposition}),
     });
+    bubbleCompositionProxy.attach();
     hostPortCandidate =
       typeof options.createHostPort === 'function'
         ? await options.createHostPort(
@@ -1834,6 +1849,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     }
 
     publishRuntimeLifecycleObserver((event) => {
+      bubbleCompositionProxy.onRuntimeEvent(event);
       if (event.type === 'runtime.start') {
         activeStageOverlay.clear();
         presentationSave.discardNavigationMedia();
@@ -1882,6 +1898,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       steps: [
         () => {
           publishRuntimeLifecycleObserver(null);
+          bubbleCompositionProxy.dispose();
           latestPoseState = null;
         },
         () => presentationSave.discardNavigationMedia(),
@@ -1932,6 +1949,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         ...dsl4FailedCreationCleanupSteps(error),
         () => {
           publishRuntimeLifecycleObserver(null);
+          bubbleCompositionProxy.dispose();
           latestPoseState = null;
         },
         () => viewportOwner.dispose(),
