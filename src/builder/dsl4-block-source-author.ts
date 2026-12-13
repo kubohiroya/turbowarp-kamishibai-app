@@ -1,3 +1,9 @@
+import {
+  dsl4StoryUsesPoseCycles,
+  dsl4PoseCycleRuntimeCapability,
+  dsl4PoseCycleRuntimeCode,
+  dsl4PoseCycleRuntimeMessage,
+} from '../dsl4/pose-cycle.js';
 import {installDsl4AppScreenBackdrops} from '../dsl4/app-screen-backdrops.js';
 import {
   dsl4StoryPresentationRuntimeCapability,
@@ -151,6 +157,7 @@ function writeAuthoredProject(
   variableExpressions = false,
   narration = false,
   sharedPresentation = false,
+  poseCycles = false,
 ) {
   const archive = unzipSync(baseBytes);
   const projectEntry = archive['project.json'];
@@ -229,6 +236,12 @@ function writeAuthoredProject(
       'Story title information requires a current Kamishibai authoring runtime.',
       'K4-TITLE-SCREEN-RUNTIME-001',
     );
+  }
+  if (
+    poseCycles &&
+    !dsl4HasRuntimeCapability(undefined, runtimeUrl, dsl4PoseCycleRuntimeCapability)
+  ) {
+    fail(dsl4PoseCycleRuntimeMessage, dsl4PoseCycleRuntimeCode);
   }
   if (
     sharedPresentation &&
@@ -468,6 +481,7 @@ export function authorDsl4BlockSourceSb3({
     dsl4StoryAssignsExpression((parsed as {storyDocument?: unknown}).storyDocument),
     dsl4FirstNarrationStoryPath((parsed as {storyDocument?: unknown}).storyDocument) !== null,
     dsl4UsesSharedStoryPresentation((parsed as {storyDocument?: unknown}).storyDocument),
+    dsl4StoryUsesPoseCycles(parsed.storyDocument),
   );
   if (isRecord(parsed.storyDocument))
     installDsl4AppScreenBackdrops(prepared.authoredProject, prepared.archive, parsed.storyDocument);
@@ -568,6 +582,7 @@ export async function authorDsl4BlockSourceGraphSb3({
     dsl4StoryAssignsExpression((parsed as {storyDocument?: unknown}).storyDocument),
     dsl4FirstNarrationStoryPath((parsed as {storyDocument?: unknown}).storyDocument) !== null,
     dsl4UsesSharedStoryPresentation((parsed as {storyDocument?: unknown}).storyDocument),
+    dsl4StoryUsesPoseCycles(parsed.storyDocument),
   );
   if (isRecord(parsed.storyDocument))
     installDsl4AppScreenBackdrops(prepared.authoredProject, prepared.archive, parsed.storyDocument);

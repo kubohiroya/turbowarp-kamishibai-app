@@ -97,7 +97,8 @@ Web Preview、production artifactのformat migrationはありません。
 
 ## 6. 任意のポーズ反復認識
 
-`preview-dsl4 --watch --enable-pose-cycles` は、起動時に既定OFFの `dsl4PoseCycles` を有効化します。
-この場合だけ同梱Teachable Machine runtimeとbackendをloopback配信し、browser ownerに反復認識を許可します。
-通常の配布用ビルドは反復を受理しません。設定例と切り戻しは
+`dsl4PoseCycles` は既定ONです。`preview-dsl4 --watch` だけで作品の `Actor.pose.cycle` を利用できます。
+明示的に `--disable-pose-cycles` を付けた場合は反復を拒否し、同梱Teachable Machine runtimeとbackendの
+反復用loopback配信を無効化します。機能の有効化だけではカメラや認識を開始しません。
+対応ランタイムでは配布用ビルドも反復を受理します。設定例、互換性、回帰確認、切り戻しは
 [ポーズ反復認識の使用マニュアル](../dsl4-pose-cycles.ja.md)を参照してください。

@@ -1,3 +1,4 @@
+import {dsl4PoseCycleRuntimeCapability} from '../../dist/dsl4/pose-cycle.js';
 import {
   dsl4AppScreenRuntimeCapability,
   readDsl4AppScreenBackdrop,
@@ -764,6 +765,9 @@ class KamishibaiDsl4RuntimeExtension {
     : undefined;
   readonly narrationCapability = productionFeatureFlags.dsl4Narration
     ? dsl4NarrationRuntimeCapability
+    : undefined;
+  readonly poseCyclesCapability = productionFeatureFlags.dsl4PoseCycles
+    ? dsl4PoseCycleRuntimeCapability
     : undefined;
   readonly presentationEffectsCapability = dsl4PresentationEffectsRuntimeCapability;
   readonly textInterpolationCapability = dsl4TextInterpolationRuntimeCapability;

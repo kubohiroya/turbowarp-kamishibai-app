@@ -220,7 +220,7 @@ test('defaults OFF and does not inspect runtime inputs or adapters', async () =>
     dsl4Debugger: false,
     dsl4EditorDebugger: false,
     dsl4PoseFeedbackModes: false,
-    dsl4PoseCycles: false,
+    dsl4PoseCycles: true,
     dsl4PosePreviewMirroring: false,
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
@@ -392,6 +392,7 @@ test('DSL 4.0 presentation effects fail closed before host creation unless opted
 
 test('strictly resolves one immutable startup flag snapshot', async () => {
   assert.deepEqual(dsl4StandardProductionFeatureFlags, {
+    dsl4PoseCycles: true,
     dsl4LocalizedStory: true,
     dsl4NarrativeControl: true,
     dsl4Runtime: true,
@@ -438,6 +439,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4PresentationEffects: true,
     dsl4AppShell: true,
     dsl4PoseFeedbackModes: true,
+    dsl4PoseCycles: true,
     dsl4SpeechAdvanceTypewriter: true,
     dsl4Narration: true,
     dsl4TurboWarpActionSurface: true,
@@ -495,7 +497,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4Debugger: false,
     dsl4EditorDebugger: false,
     dsl4PoseFeedbackModes: false,
-    dsl4PoseCycles: false,
+    dsl4PoseCycles: true,
     dsl4PosePreviewMirroring: false,
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
@@ -531,7 +533,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4Debugger: false,
     dsl4EditorDebugger: false,
     dsl4PoseFeedbackModes: false,
-    dsl4PoseCycles: false,
+    dsl4PoseCycles: true,
     dsl4PosePreviewMirroring: false,
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
@@ -568,7 +570,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4Debugger: false,
     dsl4EditorDebugger: false,
     dsl4PoseFeedbackModes: true,
-    dsl4PoseCycles: false,
+    dsl4PoseCycles: true,
     dsl4PosePreviewMirroring: false,
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
@@ -605,7 +607,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4Debugger: false,
     dsl4EditorDebugger: false,
     dsl4PoseFeedbackModes: false,
-    dsl4PoseCycles: false,
+    dsl4PoseCycles: true,
     dsl4PosePreviewMirroring: true,
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
@@ -642,7 +644,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4Debugger: false,
     dsl4EditorDebugger: false,
     dsl4PoseFeedbackModes: false,
-    dsl4PoseCycles: false,
+    dsl4PoseCycles: true,
     dsl4PosePreviewMirroring: false,
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
@@ -685,7 +687,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
       dsl4Debugger: false,
       dsl4EditorDebugger: false,
       dsl4PoseFeedbackModes: false,
-      dsl4PoseCycles: false,
+      dsl4PoseCycles: true,
       dsl4PosePreviewMirroring: false,
       dsl4CameraPreviewControls: false,
       dsl4UserMediaPermissionGate: false,
@@ -832,7 +834,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
       dsl4Debugger: false,
       dsl4EditorDebugger: false,
       dsl4PoseFeedbackModes: false,
-      dsl4PoseCycles: false,
+      dsl4PoseCycles: true,
       dsl4PosePreviewMirroring: false,
       dsl4CameraPreviewControls: false,
       dsl4UserMediaPermissionGate: false,
@@ -936,7 +938,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4Debugger: false,
     dsl4EditorDebugger: false,
     dsl4PoseFeedbackModes: false,
-    dsl4PoseCycles: false,
+    dsl4PoseCycles: true,
     dsl4PosePreviewMirroring: false,
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
@@ -1125,7 +1127,7 @@ test('enables internal Structured Data independently without exposing a generic 
     dsl4Debugger: false,
     dsl4EditorDebugger: false,
     dsl4PoseFeedbackModes: false,
-    dsl4PoseCycles: false,
+    dsl4PoseCycles: true,
     dsl4PosePreviewMirroring: false,
     dsl4CameraPreviewControls: false,
     dsl4UserMediaPermissionGate: false,
@@ -1223,7 +1225,7 @@ test('creates a component-aware asset lifecycle after validation and releases it
       dsl4Debugger: false,
       dsl4EditorDebugger: false,
       dsl4PoseFeedbackModes: false,
-      dsl4PoseCycles: false,
+      dsl4PoseCycles: true,
       dsl4PosePreviewMirroring: false,
       dsl4CameraPreviewControls: false,
       dsl4UserMediaPermissionGate: false,
@@ -1382,7 +1384,7 @@ test('creates an atomic runtime environment only after component validation', as
       dsl4Debugger: false,
       dsl4EditorDebugger: false,
       dsl4PoseFeedbackModes: false,
-      dsl4PoseCycles: false,
+      dsl4PoseCycles: true,
       dsl4PosePreviewMirroring: false,
       dsl4CameraPreviewControls: false,
       dsl4UserMediaPermissionGate: false,
@@ -1791,3 +1793,13 @@ for (const invalid of [false, true])
     await cleanup.dispose();
     assert.equal(releases, 3);
   });
+
+test('pose cycle availability defaults on without starting the runtime and supports explicit rollback', () => {
+  assert.equal(resolveDsl4FeatureFlags().dsl4Runtime, false);
+  assert.equal(resolveDsl4FeatureFlags().dsl4PoseCycles, true);
+  assert.equal(
+    resolveDsl4FeatureFlags({...dsl4StandardProductionFeatureFlags, dsl4PoseCycles: false})
+      .dsl4PoseCycles,
+    false,
+  );
+});

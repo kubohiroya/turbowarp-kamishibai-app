@@ -68,15 +68,27 @@ export const dsl4SchemaFieldRemedy: Dsl4ErrorRemedy = {
 
 const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   {
+    when: /^K4-POSE-CYCLE-RUNTIME-001$/u,
+    title: ['ポーズ反復に対応したランタイムが必要です', 'A pose cycle runtime is required'],
+    explanation: [
+      'この作品の反復設定に、選んだランタイムが対応していません。',
+      'The selected runtime does not support this story’s pose cycle settings.',
+    ],
+    recovery: [
+      'ポーズ反復に対応したベースSB3またはランタイムで作り直してください。反復を使わない場合はcycleをstepsに置き換えてください。',
+      'Rebuild with a base SB3 or runtime that supports pose cycles, or replace cycle with steps.',
+    ],
+  },
+  {
     when: /^K4-POSE-CYCLE-FLAG-001$/u,
     title: ['ポーズ反復認識は無効です', 'Pose cycles are disabled'],
     explanation: [
-      'この作品は、明示的に有効化したローカルプレビュー専用のポーズ反復認識を使っています。',
-      'This story uses pose cycles, which require an explicitly enabled local preview.',
+      'この作品はポーズ反復認識を使っていますが、起動時の設定で無効化されています。',
+      'This story uses pose cycles, but the startup settings explicitly disable them.',
     ],
     recovery: [
-      'preview-dsl4 --watch --enable-pose-cycles で起動してください。配布用ビルドではcycleをstepsに置き換えるか、その命令を外してください。',
-      'Start preview-dsl4 --watch --enable-pose-cycles. For distribution builds, replace cycle with steps or remove the action.',
+      '--disable-pose-cyclesを外すか、dsl4PoseCyclesをtrueにしてください。反復を使わない場合はcycleをstepsに置き換えてください。',
+      'Remove --disable-pose-cycles or set dsl4PoseCycles to true. Replace cycle with steps if the story should not use repetition.',
     ],
   },
   {

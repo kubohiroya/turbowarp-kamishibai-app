@@ -244,7 +244,7 @@ export function createDsl4RuntimeController({
   skipOverride,
   captionSelection,
   posePreviewMirroringEnabled = false,
-  poseCyclesEnabled = false,
+  poseCyclesEnabled = true,
   cameraPreviewControlsEnabled = false,
   poseNavigationPolicyEnabled = false,
   speechAdvanceTypewriterEnabled = false,

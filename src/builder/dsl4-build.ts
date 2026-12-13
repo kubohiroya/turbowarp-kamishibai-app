@@ -1,4 +1,10 @@
 import {
+  dsl4StoryUsesPoseCycles,
+  dsl4PoseCycleRuntimeCapability,
+  dsl4PoseCycleRuntimeCode,
+  dsl4PoseCycleRuntimeMessage,
+} from '../dsl4/pose-cycle.js';
+import {
   dsl4StoryPresentationRuntimeCapability,
   dsl4StoryPresentationRuntimeCode,
   dsl4StoryPresentationRuntimeMessage,
@@ -10,7 +16,6 @@ import {
 } from '../dsl4/narration-capability.js';
 import {dsl4ActionMacrosRuntimeCapability} from '../dsl4/action-macros.js';
 import {dsl4RequiredTextInterpolationRuntimeCapability} from '../dsl4/text-interpolation.js';
-import {dsl4StoryUsesPoseCycles} from '../dsl4/pose-cycle.js';
 import {
   dsl4FirstPresentationEffectStoryPath,
   dsl4HasPresentationEffectsRuntime,
@@ -469,11 +474,9 @@ export async function buildDsl4RuntimeComponent(options: {
   }
   if (!parsed.ok) failDiagnostics(parsed.diagnostics, 'dsl4-parse');
   let storyDocument = parsed.storyDocument;
-  if (
-    dsl4StoryUsesPoseCycles(storyDocument) &&
-    (!localPreviewRuntime || !featureFlags.dsl4PoseCycles)
-  ) {
-    throw new Dsl4BuildError('Timed pose cycles require preview-dsl4 --enable-pose-cycles.', {
+  const needsPoseCycles = dsl4StoryUsesPoseCycles(storyDocument);
+  if (needsPoseCycles && !featureFlags.dsl4PoseCycles) {
+    throw new Dsl4BuildError('Pose cycles are disabled by the dsl4PoseCycles feature flag.', {
       stage: 'dsl4-runtime-capability',
       code: 'K4-POSE-CYCLE-FLAG-001',
     });
@@ -520,7 +523,8 @@ export async function buildDsl4RuntimeComponent(options: {
   const titleScreenCapability = dsl4RequiredTitleScreenRuntimeCapability(storyDocument.titleScreen);
   const needsMacroSource = parsed.usesActionMacros && distributionProfile === 'source';
   if (
-    (needsSharedPresentation ||
+    (needsPoseCycles ||
+      needsSharedPresentation ||
       needsNarration ||
       needsPresentationEffects ||
       textInterpolationCapability ||
@@ -534,6 +538,15 @@ export async function buildDsl4RuntimeComponent(options: {
           channel === 'bundled' ? 'kubohiroyakamishibai4' : 'kubohiroyakamishibairuntime4'
         ]
       : undefined;
+    if (
+      needsPoseCycles &&
+      !dsl4HasRuntimeCapability(runtimeExtensionSource, runtimeUrl, dsl4PoseCycleRuntimeCapability)
+    ) {
+      throw new Dsl4BuildError(dsl4PoseCycleRuntimeMessage, {
+        stage: 'dsl4-runtime-capability',
+        code: dsl4PoseCycleRuntimeCode,
+      });
+    }
     if (
       needsSharedPresentation &&
       !dsl4HasRuntimeCapability(

@@ -1,3 +1,6 @@
+import {createDsl4BrowserDistributionSb3} from '../src/dsl4/platform/browser-distribution-build.js';
+import {authorDsl4BlockSourceSb3} from '../src/builder/dsl4-block-source-author.js';
+import {dsl4PoseCycleRuntimeCapability} from '../src/dsl4/pose-cycle.js';
 import {assertSourceNavigationTargets} from './helpers/source-navigation-targets.js';
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
@@ -512,7 +515,7 @@ test('requires an explicit profile, channel, and every finite source and asset l
   });
 });
 
-test('accepts cycles only for an explicitly enabled local preview build', async () => {
+test('builds configured cycles by default with a compatible runtime and rejects rollback or old runtimes', async () => {
   const source = validSource
     .replace(
       'controls:',
@@ -533,22 +536,86 @@ controls:`,
       path.join(directory, 'pose-models/rescue/metadata.json'),
       '{"labels":["A","B"]}',
     );
-    for (const extra of [
-      {},
-      {localPreviewRuntime: true},
-      {featureFlags: {dsl4Runtime: true, dsl4PoseCycles: true}},
-    ]) {
+
+    const runtimeExtensionSource = await readFile(
+      new URL(
+        '../src/builder/generated/dsl4-narrative-playback-runtime-extension.js',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    assert(runtimeExtensionSource.includes(dsl4PoseCycleRuntimeCapability));
+    for (const localPreviewRuntime of [false, true]) {
       await assert.rejects(
-        buildDsl4RuntimeComponent(buildOptions(directory, 'bundled', extra)),
-        (error) => thrown(error).code === 'K4-POSE-CYCLE-FLAG-001',
+        buildDsl4RuntimeComponent(
+          buildOptions(directory, 'bundled', {
+            localPreviewRuntime,
+            runtimeExtensionSource,
+            featureFlags: {dsl4PoseCycles: false},
+          }),
+        ),
+        {code: 'K4-POSE-CYCLE-FLAG-001'},
       );
     }
+    const withRuntime = (runtime: string) =>
+      baseSb3({
+        ...baseProject(),
+        extensions: ['kubohiroyakamishibai4'],
+        extensionURLs: {
+          kubohiroyakamishibai4:
+            'data:text/javascript;base64,' + Buffer.from(runtime).toString('base64'),
+        },
+      });
+    const oldRuntime = runtimeExtensionSource.replaceAll(dsl4PoseCycleRuntimeCapability, '');
+    await assert.rejects(
+      buildDsl4RuntimeComponent(
+        buildOptions(directory, 'bundled', {runtimeExtensionSource: oldRuntime}),
+      ),
+      {code: 'K4-POSE-CYCLE-RUNTIME-001'},
+    );
+    const preview = await buildDsl4RuntimeComponent(
+      buildOptions(directory, 'bundled', {localPreviewRuntime: true}),
+    );
+    assert.equal(componentOf(preview).ok, true);
     const built = await buildDsl4RuntimeComponent(
       buildOptions(directory, 'bundled', {
-        localPreviewRuntime: true,
-        featureFlags: {dsl4Runtime: true, dsl4PoseCycles: true},
+        runtimeExtensionSource,
+        baseSb3Bytes: withRuntime(runtimeExtensionSource),
       }),
     );
     assert.equal(componentOf(built).ok, true);
+    const browserOptions = {
+      projectFiles: unzipSync(built.bytes),
+      runtimeComponent: built.runtimeComponent,
+      sourceFrontend: frontend,
+      maxSourceBytes: 16 * 1024,
+      maxAssetFiles: 10,
+      maxTotalAssetBytes: 16 * 1024,
+      subtleCrypto,
+    };
+    await assert.rejects(
+      createDsl4BrowserDistributionSb3({...browserOptions, runtimeExtensionSource: oldRuntime}),
+      {code: 'K4-POSE-CYCLE-RUNTIME-001'},
+    );
+    const browserBuilt = await createDsl4BrowserDistributionSb3({
+      ...browserOptions,
+      runtimeExtensionSource,
+    });
+    assert(browserBuilt.bytes.length > 0);
+    assert.throws(
+      () =>
+        authorDsl4BlockSourceSb3({
+          baseBytes: withRuntime(oldRuntime),
+          sourceText: source,
+          sourceFrontend: frontend,
+        }),
+      {code: 'K4-POSE-CYCLE-RUNTIME-001'},
+    );
+    const authored = authorDsl4BlockSourceSb3({
+      baseBytes: withRuntime(runtimeExtensionSource),
+      sourceText: source,
+      sourceFrontend: frontend,
+    });
+    assert(authored.bytes && authored.bytes.length > 0);
   });
 });

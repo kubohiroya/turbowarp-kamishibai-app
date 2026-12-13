@@ -1,3 +1,7 @@
+export const dsl4PoseCycleRuntimeCapability = '// Kamishibai capabilities: pose-cycles-v1';
+export const dsl4PoseCycleRuntimeCode = 'K4-POSE-CYCLE-RUNTIME-001';
+export const dsl4PoseCycleRuntimeMessage = 'Pose cycles require a compatible Kamishibai runtime.';
+
 export interface Dsl4PoseCycle {
   poses: readonly string[];
   count: number;
@@ -11,8 +15,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function dsl4StoryUsesPoseCycles(story: Readonly<Record<string, unknown>>) {
+export function dsl4StoryUsesPoseCycles(story: unknown) {
   return (
+    isRecord(story) &&
     Array.isArray(story.scenes) &&
     story.scenes.some(
       (scene: unknown) =>

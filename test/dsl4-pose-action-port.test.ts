@@ -266,8 +266,10 @@ scenes:
       storyDocument: story.storyDocument,
       port: {waitForPose: port.waitForPose, say: () => reached.push('success')},
     };
-    assert.throws(() => createDsl4RuntimeController(options), {code: 'K4-POSE-CYCLE-FLAG-001'});
-    const controller = createDsl4RuntimeController({...options, poseCyclesEnabled: true});
+    assert.throws(() => createDsl4RuntimeController({...options, poseCyclesEnabled: false}), {
+      code: 'K4-POSE-CYCLE-FLAG-001',
+    });
+    const controller = createDsl4RuntimeController(options);
     const observe = async (label: string, duration = 100) => {
       currentPose = label;
       for (const name of labels) pose.confidence.set(name, name === label ? 0.9 : 0.05);
