@@ -1,5 +1,4 @@
 import {lstat, open, readdir, realpath} from 'node:fs/promises';
-import type {Dirent, Stats} from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -10,7 +9,7 @@ import {
 } from '../dsl4/external-source-manifest.js';
 import {parseDsl4ExternalSourceManifest} from './dsl4-external-source.js';
 import {Sb3BuilderError} from './errors.js';
-import type {Dsl4FileSystem} from './file-system.js';
+import type {Dsl4DirectoryEntry, Dsl4FileStats, Dsl4FileSystem} from './file-system.js';
 
 export const dsl4ProjectSourceDefaults = Object.freeze({maxSourceManifestBytes: 32 * 1024});
 
@@ -82,7 +81,7 @@ async function readBoundedFile(
   return Buffer.concat(chunks, size);
 }
 
-function sameFileState(left: Stats, right: Stats) {
+function sameFileState(left: Dsl4FileStats, right: Dsl4FileStats) {
   return (
     left.dev === right.dev &&
     left.ino === right.ino &&
@@ -206,7 +205,7 @@ export async function resolveDsl4ProjectSource(options: {
     if (typeof fileSystem.readdir !== 'function') {
       throw new TypeError('fileSystem.readdir is required for source auto-discovery');
     }
-    let entries: Dirent[];
+    let entries: Dsl4DirectoryEntry[];
     try {
       entries = await fileSystem.readdir(canonicalRoot, {withFileTypes: true});
     } catch (error) {

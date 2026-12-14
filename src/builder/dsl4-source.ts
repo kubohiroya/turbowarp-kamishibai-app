@@ -23,7 +23,7 @@ import {
 import {fromByteArray} from 'base64-js';
 import type {Dsl4SubtleCrypto} from '../dsl4/subtle-crypto.js';
 import {Sb3BuilderError} from './errors.js';
-import {readSb3, serializeSb3} from './sb3.js';
+import {readSb3, serializeSb3} from './sb3-core.js';
 
 const channels = new Set(['bundled', 'unbundled']);
 const standardRuntimeExtensionId = 'kubohiroyakamishibai4';

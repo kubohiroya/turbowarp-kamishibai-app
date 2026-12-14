@@ -552,7 +552,7 @@ async function enumerateLocalFiles(
   const result: {path: string; absolutePath: string}[] = [];
   async function visit(directory: string, relativeDirectory: string) {
     const entries = await fileSystem.readdir(directory, {withFileTypes: true});
-    const typedEntries: import('node:fs').Dirent[] = entries;
+    const typedEntries = entries;
     typedEntries.sort((left, right) =>
       left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
     );

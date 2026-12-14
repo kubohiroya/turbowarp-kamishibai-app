@@ -10,7 +10,7 @@ import {
 import type {Dsl4SubtleCrypto} from '../dsl4/subtle-crypto.js';
 import {Sb3BuilderError} from './errors.js';
 import {installDsl4BinaryEntryRuntimeComponent} from './dsl4-source.js';
-import {readSb3, serializeSb3} from './sb3.js';
+import {readSb3, serializeSb3} from './sb3-core.js';
 
 function entryFail(code: string, message: string, cause?: unknown): never {
   throw new Dsl4BinaryEntryError(code, message, cause);
