@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "suitors": [
+    {"id": "sato", "sprite": "Sato", "kimeAsset": "sato-kime", "sceneIds": ["sato"]},
+    {"id": "kokufu", "sprite": "Kokufu", "kimeAsset": "kokufu-kime", "sceneIds": ["kokufu"]}
+  ]
+}
