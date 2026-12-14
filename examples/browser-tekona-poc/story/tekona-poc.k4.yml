@@ -1,0 +1,100 @@
+# 手児奈ワークショップ（40分版）ブラウザ生成PoCの最小台本。
+# tekona.k4.yml の求婚者の場面と同じ形（認識の区間を invalidate で囲む）を、求婚者2人に縮めたもの。
+# 画像は sprites/・backdrops/ のフォルダーから土台SB3に登録済みとして、名前で参照する。
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      Space: navigation.nextAction
+      KeyP: rehearsal.skipPose
+recognition:
+  navigation:
+    allowSkip: true
+assets:
+  MamaWell: backdrop
+  tekona-stand: {kind: costume, target: Tekona, name: stand}
+  tekona-refuse: {kind: costume, target: Tekona, name: refuse}
+  sato-stand: {kind: costume, target: Sato, name: stand}
+  sato-kime: {kind: costume, target: Sato, name: kime}
+  sato-rejected: {kind: costume, target: Sato, name: rejected}
+  kokufu-stand: {kind: costume, target: Kokufu, name: stand}
+  kokufu-kime: {kind: costume, target: Kokufu, name: kime}
+  kokufu-rejected: {kind: costume, target: Kokufu, name: rejected}
+  # 求婚者ごとのポーズ認識モデル。ワークショップでは参加者のモデルURLに差し替える。
+  SatoPose:
+    kind: recognitionModel
+    delivery: remote
+    loading: lazy
+    source:
+      url: https://teachablemachine.withgoogle.com/models/placeholder-sato/
+  KokufuPose:
+    kind: recognitionModel
+    delivery: remote
+    loading: lazy
+    source:
+      url: https://teachablemachine.withgoogle.com/models/placeholder-kokufu/
+actors:
+  Tekona: tekona-stand
+  Sato: sato-stand
+  Kokufu: kokufu-stand
+scenes:
+  opening:
+    - stage: MamaWell
+    - narration: {text: '真間の手児奈', seconds: 1, waitFor: advance}
+  sato:
+    recognitionModel: SatoPose
+    actions:
+      - stage: MamaWell
+      - Tekona.show: {skin: tekona-stand, x: -150, y: -75, scale: 60}
+      - Sato.show: {skin: sato-stand, x: 140, y: -75, scale: 60}
+      - narration: {text: '里の若者', seconds: 1, waitFor: advance}
+      - invalidate:
+          condition: false
+          then:
+            - Sato.pose:
+                steps:
+                  - pose: kime
+                    skin: sato-kime
+      - Sato.setSkin: sato-kime
+      - Sato.say: {text: 'およめさんになってください！', seconds: 1, waitFor: advance}
+      - Tekona.setSkin: tekona-refuse
+      - Tekona.say: {text: 'ごめんなさい。', seconds: 1, waitFor: advance}
+      - Tekona.setSkin: tekona-stand
+      - invalidate:
+          condition: false
+          then:
+            - Sato.pose:
+                steps:
+                  - pose: rejected
+                    skin: sato-rejected
+      - Sato.setSkin: sato-rejected
+      - Sato.say: {text: 'とほほ……。', seconds: 1, waitFor: advance}
+      - Sato.hide: {}
+  kokufu:
+    recognitionModel: KokufuPose
+    actions:
+      - stage: MamaWell
+      - Tekona.show: {skin: tekona-stand, x: -150, y: -75, scale: 60}
+      - Kokufu.show: {skin: kokufu-stand, x: 140, y: -75, scale: 60}
+      - narration: {text: '国府の役人', seconds: 1, waitFor: advance}
+      - invalidate:
+          condition: false
+          then:
+            - Kokufu.pose:
+                steps:
+                  - pose: kime
+                    skin: kokufu-kime
+      - Kokufu.setSkin: kokufu-kime
+      - Kokufu.say: {text: '都へ一緒に行こう！', seconds: 1, waitFor: advance}
+      - Tekona.setSkin: tekona-refuse
+      - Tekona.say: {text: 'ごめんなさい。', seconds: 1, waitFor: advance}
+      - Tekona.setSkin: tekona-stand
+      - invalidate:
+          condition: false
+          then:
+            - Kokufu.pose:
+                steps:
+                  - pose: rejected
+                    skin: kokufu-rejected
+      - Kokufu.setSkin: kokufu-rejected
+      - Kokufu.hide: {}
