@@ -199,6 +199,7 @@
     "posenet-bundle-assets:generate": "node scripts/generate-posenet-bundle-assets.ts",
     "dsl4:playback-runtime:generate": "pnpm run build:lib && node scripts/generate-dsl4-playback-runtime.mjs",
     "export-block-dsl": "pnpm run build:lib && node scripts/export-block-dsl.mjs",
+    "story:sb3": "pnpm run build:lib && node scripts/build-story-sb3.ts",
     "smoke:dsl4-packager-binary-memory": "pnpm run build:lib && node scripts/smoke/dsl4-packager-binary-memory.ts",
     "e2e": "pnpm e2e:preview && pnpm e2e:chromium",
     "e2e:preview": "pnpm run build:lib && vitest run test/dsl4-browser-preview-source-adapter.test.ts test/dsl4-preview-source-protocol-port.test.ts test/dsl4-web-preview-shell.test.ts test/dsl4-browser-preview-asset-adapter.test.ts test/dsl4-browser-asset-reload-pipeline.test.ts test/dsl4-preview-reload-overlay.test.ts",
