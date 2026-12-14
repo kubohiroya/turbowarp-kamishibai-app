@@ -8,6 +8,8 @@ import {resolveDsl4LocalPreviewFeatureFlags} from '../dsl4/feature-flags.js';
 import {dsl4SourceGraphDefaultLimits} from '../dsl4/source-graph.js';
 import {dsl4BrowserPreviewArtifactLimits} from '../dsl4/browser-preview-artifact-limits.js';
 import {buildDsl4RuntimeComponent} from './dsl4-build.js';
+import {addDsl4ImageTargets, formatDsl4ImageTargetReport} from './dsl4-image-targets.js';
+import type {Dsl4ImageTargetReport, Dsl4ImageTargets} from './dsl4-image-targets.js';
 import {dsl4LocalPreviewBrowserBootstrapMaximums} from './dsl4-local-preview-browser-bootstrap.js';
 import {
   createDsl4LocalPreviewHost,
@@ -243,6 +245,19 @@ export async function openDsl4LocalPreviewBrowser(
   });
 }
 
+function previewImageTargets(value: unknown): Dsl4ImageTargets | undefined {
+  if (value === undefined) return undefined;
+  if (
+    !isRecord(value) ||
+    (value.bitmapResolution !== 1 && value.bitmapResolution !== 2) ||
+    (value.sprites !== undefined && typeof value.sprites !== 'string') ||
+    (value.backdrops !== undefined && typeof value.backdrops !== 'string')
+  ) {
+    throw new TypeError('imageTargets must name sprites/backdrops folders and a bitmapResolution');
+  }
+  return value as unknown as Dsl4ImageTargets;
+}
+
 /** Build and own one browser-backed DSL 4.0 local preview until signal or browser close. */
 export async function runDsl4LocalPreviewCommand(
   optionsInput: object,
@@ -263,6 +278,7 @@ export async function runDsl4LocalPreviewCommand(
     throw new TypeError('baseSb3 must be a non-empty string');
   }
   const baseSb3 = options.baseSb3;
+  const imageTargets = previewImageTargets(options.imageTargets);
   const sourceManifestPathOption = optionalString(options.sourceManifest, 'sourceManifest');
   const source = optionalString(options.source, 'source');
   const sourceId = optionalString(options.sourceId, 'sourceId');
@@ -466,9 +482,28 @@ export async function runDsl4LocalPreviewCommand(
     if (failures.length === 1) throw failures[0];
     throw new AggregateError(failures, 'Preview preparation factories failed');
   }
+  let imageTargetReport: Dsl4ImageTargetReport | undefined;
   try {
     const [baseSb3Bytes, resolvedSource] = await prepareTogether(
-      () => readPreviewInput(path.resolve(baseSb3), maxProjectBytes, 'base SB3'),
+      async () => {
+        const bytes = await readPreviewInput(path.resolve(baseSb3), maxProjectBytes, 'base SB3');
+        if (imageTargets === undefined) return bytes;
+        let composed;
+        try {
+          composed = await addDsl4ImageTargets(bytes, imageTargets);
+        } finally {
+          bytes.fill(0);
+        }
+        if (composed.bytes.length > maxProjectBytes) {
+          composed.bytes.fill(0);
+          throw commandError(
+            'Base SB3 with the added images exceeds maxProjectBytes',
+            'K4-PREVIEW-CLI-IMAGES',
+          );
+        }
+        imageTargetReport = composed.report;
+        return composed.bytes;
+      },
       () =>
         resolvePreviewProjectSource({
           projectRoot,
@@ -623,6 +658,9 @@ export async function runDsl4LocalPreviewCommand(
         result = {exitCode: 0, reason: 'signal', signal: hostStartup.signal};
       } else {
         const launchUrl = host.getLaunchUrl();
+        for (const line of formatDsl4ImageTargetReport(imageTargetReport)) {
+          previewStdout.write(`${line}\n`);
+        }
         previewStdout.write(`Opening DSL 4.0 preview at ${hostStartup.listening.origin}\n`);
         await openPreviewBrowser(launchUrl);
       }
