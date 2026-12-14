@@ -1,6 +1,7 @@
 import {dsl4PoseCycleRuntimeCapability} from '../../dist/dsl4/pose-cycle.js';
 import {
   dsl4AppScreenRuntimeCapability,
+  dsl4RuntimeEventReleasesAppScreen,
   readDsl4AppScreenBackdrop,
   type Dsl4AppScreen,
 } from '../../dist/dsl4/app-screen-backdrops.js';
@@ -842,6 +843,17 @@ class KamishibaiDsl4RuntimeExtension {
 
   titleControls: ReturnType<typeof createDsl4RuntimeTitleControls> | null;
   private appScreenBackdrop?: ReturnType<typeof createDsl4AppScreenBackdropSurface>;
+  /**
+   * The start that still shows the title or menu artwork. That artwork is not a Stage costume, so
+   * taking it away at once would show whatever backdrop the project was saved with until the
+   * first scene draws its own. Each start holds it with a token of its own, so an event from a
+   * story that has already gone cannot take away the artwork a newer start is holding.
+   */
+  private screenBackdropHold: object | null = null;
+  /** The hold of the Editor preview's replay, released by that preview's runtime events. */
+  previewBackdropHold: object | null = null;
+  /** Whether the Editor preview's replayed run has started under that hold. */
+  previewBackdropHoldStarted = false;
   sourceChooser: RuntimeEntrySourceChooser | null;
   sourceChoiceReturn: 'title' | 'settings' | null = null;
   /** The camera the person granted on the title, held for as long as the story runs. */
@@ -2509,7 +2521,10 @@ class KamishibaiDsl4RuntimeExtension {
     if (this.status !== 'menu') return undefined;
     if (this.previewShell && this.previewHasCurrent) {
       const previewShell = this.previewShell;
-      this.hideScratchMenu();
+      // The menu (or title) artwork stays until the replayed story's first scene is set up.
+      this.hideScratchMenu({keepBackdrop: true});
+      this.previewBackdropHold = this.holdScreenBackdrop();
+      this.previewBackdropHoldStarted = false;
       this.status = 'starting';
       return this.enqueue(async () => {
         try {
@@ -2538,6 +2553,7 @@ class KamishibaiDsl4RuntimeExtension {
           resume,
           previousLocalization: this.playbackFeatures().localization,
           previousCaptionMode: this.playbackFeatures().captions?.getMode(),
+          keepScreenBackdrop: true,
         }),
       'story-reload',
     );
@@ -2591,6 +2607,8 @@ class KamishibaiDsl4RuntimeExtension {
     locale: RuntimeEntryLocale,
     {useCostumeFallback = true} = {},
   ) {
+    // A screen shown now is no longer a start's held artwork.
+    this.screenBackdropHold = null;
     const {extensionStorage} = this.turboWarpHost.runtime as {extensionStorage?: unknown};
     const url = readDsl4AppScreenBackdrop(extensionStorage, screen, locale);
     if (url) {
@@ -2808,8 +2826,11 @@ class KamishibaiDsl4RuntimeExtension {
     container?.remove();
   }
 
-  hideScratchTitle() {
-    this.appScreenBackdrop?.hide('title');
+  hideScratchTitle({keepBackdrop = false} = {}) {
+    if (!keepBackdrop) {
+      this.screenBackdropHold = null;
+      this.appScreenBackdrop?.hide('title');
+    }
     this.cameraTitleGeneration += 1;
     // A hidden title button keeps the focus it got from the click, and the story's keymap ignores
     // keys aimed at a button: Space would not advance the story the title just started.
@@ -2820,6 +2841,25 @@ class KamishibaiDsl4RuntimeExtension {
     // The title is over, so the offer is too: asking from here on would ask over the story.
     this.disposeCameraPermissionGate();
     this.setStageCursor('auto');
+  }
+
+  /** Keep the title or menu artwork up through a start; the token releases it. */
+  holdScreenBackdrop() {
+    const hold = {};
+    this.screenBackdropHold = hold;
+    return hold;
+  }
+
+  /** Whether a start is keeping the title or menu artwork up. */
+  isHoldingScreenBackdrop() {
+    return this.screenBackdropHold !== null;
+  }
+
+  /** Take the held artwork away, if `hold` is still the start holding it. */
+  releaseScreenBackdrop(hold: object | null) {
+    if (hold === null || this.screenBackdropHold !== hold) return;
+    this.screenBackdropHold = null;
+    this.appScreenBackdrop?.hide();
   }
 
   showScratchMenu(locale: RuntimeEntryLocale) {
@@ -2855,7 +2895,10 @@ class KamishibaiDsl4RuntimeExtension {
   }
 
   hideScratchMenu({keepBackdrop = false} = {}) {
-    if (!keepBackdrop) this.appScreenBackdrop?.hide('menu');
+    if (!keepBackdrop) {
+      this.screenBackdropHold = null;
+      this.appScreenBackdrop?.hide('menu');
+    }
     this.applicationMenu?.hide();
     this.setStageCursor('auto');
   }
@@ -2992,7 +3035,7 @@ class KamishibaiDsl4RuntimeExtension {
     }
   }
 
-  async stop(reason: string) {
+  async stop(reason: string, {keepScreenBackdrop = false} = {}) {
     this.playbackShake?.setPlaying(false);
     this.computeSettings?.hide();
     // Stopping discards the paused generation, so closing the settings has nothing to resume.
@@ -3011,8 +3054,9 @@ class KamishibaiDsl4RuntimeExtension {
     this.sourceChoiceReturn = null;
     this.fileInput?.remove?.();
     this.fileInput = null;
-    this.hideScratchTitle();
-    this.hideScratchMenu();
+    // A replay from the menu keeps the menu artwork up until the new story's first scene is set up.
+    this.hideScratchTitle({keepBackdrop: keepScreenBackdrop});
+    this.hideScratchMenu({keepBackdrop: keepScreenBackdrop});
     this.sourceChooser?.hide();
     const errorIndicator = this.errorIndicator;
     this.errorIndicator = null;
@@ -3076,6 +3120,7 @@ class KamishibaiDsl4RuntimeExtension {
     resume,
     previousLocalization,
     previousCaptionMode,
+    keepScreenBackdrop = false,
   }: {
     projectOverride?: Readonly<Record<string, unknown>> | null;
     showTitle?: boolean;
@@ -3083,8 +3128,10 @@ class KamishibaiDsl4RuntimeExtension {
     resume?: {save: unknown; slot: string} | undefined;
     previousLocalization?: Dsl4PlaybackFeatures['localization'];
     previousCaptionMode?: Dsl4CaptionMode | undefined;
+    /** Leave the title or menu artwork up for the story about to start (a replay). */
+    keepScreenBackdrop?: boolean;
   } = {}) {
-    await this.stop('project-restart');
+    await this.stop('project-restart', {keepScreenBackdrop});
     this.hideAllDisplayTargets();
     this.status = 'starting';
     this.lastError = '';
@@ -3145,13 +3192,17 @@ class KamishibaiDsl4RuntimeExtension {
     });
     let shell: RuntimeEntryAppShell;
     let naturallyFinished = false;
+    let storyBackdropHold: object | null = null;
     const runStory = async (save?: unknown, slot = dsl4DefaultSaveSlot) => {
       this.ensureStageCameraRotation();
       this.playbackShake?.requestPermission();
       this.pendingStart = null;
       naturallyFinished = false;
       shell.hideTitle();
-      this.hideScratchTitle();
+      // The title or menu artwork stays until the first scene has set itself up (see onEvent).
+      this.hideScratchTitle({keepBackdrop: true});
+      this.hideScratchMenu({keepBackdrop: true});
+      storyBackdropHold = this.holdScreenBackdrop();
       this.status = 'starting';
       try {
         const progress = await this.readSceneProgress(shell, slot);
@@ -3211,6 +3262,7 @@ class KamishibaiDsl4RuntimeExtension {
         if (this.shell !== shell) return;
         if (this.status !== 'error') this.reportFailure(error, 'story-runtime');
       } finally {
+        this.releaseScreenBackdrop(storyBackdropHold);
         if (this.shell === shell) this.playbackShake?.setPlaying(false);
       }
     };
@@ -3279,7 +3331,10 @@ class KamishibaiDsl4RuntimeExtension {
             : {}),
           runtime: turboWarpHost.runtime,
           audioMixer: this.audioMixer,
-          onEvent(event: Readonly<Record<string, unknown>>) {
+          onEvent: (event: Readonly<Record<string, unknown>>) => {
+            if (dsl4RuntimeEventReleasesAppScreen(event)) {
+              this.releaseScreenBackdrop(storyBackdropHold);
+            }
             if (event.type === 'runtime.finish') {
               const details = event.details as {natural?: boolean} | undefined;
               naturallyFinished = details?.natural === true;

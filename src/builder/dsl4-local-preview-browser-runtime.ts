@@ -1,5 +1,6 @@
 import {createDsl4BrowserStagePresentationEffectSurfaces} from '../dsl4/platform/presentation-effect-surfaces.js';
 import {createDsl4AppScreenBackdropSurface} from '../dsl4/platform/app-screen-backdrop-surface.js';
+import {dsl4RuntimeEventReleasesAppScreen} from '../dsl4/app-screen-backdrops.js';
 import {resolveAppShellLocale} from '@kubohiroya/turbowarp-app-shell';
 import {createDsl4BrowserPreviewRuntimeBridge} from '../dsl4/browser-preview-runtime-bridge.js';
 import {
@@ -435,8 +436,27 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
                 .parentElement as unknown as Dsl4PreviewElement);
         let applicationScreen: 'menu' | 'title' | null = null;
         let finishHandled = false;
+        // The title and menu artwork are an overlay, not the Stage backdrop. A start or a replay
+        // keeps it up until the opening scene has set itself up, so the project's saved backdrop
+        // never shows in between.
+        let holdingScreenBackdrop = false;
+        // The restart reuses this session, so the run it replaces may still report its stop: only
+        // the new run, once it has started, lets the held artwork go.
+        let heldRunStarted = false;
+        const releaseScreenBackdrop = () => {
+          if (!holdingScreenBackdrop) return;
+          holdingScreenBackdrop = false;
+          heldRunStarted = false;
+          if (disposeRequested || disposed) return;
+          try {
+            activeStage.hideApplicationOverlay();
+          } catch {
+            // A stage that is resetting or gone has no overlay left to take away.
+          }
+        };
         const showApplicationMenu = () => {
           if (disposeRequested || disposed) return;
+          holdingScreenBackdrop = false;
           applicationScreen = 'menu';
           titleControls?.hide();
           activeStage.showApplicationMenu(applicationLocale);
@@ -444,19 +464,22 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
         };
         const showApplicationTitle = (mode: 'launch' | 'about') => {
           if (disposeRequested || disposed) return;
+          holdingScreenBackdrop = false;
           applicationScreen = 'title';
           applicationMenu?.hide();
           activeStage.showApplicationTitle(applicationLocale);
           titleControls?.setStoryTitleScreen(bridge?.getTitleScreen());
           titleControls?.show(applicationLocale, mode);
         };
-        const hideApplicationUi = () => {
+        const hideApplicationUi = ({keepBackdrop = false} = {}) => {
           storyCard?.clear();
           applicationScreen = null;
           playbackSettings?.hide();
           errorIndicator?.hide();
           applicationMenu?.hide();
           titleControls?.hide();
+          if (keepBackdrop) return;
+          holdingScreenBackdrop = false;
           activeStage.hideApplicationOverlay();
         };
         // A failed run never resolves as rejected, so without this the stage would just stop.
@@ -516,7 +539,9 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             throw new Error('This preview host does not provide a project-open action.');
           },
           async onReload() {
-            hideApplicationUi();
+            hideApplicationUi({keepBackdrop: true});
+            holdingScreenBackdrop = true;
+            heldRunStarted = false;
             try {
               await bridge?.restart('storyStart');
             } catch (error) {
@@ -563,7 +588,9 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             );
           },
           async onStart() {
-            hideApplicationUi();
+            hideApplicationUi({keepBackdrop: true});
+            holdingScreenBackdrop = true;
+            heldRunStarted = false;
             try {
               await bridge?.restart('storyStart');
             } catch (error) {
@@ -617,6 +644,12 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             storyDocument: Readonly<Record<string, unknown>>,
           ) {
             if (disposeRequested || disposed) return;
+            if (event?.type === 'runtime.start' || event?.type === 'runtime.resume') {
+              heldRunStarted = holdingScreenBackdrop;
+            }
+            if (heldRunStarted && dsl4RuntimeEventReleasesAppScreen(event)) {
+              releaseScreenBackdrop();
+            }
             if (event?.type === 'navigation.input' && isRecord(event.details)) {
               try {
                 navigationSnackbar ??= createDsl4NavigationSnackbar(

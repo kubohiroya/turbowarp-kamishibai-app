@@ -314,7 +314,11 @@ function buildCurrentRuntimeRelease() {
   return built;
 }
 
-async function buildEmbeddedStoryRelease({navigationFixture = false, endCardFixture = false} = {}) {
+async function buildEmbeddedStoryRelease({
+  navigationFixture = false,
+  endCardFixture = false,
+  replayFixture = false,
+} = {}) {
   const result = await buildRelease();
   const projectDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-restart-project-'));
   const baseSb3Path = path.join(projectDirectory, 'base.sb3');
@@ -322,8 +326,17 @@ async function buildEmbeddedStoryRelease({navigationFixture = false, endCardFixt
   const projectAssetsPath = path.join(projectDirectory, 'project-assets.yml');
   const displayAssetPath = path.join(projectDirectory, 'display.svg');
   const projectSb3Path = path.join(projectDirectory, 'project.sb3');
-  const sceneSource = navigationFixture
+  const sceneSource = replayFixture
     ? `  opening:
+    actions:
+      - Actor.show:
+          skin: ActorSkin
+          x: 0
+          y: 0
+          scale: 100
+      - wait: 0.2`
+    : navigationFixture
+      ? `  opening:
     actions:
       - Actor.show:
           skin: ActorSkin
@@ -339,7 +352,7 @@ async function buildEmbeddedStoryRelease({navigationFixture = false, endCardFixt
           y: 0
           scale: 100
       - wait: 60`
-    : `  opening:
+      : `  opening:
     - wait: 0.05`;
   const endingSource = endCardFixture
     ? `titleScreen:
@@ -2645,6 +2658,149 @@ test('consumes the packaged scene-skip key before the Editor can skip an unread 
       {visible: true, x: 0},
       'ArrowDown must leave the actor in the unread opening scene.',
     );
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'running');
+    vm.stopAll();
+  } finally {
+    vm.quit();
+    restoreGlobals();
+  }
+});
+
+test('keeps the title artwork until the opening scene has set itself up', async () => {
+  const archive = await buildEmbeddedStoryRelease({navigationFixture: true});
+  const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
+  const vm = new VirtualMachine();
+  try {
+    vm.setCompatibilityMode(false);
+    vm.setTurboMode(false);
+    vm.setCompilerOptions({enabled: false});
+    vm.securityManager.canLoadExtensionFromProject = () => true;
+    vm.securityManager.getSandboxMode = () => 'unsandboxed';
+    await loadProjectQuietly(vm, archive);
+    let nextSkinId = 1;
+    let nextDrawableId = 1;
+    for (const target of vm.runtime.targets) {
+      target.drawableID = nextDrawableId++;
+      for (const costume of target.sprite?.costumes ?? []) costume.skinId = nextSkinId++;
+    }
+    const actor = vm.runtime.targets.find(
+      (target: {getName(): string}) => target.getName() === 'Actor',
+    );
+    assert(actor, 'The packaged navigation fixture must contain Actor.');
+    const renderer = fakeRenderer(restoreGlobals.document);
+    const titleRemovals: boolean[] = [];
+    const removeOverlay = renderer.removeOverlay.bind(renderer);
+    renderer.removeOverlay = (element: FakeElement) => {
+      if (element.dataset.dsl4AppScreenBackdrop === 'title') titleRemovals.push(actor.visible);
+      removeOverlay(element);
+    };
+    vm.runtime.renderer = renderer;
+
+    vm.greenFlag();
+    const titleDeadline = Date.now() + 5_000;
+    while (Date.now() < titleDeadline) {
+      vm.runtime._step();
+      if ((await extensionReporter(vm, 'statusReporter')) === 'title') break;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
+    titleRemovals.length = 0;
+
+    const storyStart = extensionReporter(vm, 'closeTitle');
+    void storyStart.catch(() => {});
+    const startDeadline = Date.now() + 5_000;
+    while (Date.now() < startDeadline && titleRemovals.length === 0) {
+      vm.runtime._step();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    // The project's own Stage backdrop must never show between the title and the first scene.
+    assert.deepEqual(
+      titleRemovals,
+      [true],
+      'The title artwork must stay until the opening scene has shown its actor.',
+    );
+    assert.equal(
+      shellBody(restoreGlobals).children.filter((element) => element.dataset.dsl4AppScreenBackdrop)
+        .length,
+      0,
+    );
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'running');
+    vm.stopAll();
+  } finally {
+    vm.quit();
+    restoreGlobals();
+  }
+});
+
+test('keeps the menu artwork through a replay until the opening scene has set itself up', async () => {
+  const archive = await buildEmbeddedStoryRelease({replayFixture: true});
+  const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
+  const vm = new VirtualMachine();
+  try {
+    vm.setCompatibilityMode(false);
+    vm.setTurboMode(false);
+    vm.setCompilerOptions({enabled: false});
+    vm.securityManager.canLoadExtensionFromProject = () => true;
+    vm.securityManager.getSandboxMode = () => 'unsandboxed';
+    await loadProjectQuietly(vm, archive);
+    let nextSkinId = 1;
+    let nextDrawableId = 1;
+    for (const target of vm.runtime.targets) {
+      target.drawableID = nextDrawableId++;
+      for (const costume of target.sprite?.costumes ?? []) costume.skinId = nextSkinId++;
+    }
+    const actor = vm.runtime.targets.find(
+      (target: {getName(): string}) => target.getName() === 'Actor',
+    );
+    assert(actor, 'The packaged replay fixture must contain Actor.');
+    // What the actor went through since the replay was asked for, as each menu removal saw it.
+    const visibility: boolean[] = [];
+    const setVisible = actor.setVisible.bind(actor);
+    actor.setVisible = (visible: boolean) => {
+      visibility.push(visible);
+      setVisible(visible);
+    };
+    const renderer = fakeRenderer(restoreGlobals.document);
+    const menuRemovals: boolean[][] = [];
+    const removeOverlay = renderer.removeOverlay.bind(renderer);
+    renderer.removeOverlay = (element: FakeElement) => {
+      if (element.dataset.dsl4AppScreenBackdrop === 'menu') menuRemovals.push([...visibility]);
+      removeOverlay(element);
+    };
+    vm.runtime.renderer = renderer;
+
+    vm.greenFlag();
+    const titleDeadline = Date.now() + 5_000;
+    while (Date.now() < titleDeadline) {
+      vm.runtime._step();
+      if ((await extensionReporter(vm, 'statusReporter')) === 'title') break;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+    await extensionReporter(vm, 'closeTitle');
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
+    assertAppScreenOverlay(restoreGlobals, 'menu', 'en');
+
+    visibility.length = 0;
+    menuRemovals.length = 0;
+    const applicationMenu = requireByAttribute(
+      shellBody(restoreGlobals),
+      'data-dsl4-application-menu',
+      'true',
+    );
+    requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'reload').click();
+    const replayDeadline = Date.now() + 5_000;
+    while (Date.now() < replayDeadline && menuRemovals.length === 0) {
+      vm.runtime._step();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    // The previous run's actor is cleared and the opening scene shows it again, all under the menu
+    // artwork: the project's own Stage backdrop never shows between the menu and the first scene.
+    assert.equal(menuRemovals.length, 1, 'the replay must take the menu artwork away once');
+    const seen = requireDefined(menuRemovals[0], 'the menu removal');
+    assert.equal(seen.at(-1), true, 'the opening scene must have shown its actor first');
+    assert.equal(seen.includes(false), true, 'the replay must have cleared the previous actor');
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'running');
     vm.stopAll();
   } finally {

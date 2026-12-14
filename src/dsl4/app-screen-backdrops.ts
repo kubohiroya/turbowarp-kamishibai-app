@@ -172,3 +172,23 @@ export function installDsl4AppScreenBackdrops(
   stage.currentCostume = Math.max(0, remaining.indexOf(activeCostume));
   removeUnusedAppScreenFiles(project.targets, archive, movedFiles);
 }
+
+/**
+ * Whether a runtime event lets a held app screen backdrop go.
+ *
+ * The title and menu artwork are an overlay, not the Stage backdrop. A story that starts from them
+ * keeps the artwork up while its opening scene sets itself up (the `action.start` events marked
+ * `sceneEntry`), so the backdrop the project was saved with never shows in between. The first
+ * other action, or the end of the run, is when the scene is ready to be seen.
+ */
+export function dsl4RuntimeEventReleasesAppScreen(event: unknown) {
+  if (!isRecord(event)) return false;
+  if (event.type === 'action.start') {
+    return !(isRecord(event.details) && event.details.sceneEntry === true);
+  }
+  return (
+    event.type === 'runtime.finish' ||
+    event.type === 'runtime.fail' ||
+    event.type === 'runtime.stop'
+  );
+}

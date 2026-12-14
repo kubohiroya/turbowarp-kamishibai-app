@@ -1,4 +1,5 @@
 import type {TurboWarpDebuggerLog} from '@kubohiroya/turbowarp-runtime-adapter';
+import {dsl4RuntimeEventReleasesAppScreen} from '../../dist/dsl4/app-screen-backdrops.js';
 import {bindDsl4ProjectSourceFrontend} from '../../dist/dsl4/source-frontend.js';
 import {getRuntimeControlsDock} from '@kubohiroya/turbowarp-app-shell';
 import type {KamishibaiDsl4RuntimeExtension} from './dsl4-runtime-extension-entry.js';
@@ -265,8 +266,10 @@ export function installDsl4RuntimeAuthoringProfile(
         runtime: turboWarpHost.runtime,
         resetManagedPresentation: () => {
           this.previewStoryCard?.clear();
-          this.hideScratchTitle();
-          this.hideScratchMenu();
+          // A replay keeps the title or menu artwork until its first scene is set up.
+          const keepBackdrop = this.isHoldingScreenBackdrop();
+          this.hideScratchTitle({keepBackdrop});
+          this.hideScratchMenu({keepBackdrop});
           this.hideAllDisplayTargets();
         },
         cameraPreviewControls: this.cameraPreviewControlOptions(),
@@ -290,6 +293,15 @@ export function installDsl4RuntimeAuthoringProfile(
         subtleCrypto: globalThis.crypto?.subtle,
         onEvent: (event: AuthoringRuntimeEvent, storyDocument: unknown) => {
           if (this.previewLiveReload !== liveReload) return;
+          // The replay restarts this same preview, so the run it replaces may still report its
+          // stop: only the replayed run, once it has started, lets the held artwork go.
+          if (event.type === 'runtime.start' || event.type === 'runtime.resume') {
+            this.previewBackdropHoldStarted = this.previewBackdropHold !== null;
+          }
+          if (this.previewBackdropHoldStarted && dsl4RuntimeEventReleasesAppScreen(event)) {
+            this.previewBackdropHoldStarted = false;
+            this.releaseScreenBackdrop(this.previewBackdropHold);
+          }
           if (event.type === 'navigation.input' && event.details) {
             const document = globalThis.document;
             const mount = resolveRuntimeMount(Scratch);
@@ -317,8 +329,9 @@ export function installDsl4RuntimeAuthoringProfile(
             this.previewHasCurrent = true;
             this.pendingStart = null;
             this.sourceChoiceReturn = null;
-            this.hideScratchTitle();
-            this.hideScratchMenu();
+            const keepBackdrop = this.isHoldingScreenBackdrop();
+            this.hideScratchTitle({keepBackdrop});
+            this.hideScratchMenu({keepBackdrop});
             this.status = 'running';
             this.previewShell?.setReloadVisible(true);
             return;
@@ -360,7 +373,8 @@ export function installDsl4RuntimeAuthoringProfile(
                   shell: this.shell,
                   start: () => {
                     this.pendingStart = null;
-                    this.hideScratchTitle();
+                    // The replay holds the title artwork until the first scene is set up.
+                    this.hideScratchTitle({keepBackdrop: true});
                     this.status = 'menu';
                     return this.reloadStory();
                   },
