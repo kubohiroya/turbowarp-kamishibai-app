@@ -27,7 +27,7 @@ license表示とsource repositoryを正本とします。
 | @kubohiroya/turbowarp-asset-cache            | 0.10.3            | MPL-2.0      | `kubohiroya/turbowarp-asset-cache`             |
 | @kubohiroya/turbowarp-kvs                    | 0.7.2             | MPL-2.0      | `kubohiroya/turbowarp-kvs`                     |
 | @kubohiroya/turbowarp-async-input            | 0.15.1            | MPL-2.0      | `kubohiroya/turbowarp-async-input`             |
-| @kubohiroya/turbowarp-bubble                 | 0.23.4            | MPL-2.0      | `kubohiroya/turbowarp-bubble`                  |
+| @kubohiroya/turbowarp-bubble                 | 0.23.5            | MPL-2.0      | `kubohiroya/turbowarp-bubble`                  |
 | @kubohiroya/turbowarp-camera-source          | 0.26.1            | MPL-2.0      | `kubohiroya/turbowarp-camera-source`           |
 | @kubohiroya/turbowarp-extension-manifest     | 0.10.2            | MPL-2.0      | `kubohiroya/turbowarp-extension-manifest`      |
 | @kubohiroya/turbowarp-extension-loader       | 0.19.2            | MPL-2.0      | `kubohiroya/turbowarp-extension-loader`        |
