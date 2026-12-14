@@ -3,6 +3,7 @@ import {test} from 'vitest';
 
 import {
   dsl4AppScreenRuntimeCapability,
+  dsl4RuntimeEventReleasesAppScreen,
   installDsl4AppScreenBackdrops,
   isDsl4BlankStageCostume,
   readDsl4AppScreenBackdrop,
@@ -95,4 +96,18 @@ test('uses only the transparent VM fallback when no project backgrounds are auth
   installDsl4AppScreenBackdrops(project, archive, {});
   assert.deepEqual(stage.costumes, [{name: 'Picture', md5ext: 'picture.svg'}]);
   assert(!Object.hasOwn(archive, fallback));
+});
+
+test('keeps a held app screen through the opening setup and releases it at the first other action', () => {
+  const releases = (event: unknown) => dsl4RuntimeEventReleasesAppScreen(event);
+  assert.equal(releases({type: 'runtime.start'}), false);
+  assert.equal(releases({type: 'scene.enter', details: {reason: 'start'}}), false);
+  assert.equal(releases({type: 'action.start', details: {sceneEntry: true}}), false);
+  assert.equal(releases({type: 'action.commit', details: {}}), false);
+  assert.equal(releases({type: 'action.start', details: {}}), true);
+  assert.equal(releases({type: 'action.start'}), true);
+  for (const type of ['runtime.finish', 'runtime.fail', 'runtime.stop']) {
+    assert.equal(releases({type}), true, type);
+  }
+  assert.equal(releases(null), false);
 });

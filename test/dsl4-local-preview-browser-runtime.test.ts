@@ -642,19 +642,27 @@ test('displays a failed run instead of stopping silently, and returns to the men
   assert.equal(findByAttribute(options.dom.mount, 'data-dsl4-runtime-error', 'true').length, 0);
 });
 
-test('keeps the title artwork over a restart until the opening scene has set itself up', async () => {
+/** A local preview whose renderer records the app screen artwork it shows. */
+async function startPreviewWithAppScreens() {
   const project = structuredClone(await packagedProject());
-  const titleUrl = `data:image/svg+xml;base64,${Buffer.from(
+  const artwork = `data:image/svg+xml;base64,${Buffer.from(
     '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"/>',
   ).toString('base64')}`;
   const platform = platformFixture([]);
-  // The fake VM does not load the project, so the title artwork is put where a load would.
+  // The fake VM does not load the project, so the artwork is put where a load would.
   const createVm = platform.createVm.bind(platform);
   platform.createVm = () => {
     const vm = createVm();
     Object.assign(vm.runtime, {
       extensionStorage: {
-        kubohiroyakamishibai4: {appScreenBackdrops: {Title: titleUrl, TitleRuntime: titleUrl}},
+        kubohiroyakamishibai4: {
+          appScreenBackdrops: {
+            Title: artwork,
+            TitleRuntime: artwork,
+            Menu: artwork,
+            MenuRuntime: artwork,
+          },
+        },
       },
     });
     return vm;
@@ -682,27 +690,63 @@ test('keeps the title artwork over a restart until the opening scene has set its
     storyDocument?: Readonly<Record<string, unknown>>,
   ) => unknown;
   assert(onEvent, 'the local preview must observe its session runtime events');
-  const titleShown = () => overlays.map(({dataset}) => dataset.dsl4AppScreenBackdrop);
+  return {
+    runtime,
+    mount: options.dom.mount,
+    onEvent,
+    shown: () => overlays.map(({dataset}) => dataset.dsl4AppScreenBackdrop),
+  };
+}
+
+/** Press a button whose bridge restart settles at once, as a live source generation would. */
+async function pressWithRestart(button: {click(): void}) {
+  bridgeRestartStub.enabled = true;
+  try {
+    button.click();
+    await flushMicrotasks();
+  } finally {
+    bridgeRestartStub.enabled = false;
+  }
+}
+
+test('keeps the title artwork over a restart until the opening scene has set itself up', async () => {
+  const {runtime, mount, onEvent, shown} = await startPreviewWithAppScreens();
 
   // An ending that returns to the title offers "Start Kamishibai" again.
   onEvent({type: 'runtime.start'});
   onEvent({type: 'runtime.finish', details: {natural: true}}, {ending: {returnToTitle: true}});
   await flushMicrotasks();
-  assert.deepEqual(titleShown(), ['title']);
+  assert.deepEqual(shown(), ['title']);
 
-  bridgeRestartStub.enabled = true;
-  try {
-    requireByAttribute(options.dom.mount, 'data-dsl4-title-action', 'start').click();
-    await flushMicrotasks();
-  } finally {
-    bridgeRestartStub.enabled = false;
-  }
-  assert.deepEqual(titleShown(), ['title'], 'the start must not show the saved Stage backdrop');
+  await pressWithRestart(requireByAttribute(mount, 'data-dsl4-title-action', 'start'));
+  assert.deepEqual(shown(), ['title'], 'the start must not show the saved Stage backdrop');
   onEvent({type: 'runtime.start'});
   onEvent({type: 'action.start', details: {sceneEntry: true}});
-  assert.deepEqual(titleShown(), ['title'], 'the opening scene is still setting itself up');
+  assert.deepEqual(shown(), ['title'], 'the opening scene is still setting itself up');
   onEvent({type: 'action.start', details: {}});
-  assert.deepEqual(titleShown(), [], 'the first scene shows once its setup is done');
+  assert.deepEqual(shown(), [], 'the first scene shows once its setup is done');
+
+  await runtime.dispose();
+});
+
+test('keeps the menu artwork over a replay until the opening scene has set itself up', async () => {
+  const {runtime, mount, onEvent, shown} = await startPreviewWithAppScreens();
+
+  onEvent({type: 'runtime.start'});
+  onEvent({type: 'runtime.finish', details: {natural: true}}, {});
+  await flushMicrotasks();
+  assert.deepEqual(shown(), ['menu']);
+
+  await pressWithRestart(requireByAttribute(mount, 'data-dsl4-menu-action', 'reload'));
+  assert.deepEqual(shown(), ['menu'], 'the replay must not show the saved Stage backdrop');
+  // The run the replay replaces may still report its stop; that is not the new run ending.
+  onEvent({type: 'runtime.stop'});
+  assert.deepEqual(shown(), ['menu'], 'a stale stop must not take the menu artwork away');
+  onEvent({type: 'runtime.start'});
+  onEvent({type: 'action.start', details: {sceneEntry: true}});
+  assert.deepEqual(shown(), ['menu'], 'the opening scene is still setting itself up');
+  onEvent({type: 'action.start', details: {}});
+  assert.deepEqual(shown(), [], 'the first scene shows once its setup is done');
 
   await runtime.dispose();
 });
