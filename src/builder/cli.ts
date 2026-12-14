@@ -4,6 +4,7 @@ import {
   dsl4StandardProductionFeatureFlags,
   resolveDsl4LocalPreviewFeatureFlags,
 } from '../dsl4/feature-flags.js';
+import {isDsl4RuntimeVersionPolicy} from '../dsl4/runtime-contract.js';
 import {readDsl4NarrativeRuntimeExtensionSource} from './dsl4-playback-runtime-source.js';
 import {lstat, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -277,6 +278,9 @@ Standard DSL 4.0 narrative controls (enabled by default):
   --action-macros                Enable DSL 4.0 action macros (default OFF)
 
 DSL 4.0 build-dsl4 options:
+  --runtime-binding MODE        embedded (default) or remote-cacheable (bundled only).
+                                Remote works require the DSL 4.0 Runtime Adapter before VM load.
+  --runtime-version VERSION     Remote only: latest-compatible (default) or exact stable 4.0.N.
   --base FILE                   Base SB3 with the Kamishibai runtime. Defaults to the Standard
                                 base bundled with this package (kamishibai-<version>.sb3), whose
                                 runtime component is replaced without --replace-existing
@@ -432,7 +436,7 @@ General options:
   --version               Show the package version
 
 build-sb3 takes an output basename and writes .sb3, .txt, and .manifest.json.
-build-dsl4 writes one self-contained SB3 after revalidating the disk candidate.
+build-dsl4 writes one SB3 after revalidating the disk candidate. The runtime is embedded by default.
 preview-dsl4 builds a development-only browser runtime in memory, opens the system
 browser, and reports success only after the authenticated runtime-ready acknowledgement.
 validate-dsl4 uses the production canonicalizer, schema, semantics, and diagnostics. Its json
@@ -1276,6 +1280,8 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
     ...requiredValueOptions,
     ...defaultedValueOptions,
     '--base',
+    '--runtime-binding',
+    '--runtime-version',
     '--source-manifest',
     '--source',
     '--source-id',
@@ -1297,6 +1303,19 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
     valueOptions,
   });
   requireCliValueOptions(values, requiredValueOptions);
+  const binding = values.get('--runtime-binding') ?? 'embedded';
+  const version = values.get('--runtime-version');
+  if (
+    (binding !== 'embedded' && binding !== 'remote-cacheable') ||
+    (binding === 'remote-cacheable' && values.get('--channel') !== 'bundled') ||
+    (version !== undefined &&
+      (binding !== 'remote-cacheable' || !isDsl4RuntimeVersionPolicy(version)))
+  ) {
+    throw new Sb3BuilderError(
+      'Use --runtime-binding remote-cacheable with --channel bundled and optional --runtime-version latest-compatible or 4.0.N.',
+      {stage: 'cli'},
+    );
+  }
   const imageTargets = readImageTargetOptions(values);
   const distributionProfile = values.get('--distribution-profile') ?? 'source';
   if (distributionProfile !== 'source' && distributionProfile !== 'compiled') {
@@ -1346,6 +1365,8 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
     output: path.resolve(values.get('--output') as string),
     controlProfile: values.get('--control-profile') as string,
     channel,
+    ...(binding === 'remote-cacheable' ? {runtimeBinding: binding} : {}),
+    ...(version === undefined ? {} : {runtimeVersion: version}),
     maxSourceBytes,
     maxAssetFileBytes: resolveDsl4CliDefaultLimit(values, '--max-asset-file-bytes'),
     maxAssetFiles: resolveDsl4CliDefaultLimit(values, '--max-asset-files'),

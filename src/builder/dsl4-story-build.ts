@@ -1,3 +1,4 @@
+import type {Dsl4RuntimeBinding} from '../dsl4/runtime-contract.js';
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 
@@ -35,6 +36,10 @@ export interface BuildDsl4StoryOptions {
   readonly replaceExisting?: boolean;
   /** `bundled` (default) embeds the runtime; `unbundled` loads it from the Kamishibai site. */
   readonly channel?: 'bundled' | 'unbundled';
+  /** Only use remote binding with a host that resolves the contract before loading the SB3. */
+  readonly runtimeBinding?: Dsl4RuntimeBinding;
+  /** An exact stable 4.0 version or latest-compatible. Only valid for remote binding. */
+  readonly runtimeVersion?: string;
 }
 
 /** The result of {@link buildDsl4Story}. */
@@ -77,6 +82,8 @@ export async function buildDsl4Story(
     output: path.resolve(options.output),
     controlProfile: options.controlProfile,
     channel: options.channel ?? 'bundled',
+    ...(options.runtimeBinding === undefined ? {} : {runtimeBinding: options.runtimeBinding}),
+    ...(options.runtimeVersion === undefined ? {} : {runtimeVersion: options.runtimeVersion}),
     maxSourceBytes: dsl4CliDefaultLimits.maxSourceBytes,
     maxAssetFileBytes: dsl4CliDefaultLimits.maxAssetFileBytes,
     maxAssetFiles: dsl4CliDefaultLimits.maxAssetFiles,

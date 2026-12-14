@@ -9,6 +9,9 @@ import path from 'node:path';
 import {test} from 'vitest';
 import {chromium} from 'playwright-core';
 
+import {createDsl4PlaybackSession} from '../../dist/runtime-adapter.js';
+import {packageVersion} from '../../dist/builder/constants.js';
+import {playbackDistribution} from '../helpers/dsl4-playback-distribution.ts';
 import {buildDsl4RuntimeComponent} from '../../dist/builder/dsl4-build.js';
 import {excludeEmbeddedProjectExtensionsFromPackagerPreload} from '../../dist/builder/index.js';
 import {createKamishibaiSb3} from '../../scripts/sb3/build.ts';
@@ -95,10 +98,10 @@ async function startFixtureServer(root: string) {
  * end with both controls dead. The eight-second stage effect is what makes that visible and tests packaged runtime support: both presses are
  * given two seconds, far less than the story needs to end by itself.
  */
-test(
-  'stops a running story and returns to the title, on the first run and on a replay',
+test.each(['embedded', 'remote-cacheable'] as const)(
+  '%s stops a running story and returns to the title, on the first run and on a replay',
   {timeout: 180_000},
-  async () => {
+  async (runtimeBinding) => {
     const executablePath = await chromeExecutable();
     const projectDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-stop-story-'));
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-stop-package-'));
@@ -117,6 +120,7 @@ test(
       sourceFrontend,
       controlProfile: 'production',
       channel: 'bundled',
+      runtimeBinding,
       maxSourceBytes: 64 * 1024,
       maxAssetFileBytes: 4096,
       maxAssetFiles: 8,
@@ -125,7 +129,17 @@ test(
       replaceExisting: true,
     });
     const packager = new TurboWarpPackager.Packager();
-    packager.project = await TurboWarpPackager.loadProject(Uint8Array.from(built.bytes));
+    const playback = await readFile(
+      new URL(
+        '../../dist/builder/generated/dsl4-narrative-playback-runtime-extension.js',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const {fetch, downloads} = playbackDistribution(new Map([[packageVersion, playback]]));
+    const session = await createDsl4PlaybackSession(built.bytes, {fetch, cache: null});
+    assert.deepEqual(downloads, runtimeBinding === 'embedded' ? [] : [packageVersion]);
+    packager.project = await session.loadProject(TurboWarpPackager);
     excludeEmbeddedProjectExtensionsFromPackagerPreload(packager);
     packager.options.autoplay = true;
     packager.options.app.title = 'DSL 4.0 stop regression';

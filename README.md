@@ -113,6 +113,7 @@ Preview, validation, build, and runtime loading use the same StoryDocument and d
 
 Implementation details live in the repository design docs:
 
+- [DSL 4.0 Runtime Adapter (Japanese)](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-runtime-binding.ja.md) for opt-in `--runtime-binding remote-cacheable` builds
 - [DSL 4.0 surface specification](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/design/dsl-4-surface.md): YAML contracts, action surface, resource limits, model initialization, and pose overlay
 - [DSL 4.0 processing architecture](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/design/dsl-4-processing-architecture.md): source frontend, StoryDocument, runtime boundaries, and diagnostics
 - [Asset distribution profiles](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/design/dsl-4-asset-distribution-profiles.md): local, remote, embedded, and offline asset behavior

@@ -143,6 +143,14 @@
       "types": "./dist/builder/index.d.ts",
       "import": "./dist/builder/index.js"
     },
+    "./runtime-contract": {
+      "types": "./dist/dsl4/runtime-contract.d.ts",
+      "import": "./dist/dsl4/runtime-contract.js"
+    },
+    "./runtime-adapter": {
+      "types": "./dist/runtime-adapter.d.ts",
+      "import": "./dist/runtime-adapter.js"
+    },
     "./browser": {
       "types": "./dist/browser/index.d.ts",
       "import": "./dist/browser/index.js"

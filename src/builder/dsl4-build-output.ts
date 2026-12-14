@@ -1,3 +1,4 @@
+import type {Dsl4RuntimeBinding} from '../dsl4/runtime-contract.js';
 import type {Dsl4DistributionProfile} from './dsl4-compiled-profile.js';
 import {resolveDsl4BuildFeatureFlags} from './dsl4-build-feature-flags.js';
 import {randomBytes} from 'node:crypto';
@@ -78,7 +79,7 @@ async function persistSourceManifest(
   }
 }
 
-/** Build and atomically install one self-contained DSL 4.0 SB3. */
+/** Build and atomically install one DSL 4.0 SB3, self-contained by default. */
 export async function buildDsl4RuntimeComponentFile(options: {
   baseSb3: string;
   /** Image folders added to the base SB3 as sprite costumes and Stage backdrops. */
@@ -92,6 +93,8 @@ export async function buildDsl4RuntimeComponentFile(options: {
   sourceFrontend: Dsl4SourceFrontend;
   controlProfile: string;
   channel: 'bundled' | 'unbundled';
+  runtimeBinding?: Dsl4RuntimeBinding;
+  runtimeVersion?: string;
   maxSourceBytes: number;
   maxAssetFileBytes: number;
   maxAssetFiles: number;
@@ -203,6 +206,8 @@ export async function buildDsl4RuntimeComponentFile(options: {
     sourceFrontend: options.sourceFrontend,
     controlProfile: options.controlProfile,
     channel: options.channel,
+    ...(options.runtimeBinding === undefined ? {} : {runtimeBinding: options.runtimeBinding}),
+    ...(options.runtimeVersion === undefined ? {} : {runtimeVersion: options.runtimeVersion}),
     maxSourceBytes: options.maxSourceBytes,
     maxAssetFileBytes: options.maxAssetFileBytes,
     maxAssetFiles: options.maxAssetFiles,

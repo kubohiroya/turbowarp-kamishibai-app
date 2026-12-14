@@ -19,6 +19,7 @@ import {dsl4RequiredTextInterpolationRuntimeCapability} from '../dsl4/text-inter
 import {
   dsl4FirstPresentationEffectStoryPath,
   dsl4HasPresentationEffectsRuntime,
+  dsl4PresentationEffectsRuntimeCapability,
   dsl4HasRuntimeCapability,
 } from '../dsl4/presentation-effects-gate.js';
 import {
@@ -79,6 +80,15 @@ import {
 } from './dsl4-compiled-profile.js';
 import {decodeDsl4JavaScriptDataUrl} from './portable-bytes.js';
 import type {Dsl4PathOperations} from './portable-path.js';
+import {
+  type Dsl4RuntimeBinding,
+  dsl4PlaybackCapabilities,
+  isDsl4RuntimeVersionPolicy,
+  assertDsl4RuntimeCarrier,
+  dsl4PlaybackExtensionId,
+  dsl4RuntimeContractKey,
+  parseDsl4RuntimeContract,
+} from '../dsl4/runtime-contract.js';
 import {readSb3, serializeSb3} from './sb3-core.js';
 import {Dsl4CompiledStoryError} from '../dsl4/compiled-story-artifact.js';
 import {
@@ -239,7 +249,7 @@ interface Dsl4BuildParseResult {
 }
 
 /**
- * Build one complete, self-contained DSL 4.0 runtime component in memory.
+ * Build one DSL 4.0 runtime component in memory.
  *
  * Everything the build reads goes through `fileSystem` (or `readSource` and `readAssetFile`) and
  * `path`, so this module runs in a browser as well. Node callers use `dsl4-build.js`, which passes
@@ -252,6 +262,8 @@ export async function buildDsl4RuntimeComponent(options: {
   sourceFrontend: Dsl4SourceFrontend;
   controlProfile: string;
   channel: 'bundled' | 'unbundled';
+  runtimeBinding?: Dsl4RuntimeBinding;
+  runtimeVersion?: string;
   maxSourceBytes: number;
   maxAssetFileBytes: number;
   maxAssetFiles: number;
@@ -327,6 +339,8 @@ export async function buildDsl4RuntimeComponent(options: {
     maxAssetConfigBytes,
     maxAssetLockBytes,
     runtimeExtensionSource,
+    runtimeBinding = 'embedded',
+    runtimeVersion,
     localPreviewRuntime = false,
     poseNetBundle,
     tmRuntime,
@@ -349,6 +363,20 @@ export async function buildDsl4RuntimeComponent(options: {
   }
   nonEmptyString(controlProfile, 'controlProfile');
   nonEmptyString(channel, 'channel');
+  if (
+    (runtimeBinding !== 'embedded' && runtimeBinding !== 'remote-cacheable') ||
+    (runtimeVersion !== undefined &&
+      (runtimeBinding !== 'remote-cacheable' || !isDsl4RuntimeVersionPolicy(runtimeVersion))) ||
+    (runtimeBinding === 'remote-cacheable' && (channel !== 'bundled' || localPreviewRuntime))
+  ) {
+    throw new Dsl4BuildError(
+      'Remote runtime binding requires the bundled channel and a remote-cacheable version policy.',
+      {
+        stage: 'dsl4-runtime-binding',
+        code: 'K4-RUNTIME-BINDING-001',
+      },
+    );
+  }
   const buildFeatureFlags = resolveDsl4BuildFeatureFlags(inputFeatureFlags);
   const featureFlags = embeddedSourceDocuments
     ? Object.freeze({...buildFeatureFlags.runtimeFeatureFlags, dsl4Runtime: true})
@@ -494,6 +522,7 @@ export async function buildDsl4RuntimeComponent(options: {
       code: 'K4-POSE-CYCLE-FLAG-001',
     });
   }
+  let usesLabels = false;
   if (storyDocument.localization) {
     const base = readSb3(baseSb3Bytes).project;
     const extensionId =
@@ -506,7 +535,7 @@ export async function buildDsl4RuntimeComponent(options: {
     const tracks = isRecord(storyDocument.localization)
       ? storyDocument.localization.tracks
       : undefined;
-    const usesLabels =
+    usesLabels =
       isRecord(tracks) &&
       Object.values(tracks).some(
         (track) =>
@@ -630,7 +659,9 @@ export async function buildDsl4RuntimeComponent(options: {
       },
     } as typeof storyDocument;
   }
-  if (isRecord(storyDocument.metadata) && storyDocument.metadata.narrativeControl === true) {
+  const needsNarrativeControl =
+    isRecord(storyDocument.metadata) && storyDocument.metadata.narrativeControl === true;
+  if (needsNarrativeControl) {
     const base = readSb3(baseSb3Bytes).project;
     const urls = isRecord(base.extensionURLs) ? Object.values(base.extensionURLs) : [];
     const marker = '// Kamishibai capabilities: narrative-control-v1';
@@ -643,7 +674,9 @@ export async function buildDsl4RuntimeComponent(options: {
         {stage: 'dsl4-runtime-capability', code: 'K4-NARRATIVE-RUNTIME-001'},
       );
   }
-  if (isRecord(storyDocument.metadata) && storyDocument.metadata.invalidateSource === true) {
+  const needsInvalidateSource =
+    isRecord(storyDocument.metadata) && storyDocument.metadata.invalidateSource === true;
+  if (needsInvalidateSource) {
     const project = readSb3(baseSb3Bytes).project;
     const marker = '// Kamishibai capabilities: invalidate-source-v1';
     const urls = isRecord(project.extensionURLs) ? Object.values(project.extensionURLs) : [];
@@ -656,7 +689,8 @@ export async function buildDsl4RuntimeComponent(options: {
         code: 'K4-INVALIDATE-RUNTIME-001',
       });
   }
-  if (hasDsl4InvalidatedRecognitionMetadata(storyDocument)) {
+  const needsInvalidatedRecognition = hasDsl4InvalidatedRecognitionMetadata(storyDocument);
+  if (needsInvalidatedRecognition) {
     const project = readSb3(baseSb3Bytes).project;
     const urls = isRecord(project.extensionURLs) ? Object.values(project.extensionURLs) : [];
     const capable =
@@ -905,7 +939,54 @@ export async function buildDsl4RuntimeComponent(options: {
   };
   const verified = await loadComponent(embedded.project, sourceFrontend, loadOptions);
   if (!verified.ok) failDiagnostics(verified.diagnostics, 'dsl4-verify');
+  // Derive requirements from the same story predicates as the embedded capability checks.
+  // Strip the implementation only after validating the original component.
+  function detachRuntime(project: Record<string, unknown>, archive: Record<string, Uint8Array>) {
+    const urls = project.extensionURLs;
+    if (
+      !isRecord(urls) ||
+      typeof urls[dsl4PlaybackExtensionId] !== 'string' ||
+      Object.hasOwn(project, dsl4RuntimeContractKey)
+    ) {
+      throw new Dsl4BuildError('Expected a Standard bundled DSL 4.0 base with one runtime URL.', {
+        stage: 'dsl4-runtime-binding',
+        code: 'K4-RUNTIME-BINDING-002',
+      });
+    }
+    const requirements = [
+      ...dsl4PlaybackCapabilities,
+      needsPoseCycles && dsl4PoseCycleRuntimeCapability,
+      needsSharedPresentation && dsl4StoryPresentationRuntimeCapability,
+      needsNarration && dsl4NarrationRuntimeCapability,
+      needsPresentationEffects && dsl4PresentationEffectsRuntimeCapability,
+      textInterpolationCapability,
+      titleScreenCapability,
+      needsMacroSource && dsl4ActionMacrosRuntimeCapability,
+      storyDocument.localization && 'localized-story-v1',
+      usesLabels && 'localized-labels-v1',
+      needsNarrativeControl && 'narrative-control-v1',
+      needsInvalidateSource && 'invalidate-source-v1',
+      needsInvalidatedRecognition && dsl4InvalidatedRecognitionPreloadCapability,
+    ]
+      .filter((name): name is string => typeof name === 'string')
+      .map((name) => name.replace('// Kamishibai capabilities: ', ''));
+    delete urls[dsl4PlaybackExtensionId];
+    assertDsl4RuntimeCarrier(project, Object.keys(archive));
+    project[dsl4RuntimeContractKey] = parseDsl4RuntimeContract({
+      schemaVersion: 1,
+      dsl: '4.0',
+      extensionId: dsl4PlaybackExtensionId,
+      binding: runtimeBinding,
+      version: runtimeVersion ?? 'latest-compatible',
+      requiredCapabilities: requirements,
+    });
+  }
   if (distributionProfile === 'source') {
+    if (runtimeBinding === 'remote-cacheable') {
+      const {archive, project} = readSb3(embedded.bytes);
+      detachRuntime(project, archive);
+      embedded = {...embedded, project, bytes: serializeSb3(archive, project)};
+    }
     return Object.freeze({
       bytes: embedded.bytes,
       project: deepFreeze(embedded.project),
@@ -935,6 +1016,7 @@ export async function buildDsl4RuntimeComponent(options: {
   }
   const compiledComponent = await loadComponent(compiledProject, sourceFrontend, loadOptions);
   if (!compiledComponent.ok) failDiagnostics(compiledComponent.diagnostics, 'dsl4-compile');
+  if (runtimeBinding === 'remote-cacheable') detachRuntime(compiledProject, archive);
   return Object.freeze({
     bytes: serializeSb3(archive, compiledProject),
     project: deepFreeze(compiledProject),

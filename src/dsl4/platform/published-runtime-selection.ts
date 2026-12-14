@@ -81,15 +81,15 @@ async function publishedVersions(range: string, fetchImpl: typeof fetch, signal?
   return [...versions].sort(rcompare);
 }
 
-/** Resolve a development range to the newest available, stable, exact runtime. */
-export async function resolvePublishedDsl4Runtime(
+/** Visit trusted stable releases in descending order, fetching listings only as needed. */
+export async function* publishedDsl4RuntimeSites(
   range: string,
   {
     profile = 'playback',
     fetch: fetchImpl = globalThis.fetch,
     signal,
   }: {profile?: RuntimeProfile; fetch?: typeof fetch; signal?: AbortSignal} = {},
-): Promise<Dsl4PlaybackRuntimeSite> {
+): AsyncGenerator<Dsl4PlaybackRuntimeSite> {
   if (!range.trim() || validRange(range) === null) {
     throw new Error(`Invalid paper theater App version range: ${range}`);
   }
@@ -130,9 +130,21 @@ export async function resolvePublishedDsl4Runtime(
     ) {
       throw new Error(`Invalid ${profile} runtime entry for App ${version}`);
     }
-    const url = new URL(`${packageAt(version)}/${filename}`, packageCdn).href;
-    return {version, url, sha256, size: entry.size};
+    const url = publishedRuntimeUrl(version, profile);
+    yield {version, url, sha256, size: entry.size};
   }
+}
+
+export function publishedRuntimeUrl(version: string, profile: RuntimeProfile = 'playback') {
+  return new URL(`${packageAt(version)}/${filenames[profile]}`, packageCdn).href;
+}
+
+export async function resolvePublishedDsl4Runtime(
+  range: string,
+  options: {profile?: RuntimeProfile; fetch?: typeof fetch; signal?: AbortSignal} = {},
+): Promise<Dsl4PlaybackRuntimeSite> {
+  const profile = options.profile ?? 'playback';
+  for await (const site of publishedDsl4RuntimeSites(range, options)) return site;
   throw new Error(`No published stable App version has a ${profile} runtime matching ${range}`);
 }
 
