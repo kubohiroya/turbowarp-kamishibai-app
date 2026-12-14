@@ -43,6 +43,7 @@ import {
   verifySb3ExtensionUrls,
   writeSb3ExtensionFormat,
 } from './sb3-extension-format.js';
+import {resolveDsl4BaseSb3} from './dsl4-bundled-base.js';
 import {formatDsl4ImageTargetReport} from './dsl4-image-targets.js';
 import {
   auditDsl4AssetDistribution,
@@ -163,9 +164,9 @@ export function usage() {
   turbowarp-kamishibai build-sb3 --base BASE.sb3 --script SOURCE.txt \\
     --assets assets.lock.json --output dist/sample --profile editor [options]
 
-  turbowarp-kamishibai build-dsl4 --base BASE.sb3 --project-root DIR \\
+  turbowarp-kamishibai build-dsl4 --project-root DIR \\
     --output dist/story.sb3 --control-profile production --channel bundled \\
-    [--source STORY.k4.yml] [--source-id ID] \\
+    [--base BASE.sb3] [--source STORY.k4.yml] [--source-id ID] \\
     [--source-manifest project.source.yml] \\
     [--asset-config FILE --asset-lock FILE --asset-profile PROFILE \\
      --max-asset-config-bytes N --max-asset-lock-bytes N] \\
@@ -257,9 +258,9 @@ export function usage() {
     --output-config project.assets.offline.json --output-lock project.assets.offline.lock.json \\
     --allow-host HOST [options]
 
-  turbowarp-kamishibai preview-dsl4 --watch --base BASE.sb3 --project-root DIR \\
+  turbowarp-kamishibai preview-dsl4 --watch --project-root DIR \\
     --control-profile production --channel bundled \\
-    [--source STORY.k4.yml] [--source-id ID] \\
+    [--base BASE.sb3] [--source STORY.k4.yml] [--source-id ID] \\
     [--source-manifest project.source.yml] \\
     [--sprites DIR] [--backdrops DIR] [--bitmap-resolution 1|2] [options]
 
@@ -276,6 +277,9 @@ Standard DSL 4.0 narrative controls (enabled by default):
   --action-macros                Enable DSL 4.0 action macros (default OFF)
 
 DSL 4.0 build-dsl4 options:
+  --base FILE                   Base SB3 with the Kamishibai runtime. Defaults to the Standard
+                                base bundled with this package (kamishibai-<version>.sb3), whose
+                                runtime component is replaced without --replace-existing
   --localized-story             Build a localized story using a compatible base runtime
   --enable-source-includes       Accepted for compatibility; include is always processed
   --enable-root-binary-entries  Package DSL assets as root content-addressed ZIP entries
@@ -307,6 +311,7 @@ DSL 4.0 build-dsl4 options:
 
 DSL 4.0 preview-dsl4 options:
   --watch                         Keep watching the selected source (required)
+  --base FILE                     Base SB3 (default: the bundled Standard base, as in build-dsl4)
   --enable-pose-cycles            Compatibility option; pose cycles are enabled by default
   --disable-pose-cycles           Reject pose cycles in this preview
   --enable-presentation-effects   Accepted for compatibility; presentation effects are on
@@ -1256,7 +1261,6 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
     '--replace-existing',
   ]);
   const requiredValueOptions = new Set([
-    '--base',
     '--project-root',
     '--output',
     '--control-profile',
@@ -1271,6 +1275,7 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
   const valueOptions = new Set([
     ...requiredValueOptions,
     ...defaultedValueOptions,
+    '--base',
     '--source-manifest',
     '--source',
     '--source-id',
@@ -1328,7 +1333,9 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
     );
   }
   return {
-    baseSb3: path.resolve(values.get('--base') as string),
+    baseSb3: resolveDsl4BaseSb3(
+      values.has('--base') ? path.resolve(values.get('--base') as string) : undefined,
+    ),
     ...(imageTargets === undefined ? {} : {imageTargets}),
     projectRoot: path.resolve(values.get('--project-root') as string),
     ...(values.has('--source-manifest')
@@ -1368,7 +1375,7 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
       : {}),
     ...(flags.has('--seal-asset-sources') ? {sealAssetSources: true} : {}),
     historyNavigationAvailable: flags.has('--history-navigation-available'),
-    replaceExisting: flags.has('--replace-existing'),
+    replaceExisting: flags.has('--replace-existing') || !values.has('--base'),
     ...(distributionProfile === 'compiled' ? {distributionProfile} : {}),
   };
 }
@@ -1394,12 +1401,7 @@ function parsePreviewDsl4Arguments(rest: string[]): Dsl4PreviewCliOptions {
     '--disable-pose-cycles',
     '--allow-large-preview-artifacts',
   ]);
-  const requiredValueOptions = new Set([
-    '--base',
-    '--project-root',
-    '--control-profile',
-    '--channel',
-  ]);
+  const requiredValueOptions = new Set(['--project-root', '--control-profile', '--channel']);
   const defaultedValueOptions = new Set([
     '--max-source-bytes',
     '--max-asset-file-bytes',
@@ -1415,6 +1417,7 @@ function parsePreviewDsl4Arguments(rest: string[]): Dsl4PreviewCliOptions {
     ...requiredValueOptions,
     ...defaultedValueOptions,
     ...graphValueOptions,
+    '--base',
     '--source-manifest',
     '--source',
     '--source-id',
@@ -1528,7 +1531,9 @@ function parsePreviewDsl4Arguments(rest: string[]): Dsl4PreviewCliOptions {
   }
   return {
     watch: true,
-    baseSb3: path.resolve(values.get('--base') as string),
+    baseSb3: resolveDsl4BaseSb3(
+      values.has('--base') ? path.resolve(values.get('--base') as string) : undefined,
+    ),
     ...(imageTargets === undefined ? {} : {imageTargets}),
     projectRoot: path.resolve(values.get('--project-root') as string),
     ...(values.has('--source-manifest')
@@ -1555,7 +1560,7 @@ function parsePreviewDsl4Arguments(rest: string[]): Dsl4PreviewCliOptions {
         }
       : {}),
     ...sourceGraphLimits,
-    replaceExisting: flags.has('--replace-existing'),
+    replaceExisting: flags.has('--replace-existing') || !values.has('--base'),
     port,
   };
 }

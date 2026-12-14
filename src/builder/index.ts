@@ -29,6 +29,10 @@ export {dsl4CliDefaultLimits} from './dsl4-cli-default-limits.js';
 export {buildDsl4RuntimeComponent, Dsl4BuildError} from './dsl4-build.js';
 export {preparePublishedDsl4PreviewProject} from './dsl4-published-preview.js';
 export {buildDsl4RuntimeComponentFile} from './dsl4-build-output.js';
+export {buildDsl4Story} from './dsl4-story-build.js';
+export type {BuildDsl4StoryOptions, BuildDsl4StoryResult} from './dsl4-story-build.js';
+export {dsl4BundledBaseSb3Path} from './dsl4-bundled-base.js';
+export type {Dsl4ImageTargetReport, Dsl4ImageTargets} from './dsl4-image-targets.js';
 export {
   convertDsl4ProjectToCompiledProfile,
   dsl4DistributionProfiles,
