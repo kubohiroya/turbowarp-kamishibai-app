@@ -73,7 +73,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyaassetcache',
       name: 'Asset Cache',
       package: '@kubohiroya/turbowarp-asset-cache',
-      version: '0.10.1',
+      version: '0.10.3',
       artifact: 'dist/asset-cache.js',
       sourcePath: path.join(
         path.dirname(
@@ -86,7 +86,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyaasyncinput',
       name: 'Async Input',
       package: '@kubohiroya/turbowarp-async-input',
-      version: '0.15.0',
+      version: '0.15.1',
       artifact: 'dist/async-input.js',
       sourcePath: path.join(
         path.dirname(
@@ -99,7 +99,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyabubble',
       name: 'Bubble',
       package: '@kubohiroya/turbowarp-bubble',
-      version: '0.23.2',
+      version: '0.23.4',
       artifact: 'dist/turbowarp-bubble.js',
       sourcePath: path.join(
         path.dirname(
@@ -112,7 +112,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyacamerasource',
       name: 'Camera Source',
       package: '@kubohiroya/turbowarp-camera-source',
-      version: '0.26.0',
+      version: '0.26.1',
       artifact: 'dist/camera-source.js',
       // The only member without a `./composition` export: nothing here imports its code. It is
       // bundled so that the Teachable Machine extension finds a camera owner to lease from, which
@@ -125,7 +125,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyaruntimeexpression',
       name: 'Runtime Expression',
       package: '@kubohiroya/turbowarp-runtime-expression',
-      version: '0.13.0',
+      version: '0.13.2',
       artifact: 'dist/runtime-expression.js',
       sourcePath: path.join(
         path.dirname(
@@ -140,7 +140,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyasvgtext',
       name: 'SVG Text',
       package: '@kubohiroya/turbowarp-svg-text',
-      version: '0.17.0',
+      version: '0.17.3',
       artifact: 'dist/svg-text.js',
       sourcePath: path.join(
         path.dirname(
@@ -153,7 +153,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyatm',
       name: 'Teachable Machine',
       package: '@kubohiroya/turbowarp-teachable-machine',
-      version: '4.5.0',
+      version: '4.5.1',
       // The lightweight extension: the Kamishibai site serves the TensorFlow.js runtime it loads.
       artifact: 'dist/teachable-machine.js',
       sourcePath: fileURLToPath(
