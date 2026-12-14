@@ -842,6 +842,12 @@ class KamishibaiDsl4RuntimeExtension {
 
   titleControls: ReturnType<typeof createDsl4RuntimeTitleControls> | null;
   private appScreenBackdrop?: ReturnType<typeof createDsl4AppScreenBackdropSurface>;
+  /**
+   * The story whose start still shows the title artwork. The title is not a Stage costume, so
+   * taking it away at once would show whatever backdrop the project was saved with until the
+   * first scene draws its own.
+   */
+  private titleBackdropHeldFor: RuntimeEntryAppShell | null = null;
   sourceChooser: RuntimeEntrySourceChooser | null;
   sourceChoiceReturn: 'title' | 'settings' | null = null;
   /** The camera the person granted on the title, held for as long as the story runs. */
@@ -2591,6 +2597,8 @@ class KamishibaiDsl4RuntimeExtension {
     locale: RuntimeEntryLocale,
     {useCostumeFallback = true} = {},
   ) {
+    // A screen shown now is no longer the start's held title.
+    this.titleBackdropHeldFor = null;
     const {extensionStorage} = this.turboWarpHost.runtime as {extensionStorage?: unknown};
     const url = readDsl4AppScreenBackdrop(extensionStorage, screen, locale);
     if (url) {
@@ -2808,8 +2816,12 @@ class KamishibaiDsl4RuntimeExtension {
     container?.remove();
   }
 
-  hideScratchTitle() {
-    this.appScreenBackdrop?.hide('title');
+  hideScratchTitle({keepBackdrop = false} = {}) {
+    if (keepBackdrop) {
+      this.titleBackdropHeldFor = null;
+    } else {
+      this.releaseTitleBackdrop();
+    }
     this.cameraTitleGeneration += 1;
     // A hidden title button keeps the focus it got from the click, and the story's keymap ignores
     // keys aimed at a button: Space would not advance the story the title just started.
@@ -2820,6 +2832,13 @@ class KamishibaiDsl4RuntimeExtension {
     // The title is over, so the offer is too: asking from here on would ask over the story.
     this.disposeCameraPermissionGate();
     this.setStageCursor('auto');
+  }
+
+  /** Take the title artwork away; with a shell, only if it is still held for that story. */
+  releaseTitleBackdrop(shell?: RuntimeEntryAppShell) {
+    if (shell !== undefined && this.titleBackdropHeldFor !== shell) return;
+    this.titleBackdropHeldFor = null;
+    this.appScreenBackdrop?.hide('title');
   }
 
   showScratchMenu(locale: RuntimeEntryLocale) {
@@ -3151,7 +3170,9 @@ class KamishibaiDsl4RuntimeExtension {
       this.pendingStart = null;
       naturallyFinished = false;
       shell.hideTitle();
-      this.hideScratchTitle();
+      // The title artwork stays until the first scene has set itself up (see onEvent below).
+      this.hideScratchTitle({keepBackdrop: true});
+      this.titleBackdropHeldFor = shell;
       this.status = 'starting';
       try {
         const progress = await this.readSceneProgress(shell, slot);
@@ -3211,6 +3232,7 @@ class KamishibaiDsl4RuntimeExtension {
         if (this.shell !== shell) return;
         if (this.status !== 'error') this.reportFailure(error, 'story-runtime');
       } finally {
+        this.releaseTitleBackdrop(shell);
         if (this.shell === shell) this.playbackShake?.setPlaying(false);
       }
     };
@@ -3279,7 +3301,17 @@ class KamishibaiDsl4RuntimeExtension {
             : {}),
           runtime: turboWarpHost.runtime,
           audioMixer: this.audioMixer,
-          onEvent(event: Readonly<Record<string, unknown>>) {
+          onEvent: (event: Readonly<Record<string, unknown>>) => {
+            if (
+              this.titleBackdropHeldFor === shell &&
+              ((event.type === 'action.start' &&
+                (event.details as {sceneEntry?: unknown} | undefined)?.sceneEntry !== true) ||
+                event.type === 'runtime.finish' ||
+                event.type === 'runtime.fail' ||
+                event.type === 'runtime.stop')
+            ) {
+              this.releaseTitleBackdrop(shell);
+            }
             if (event.type === 'runtime.finish') {
               const details = event.details as {natural?: boolean} | undefined;
               naturallyFinished = details?.natural === true;

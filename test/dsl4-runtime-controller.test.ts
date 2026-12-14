@@ -3802,6 +3802,38 @@ scenes:
   );
 });
 
+test('marks the scene-entry setup actions so a host can wait for the scene to be ready', async () => {
+  const controller = createDsl4RuntimeController({
+    storyDocument: parseStory(`
+kamishibai: '4.0'
+assets:
+  Beach: backdrop
+  Port: backdrop
+scenes:
+  opening:
+    - stage: Beach
+    - wait: 1
+    - stage: Port
+  next:
+    - wait: 1
+`),
+    port: {stage: async () => {}, wait: async () => {}},
+  });
+
+  await controller.start();
+  assert.deepEqual(
+    traceOf(controller)
+      .filter(({type}) => type === 'action.start')
+      .map(({actionPath, details}) => ({actionPath, details})),
+    [
+      {actionPath: '/scenes/opening/actions/0', details: {sceneEntry: true}},
+      {actionPath: '/scenes/opening/actions/1', details: {}},
+      {actionPath: '/scenes/opening/actions/2', details: {}},
+      {actionPath: '/scenes/next/actions/0', details: {}},
+    ],
+  );
+});
+
 test('names the scene, not an action, when a run enters a scene mid-way', async () => {
   const controller = createDsl4RuntimeController({
     storyDocument: parseStory(`

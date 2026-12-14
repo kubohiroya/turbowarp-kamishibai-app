@@ -2386,7 +2386,12 @@ export function createDsl4RuntimeController({
           }
           if (!isCurrent(actionGeneration) || actionAbortController.signal.aborted) break;
         }
-        emit('action.start');
+        // A scene's opening setup (its backdrop, BGM and actors, drawn at once) is marked, so a
+        // host can keep its own screen up until the scene is ready to be seen.
+        emit(
+          'action.start',
+          currentActionIndex < sceneEntryPrefixEnd(scene) ? {sceneEntry: true} : {},
+        );
         let transition = null;
         activeActionContext = context;
         pendingVariableWrites = [];
