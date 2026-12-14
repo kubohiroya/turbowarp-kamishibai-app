@@ -580,6 +580,8 @@ export function createDsl4RuntimeController({
   > = [];
   let runPromise: Promise<Readonly<Record<string, unknown>>> | null = null;
   let scenePlayedFromStart = false;
+  // Set by start({preservePresentation}) and consumed by the entry transition of that run only.
+  let preserveEntryPresentation = false;
   let poseAdvanceLock: {
     generation: number;
     stepIndex: number;
@@ -925,7 +927,9 @@ export function createDsl4RuntimeController({
 
   function emit(type: string, details: Record<string, unknown> = {}) {
     const scene = currentScene();
-    const action = currentAction();
+    // Scene events name the scene even when a run enters it mid-scene (start at actionIndex > 0,
+    // as a live reload at the current action does): history records a visit by its scene path.
+    const action = type === 'scene.transition' || type === 'scene.enter' ? null : currentAction();
     const scenePath =
       typeof scene?.id === 'string' ? `/scenes/${encodeDsl4StoryPathSegment(scene.id)}` : '/';
     const event = deepFreeze({
@@ -1269,14 +1273,21 @@ export function createDsl4RuntimeController({
     visibleLabels.clear();
     const fromId = currentScene()?.id;
     const from = fromId === undefined || fromId === null ? null : String(fromId);
-    port.hideSceneActors?.(
-      deepFreeze({
-        actors: storyActorIds,
-        from,
-        to: sceneId,
-        reason,
-      }),
-    );
+    const keepPresentation = reason === 'start' && preserveEntryPresentation;
+    preserveEntryPresentation = false;
+    // A live reload that resumes at the current action keeps the actors, costumes and backdrop
+    // the replaced runtime left on stage; hiding them here would leave the resumed action (a say
+    // on a now-hidden actor, say) with nothing to draw on.
+    if (!keepPresentation) {
+      port.hideSceneActors?.(
+        deepFreeze({
+          actors: storyActorIds,
+          from,
+          to: sceneId,
+          reason,
+        }),
+      );
+    }
     if (reason === 'navigation.nextScene' || reason === 'rehearsal.skipScene') {
       port.hideSceneBackdrop?.();
     }
@@ -2487,10 +2498,13 @@ export function createDsl4RuntimeController({
     sceneId,
     actionIndex = 0,
     variables: startVariables,
+    preservePresentation = false,
   }: {
     sceneId?: string;
     actionIndex?: number;
     variables?: Readonly<Record<string, string | number | boolean>>;
+    /** Keep the stage presentation in place instead of hiding the story actors at entry. */
+    preservePresentation?: boolean;
   } = {}): Promise<Readonly<Record<string, unknown>>> {
     if (controllerDisposed) return Promise.resolve(snapshot());
     const entrySceneId = sceneId ?? String(scenes[0]?.id ?? '');
@@ -2524,6 +2538,7 @@ export function createDsl4RuntimeController({
     }
     if (assetCoordinator) assetsReleased = false;
     runId += 1;
+    preserveEntryPresentation = preservePresentation === true;
     if (assetCoordinator) {
       runPromise = runWithAssetStartup(entrySceneId, actionIndex, runId);
     } else {

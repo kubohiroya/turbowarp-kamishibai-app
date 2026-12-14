@@ -1171,10 +1171,15 @@ export function createDsl4LocalPreviewHost(options: {
         const browserRuntimeSources =
           runtimeOwner === 'browser' ? "; worker-src 'self' blob:; font-src 'self' data:" : '';
         const mediaSources = runtimeOwner === 'browser' ? "'self' blob:" : "'self'";
+        // The browser runtime hands every image asset (costumes, bubble continue-indicator frames,
+        // overlay images) to the DOM as an Object URL it minted itself. `blob:` URLs can only be
+        // created by script already allowed by script-src, so this widens nothing an attacker
+        // controls, and it keeps data: URLs out of the asset pipeline.
+        const imageSources = runtimeOwner === 'browser' ? "'self' data: blob:" : "'self' data:";
         response.writeHead(200, {
           'cache-control': 'no-store',
           'content-length': Buffer.byteLength(body),
-          'content-security-policy': `default-src 'none'; script-src 'self'${runtimeOwner === 'browser' ? " 'unsafe-eval'" : ''}${browserRuntimeSources}; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; media-src ${mediaSources}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+          'content-security-policy': `default-src 'none'; script-src 'self'${runtimeOwner === 'browser' ? " 'unsafe-eval'" : ''}${browserRuntimeSources}; style-src 'unsafe-inline'; connect-src 'self'; img-src ${imageSources}; media-src ${mediaSources}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
           'content-type': 'text/html; charset=utf-8',
           'referrer-policy': 'no-referrer',
           'x-content-type-options': 'nosniff',

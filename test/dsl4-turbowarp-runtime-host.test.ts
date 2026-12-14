@@ -1329,6 +1329,69 @@ test('creates browser preview sessions from wire StoryDocuments without parsing 
   assert.equal(log.filter((entry) => entry[0] === 'media.release-all').length, 3);
 });
 
+test('keeps actors on stage when a preview reload resumes at the current action', async () => {
+  const actorStory = `
+kamishibai: '4.0'
+assets:
+  HeroIdle: costume:Hero
+actors:
+  Hero: HeroIdle
+scenes:
+  opening:
+    - wait: 0
+    - wait: 0
+`;
+  const project = await packagedProject(actorStory);
+  const runtimeComponent = await loadDsl4RuntimeComponent(project, frontend, {
+    ...limits,
+    subtleCrypto,
+  });
+  assert.equal(runtimeComponent.ok, true, JSON.stringify(runtimeComponent.diagnostics));
+  const parsed = frontend.parse(actorStory, {sourceId: 'main'});
+  assert(parsed.ok, `expected the actor story to parse: ${JSON.stringify(parsed.diagnostics)}`);
+  const {storyDocument} = parsed;
+  const log: LogEntry[] = [];
+  const createSession = createDsl4TurboWarpPreviewSessionFactory({
+    featureFlags: {dsl4Runtime: true},
+    runtimeComponent,
+    ...platformFixture(log),
+    resetManagedPresentation() {},
+  });
+  const hides = () => log.filter(([name, visible]) => name === 'actor.visible' && !visible);
+
+  const first = await createSession({
+    storyDocument,
+    previousSession: null,
+    preserveManagedPresentation: false,
+  });
+  await first.start();
+  assert.equal(hides().length, 1, 'a fresh start hides the story actors');
+
+  const resumed = await createSession({
+    storyDocument,
+    previousSession: first,
+    preserveManagedPresentation: true,
+  });
+  await first.dispose('preview-replaced');
+  await resumed.start({sceneId: 'opening', actionIndex: 1});
+  assert.equal(hides().length, 1, 'a currentAction reload resumes on the stage it inherited');
+  assert.equal(
+    reported(reported(resumed.getState(), 'the session state').runtime, 'its runtime state').status,
+    'finished',
+    'history accepts a mid-scene entry, so the resumed runtime runs to the end',
+  );
+
+  const restarted = await createSession({
+    storyDocument,
+    previousSession: resumed,
+    preserveManagedPresentation: false,
+  });
+  await resumed.dispose('preview-replaced');
+  await restarted.start({sceneId: 'opening', actionIndex: 1});
+  assert.equal(hides().length, 2, 'a scene or story restart still hides the actors');
+  await restarted.dispose('preview-test');
+});
+
 test('requires and wires one shared debug coordinator for flagged preview sessions', async () => {
   const project = await packagedProject();
   const runtimeComponent = await loadDsl4RuntimeComponent(project, frontend, {
