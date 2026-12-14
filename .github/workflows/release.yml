@@ -88,11 +88,17 @@ jobs:
           pnpm run build:lib
           node scripts/sb3/dsl4-published-assets.ts stage "$RUNNER_TEMP/dsl4-release"
           git diff --exit-code
+      - name: Bundle the frozen Standard SB3 as the CLI's default base
+        # build-dsl4 and preview-dsl4 use it when --base is omitted (#1391).
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          cp "$RUNNER_TEMP/dsl4-release/kamishibai-$version.sb3" dist/builder/generated/dsl4-standard-base.sb3
       - name: Pack the npm archive
         id: pack
         run: |
           mkdir -p "$RUNNER_TEMP/npm"
           npm pack --ignore-scripts --json --pack-destination "$RUNNER_TEMP/npm" > "$RUNNER_TEMP/pack.json"
+          node -e "const r = require(process.env.RUNNER_TEMP + '/pack.json'); const files = (Array.isArray(r) ? r[0] : Object.values(r)[0]).files; if (!files.some((f) => f.path === 'dist/builder/generated/dsl4-standard-base.sb3')) { console.error('::error::The npm archive lacks the bundled base SB3.'); process.exit(1); }"
           file="$(node -p "const r = require(process.env.RUNNER_TEMP + '/pack.json'); (Array.isArray(r) ? r[0] : Object.values(r)[0]).filename")"
           echo "file=$RUNNER_TEMP/npm/$file" >> "$GITHUB_OUTPUT"
       - name: Attach to the GitHub Release
