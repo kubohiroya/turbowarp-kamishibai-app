@@ -75,7 +75,7 @@ scenes:
 pnpm exec turbowarp-kamishibai build-dsl4 --project-root work --source story.k4.yml --sprites work/sprites --backdrops work/stage --output dist/story.sb3 --control-profile production --channel bundled
 ```
 
-`--base` を省略できるのは、4.0.95の次に公開するCLIからです。4.0.95までのCLIでは、GitHub Releasesまたはダウンロードページの `kamishibai-4.0.x.sb3` を `--base` に指定し、`--replace-existing` を付けてください。
+`--base` を省略できるのは、4.0.96以降のCLIです。4.0.95までのCLIでは、GitHub Releasesまたはダウンロードページの `kamishibai-4.0.x.sb3` を `--base` に指定し、`--replace-existing` を付けてください。
 省略したときはCLIに同梱した土台SB3を使い、その中の紙芝居ランタイムをCLIのものに置き換えます。手持ちのSB3を `--base` に指定した場合は、従来どおりランタイムの置き換えに `--replace-existing` が必要です。
 
 実行すると、追加したスプライト・コスチューム・背景の一覧を表示してから、通常の `build-dsl4` と同じ手順で作品を組み立てます。
@@ -99,7 +99,7 @@ pnpm exec turbowarp-kamishibai preview-dsl4 --watch --project-root work --source
 
 Node.jsのプログラムからは、`@kubohiroya/turbowarp-kamishibai-app/builder` の `buildDsl4Story` で同じSB3を作れます。
 CLIの `build-dsl4` と同じ既定値（台本の検査、上限値、同梱の土台SB3）を使うので、上の「必要なもの」と「台本からの参照」はそのまま当てはまります。
-`buildDsl4Story` は4.0.95の次に公開するパッケージから使えます。
+`buildDsl4Story` は4.0.96以降のパッケージで使えます。
 
 ```js
 import {buildDsl4Story} from '@kubohiroya/turbowarp-kamishibai-app/builder';
