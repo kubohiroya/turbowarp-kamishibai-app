@@ -234,7 +234,7 @@ test('renders ordered versioned download cards from one release catalog', async 
   assert.equal(recommendedStable?.status, '安定版');
   assert.equal(releaseMetadata.publication.npm.distTag, packageJson.publishConfig.tag);
   assert.equal(packageJson.bin['turbowarp-kamishibai'], 'bin/turbowarp-kamishibai.mjs');
-  assert.equal(packageJson.engines.node, '>=24.0.0');
+  assert.equal(packageJson.engines.node, '^22.18.0 || >=24.0.0');
   assert.match(packageJson.packageManager, /^pnpm@11\./u);
   for (const source of readmeSources) {
     assert.match(source, new RegExp(`\\| 3\\.2\\.3 [^\\n]*\\| ${packageJson.version}`, 'u'));
@@ -247,7 +247,10 @@ test('renders ordered versioned download cards from one release catalog', async 
     );
     assert.match(source, /pnpm exec turbowarp-kamishibai --help/u);
     // The README must name the same minimum Node.js version that `engines.node` requires.
-    const minimumNode = packageJson.engines.node.replace(/^>=/u, '');
+    const minimumNode = requireDefined(
+      /\d+\.\d+\.\d+/u.exec(packageJson.engines.node)?.[0],
+      'the minimum Node.js version in engines.node',
+    );
     assert.match(source, new RegExp(`Node\\.js ${minimumNode.replaceAll('.', '\\.')}`, 'u'));
     assert.match(source, /pnpm 11/u);
     assert.match(source, /https:\/\/kubohiroya\.github\.io\/turbowarp-kamishibai-app\//u);

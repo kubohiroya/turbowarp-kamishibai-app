@@ -167,14 +167,62 @@ jobs:
           path: ${{ runner.temp }}/verified/tree.txt
           retention-days: 30
 
+  # engines.node also admits Node 22.18.0, the first Node 22 that strips TypeScript types without a
+  # flag. Cloud sandboxes of AI coding services often ship Node 22, so keep the CLI build and the
+  # quick suite (which covers build-dsl4) passing on that floor.
+  node22:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.18.0
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build:lib
+      - name: Run build-dsl4 through the published bin
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/build-dsl4-smoke"
+          mkdir -p "$work/dist"
+          node -e '
+            const {zipSync, strToU8} = require("fflate");
+            const project = {extensionStorage: {}, targets: [{isStage: true, name: "Stage", variables: {}, lists: {}, broadcasts: {}, blocks: {start: {opcode: "event_whenflagclicked", next: null, parent: null}}}], monitors: []};
+            require("node:fs").writeFileSync(process.argv[1], zipSync({"project.json": strToU8(JSON.stringify(project) + "\n")}));
+          ' "$work/base.sb3"
+          printf '%s' '<svg xmlns="http://www.w3.org/2000/svg"/>' > "$work/opening.svg"
+          cat > "$work/story.k4.yml" <<'YAML'
+          kamishibai: '4.0'
+          assets:
+            OpeningImage:
+              kind: backdrop
+              file: opening.svg
+              loading: lazy
+          controls:
+            keymaps:
+              production:
+                Space: navigation.nextAction
+          scenes:
+            opening:
+              - stage: OpeningImage
+          YAML
+          node bin/turbowarp-kamishibai.mjs build-dsl4 --base "$work/base.sb3" --project-root "$work" \
+            --source story.k4.yml --output "$work/dist/story.sb3" \
+            --control-profile production --channel bundled
+          test -s "$work/dist/story.sb3"
+      - run: node scripts/test/run-suite.mjs quick
+
   # Keep branch protection's required `test` status independent of the verification job.
-  # Fail this gate unless verification succeeded, including when it was cancelled or skipped.
+  # Fail this gate unless both verification jobs succeeded, including when either was cancelled or skipped.
   test:
     if: always()
-    needs: verify
+    needs: [verify, node22]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - run: |
-          printf 'verify: %s\n' '${{ needs.verify.result }}'
+          printf 'verify: %s\nnode22: %s\n' '${{ needs.verify.result }}' '${{ needs.node22.result }}'
           test '${{ needs.verify.result }}' = success
+          test '${{ needs.node22.result }}' = success

@@ -75,7 +75,7 @@ For practical scripts, asset references, pose models, branches, speech bubbles, 
 
 rc.64 fixes the initial language of the recognition backend settings, following the TurboWarp language or the browser language when the host has no preference. The panel supports English and Japanese, including its accessible labels. Teachable Machine 4.0.2 and backend selection were added in rc.63. The earlier rc.58 fixed preview cleanup for the client’s own stream abort. Stories sealed with rc.51 through rc.55 remain unsupported; rebuild them as source or compiled distributions. Run the following package-install example only after 4.0.46 is available on npm; confirm the [release status][current-release] first.
 
-The [`@kubohiroya/turbowarp-kamishibai-app`](https://www.npmjs.com/package/@kubohiroya/turbowarp-kamishibai-app/v/4.0.94) CLI is intended for CI, reproducible builds, larger projects, and distribution-profile management. Use Node.js 24.0.0 or later and pnpm 11, and install the exact version you have validated. The CLI command is `turbowarp-kamishibai`, and `tm-kamishibai` stays as a deprecated alias.
+The [`@kubohiroya/turbowarp-kamishibai-app`](https://www.npmjs.com/package/@kubohiroya/turbowarp-kamishibai-app/v/4.0.94) CLI is intended for CI, reproducible builds, larger projects, and distribution-profile management. Use Node.js 22.18.0 or later (Node.js 24 or later recommended) and pnpm 11, and install the exact version you have validated. The CLI command is `turbowarp-kamishibai`, and `tm-kamishibai` stays as a deprecated alias.
 
 ```bash
 pnpm add --save-exact @kubohiroya/turbowarp-kamishibai-app@4.0.94
@@ -120,13 +120,13 @@ Implementation details live in the repository design docs:
 - [Capability bundle and release contract](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/design/dsl-4-capability-bundle-release.md): pinned extension packages, embedded IDs, artifact provenance, and rollback policy
 - [DSL 3.1/3.2 to 4.0 migration](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/design/dsl-4-migration.md): conversion classes, warnings, and legacy artifact policy
 
-The current 4.0 stable release uses `@kubohiroya/turbowarp-teachable-machine@4.5.0` and the `kubohiroyatm` embedded Teachable Machine extension ID. Older package names, CLI names, URLs, and SB3 IDs appear only in historical releases and migration notes. Recognition defaults to Auto. In standalone HTML, hover over or tap the edge Tools handle to reveal the shared Dock, then open Teachable Machine next to Camera; Dock settings select the top, bottom, left, or right edge. A settings button registered with the green-flag/stop toolbar API lets users select JavaScript (CPU), WASM, or WebGPU. See the [compute backend guide (Japanese)](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/recognition-compute.ja.md) for developer options and model disposal on restart.
+The current 4.0 stable release uses `@kubohiroya/turbowarp-teachable-machine@4.5.1` and the `kubohiroyatm` embedded Teachable Machine extension ID. Older package names, CLI names, URLs, and SB3 IDs appear only in historical releases and migration notes. Recognition defaults to Auto. In standalone HTML, hover over or tap the edge Tools handle to reveal the shared Dock, then open Teachable Machine next to Camera; Dock settings select the top, bottom, left, or right edge. A settings button registered with the green-flag/stop toolbar API lets users select JavaScript (CPU), WASM, or WebGPU. See the [compute backend guide (Japanese)](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/recognition-compute.ja.md) for developer options and model disposal on restart.
 
 ## Develop This Repository
 
 Requirements:
 
-- Node.js 24.0.0 or later. CI runs on Node.js 24, and Node.js 24 is no longer supported.
+- Node.js 22.18.0 or later (`.nvmrc` recommended; CI also runs the quick suite on 22.18.0).
   The build scripts import TypeScript modules directly using Node's built-in type stripping.
 - pnpm 11
 - A desktop environment capable of running TurboWarp when changing SB3 or browser integration

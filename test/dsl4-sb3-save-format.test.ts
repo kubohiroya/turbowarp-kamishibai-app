@@ -553,7 +553,7 @@ test('a Standard project save verifies embedded bytes offline before dropping th
 
     archive[sb3PlusExtensionPath(id)] = new TextEncoder().encode('// altered bytes');
     await writeFile(input, serializeSb3(archive, project));
-    await assert.rejects(runCli(args, io, options), /do not match its SHA-256 digest/u);
+    await assert.rejects(runCli(args, io, options), /are not the bytes it pins/u);
     assert.deepEqual(await readFile(output), outputBytes);
   } finally {
     await rm(directory, {recursive: true, force: true});
