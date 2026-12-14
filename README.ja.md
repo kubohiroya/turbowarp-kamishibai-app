@@ -92,6 +92,8 @@ pnpm exec turbowarp-kamishibai export-block-dsl --input block-story.sb3 --output
 
 セリフは`actor [actorName] say text [abc] seconds [10]`、心の声は`actor [actorName] think text [abc] seconds [10]`で、JSONを書かずに指定できます。どちらもYAMLの`actorName.say: {text: abc, seconds: 10}`／`actorName.think: {text: abc, seconds: 10}`に対応します。秒数は0以上です。textとsecondsだけのsay/thinkは台本生成時にも簡易版になります。装飾・入力待ち等の追加設定には既存のSPEC版を使います。
 
+開発版では、ホスト側で作品を読み込むときに互換版を選べます。既定の埋め込み方式から切り替える手順は[DSL 4.0 の実行契約と Runtime Adapter](docs/dsl4-runtime-binding.ja.md)を参照してください。
+
 開発版の`audit-dsl4-definitions --input STORY.k4.yml --base PROJECT.sb3`では、asset・actorなどの未使用定義と未定義参照を検査できます。
 `--remove-unused --output-dir NEW_DIR`で、未使用と確定した定義を除いた台本を別出力します。
 SB3内素材の暗黙参照、cover・startSceneIndexの既定値、削除対象と復元手順は[定義・参照の監査ガイド](docs/dsl4-definition-audit.md)を参照してください。
