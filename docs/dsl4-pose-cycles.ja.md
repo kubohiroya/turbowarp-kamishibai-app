@@ -21,7 +21,7 @@
 
 ## 作品を用意する
 
-Node.js 24以上と、このリポジトリの `packageManager` に指定されたpnpmを使い、
+Node.js 22.18.0以上（推奨は24以上）と、このリポジトリの `packageManager` に指定されたpnpmを使い、
 リポジトリで `pnpm install --frozen-lockfile`、`pnpm run build:lib` を実行してください。
 
 作品フォルダー `pose-cycle-demo/` に次のファイルを用意します。

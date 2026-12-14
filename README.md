@@ -71,7 +71,7 @@ For practical scripts, asset references, pose models, branches, speech bubbles, 
 
 rc.64 fixes the initial language of the recognition backend settings, following the TurboWarp language or the browser language when the host has no preference. The panel supports English and Japanese, including its accessible labels. Teachable Machine 4.0.2 and backend selection were added in rc.63. The earlier rc.58 fixed preview cleanup for the client’s own stream abort. Stories sealed with rc.51 through rc.55 remain unsupported; rebuild them as source or compiled distributions. Run the following package-install example only after 4.0.46 is available on npm; confirm the [release status][current-release] first.
 
-The [`@kubohiroya/turbowarp-kamishibai-app`](https://www.npmjs.com/package/@kubohiroya/turbowarp-kamishibai-app/v/4.0.93) CLI is intended for CI, reproducible builds, larger projects, and distribution-profile management. Use Node.js 24.0.0 or later and pnpm 11, and install the exact version you have validated. The CLI command is `turbowarp-kamishibai`, and `tm-kamishibai` stays as a deprecated alias.
+The [`@kubohiroya/turbowarp-kamishibai-app`](https://www.npmjs.com/package/@kubohiroya/turbowarp-kamishibai-app/v/4.0.93) CLI is intended for CI, reproducible builds, larger projects, and distribution-profile management. Use Node.js 22.18.0 or later (Node.js 24 or later recommended) and pnpm 11, and install the exact version you have validated. The CLI command is `turbowarp-kamishibai`, and `tm-kamishibai` stays as a deprecated alias.
 
 ```bash
 pnpm add --save-exact @kubohiroya/turbowarp-kamishibai-app@4.0.93
@@ -122,7 +122,7 @@ The current 4.0 stable release uses `@kubohiroya/turbowarp-teachable-machine@4.5
 
 Requirements:
 
-- Node.js 24.0.0 or later. CI runs on Node.js 24, and Node.js 24 is no longer supported.
+- Node.js 22.18.0 or later (`.nvmrc` recommended; CI also runs the quick suite on 22.18.0).
   The build scripts import TypeScript modules directly using Node's built-in type stripping.
 - pnpm 11
 - A desktop environment capable of running TurboWarp when changing SB3 or browser integration

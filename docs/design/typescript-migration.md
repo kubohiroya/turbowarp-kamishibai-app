@@ -71,8 +71,11 @@ down, and re-verify the artifact on CI (Linux) rather than trusting a local rebu
   resolve `typescript`. Switching the compiler changed no emitted JavaScript; the `.d.ts` files differ
   only in union member order, preserved quote style, and where a type is spelled out, and they
   type-check under both TypeScript 6 and 7.
-- **Node 24.0.0 or later is required of contributors.** CI runs on Node 24; Node 22 is no longer
-  supported. `scripts/` imports `.ts` modules directly using Node's built-in type stripping.
+- **Node 22.18.0 or later is required of contributors** (`engines.node` is
+  `^22.18.0 || >=24.0.0`; the `.nvmrc` version is recommended). 22.18.0 is the first Node 22 release
+  that strips types without a flag. CI runs the full checks on the `.nvmrc` version and keeps a
+  `node22` job that runs the build and the quick suite on 22.18.0, so cloud sandboxes that ship
+  Node 22 can still run the CLI. `scripts/` imports `.ts` modules directly using Node's built-in type stripping.
   `engines.node` states the requirement. New modules are added as `.ts`; see the Module Checklist
   for the JavaScript that stays JavaScript because it ships to a browser or is executed directly.
 - **`allowJs` + `checkJs` stay on** for the whole migration so `.js` and `.ts` modules coexist and
@@ -242,7 +245,7 @@ for `turbowarp-kamishibai preview` and is not part of any release artifact.
   rather than tooling. The remaining Node-run scripts are still `.mjs` and are checked as JavaScript
   through JSDoc annotations; convert one when it next needs real work, and add new ones as `.ts`,
   which Node runs directly through its own type stripping. The current `engines.node` requirement is
-  24.0.0 or later. Untyped dependencies carry
+  `^22.18.0 || >=24.0.0`. Untyped dependencies carry
   `@ts-expect-error` at their import sites rather than an ambient declaration.
 - **Keep `allowJs` and `checkJs`.** They are what type-checks the remaining `scripts/**/*.mjs`,
   `site/site-shell.js` and `bin/turbowarp-kamishibai.mjs`. Dropping them would silently remove those files

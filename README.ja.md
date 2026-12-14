@@ -71,7 +71,7 @@ scenes:
 
 rc.64では認識の計算方式画面の初期言語を修正し、TurboWarpの表示言語、未指定ならブラウザ言語を使用します。タイトル・説明・操作ボタン・読み上げ用の名前は英語・日本語に対応し。Teachable Machine 4.0.2と計算方式選択はrc.63で追加しました。以前のrc.58ではpreview終了時の自己abort処理を修正しました。rc.51からrc.55でsealed保存した作品は引き続き利用できないため、元の台本からsourceまたはcompiled配布として再生成してください。以下のnpm例は4.0.46がnpmに公開された後に実行し、事前に[公開状況][current-release]を確認してください。
 
-[`@kubohiroya/turbowarp-kamishibai-app`](https://www.npmjs.com/package/@kubohiroya/turbowarp-kamishibai-app/v/4.0.93)のCLIは、CI、再現可能なbuild、大規模project、配布profileの管理に向いています。Node.js 24.0.0以上とpnpm 11を使用し、検証するversionを固定して導入します。CLIコマンド名は`turbowarp-kamishibai`です。`tm-kamishibai`は非推奨の互換aliasとして残ります。
+[`@kubohiroya/turbowarp-kamishibai-app`](https://www.npmjs.com/package/@kubohiroya/turbowarp-kamishibai-app/v/4.0.93)のCLIは、CI、再現可能なbuild、大規模project、配布profileの管理に向いています。Node.js 22.18.0以上（推奨はNode.js 24以上）とpnpm 11を使用し、検証するversionを固定して導入します。CLIコマンド名は`turbowarp-kamishibai`です。`tm-kamishibai`は非推奨の互換aliasとして残ります。
 
 ```bash
 pnpm add --save-exact @kubohiroya/turbowarp-kamishibai-app@4.0.93
@@ -127,7 +127,7 @@ rc.39の音声整理統合・音量・フェードは[音声再生仕様](docs/d
 
 必要な環境:
 
-- Node.js 24.0.0以上。CIはNode.js 24で実行し、Node.js 24の対応は終了します。
+- Node.js 22.18.0以上（推奨は`.nvmrc`のversion。CIは22.18.0でもquick test suiteを実行）。
   buildのscriptはNode.js組み込みのtype strippingを使ってTypeScriptのmoduleを直接importします。
 - pnpm 11
 - SB3やブラウザ統合を変更する場合は、TurboWarpを実行できるdesktop環境
