@@ -66,6 +66,9 @@ try {
     'dist/builder/index.js',
     'dist/builder/index.d.ts',
     'dist/builder/generated/dsl4-playback-runtime-extension.js',
+    'dist/builder/generated/dsl4-narrative-playback-runtime-extension.js',
+    'dist/browser/index.js',
+    'dist/browser/index.d.ts',
     // Every artifact the TurboWarp Plus catalog reads from package.json turbowarpExtension.catalog.
     ...declaredPackageJson.turbowarpExtension.catalog.flatMap(
       ({artifact, variants}: {artifact: string; variants: string[]}) => [artifact, ...variants],
@@ -114,6 +117,14 @@ try {
   assert.equal(typeof dsl4.createDsl4InputArbitration, 'function');
   assert.equal(typeof builder.createDsl4ProductionSourceFrontend, 'function');
   assert.equal(typeof builder.runDsl4LocalPreviewCommand, 'function');
+  assert.equal(packageJson.exports['./browser'].import, './dist/browser/index.js');
+  const browser = await import(
+    pathToFileURL(path.join(packageDirectory, 'dist/browser/index.js')).href
+  );
+  assert.equal(typeof browser.buildDsl4RuntimeComponent, 'function');
+  assert.equal(typeof browser.createDsl4MemoryFileSystem, 'function');
+  assert.equal(typeof browser.addDsl4ImageTargetFiles, 'function');
+  assert.equal(browser.dsl4Schema.$schema !== undefined, true);
 
   const cliVersion = run(process.execPath, ['bin/turbowarp-kamishibai.mjs', '--version'], {
     cwd: packageDirectory,

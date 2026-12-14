@@ -18,12 +18,18 @@ import {
 } from './dsl4-external-source.js';
 import {loadDsl4BuildSourceGraph} from './dsl4-source-graph.js';
 import {resolveDsl4ProjectSource} from './dsl4-project-source.js';
+import {
+  loadDsl4ProjectJson as loadDsl4ProjectJsonWith,
+  positiveDsl4ProjectJsonLimit as positiveLimit,
+  readDsl4ProjectJsonFile as readBoundedFile,
+  readDsl4StableProjectJson,
+  validateDsl4ProjectJsonFileSystem as validateFileSystem,
+} from './dsl4-project-json-core.js';
 import {resolveDsl4BuildSourceLimits, resolveDsl4EntrySourceGraph} from './dsl4-source-limits.js';
 import {Sb3BuilderError} from './errors.js';
 import type {Dsl4FileSystem} from './file-system.js';
 
 const defaultFileSystem = Object.freeze({lstat, open, readdir, realpath});
-const textDecoder = new TextDecoder('utf-8', {fatal: true});
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -31,14 +37,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function fail(message: string, code: string, cause?: unknown): never {
   throw new Sb3BuilderError(message, {stage: 'dsl4-asset-audit', code, cause});
-}
-
-interface StableFileState {
-  readonly dev: number;
-  readonly ino: number;
-  readonly size: number;
-  readonly mtimeMs: number;
-  readonly ctimeMs: number;
 }
 
 interface AuditStoryAsset {
@@ -138,195 +136,12 @@ function normalizeAuditParseResult(value: unknown): AuditParseResult {
   return {ok: true, diagnostics, storyDocument: value.storyDocument};
 }
 
-function positiveLimit(value: unknown, name: string) {
-  if (!Number.isSafeInteger(value) || Number(value) < 1) {
-    throw new TypeError(`${name} must be a positive safe integer`);
-  }
-  return Number(value);
-}
-
-function validateFileSystem(value: unknown) {
-  if (
-    !isRecord(value) ||
-    typeof value.realpath !== 'function' ||
-    typeof value.lstat !== 'function' ||
-    typeof value.open !== 'function'
-  ) {
-    throw new TypeError('fileSystem must provide realpath, lstat, and open');
-  }
-  return value as Pick<Dsl4FileSystem, 'realpath' | 'lstat' | 'open'>;
-}
-
-function isWithin(ancestor: string, candidate: string) {
-  const relative = path.relative(ancestor, candidate);
-  return (
-    relative === '' ||
-    (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
-  );
-}
-
-function sameFileState(left: StableFileState, right: StableFileState) {
-  return (
-    left.dev === right.dev &&
-    left.ino === right.ino &&
-    left.size === right.size &&
-    left.mtimeMs === right.mtimeMs &&
-    left.ctimeMs === right.ctimeMs
-  );
-}
-
-async function readBoundedFile(
-  filePath: string,
-  limit: number,
-  fileSystem: Pick<Dsl4FileSystem, 'open'>,
-) {
-  const handle = await fileSystem.open(filePath, 'r');
-  const chunks: Buffer[] = [];
-  let size = 0;
-  try {
-    while (size <= limit) {
-      const chunk = Buffer.allocUnsafe(Math.min(64 * 1024, limit - size + 1));
-      const result = await handle.read(chunk, 0, chunk.length, null);
-      if (result.bytesRead === 0) break;
-      chunks.push(chunk.subarray(0, result.bytesRead));
-      size += result.bytesRead;
-    }
-  } finally {
-    await handle.close();
-  }
-  if (size > limit) fail('Project JSON exceeds its finite byte limit', 'K4-ASSET-AUDIT-001');
-  return Buffer.concat(chunks, size);
-}
-
-async function readStableProjectJson(
-  requestedRoot: string,
-  canonicalRoot: string,
-  inputPath: string,
-  {
-    maxBytes,
-    label,
-    code,
-    fileSystem,
-    readFile,
-    extensions = ['.json'],
-    formatLabel = 'JSON',
-    parse = (source) => JSON.parse(source),
-  }: {
-    maxBytes: number;
-    label: string;
-    code: string;
-    fileSystem: Pick<Dsl4FileSystem, 'realpath' | 'lstat' | 'open'>;
-    readFile: (filePath: string, limit: number) => Promise<Buffer | Uint8Array>;
-    extensions?: readonly string[];
-    formatLabel?: string;
-    parse?: (source: string, filename: string) => unknown;
-  },
-) {
-  if (typeof inputPath !== 'string' || inputPath.length === 0 || inputPath.includes('\0')) {
-    throw new TypeError(`${label} path must be a non-empty string without NUL`);
-  }
-  const requestedPath = path.resolve(inputPath);
-  if (
-    !isWithin(requestedRoot, requestedPath) ||
-    !extensions.includes(path.extname(requestedPath))
-  ) {
-    fail(`${label} must be a project-local ${formatLabel} file`, code);
-  }
-  let requestedState;
-  let canonicalPath;
-  try {
-    requestedState = await fileSystem.lstat(requestedPath);
-    if (requestedState.isSymbolicLink()) fail(`${label} must not be a symbolic link`, code);
-    canonicalPath = await fileSystem.realpath(requestedPath);
-  } catch (error) {
-    if (error instanceof Sb3BuilderError) throw error;
-    fail(`Cannot resolve ${label}`, code, error);
-  }
-  if (!isWithin(canonicalRoot, canonicalPath)) fail(`${label} escapes the project root`, code);
-  if (!requestedState.isFile()) fail(`${label} is not a regular file`, code);
-  if (requestedState.size > maxBytes) fail(`${label} exceeds its finite byte limit`, code);
-
-  let before;
-  let first;
-  let middle;
-  let second;
-  let after;
-  try {
-    before = await fileSystem.lstat(canonicalPath);
-    first = Buffer.from(await readFile(canonicalPath, maxBytes));
-    middle = await fileSystem.lstat(canonicalPath);
-    second = Buffer.from(await readFile(canonicalPath, maxBytes));
-    after = await fileSystem.lstat(canonicalPath);
-  } catch (error) {
-    if (error instanceof Sb3BuilderError) throw error;
-    fail(`Cannot read ${label}`, code, error);
-  }
-  if (first.length > maxBytes || second.length > maxBytes) {
-    fail(`${label} exceeds its finite byte limit`, code);
-  }
-  if (!sameFileState(before, middle) || !sameFileState(middle, after) || !first.equals(second)) {
-    fail(`${label} changed while it was being read`, code);
-  }
-  let decoded;
-  try {
-    decoded = textDecoder.decode(first);
-  } catch (error) {
-    fail(`${label} must be valid UTF-8`, code, error);
-  }
-  let parsed;
-  try {
-    parsed = parse(decoded, path.basename(requestedPath));
-  } catch (error) {
-    if (error instanceof Sb3BuilderError) throw error;
-    fail(`${label} must contain valid ${formatLabel}`, code, error);
-  }
-  if (!isRecord(parsed)) fail(`${label} ${formatLabel} must contain one object`, code);
-  return parsed;
-}
-
-/** Read one project-local JSON file with the same bounded stable-snapshot contract used by audit. */
-export async function loadDsl4ProjectJson({
-  projectRoot,
-  inputPath,
-  maxBytes,
-  label,
-  code,
-  fileSystem = defaultFileSystem,
-  readFile,
-}: {
-  projectRoot: string;
-  inputPath: string;
-  maxBytes: number;
-  label: string;
-  code: string;
-  fileSystem?: Pick<Dsl4FileSystem, 'realpath' | 'lstat' | 'open'>;
-  readFile?: (filePath: string, limit: number) => Promise<Buffer | Uint8Array>;
-}) {
-  if (typeof projectRoot !== 'string' || projectRoot.length === 0) {
-    throw new TypeError('projectRoot must be a non-empty string');
-  }
-  const limit = positiveLimit(maxBytes, 'maxBytes');
-  const fs = validateFileSystem(fileSystem);
-  if (readFile !== undefined && typeof readFile !== 'function') {
-    throw new TypeError('readFile must be a function');
-  }
-  const readSnapshot = readFile ?? ((filePath, maximum) => readBoundedFile(filePath, maximum, fs));
-  const requestedRoot = path.resolve(projectRoot);
-  let canonicalRoot;
-  try {
-    canonicalRoot = await fs.realpath(requestedRoot);
-    const rootState = await fs.lstat(canonicalRoot);
-    if (!rootState.isDirectory()) fail('Project root is not a directory', code);
-  } catch (error) {
-    if (error instanceof Sb3BuilderError) throw error;
-    fail('Cannot resolve project root', code, error);
-  }
-  return readStableProjectJson(requestedRoot, canonicalRoot, inputPath, {
-    maxBytes: limit,
-    label,
-    code,
-    fileSystem: fs,
-    readFile: readSnapshot,
+/** Read one project-local JSON file from the local file system (see the core loader). */
+export function loadDsl4ProjectJson(options: Parameters<typeof loadDsl4ProjectJsonWith>[0]) {
+  return loadDsl4ProjectJsonWith({
+    ...options,
+    fileSystem: options.fileSystem ?? defaultFileSystem,
+    path: options.path ?? path,
   });
 }
 
@@ -367,12 +182,13 @@ export async function loadDsl4ProjectSourceManifest({
     if (error instanceof Sb3BuilderError) throw error;
     fail('Cannot resolve project root', code, error);
   }
-  return readStableProjectJson(requestedRoot, canonicalRoot, inputPath, {
+  return readDsl4StableProjectJson(requestedRoot, canonicalRoot, inputPath, {
     maxBytes: limit,
     label,
     code,
     fileSystem: fs,
     readFile: readSnapshot,
+    path,
     extensions: ['.yml', '.yaml', '.json'],
     formatLabel: 'YAML or JSON',
     parse: (source, filename) => parseDsl4ExternalSourceManifest(source, {filename}),
@@ -423,29 +239,32 @@ export async function loadDsl4AssetAuditInputs({
     fail('Cannot resolve project root', 'K4-ASSET-AUDIT-001', error);
   }
   const [manifestInput, configInput, lockInput] = await Promise.all([
-    readStableProjectJson(requestedRoot, canonicalRoot, sourceManifest, {
+    readDsl4StableProjectJson(requestedRoot, canonicalRoot, sourceManifest, {
       maxBytes: manifestLimit,
       label: 'source manifest',
       code: 'K4-SOURCE-MANIFEST-001',
       fileSystem: fs,
       readFile: readSnapshot,
+      path,
       extensions: ['.yml', '.yaml', '.json'],
       formatLabel: 'YAML or JSON',
       parse: (source, filename) => parseDsl4ExternalSourceManifest(source, {filename}),
     }),
-    readStableProjectJson(requestedRoot, canonicalRoot, assetConfig, {
+    readDsl4StableProjectJson(requestedRoot, canonicalRoot, assetConfig, {
       maxBytes: configLimit,
       label: 'asset distribution config',
       code: 'K4-ASSET-PROFILE-001',
       fileSystem: fs,
       readFile: readSnapshot,
+      path,
     }),
-    readStableProjectJson(requestedRoot, canonicalRoot, assetLock, {
+    readDsl4StableProjectJson(requestedRoot, canonicalRoot, assetLock, {
       maxBytes: lockLimit,
       label: 'asset distribution lock',
       code: 'K4-ASSET-LOCK-001',
       fileSystem: fs,
       readFile: readSnapshot,
+      path,
     }),
   ]);
   try {

@@ -143,6 +143,12 @@
       "types": "./dist/builder/index.d.ts",
       "import": "./dist/builder/index.js"
     },
+    "./browser": {
+      "types": "./dist/browser/index.d.ts",
+      "import": "./dist/browser/index.js"
+    },
+    "./browser/dsl4-playback-runtime-extension.js": "./dist/builder/generated/dsl4-playback-runtime-extension.js",
+    "./browser/dsl4-narrative-playback-runtime-extension.js": "./dist/builder/generated/dsl4-narrative-playback-runtime-extension.js",
     "./converter": {
       "types": "./dist/converter/index.d.ts",
       "import": "./dist/converter/index.js"

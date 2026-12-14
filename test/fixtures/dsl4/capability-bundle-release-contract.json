@@ -209,7 +209,7 @@
   ],
   "compositionImports": {
     "@kubohiroya/turbowarp-asset-cache/composition": [
-      "src/builder/dsl4-external-source.js",
+      "src/builder/dsl4-external-source-core.js",
       "src/dsl4/platform/asset-manager-adapter.js",
       "src/dsl4/platform/platform-asset-session.js"
     ],
