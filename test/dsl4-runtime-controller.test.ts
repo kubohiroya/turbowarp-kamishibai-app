@@ -3802,6 +3802,70 @@ scenes:
   );
 });
 
+test('names the scene, not an action, when a run enters a scene mid-way', async () => {
+  const controller = createDsl4RuntimeController({
+    storyDocument: parseStory(`
+kamishibai: '4.0'
+scenes:
+  opening:
+    - wait: 1
+    - wait: 2
+    - wait: 3
+`),
+    port: {wait: async () => {}},
+  });
+
+  await controller.start({sceneId: 'opening', actionIndex: 2});
+  const sceneEvents = traceOf(controller).filter(
+    ({type}) => type === 'scene.transition' || type === 'scene.enter',
+  );
+  assert.deepEqual(
+    sceneEvents.map(({type, storyPath, actionPath}) => ({type, storyPath, actionPath})),
+    [
+      {type: 'scene.transition', storyPath: '/scenes/opening', actionPath: null},
+      {type: 'scene.enter', storyPath: '/scenes/opening', actionPath: null},
+    ],
+  );
+});
+
+test('keeps the stage presentation when a start asks to preserve it', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+assets:
+  normal: costume:Taro
+actors:
+  Taro: normal
+scenes:
+  opening:
+    - wait: 1
+    - wait: 2
+  ending:
+    - wait: 3
+`);
+  const hidden: unknown[] = [];
+  const controller = createDsl4RuntimeController({
+    storyDocument,
+    port: {
+      hideSceneActors(payload: PortPayload) {
+        // Only the entry transition of a run is under test; later scene boundaries still hide.
+        if (payload.reason === 'start') hidden.push([payload.reason, payload.to]);
+      },
+      wait: async () => {},
+    },
+  });
+
+  await controller.start({sceneId: 'opening', actionIndex: 1, preservePresentation: true});
+  assert.deepEqual(hidden, [], 'the entry transition keeps the actors on stage');
+
+  await controller.start({sceneId: 'opening', actionIndex: 1});
+  assert.deepEqual(hidden, [['start', 'opening']], 'an ordinary start still hides the actors');
+
+  hidden.length = 0;
+  await controller.start({sceneId: 'opening', actionIndex: 1, preservePresentation: true});
+  await controller.start({sceneId: 'ending'});
+  assert.deepEqual(hidden, [['start', 'ending']], 'the preference lasts for one entry only');
+});
+
 test('rejects invalid replacement state before cancelling the active action', async () => {
   const pending = deferred();
   let activeSignal: AbortSignal | undefined;
