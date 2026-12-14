@@ -1571,6 +1571,7 @@ export function createDsl4NavigationSession({
         sceneId?: string;
         actionIndex?: number;
         variables?: Readonly<Record<string, string | number | boolean>>;
+        preservePresentation?: boolean;
       } = {},
     ) {
       if (disposed) return Promise.resolve(snapshot());

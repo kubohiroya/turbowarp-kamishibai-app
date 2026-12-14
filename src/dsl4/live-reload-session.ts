@@ -90,6 +90,7 @@ export interface LiveReloadRuntimeSession {
     sceneId?: string;
     actionIndex?: number;
     variables?: Readonly<Record<string, string | number | boolean>>;
+    preservePresentation?: boolean;
   }): Promise<unknown>;
   stop(reason?: string): unknown;
   dispose(reason?: string): unknown;

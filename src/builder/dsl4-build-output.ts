@@ -28,6 +28,8 @@ import {Sb3BuilderError} from './errors.js';
 import {resolveDsl4BuildSourceLimits} from './dsl4-source-limits.js';
 import {dsl4SourceGraphDefaultLimits} from '../dsl4/source-graph.js';
 import {readSb3} from './sb3.js';
+import {addDsl4ImageTargets} from './dsl4-image-targets.js';
+import type {Dsl4ImageTargetReport, Dsl4ImageTargets} from './dsl4-image-targets.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -79,6 +81,8 @@ async function persistSourceManifest(
 /** Build and atomically install one self-contained DSL 4.0 SB3. */
 export async function buildDsl4RuntimeComponentFile(options: {
   baseSb3: string;
+  /** Image folders added to the base SB3 as sprite costumes and Stage backdrops. */
+  imageTargets?: Dsl4ImageTargets;
   projectRoot: string;
   sourceManifest?: string;
   source?: string;
@@ -140,7 +144,7 @@ export async function buildDsl4RuntimeComponentFile(options: {
       Math.max(Number(options.maxSourceBytes), dsl4SourceGraphDefaultLimits.maxTotalSourceBytes),
   });
 
-  const [baseSb3Bytes, resolvedSource] = await Promise.all([
+  const [inputBaseSb3Bytes, resolvedSource] = await Promise.all([
     readInput(baseSb3, 'base SB3'),
     resolveDsl4ProjectSource({
       projectRoot,
@@ -155,6 +159,11 @@ export async function buildDsl4RuntimeComponentFile(options: {
       })
     : {created: false, manifest: resolvedSource.manifest};
   const sourceManifest = identity.manifest;
+  const composed =
+    options.imageTargets === undefined
+      ? undefined
+      : await addDsl4ImageTargets(inputBaseSb3Bytes, options.imageTargets);
+  const baseSb3Bytes = composed?.bytes ?? inputBaseSb3Bytes;
   const baseProject = readSb3(baseSb3Bytes).project;
   const usesStandardRuntime =
     Array.isArray(baseProject.extensions) &&
@@ -265,5 +274,10 @@ export async function buildDsl4RuntimeComponentFile(options: {
     // The transaction installs the output filename it was given.
     outputPath: outputPaths[outputFilename] ?? outputFilename,
     runtimeComponent: built.runtimeComponent,
-  });
+    ...(composed === undefined ? {} : {imageTargets: composed.report}),
+  }) as {
+    outputPath: string;
+    runtimeComponent: typeof built.runtimeComponent;
+    imageTargets?: Dsl4ImageTargetReport;
+  };
 }

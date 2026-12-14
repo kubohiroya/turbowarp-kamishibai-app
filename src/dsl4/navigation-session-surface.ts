@@ -34,6 +34,7 @@ export interface Dsl4NavigationSessionSurface {
     sceneId?: string;
     actionIndex?: number;
     variables?: Readonly<Record<string, string | number | boolean>>;
+    preservePresentation?: boolean;
   }): Promise<Readonly<Record<string, unknown>>>;
   stop(reason?: string): unknown;
   /**

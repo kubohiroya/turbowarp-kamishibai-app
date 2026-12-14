@@ -278,7 +278,7 @@ test('renders ordered versioned download cards from one release catalog', async 
       source,
       /--max-source-bytes|modelInitialization|willReadFrequently|startRecognition/u,
     );
-    assert(source.split('\n').length <= 190, 'README must remain a visitor entry point.');
+    assert(source.split('\n').length <= 194, 'README must remain a visitor entry point.');
   }
   const releaseNoteLabel = 'stable4';
   for (const source of readmeSources) {

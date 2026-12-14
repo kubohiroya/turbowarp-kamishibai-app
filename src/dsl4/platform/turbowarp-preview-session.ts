@@ -505,7 +505,13 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         runPromise = initialize().then((session) => {
           if (disposed || stopReason !== null) return snapshot();
           status = 'running';
-          return session.start(startOptions);
+          // The reload plan chose to keep the replaced runtime's stage (currentAction): the new
+          // runtime resumes on it rather than hiding the actors that earlier actions showed.
+          return session.start(
+            context.preserveManagedPresentation
+              ? {...startOptions, preservePresentation: true}
+              : startOptions,
+          );
         });
         return runPromise;
       },
