@@ -170,6 +170,7 @@ export function usage() {
      --max-asset-config-bytes N --max-asset-lock-bytes N] \\
     [--max-project-bytes N] [--max-project-json-bytes N] \\
     [--distribution-profile source|compiled] [--embedded-source-documents] [--localized-story] \\
+    [--sprites DIR] [--backdrops DIR] [--bitmap-resolution 1|2] \\
     [--seal-asset-sources] [options]
 
   turbowarp-kamishibai migrate-embedded-yaml --input OLD.sb3 --output NEW.sb3 \\
@@ -293,6 +294,14 @@ DSL 4.0 build-dsl4 options:
                                   author pinned with integrity are fixed either way.
   --distribution-profile PROFILE  source (default) keeps the YAML; compiled stores only the
                                   validated Story IR (source omission, not secrecy)
+  --sprites DIR                   Add each subfolder of DIR as a sprite named after it; its
+                                  .png/.jpg/.svg images become costumes named after the file
+                                  without its extension, in natural name order. A sprite the
+                                  base already has gets the costumes added to it.
+  --backdrops DIR                 Add the images of DIR as Stage backdrops, named likewise.
+                                  The story names one costume per asset, for example
+                                  \`smile: costume:Taro\` or \`Forest: backdrop\`.
+  --bitmap-resolution 1|2         Resolution of the added PNG/JPEG images (default: 1)
 
 DSL 4.0 preview-dsl4 options:
   --watch                         Keep watching the selected source (required)
@@ -1208,6 +1217,29 @@ export type Dsl4CliOptions = Omit<
   'sourceFrontend'
 >;
 
+/** Read `--sprites`, `--backdrops`, and `--bitmap-resolution` of build-dsl4. */
+function readImageTargetOptions(values: Map<string, string>) {
+  const sprites = values.get('--sprites');
+  const backdrops = values.get('--backdrops');
+  const resolution = values.get('--bitmap-resolution');
+  if (sprites === undefined && backdrops === undefined) {
+    if (resolution !== undefined) {
+      throw new Sb3BuilderError('--bitmap-resolution requires --sprites or --backdrops.', {
+        stage: 'cli',
+      });
+    }
+    return undefined;
+  }
+  if (resolution !== undefined && resolution !== '1' && resolution !== '2') {
+    throw new Sb3BuilderError('--bitmap-resolution must be 1 or 2.', {stage: 'cli'});
+  }
+  return {
+    ...(sprites === undefined ? {} : {sprites: path.resolve(sprites)}),
+    ...(backdrops === undefined ? {} : {backdrops: path.resolve(backdrops)}),
+    bitmapResolution: resolution === '2' ? (2 as const) : (1 as const),
+  };
+}
+
 function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
   const booleanOptions = new Set([
     '--enable-source-includes',
@@ -1246,12 +1278,16 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
     '--max-asset-config-bytes',
     '--max-asset-lock-bytes',
     '--distribution-profile',
+    '--sprites',
+    '--backdrops',
+    '--bitmap-resolution',
   ]);
   const {flags, values} = parseCliFlagAndValueOptions(rest, {
     flagOptions: booleanOptions,
     valueOptions,
   });
   requireCliValueOptions(values, requiredValueOptions);
+  const imageTargets = readImageTargetOptions(values);
   const distributionProfile = values.get('--distribution-profile') ?? 'source';
   if (distributionProfile !== 'source' && distributionProfile !== 'compiled') {
     throw new Sb3BuilderError('--distribution-profile must be either source or compiled.', {
@@ -1288,6 +1324,7 @@ function parseBuildDsl4Arguments(rest: string[]): Dsl4CliOptions {
   }
   return {
     baseSb3: path.resolve(values.get('--base') as string),
+    ...(imageTargets === undefined ? {} : {imageTargets}),
     projectRoot: path.resolve(values.get('--project-root') as string),
     ...(values.has('--source-manifest')
       ? {sourceManifest: path.resolve(values.get('--source-manifest') as string)}
@@ -2207,6 +2244,14 @@ export async function runCli(
       },
     }),
   });
+  for (const sprite of result.imageTargets?.sprites ?? []) {
+    stdout.write(
+      `${sprite.created ? 'Added sprite' : 'Added costumes to sprite'} ${sprite.name}: ${sprite.costumes.join(', ')}\n`,
+    );
+  }
+  if (result.imageTargets && result.imageTargets.backdrops.length > 0) {
+    stdout.write(`Added Stage backdrops: ${result.imageTargets.backdrops.join(', ')}\n`);
+  }
   stdout.write(`Built ${path.basename(result.outputPath)}\n`);
   return result;
 }

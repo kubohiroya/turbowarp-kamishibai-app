@@ -92,7 +92,7 @@ pnpm exec turbowarp-kamishibai export-block-dsl --input block-story.sb3 --output
 `--remove-unused --output-dir NEW_DIR`で、未使用と確定した定義を除いた台本を別出力します。
 SB3内素材の暗黙参照、cover・startSceneIndexの既定値、削除対象と復元手順は[定義・参照の監査ガイド](docs/dsl4-definition-audit.md)を参照してください。
 
-完全なコマンドリファレンス、終了status、release workflowは[メンテナンスガイド](https://kubohiroya.github.io/turbowarp-kamishibai-docs/developer-guides/developer-guide/)を参照してください。開発版の[多言語作品の作り方](docs/dsl4-localized-story-authoring.md)では、言語稿の分割、Editorでの編集、オフライン向けSB3とWeb版の生成を案内します。[ポーズ反復認識の使用マニュアル](docs/dsl4-pose-cycles.ja.md)では、作品側の任意設定で反復を利用する手順と、対応ランタイムでの配布方法を案内します。[台本と画像から紙芝居SB3を作る](docs/build-story-sb3.ja.md)では、台本・スプライトのコスチューム画像・ステージ背景画像から `pnpm story:sb3` でSB3を作る手順を案内します。
+完全なコマンドリファレンス、終了status、release workflowは[メンテナンスガイド](https://kubohiroya.github.io/turbowarp-kamishibai-docs/developer-guides/developer-guide/)を参照してください。開発版の[多言語作品の作り方](docs/dsl4-localized-story-authoring.md)では、言語稿の分割、Editorでの編集、オフライン向けSB3とWeb版の生成を案内します。[ポーズ反復認識の使用マニュアル](docs/dsl4-pose-cycles.ja.md)では、作品側の任意設定で反復を利用する手順と、対応ランタイムでの配布方法を案内します。[画像フォルダーから紙芝居SB3を作る](docs/dsl4-image-folders.ja.md)では、`build-dsl4` の `--sprites`・`--backdrops` で、台本とスプライト・背景の画像から1回でSB3を作る手順を案内します。
 
 ## 仕組み
 
