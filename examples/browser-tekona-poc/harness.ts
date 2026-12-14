@@ -6,6 +6,7 @@
 import {buildInPage, buildInWorker, handOffToPlayer, loadMaterials} from './main.ts';
 import type {BuildWorkSb3Request, WorkSb3Materials} from './build-work-sb3.ts';
 import type {WorkMaterialUrls} from './main.ts';
+import type {WorkError} from './work-error.ts';
 
 const workerUrl = new URL('./worker.js', import.meta.url);
 const cached = new Map<string, Promise<WorkSb3Materials>>();
@@ -74,13 +75,18 @@ async function measure(modelUrl: string, config?: string, suitorId = 'sato') {
   const notPng = await failure(
     buildInWorker(loaded, {...request('scene'), kimePng: new Blob(['GIF89a'])}, workerUrl),
   );
-  const badStory = await failure(
-    buildInWorker(
-      {...loaded, storyText: loaded.storyText.replace(/Tekona\.show/gu, 'Nobody.show')},
-      request('scene'),
-      workerUrl,
-    ),
+  // A script error crosses the worker with its code, stage and located diagnostics.
+  const badStoryError = await buildInWorker(
+    {...loaded, storyText: loaded.storyText.replace(/Tekona\.show/gu, 'Nobody.show')},
+    request('scene'),
+    workerUrl,
+  ).then(
+    () => null,
+    (error: unknown) => error as WorkError,
   );
+  const badStory = badStoryError?.code ?? 'resolved';
+  const badStoryDiagnostics = badStoryError?.diagnostics?.length ?? 0;
+  const badStoryStage = badStoryError?.stage ?? null;
   return {
     loadMs,
     baseSb3Bytes: loaded.baseSb3Bytes.length,
@@ -94,6 +100,8 @@ async function measure(modelUrl: string, config?: string, suitorId = 'sato') {
     cancelMs,
     notPng,
     badStory,
+    badStoryStage,
+    badStoryDiagnostics,
   };
 }
 

@@ -77,15 +77,16 @@ const bytes: Uint8Array = await buildWorkSb3({
 ```
 
 画面を止めないため、専用UIでは Worker 版を使います。`main.ts` の `buildInWorker(materials, request)` が同じ形で呼べ、`signal` の中止で Worker を terminate します。
+Worker からのエラーは `work-error.ts` の形（`name`・`message`・`code`・`stage`・`diagnostics`）で送り、ページで同じ項目を持つエラーに付け直します。`Dsl4BuildError` の位置つき診断も失われません。
 
-| 入力       | 契約                                                                                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `suitorId` | `suitors[].id`。ないと `WorkSb3Error`（`code: 'unknown-suitor'`）。                                                                                                       |
-| `kimePng`  | PNGの署名で確認（違えば `not-png`）。`<sprite>/kime-ws.png` として足し、台本の `<id>-kime` 素材を `kime-ws` へ向け直す。既定の解像度は2（720pxが360相当）。               |
-| `modelUrl` | **https: のみ**（DSL 4.0 のスキーマが remote モデルに https を要求。http: は `invalid-model-url`）。末尾に `/` を補う。選んだ求婚者の場面の `recognitionModel` に入れる。 |
-| `mode`     | `scene` は `sceneIds[0]` の場面だけを残す。`full` は全場面。                                                                                                              |
-| `signal`   | 生成の各段（画像追加・ビルド）の前後で確認し、中止なら `AbortError`。                                                                                                     |
-| `editable` | `true` で YAML 原本をSB3に埋め込む（`embeddedSourceDocuments`）。                                                                                                         |
+| 入力       | 契約                                                                                                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `suitorId` | `suitors[].id`。ないと `WorkSb3Error`（`code: 'unknown-suitor'`）。                                                                                                                                                                        |
+| `kimePng`  | PNGの署名で確認（違えば `not-png`）。`<sprite>/kime-ws.png` として足し、台本の `<id>-kime` 素材を `kime-ws` へ向け直す。既定の解像度は2（720pxが360相当）。                                                                                |
+| `modelUrl` | **https: のみ**（DSL 4.0 のスキーマが remote モデルに https を要求。http: は `invalid-model-url`）。パスの末尾に `/` を補う（クエリは保ち、DSL 4.0 が認めないフラグメントは除く）。kime をオンにした各場面の `recognitionModel` に入れる。 |
+| `mode`     | `scene` は `sceneIds[0]` の場面だけを残す。`full` は全場面。                                                                                                                                                                               |
+| `signal`   | 生成の各段（画像追加・ビルド）の前後で確認し、中止なら `AbortError`。                                                                                                                                                                      |
+| `editable` | `true` で YAML 原本をSB3に埋め込む（`embeddedSourceDocuments`）。                                                                                                                                                                          |
 
 認識の区間（`invalidate`）は次のように直します。
 選んだ求婚者の場面の kime だけを `condition: true` にし、rejected と他の求婚者の区間はすべて `condition: false` にします（台本定数を参照する区間も、真偽値で上書き）。
@@ -97,7 +98,8 @@ const bytes: Uint8Array = await buildWorkSb3({
 | 成功         | `Uint8Array`（SB3）。手児奈の実台本で約16MB。                                                                                                             |
 | 入力の誤り   | `WorkSb3Error`（`code`: `unknown-suitor`・`not-png`・`invalid-model-url`・`unknown-scene`・`unknown-asset`・`no-kime-pose`・`no-model`・`invalid-story`） |
 | 台本の誤り   | `Dsl4BuildError`（`code` は `K4-…`、`diagnostics` に位置つきの診断）                                                                                      |
-| 中止         | `DOMException`（`name: 'AbortError'`）                                                                                                                    |
+| 画像の誤り   | `Sb3BuilderError`（`addDsl4ImageTargetFiles` 由来。`code` は `K4-IMAGE-…`、例: 同名コスチュームの `K4-IMAGE-NAME-002`、`stage: dsl4-image-targets`）      |
+| 中止         | `DOMException`（`name: 'AbortError'`）。`abort(reason)` の理由は `cause`                                                                                  |
 
 ## Node依存・CORS・素材の解決
 

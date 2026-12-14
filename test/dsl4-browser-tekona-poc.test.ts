@@ -216,9 +216,89 @@ test('reports a wrong request and stops when it is aborted', async () => {
     buildWorkSb3({suitorId: 'sato', mode: 'full', signal: aborted.signal}),
     (error) => (error as Error).name === 'AbortError',
   );
-  // Aborting while it builds ends the build at its next step.
+  // The builder takes no signal: an abort during the build lets it finish, and the adapter checks
+  // the signal right after and rejects instead of returning the bytes. The reason is the cause.
   const later = new AbortController();
   const running = buildWorkSb3({suitorId: 'sato', modelUrl, mode: 'full', signal: later.signal});
-  later.abort();
-  await assert.rejects(running, (error) => (error as Error).name === 'AbortError');
+  const reason = new Error('the participant closed the page');
+  later.abort(reason);
+  await assert.rejects(
+    running,
+    (error) => (error as Error).name === 'AbortError' && (error as Error).cause === reason,
+  );
+});
+
+test('gives every scene that waits for kime the model URL, appended to the path', async () => {
+  const encore = `  encore:
+    recognitionModel: KokufuPose
+    actions:
+      - invalidate:
+          condition: false
+          then:
+            - Sato.pose:
+                steps:
+                  - pose: kime
+                    skin: sato-kime
+`;
+  const sato = {id: 'sato', sprite: 'Sato', kimeAsset: 'sato-kime', sceneIds: ['sato', 'encore']};
+  const story = parse(
+    adapter.prepareWorkStory(`${materials.storyText.trimEnd()}\n${encore}`, sato, {
+      modelUrl,
+      mode: 'full',
+      kimeCostumeName: null,
+    }),
+  ) as {
+    assets: Record<string, {source?: {url: string}}>;
+    scenes: Record<string, {actions: {invalidate?: {condition: unknown}}[]}>;
+  };
+  assert.equal(story.scenes.encore!.actions[0]!.invalidate!.condition, true);
+  assert.equal(story.assets.SatoPose!.source!.url, modelUrl);
+  assert.equal(story.assets.KokufuPose!.source!.url, modelUrl);
+
+  // A share link keeps its query, gets the slash at the end of its path and loses its fragment,
+  // which DSL 4.0 does not allow in a remote URL.
+  const bytes = await adapter.createBuildWorkSb3(materials)({
+    suitorId: 'sato',
+    modelUrl: 'https://teachablemachine.withgoogle.com/models/ws40-sato?v=2#top',
+    mode: 'scene',
+  });
+  assert.equal(
+    storyOf(bytes).story.assets.SatoPose!.source!.url,
+    'https://teachablemachine.withgoogle.com/models/ws40-sato/?v=2',
+  );
+});
+
+test('carries the builder diagnostics from a worker to the page', async () => {
+  const {describeWorkError, restoreWorkError} =
+    await import('../examples/browser-tekona-poc/work-error.ts');
+  const failure = await adapter
+    .createBuildWorkSb3({
+      ...materials,
+      storyText: materials.storyText.replace('Tekona.show', 'Nobody.show'),
+    })({suitorId: 'sato', mode: 'scene'})
+    .then(
+      () => assert.fail('the build should fail'),
+      (error: unknown) => error as Error & {code: string; stage: string; diagnostics: unknown[]},
+    );
+  assert(failure.diagnostics.length > 0);
+  // postMessage copies the record with the structured clone algorithm.
+  const restored = restoreWorkError(structuredClone(describeWorkError(failure)));
+  assert.deepEqual(
+    {
+      name: restored.name,
+      message: restored.message,
+      code: restored.code,
+      stage: restored.stage,
+      diagnostics: restored.diagnostics,
+    },
+    {
+      name: 'Dsl4BuildError',
+      message: failure.message,
+      code: failure.code,
+      stage: failure.stage,
+      diagnostics: failure.diagnostics,
+    },
+  );
+  const aborted = restoreWorkError(describeWorkError(new DOMException('stop', 'AbortError')));
+  assert.equal(aborted.name, 'AbortError');
 });

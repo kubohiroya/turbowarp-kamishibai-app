@@ -449,6 +449,8 @@ test(
       assert(Number(measured.cancelMs) < 1_000);
       assert.equal(measured.notPng, 'not-png');
       assert.match(String(measured.badStory), /^K4-/u);
+      assert(Number(measured.badStoryDiagnostics) > 0, JSON.stringify(measured));
+      assert.equal(typeof measured.badStoryStage, 'string');
       if (files.has('/tekona/config.json'))
         console.log('tekona-poc real story', JSON.stringify(await measure('/tekona/config.json')));
 

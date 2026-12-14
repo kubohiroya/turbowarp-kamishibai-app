@@ -6,6 +6,8 @@
  */
 import {createBuildWorkSb3} from './build-work-sb3.ts';
 import type {BuildWorkSb3Request, WorkSb3Materials, WorkSuitor} from './build-work-sb3.ts';
+import {restoreWorkError} from './work-error.ts';
+import type {WorkErrorRecord} from './work-error.ts';
 
 /** 材料の置き場所。すべて同一オリジン（またはCORSを許可したオリジン）から取得する。 */
 export interface WorkMaterialUrls {
@@ -70,16 +72,18 @@ export function buildInWorker(
       signal?.removeEventListener('abort', abort);
       worker.terminate();
       const data = event.data as
-        | {ok: true; bytes: Uint8Array}
-        | {ok: false; name: string; code: string | null; message: string};
+        {ok: true; bytes: Uint8Array} | {ok: false; error: WorkErrorRecord};
       if (data.ok) resolve(data.bytes);
-      else reject(Object.assign(new Error(data.message), {name: data.name, code: data.code}));
+      else reject(restoreWorkError(data.error));
     };
-    worker.onerror = (event) => {
+    const fail = (error: Error) => {
       signal?.removeEventListener('abort', abort);
       worker.terminate();
-      reject(new Error(event.message || 'Worker を起動できません'));
+      reject(error);
     };
+    worker.onerror = (event) => fail(new Error(event.message || 'Worker を起動できません'));
+    // 結果を構造化複製で受け取れなかったとき。
+    worker.onmessageerror = () => fail(new Error('Worker の結果を受け取れません'));
     // kimePng の Blob は構造化複製でそのまま渡せる。材料はコピーされる（転送すると再利用できない）。
     worker.postMessage({materials, request: message});
   });
@@ -97,7 +101,8 @@ export function saveSb3(bytes: Uint8Array, filename: string) {
   );
   const link = Object.assign(document.createElement('a'), {href: url, download: filename});
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // ダウンロードの開始を待ってから解放する。
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 interface PackagedPlayerWindow {

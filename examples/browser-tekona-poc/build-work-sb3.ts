@@ -81,8 +81,10 @@ export class WorkSb3Error extends Error {
 const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 function abortError(signal: AbortSignal) {
-  const reason: unknown = signal.reason;
-  return reason instanceof Error ? reason : new DOMException('生成を中止しました', 'AbortError');
+  // 呼び出し側が abort(reason) に何を渡しても AbortError で終える。元の理由は cause に残す。
+  return Object.assign(new DOMException('生成を中止しました', 'AbortError'), {
+    cause: signal.reason as unknown,
+  });
 }
 
 function throwIfAborted(signal: AbortSignal | undefined) {
@@ -109,7 +111,10 @@ function checkModelUrl(modelUrl: string) {
   if (url.protocol !== 'https:')
     throw new WorkSb3Error('invalid-model-url', `モデルURLは https: で指定します: ${modelUrl}`);
   // Teachable Machine の共有URLは `.../models/<id>/`。末尾の / の後に model.json を足して読む。
-  return url.href.endsWith('/') ? url.href : `${url.href}/`;
+  // クエリの後ろではなく、パスの末尾に / を補う。フラグメントは DSL 4.0 が認めないので除く。
+  if (!url.pathname.endsWith('/')) url.pathname = `${url.pathname}/`;
+  url.hash = '';
+  return url.href;
 }
 
 /** 区間の中の `<Sprite>.pose` が待つポーズ（sprite と stand・kime・rejected などの組）。 */
@@ -165,7 +170,7 @@ export function prepareWorkStory(
     document.setIn(['assets', suitor.kimeAsset, 'name'], options.kimeCostumeName);
 
   const sceneIds = new Set(suitor.sceneIds);
-  let enabledKime = 0;
+  const enabledScenes = new Set<string>();
   for (const sceneId of Object.keys(scenes)) {
     const scene = scenes[sceneId];
     const actionsPath = Array.isArray(scene) ? ['scenes', sceneId] : ['scenes', sceneId, 'actions'];
@@ -180,18 +185,21 @@ export function prepareWorkStory(
         options.modelUrl !== null &&
         sceneIds.has(sceneId) &&
         poses.every(({sprite, pose}) => sprite === suitor.sprite && pose === 'kime');
-      if (on) enabledKime += 1;
+      if (on) enabledScenes.add(sceneId);
       document.setIn([...actionsPath, index, 'invalidate', 'condition'], on);
     });
   }
   if (options.modelUrl !== null) {
-    if (enabledKime === 0)
+    if (!enabledScenes.has(mainScene))
       throw new WorkSb3Error('no-kime-pose', `${mainScene} に kime を待つ区間がありません`);
-    const scene = scenes[mainScene] as {recognitionModel?: unknown};
-    const model = typeof scene.recognitionModel === 'string' ? scene.recognitionModel : undefined;
-    if (model === undefined)
-      throw new WorkSb3Error('no-model', `${mainScene} に recognitionModel がありません`);
-    document.setIn(['assets', model, 'source', 'url'], options.modelUrl);
+    // kime をオンにしたすべての場面のモデルに、同じURLを入れる。
+    for (const sceneId of enabledScenes) {
+      const scene = scenes[sceneId] as {recognitionModel?: unknown};
+      const model = typeof scene.recognitionModel === 'string' ? scene.recognitionModel : undefined;
+      if (model === undefined)
+        throw new WorkSb3Error('no-model', `${sceneId} に recognitionModel がありません`);
+      document.setIn(['assets', model, 'source', 'url'], options.modelUrl);
+    }
   }
   if (options.mode === 'scene')
     for (const sceneId of Object.keys(scenes))
