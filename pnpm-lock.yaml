@@ -68,8 +68,8 @@ importers:
         specifier: ^4.5.0
         version: 4.5.0
       '@kubohiroya/turbowarp-yaml-json':
-        specifier: 0.12.0
-        version: 0.12.0
+        specifier: 0.12.2
+        version: 0.12.2
       '@teachablemachine/pose':
         specifier: 0.8.6
         version: 0.8.6(@tensorflow/tfjs-converter@3.21.0(@tensorflow/tfjs-core@3.21.0))(@tensorflow/tfjs-core@3.21.0)(@tensorflow/tfjs@4.22.0(seedrandom@3.0.5))
@@ -512,10 +512,6 @@ packages:
     peerDependencies:
       '@kubohiroya/turbowarp-named-data': 0.9.0
 
-  '@kubohiroya/turbowarp-document-source@0.4.0':
-    resolution: {integrity: sha512-rHcgB6YLMPsXTp39wrEkZboRtYMfjCeJ4qcOSJu5Ns2PblUxHPXcOGnMdV9SM/cCKRSg/7FlJg3XsXlNKH27aQ==}
-    engines: {node: '>=22'}
-
   '@kubohiroya/turbowarp-document-source@0.4.1':
     resolution: {integrity: sha512-j8j8EVwJOLMVZ6ngRunNlDEGwifcGcSUiDLGffGrYrigVHF7zQr6hYTtmz4JyB3sno4SiLIdXnXREJ4FkHl8mw==}
     engines: {node: '>=22'}
@@ -594,10 +590,6 @@ packages:
 
   '@kubohiroya/turbowarp-teachable-machine@4.5.0':
     resolution: {integrity: sha512-hIFidobjQtxce+56wcw/c4poXYKJ279gh9ZCVMWIcXKZdmdEAokTJXXjWVqBnP3U9deC9yVMnqTtynszX6trXQ==}
-    engines: {node: '>=24'}
-
-  '@kubohiroya/turbowarp-yaml-json@0.12.0':
-    resolution: {integrity: sha512-b6P738qftuibtV61fPQBr2abjtlfIlKSlKyIPHnKotT8ZAimTspuaxkM1NFoiBBivI0EHMsrkh2p+/LU5UVeow==}
     engines: {node: '>=24'}
 
   '@kubohiroya/turbowarp-yaml-json@0.12.2':
@@ -4083,8 +4075,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@kubohiroya/turbowarp-document-source@0.4.0': {}
-
   '@kubohiroya/turbowarp-document-source@0.4.1': {}
 
   '@kubohiroya/turbowarp-extension-loader@0.13.0': {}
@@ -4125,13 +4115,6 @@ snapshots:
   '@kubohiroya/turbowarp-teachable-machine@4.4.3': {}
 
   '@kubohiroya/turbowarp-teachable-machine@4.5.0': {}
-
-  '@kubohiroya/turbowarp-yaml-json@0.12.0':
-    dependencies:
-      '@kubohiroya/turbowarp-document-source': 0.4.0
-      ajv: 8.20.0
-      jsonc-parser: 3.3.1
-      yaml: 2.9.1
 
   '@kubohiroya/turbowarp-yaml-json@0.12.2':
     dependencies:
