@@ -30795,7 +30795,7 @@ Scratch.extensions.register(teachableMachineExtension);
             if (!group || typeof group.id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(group.id)) continue;
             if (memberGroupIds.has(group.id)) continue;
             memberGroupIds.add(group.id);
-            const declared = {...memberGroup, id: componentId + '-' + group.id, name: group.id};
+            const declared = {...memberGroup, id: componentId + '-' + group.id, name: group.id, parent: componentId};
             if ((typeof group.name === 'string' && group.name) || (group.name && typeof group.name === 'object')) {
               declared.name = group.name;
             }
