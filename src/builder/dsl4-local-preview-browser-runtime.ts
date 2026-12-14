@@ -435,8 +435,22 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
                 .parentElement as unknown as Dsl4PreviewElement);
         let applicationScreen: 'menu' | 'title' | null = null;
         let finishHandled = false;
+        // The title artwork is an overlay, not the Stage backdrop. The start keeps it up until the
+        // opening scene has set itself up, so the project's saved backdrop never shows in between.
+        let holdingTitleBackdrop = false;
+        const releaseTitleBackdrop = () => {
+          if (!holdingTitleBackdrop) return;
+          holdingTitleBackdrop = false;
+          if (disposeRequested || disposed) return;
+          try {
+            activeStage.hideApplicationOverlay();
+          } catch {
+            // A stage that is resetting or gone has no overlay left to take away.
+          }
+        };
         const showApplicationMenu = () => {
           if (disposeRequested || disposed) return;
+          holdingTitleBackdrop = false;
           applicationScreen = 'menu';
           titleControls?.hide();
           activeStage.showApplicationMenu(applicationLocale);
@@ -444,19 +458,22 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
         };
         const showApplicationTitle = (mode: 'launch' | 'about') => {
           if (disposeRequested || disposed) return;
+          holdingTitleBackdrop = false;
           applicationScreen = 'title';
           applicationMenu?.hide();
           activeStage.showApplicationTitle(applicationLocale);
           titleControls?.setStoryTitleScreen(bridge?.getTitleScreen());
           titleControls?.show(applicationLocale, mode);
         };
-        const hideApplicationUi = () => {
+        const hideApplicationUi = ({keepBackdrop = false} = {}) => {
           storyCard?.clear();
           applicationScreen = null;
           playbackSettings?.hide();
           errorIndicator?.hide();
           applicationMenu?.hide();
           titleControls?.hide();
+          if (keepBackdrop) return;
+          holdingTitleBackdrop = false;
           activeStage.hideApplicationOverlay();
         };
         // A failed run never resolves as rejected, so without this the stage would just stop.
@@ -563,7 +580,8 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             );
           },
           async onStart() {
-            hideApplicationUi();
+            hideApplicationUi({keepBackdrop: true});
+            holdingTitleBackdrop = true;
             try {
               await bridge?.restart('storyStart');
             } catch (error) {
@@ -617,6 +635,16 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             storyDocument: Readonly<Record<string, unknown>>,
           ) {
             if (disposeRequested || disposed) return;
+            if (
+              holdingTitleBackdrop &&
+              ((event?.type === 'action.start' &&
+                (isRecord(event.details) ? event.details.sceneEntry : undefined) !== true) ||
+                event?.type === 'runtime.finish' ||
+                event?.type === 'runtime.fail' ||
+                event?.type === 'runtime.stop')
+            ) {
+              releaseTitleBackdrop();
+            }
             if (event?.type === 'navigation.input' && isRecord(event.details)) {
               try {
                 navigationSnackbar ??= createDsl4NavigationSnackbar(
