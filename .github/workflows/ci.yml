@@ -91,12 +91,17 @@ jobs:
             'esbuild',
             '@kubohiroya/sb3-toolchain',
             '@kubohiroya/vite-plugin-turbowarp-extension',
-            '@kubohiroya/turbowarp-embedded-yaml',
             '@kubohiroya/turbowarp-document-data/composition',
             '@kubohiroya/turbowarp-yaml-json/source-syntax',
           ]) {
             const name = specifier.startsWith('@') ? specifier.split('/').slice(0, 2).join('/') : specifier.split('/')[0];
-            let directory = path.dirname(fileURLToPath(import.meta.resolve(specifier)));
+            let directory;
+            try {
+              directory = path.dirname(fileURLToPath(import.meta.resolve(specifier)));
+            } catch (error) {
+              packageVersions[name] = `unresolved: ${error.code ?? error.message}`;
+              continue;
+            }
             while (true) {
               const metadata = await readFile(path.join(directory, 'package.json'), 'utf8').then(JSON.parse).catch(() => null);
               if (metadata?.name === name) {
