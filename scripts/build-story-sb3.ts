@@ -43,15 +43,26 @@ const usage = `Usage:
   --output OUT.sb3     The SB3 to write.
 
 Images: .png .jpg .jpeg .svg, sorted by name (natural order); the first is the initial costume.
-Reference them in the story as Scratch assets, e.g.
+Declare one asset per costume or backdrop in the story. The asset ID is the costume or
+backdrop name; use the long form when two sprites share a costume name:
 
   assets:
-    TaroSkin: costume:Taro       # the costumes of sprite Taro
-    Forest: backdrop             # the Stage backdrop named Forest
+    normal: costume:Taro                                   # costume "normal" of sprite Taro
+    smile: costume:Taro
+    HanakoNormal: {kind: costume, target: Hanako, name: normal}
+    Forest: backdrop                                       # Stage backdrop "Forest"
   actors:
-    Taro: TaroSkin
+    Taro: normal
+    Hanako: HanakoNormal
 
-Sprite names must match the actor names of the story.`;
+Notes:
+  - Sprite names must match the actor names of the story.
+  - Run \`pnpm run build:lib\` first (\`pnpm story:sb3\` does it): the script runs dist/.
+  - A --base that already holds a sprite or backdrop of the same name fails to compose.
+  - build-dsl4 does not check that a costume:SPRITE asset names an existing costume;
+    a wrong name stops playback with SOURCE_ASSET_NOT_FOUND.
+
+See docs/build-story-sb3.ja.md.`;
 
 interface ImageEntry {
   name: string;
