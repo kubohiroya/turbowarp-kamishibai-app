@@ -9,6 +9,7 @@ import {test} from 'vitest';
 import {strToU8, zipSync} from 'fflate';
 
 import {parseCliArguments, runCli, usage} from '../src/builder/cli.js';
+import {buildDsl4Story} from '../src/builder/index.js';
 import {addDsl4ImageTargets} from '../src/builder/dsl4-image-targets.js';
 import {runDsl4LocalPreviewCommand} from '../src/builder/dsl4-local-preview-command.js';
 import {readSb3} from '../src/builder/sb3.js';
@@ -301,6 +302,54 @@ scenes:
     assert.deepEqual(
       targets.map((target) => target.name),
       ['Stage', 'Hanako', 'Taro'],
+    );
+  });
+});
+
+test('buildDsl4Story builds the same story through the package API', async () => {
+  await withImages(async (directory) => {
+    await writeFile(path.join(directory, 'base.sb3'), baseSb3());
+    await writeFile(
+      path.join(directory, 'story.k4.yml'),
+      `kamishibai: '4.0'
+assets:
+  pose2: costume:Taro
+  Forest: backdrop
+actors:
+  Taro: pose2
+controls:
+  keymaps:
+    production:
+      Space: navigation.nextAction
+scenes:
+  opening:
+    - stage: Forest
+    - Taro.say: {text: hello, seconds: 1}
+`,
+    );
+    const result = await buildDsl4Story({
+      baseSb3: path.join(directory, 'base.sb3'),
+      projectRoot: directory,
+      source: 'story.k4.yml',
+      sprites: path.join(directory, 'sprites'),
+      backdrops: path.join(directory, 'stage'),
+      output: path.join(directory, 'dist', 'story.sb3'),
+      controlProfile: 'production',
+    });
+    assert.equal(result.outputPath, path.join(directory, 'dist', 'story.sb3'));
+    assert.deepEqual(result.imageTargets?.backdrops, ['Forest']);
+    assert.deepEqual(
+      targetsOf(await readFile(result.outputPath)).targets.map((target) => target.name),
+      ['Stage', 'Hanako', 'Taro'],
+    );
+    await assert.rejects(
+      buildDsl4Story({
+        projectRoot: directory,
+        output: path.join(directory, 'dist', 'other.sb3'),
+        controlProfile: 'production',
+        bitmapResolution: 2,
+      }),
+      /bitmapResolution requires sprites or backdrops/u,
     );
   });
 });
