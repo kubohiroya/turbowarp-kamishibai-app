@@ -31,9 +31,13 @@ const firstPartyTypeScriptFiles = [
 test('applies static quality rules to every first-party code area', async () => {
   const eslint = new ESLint({cwd: new URL('.', projectRoot).pathname});
   for (const filename of firstPartyFiles) {
-    const config = await eslint.calculateConfigForFile(filename);
+    const config = requireDefined(
+      await eslint.calculateConfigForFile(filename),
+      `the ESLint config for ${filename}`,
+    );
+    const rules = requireDefined(config.rules, `the ESLint rules for ${filename}`);
     for (const rule of expectedRules) {
-      assert.equal(config.rules[rule][0], 2, `${rule} is not enabled for ${filename}`);
+      assert.equal(rules[rule]?.[0], 2, `${rule} is not enabled for ${filename}`);
     }
   }
 });
@@ -42,9 +46,13 @@ test('applies static quality rules to first-party TypeScript', async () => {
   const eslint = new ESLint({cwd: new URL('.', projectRoot).pathname});
   for (const filename of firstPartyTypeScriptFiles) {
     assert.equal(await eslint.isPathIgnored(filename), false, `${filename} is ignored`);
-    const config = await eslint.calculateConfigForFile(filename);
+    const config = requireDefined(
+      await eslint.calculateConfigForFile(filename),
+      `the ESLint config for ${filename}`,
+    );
+    const rules = requireDefined(config.rules, `the ESLint rules for ${filename}`);
     for (const rule of expectedTypeScriptRules) {
-      assert.equal(config.rules[rule][0], 2, `${rule} is not enabled for ${filename}`);
+      assert.equal(rules[rule]?.[0], 2, `${rule} is not enabled for ${filename}`);
     }
   }
 });
