@@ -13,7 +13,7 @@
 
 | 確認項目                           | 結果                                                                                                                              |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| 公開API・entry                     | `@kubohiroya/turbowarp-kamishibai-app/browser`。4.0.96以降に含まれる（4.0.95以前にはない。下記「使用バージョン」）。              |
+| 公開API・entry                     | `@kubohiroya/turbowarp-kamishibai-app/browser`。4.0.97以降に含まれる（4.0.96以前の公開版にはない。下記「使用バージョン」）。      |
 | 台本・既存素材・新規PNG・モデルURL | ブラウザだけでSB3を生成できる。Node依存なし（バンドル時に検査）。素材は土台SB3の名前参照と、メモリ上のファイルで解決する。        |
 | 編集用の版・保存・再読込           | 埋め込みYAML版（`editable: true`）は生成できる。保存したSB3から同じバイト列を再生成できる。**ブロック台本版は不可**（Node専用）。 |
 | 既存プレイヤーへの直接引き渡し     | 可。Packagerで作った再生ページの `Scratch.vm.loadProject()` に渡して再生できた。                                                  |
@@ -31,7 +31,7 @@
 | ブラウザ向けentry          | `./browser`（`dist/browser/index.js`）。main の 2e58bdc（#1392）で追加。                                                                 |
 | 埋め込むランタイム         | `./browser/dsl4-narrative-playback-runtime-extension.js`（本文を文字列で `runtimeExtensionSource` に渡す）                               |
 | npm公開版                  | 4.0.95以前の公開tarballには `dist/browser/` も exports の `./browser` もない（2026-12-14 に `npm pack` で確認）。                        |
-| `./browser` を含む最初の版 | 4.0.96。                                                                                                                                 |
+| `./browser` を含む最初の版 | 4.0.97。4.0.96はタグだけ付き、リリースが公開前に止まったため、npmにもGitHub Releaseにもない。                                            |
 | 土台SB3（手児奈）          | `tekona-workshop-4.0.sb3`（samples-tekona の `sb3-assets.json`、sha256 `652d6e65…`、ランタイム4.0.93）。ランタイムは生成時に置き換える。 |
 
 公開後に専用UIで使うときは、`dependencies` に `./browser` を含む版を固定し、ランタイム本文も同じ版の exports から取ります。
@@ -163,7 +163,7 @@ Worker からのエラーは `work-error.ts` の形（`name`・`message`・`code
 
 ## 制限と注意
 
-- `./browser` は4.0.96以降にあります。専用UIでは4.0.96以降を固定します（4.0.95以前にはありません）。
+- `./browser` は4.0.97以降にあります。専用UIでは4.0.97以降を固定します（4.0.96は公開されておらず、4.0.95以前にはありません）。
 - ビルダー本体は `AbortSignal` を受け取りません。生成中の段は止まらないので、即時に止めるには Worker を terminate します（このPoCの `buildInWorker`）。
 - `modelUrl` は https のみです（ローカルの http サーバーのモデルは使えません）。
 - 新しいkimeは既存の `kime` と別名（`kime-ws`）で足します。同じSB3に二度足すとエラーです。
