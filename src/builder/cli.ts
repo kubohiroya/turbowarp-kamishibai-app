@@ -43,6 +43,7 @@ import {
   verifySb3ExtensionUrls,
   writeSb3ExtensionFormat,
 } from './sb3-extension-format.js';
+import {formatDsl4ImageTargetReport} from './dsl4-image-targets.js';
 import {
   auditDsl4AssetDistribution,
   buildDsl4RuntimeComponentFile,
@@ -259,7 +260,8 @@ export function usage() {
   turbowarp-kamishibai preview-dsl4 --watch --base BASE.sb3 --project-root DIR \\
     --control-profile production --channel bundled \\
     [--source STORY.k4.yml] [--source-id ID] \\
-    [--source-manifest project.source.yml] [options]
+    [--source-manifest project.source.yml] \\
+    [--sprites DIR] [--backdrops DIR] [--bitmap-resolution 1|2] [options]
 
 DSL 3.1/3.2 build-sb3 options:
   --allow-file-root DIR   Allow file: assets below DIR (repeatable)
@@ -317,6 +319,9 @@ DSL 4.0 preview-dsl4 options:
   --allow-large-preview-artifacts Acknowledge memory risk above recommended limits
   --port N                        Loopback port; 0 lets the OS select one (default)
   --replace-existing              Replace a same-channel component in the base SB3
+  --sprites DIR, --backdrops DIR, --bitmap-resolution 1|2
+                                  Add image folders as in build-dsl4. They are read once at
+                                  start; restart the preview after changing the images.
 
 DSL 4.0 common limit options (when supported):
   --max-source-bytes N       Maximum source bytes (default: 1048576)
@@ -1416,6 +1421,9 @@ function parsePreviewDsl4Arguments(rest: string[]): Dsl4PreviewCliOptions {
     '--max-project-bytes',
     '--max-project-json-bytes',
     '--port',
+    '--sprites',
+    '--backdrops',
+    '--bitmap-resolution',
   ]);
   const {flags, values} = parseCliFlagAndValueOptions(rest, {
     flagOptions: booleanOptions,
@@ -1425,6 +1433,7 @@ function parsePreviewDsl4Arguments(rest: string[]): Dsl4PreviewCliOptions {
     throw new Sb3BuilderError('Missing required option: --watch', {stage: 'cli'});
   }
   requireCliValueOptions(values, requiredValueOptions);
+  const imageTargets = readImageTargetOptions(values);
   const presentationEffectsEnabled = flags.has('--enable-presentation-effects');
   if (flags.has('--enable-pose-cycles') && flags.has('--disable-pose-cycles')) {
     throw new Sb3BuilderError('Use only one pose cycles option.', {stage: 'cli'});
@@ -1520,6 +1529,7 @@ function parsePreviewDsl4Arguments(rest: string[]): Dsl4PreviewCliOptions {
   return {
     watch: true,
     baseSb3: path.resolve(values.get('--base') as string),
+    ...(imageTargets === undefined ? {} : {imageTargets}),
     projectRoot: path.resolve(values.get('--project-root') as string),
     ...(values.has('--source-manifest')
       ? {sourceManifest: path.resolve(values.get('--source-manifest') as string)}
@@ -2244,13 +2254,8 @@ export async function runCli(
       },
     }),
   });
-  for (const sprite of result.imageTargets?.sprites ?? []) {
-    stdout.write(
-      `${sprite.created ? 'Added sprite' : 'Added costumes to sprite'} ${sprite.name}: ${sprite.costumes.join(', ')}\n`,
-    );
-  }
-  if (result.imageTargets && result.imageTargets.backdrops.length > 0) {
-    stdout.write(`Added Stage backdrops: ${result.imageTargets.backdrops.join(', ')}\n`);
+  for (const line of formatDsl4ImageTargetReport(result.imageTargets)) {
+    stdout.write(`${line}\n`);
   }
   stdout.write(`Built ${path.basename(result.outputPath)}\n`);
   return result;

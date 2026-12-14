@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {EventEmitter} from 'node:events';
 import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,6 +10,7 @@ import {strToU8, zipSync} from 'fflate';
 
 import {parseCliArguments, runCli, usage} from '../src/builder/cli.js';
 import {addDsl4ImageTargets} from '../src/builder/dsl4-image-targets.js';
+import {runDsl4LocalPreviewCommand} from '../src/builder/dsl4-local-preview-command.js';
 import {readSb3} from '../src/builder/sb3.js';
 import {captureWrites, parsedOptions} from './helpers/cli-command.ts';
 
@@ -296,6 +298,111 @@ scenes:
     assert.match(stdout.text, /Added sprite Taro: pose2, pose10/u);
     assert.match(stdout.text, /Added Stage backdrops: Forest/u);
     const {targets} = targetsOf(await readFile(output));
+    assert.deepEqual(
+      targets.map((target) => target.name),
+      ['Stage', 'Hanako', 'Taro'],
+    );
+  });
+});
+
+test('parses the preview-dsl4 image options', () => {
+  const parsed = parsedOptions(
+    parseCliArguments([
+      'preview-dsl4',
+      '--watch',
+      '--base',
+      'base.sb3',
+      '--project-root',
+      'work',
+      '--control-profile',
+      'production',
+      '--channel',
+      'bundled',
+      '--sprites',
+      'work/sprites',
+      '--backdrops',
+      'work/stage',
+    ]),
+    'preview-dsl4',
+  );
+  assert.deepEqual(parsed.imageTargets, {
+    sprites: path.resolve('work/sprites'),
+    backdrops: path.resolve('work/stage'),
+    bitmapResolution: 1,
+  });
+});
+
+test('preview-dsl4 builds its runtime from the base with the added images', async () => {
+  await withImages(async (directory) => {
+    const signalTarget = new EventEmitter();
+    const origin = 'http://127.0.0.1:45123';
+    let onEvent: ((event: {type: string}) => void) | undefined;
+    let runtimeBase: Uint8Array | undefined;
+    const stdout = captureWrites();
+    const result = await runDsl4LocalPreviewCommand(
+      {
+        ...parsedOptions(
+          parseCliArguments([
+            'preview-dsl4',
+            '--watch',
+            '--base',
+            path.join(directory, 'base.sb3'),
+            '--project-root',
+            directory,
+            '--control-profile',
+            'production',
+            '--channel',
+            'bundled',
+            '--sprites',
+            path.join(directory, 'sprites'),
+            '--backdrops',
+            path.join(directory, 'stage'),
+          ]),
+          'preview-dsl4',
+        ),
+        sourceFrontend: {parse() {}},
+      },
+      {
+        signalTarget,
+        readyTimeoutMs: 100,
+        stdout,
+        stderr: captureWrites(),
+        async resolveProjectSource() {
+          return {
+            manifest: {formatVersion: 1, mode: 'external', sourceId: 'main', path: 'story.k4.yml'},
+            manifestPath: null,
+            manifestFilename: null,
+            manifestExists: false,
+          };
+        },
+        async readFile() {
+          return baseSb3();
+        },
+        async buildRuntime(options: {baseSb3Bytes: Uint8Array}) {
+          runtimeBase = Uint8Array.from(options.baseSb3Bytes);
+          return {bytes: Uint8Array.of(1, 2, 3)};
+        },
+        async buildBrowserBundle() {
+          return Uint8Array.of(4, 5, 6);
+        },
+        createHost(options: {onEvent(event: {type: string}): void}) {
+          onEvent = options.onEvent;
+          return {
+            start: async () => ({origin, browserRuntimeReady: false}),
+            getLaunchUrl: () => `${origin}/#${'A'.repeat(43)}`,
+            getSnapshot: () => ({origin, browserRuntimeReady: true}),
+            async dispose() {},
+          };
+        },
+        async openBrowser() {
+          queueMicrotask(() => onEvent?.({type: 'local-preview.runtime-ready'}));
+          setImmediate(() => signalTarget.emit('SIGINT'));
+        },
+      },
+    );
+    assert.deepEqual(result, {exitCode: 0, reason: 'signal', signal: 'SIGINT'});
+    assert.match(stdout.text, /Added sprite Taro: pose2, pose10\nAdded Stage backdrops: Forest\n/u);
+    const {targets} = targetsOf(Buffer.from(runtimeBase ?? []));
     assert.deepEqual(
       targets.map((target) => target.name),
       ['Stage', 'Hanako', 'Taro'],

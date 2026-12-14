@@ -219,3 +219,17 @@ export async function addDsl4ImageTargets(
     report: {sprites, backdrops: backdropImages.map((image) => image.name)},
   };
 }
+
+/** The lines `build-dsl4` and `preview-dsl4` print for what they added. */
+export function formatDsl4ImageTargetReport(report: Dsl4ImageTargetReport | undefined): string[] {
+  if (report === undefined) return [];
+  return [
+    ...report.sprites.map(
+      (sprite) =>
+        `${sprite.created ? 'Added sprite' : 'Added costumes to sprite'} ${sprite.name}: ${sprite.costumes.join(', ')}`,
+    ),
+    ...(report.backdrops.length > 0
+      ? [`Added Stage backdrops: ${report.backdrops.join(', ')}`]
+      : []),
+  ];
+}

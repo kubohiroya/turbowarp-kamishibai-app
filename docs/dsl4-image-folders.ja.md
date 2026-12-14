@@ -70,7 +70,7 @@ scenes:
 
 ## 実行
 
-`--sprites`・`--backdrops`・`--bitmap-resolution` は、4.0.93の次に公開するCLIから使えます。それまでは下の「未公開のランタイムで試す」の手順で、このリポジトリのCLIを使ってください。
+`build-dsl4` と `preview-dsl4` の `--sprites`・`--backdrops`・`--bitmap-resolution` は、4.0.93の次に公開するCLIから使えます。それまでは下の「未公開のランタイムで試す」の手順で、このリポジトリのCLIを使ってください。
 
 ```bash
 pnpm exec turbowarp-kamishibai build-dsl4 --base kamishibai-4.0.93.sb3 --project-root work --source story.k4.yml --sprites work/sprites --backdrops work/stage --output dist/story.sb3 --control-profile production --channel bundled
@@ -83,6 +83,14 @@ Added sprite Hanako: normal
 Added sprite Taro: normal, smile
 Added Stage backdrops: Forest, Sea
 Built story.sb3
+```
+
+## プレビュー
+
+`preview-dsl4` にも同じ `--sprites`・`--backdrops`・`--bitmap-resolution` を指定できます。
+
+```bash
+pnpm exec turbowarp-kamishibai preview-dsl4 --watch --base kamishibai-4.0.93.sb3 --project-root work --source story.k4.yml --sprites work/sprites --backdrops work/stage --control-profile production --channel bundled
 ```
 
 ## 未公開のランタイムで試す（開発者向け）
@@ -104,4 +112,4 @@ node bin/turbowarp-kamishibai.mjs build-dsl4 --base tmp/kamishibai-dev-base.sb3 
 - `build-dsl4` は、`costume:SPRITE` で宣言したassetのIDが実在するコスチューム名かどうかを検査しません。
   名前が違うと、再生開始時に「紙芝居を続けられませんでした」と表示されて止まります。ブラウザーのコンソールには `SOURCE_ASSET_NOT_FOUND` が出ます。
   ビルド後に一度TurboWarpで再生して確かめてください。
-- `preview-dsl4` には、まだ画像フォルダーのオプションがありません。
+- `preview-dsl4` は画像フォルダーを起動時に1回だけ読み込みます。画像を差し替えたら、プレビューを起動し直してください。
