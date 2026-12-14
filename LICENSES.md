@@ -30,6 +30,8 @@ license表示とsource repositoryを正本とします。
 | @kubohiroya/turbowarp-bubble                 | 0.23.4            | MPL-2.0      | `kubohiroya/turbowarp-bubble`                  |
 | @kubohiroya/turbowarp-camera-source          | 0.26.1            | MPL-2.0      | `kubohiroya/turbowarp-camera-source`           |
 | @kubohiroya/turbowarp-extension-manifest     | 0.10.2            | MPL-2.0      | `kubohiroya/turbowarp-extension-manifest`      |
+| @kubohiroya/turbowarp-extension-loader       | 0.19.2            | MPL-2.0      | `kubohiroya/turbowarp-extension-loader`        |
+| @kubohiroya/turbowarp-sb3-save-format        | 0.8.5             | MPL-2.0      | `kubohiroya/turbowarp-sb3-save-format`         |
 | @kubohiroya/turbowarp-local-preview          | 0.3.1             | MPL-2.0      | `kubohiroya/turbowarp-local-preview`           |
 | @kubohiroya/turbowarp-live-reload-controller | 0.4.2             | MPL-2.0      | `kubohiroya/turbowarp-live-reload-controller`  |
 | @kubohiroya/turbowarp-runtime-expression     | 0.13.2            | MPL-2.0      | `kubohiroya/turbowarp-runtime-expression`      |
