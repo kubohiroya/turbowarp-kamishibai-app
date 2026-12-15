@@ -101,20 +101,12 @@ SB3内素材の暗黙参照、cover・startSceneIndexの既定値、削除対象
 ## 仕組み
 
 ```text
-YAML + assets
-    ↓
-source frontend (parse, schema, semantic validation)
-    ↓
-build-dsl4
+YAML + 素材 → 台本の検証 → build-dsl4
     ├─ embedded（既定）→ ランタイム入りのSB3 → TurboWarp
     └─ remote-cacheable → 実行契約入りのSB3 → Runtime Adapter → TurboWarp
 ```
 
-上の4.0.98の例は埋め込み方式です。配布先でSB3を直接開く場合は、この方式を使います。
-`--help` に `--runtime-binding` があるCLIでは、Standardの `--channel bundled` に
-`--runtime-binding remote-cacheable` を追加すると、対応ホストが上演ごとに互換性のある4.0系の公開安定版を選べます。
-上演前に確認した版を固定するには、たとえば `--runtime-version 4.0.98` を追加します。
-このSB3を開くには[Runtime Adapter](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-runtime-binding.ja.md)が必要です。
+TurboWarpで直接開く場合は、上の4.0.98の例のようにランタイムを埋め込みます。対応CLIで `--runtime-binding remote-cacheable` を指定した作品は、[Runtime Adapter](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-runtime-binding.ja.md) が再生時に互換版を選びます。
 
 preview、validator、builder、runtime loaderは同じStoryDocumentと診断を使います。local assetは作品SB3へ埋め込み、remote assetはintegrityと配布profileを明示します。build失敗時は既存成果物を保持し、検証済みcandidateだけを置き換えます。
 

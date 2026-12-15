@@ -98,20 +98,12 @@ preserves the module boundaries and include order. See the [conversion guide](ht
 ## How It Works
 
 ```text
-YAML + assets
-    ↓
-source frontend (parse, schema, semantic validation)
-    ↓
-build-dsl4
+YAML + assets → source validation → build-dsl4
     ├─ embedded (default) → SB3 with runtime → TurboWarp
     └─ remote-cacheable → SB3 with contract → Runtime Adapter → TurboWarp
 ```
 
-The 4.0.98 example above embeds the runtime. Use it when readers open the SB3 directly.
-If your CLI lists `--runtime-binding` in `--help`, you can add `--runtime-binding remote-cacheable`
-to a Standard `--channel bundled` build. The host must use the Runtime Adapter before loading that SB3.
-By default it selects a compatible stable 4.0 release at the start of each session.
-Use `--runtime-version 4.0.98` to pin playback to that release.
+For direct playback in TurboWarp, embed the runtime as in the 4.0.98 example above. On a CLI that supports `--runtime-binding remote-cacheable`, this option requires a host with the Runtime Adapter to select a compatible release before playback.
 
 Preview, validation, build, and runtime loading use the same StoryDocument and diagnostics. Local assets are embedded in the story SB3; remote assets declare integrity and a distribution profile; failed builds preserve existing output and replace it only with a validated candidate.
 
