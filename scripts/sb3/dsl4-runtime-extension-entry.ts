@@ -1,3 +1,4 @@
+import {packageVersion as extensionVersion} from '../../dist/builder/constants.js';
 import {dsl4PoseCycleRuntimeCapability} from '../../dist/dsl4/pose-cycle.js';
 import {
   dsl4AppScreenRuntimeCapability,
@@ -189,7 +190,6 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
-const extensionVersion = '4.0.99';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
