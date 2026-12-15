@@ -6,7 +6,7 @@ Copyright © 2026 Hiroya Kubo.
 
 対象: DSL 4.0 runtime／builder／platform adapterの実装者、reviewer
 
-調査基準日: 2026-08-08
+調査基準日: 2026-08-08（実行契約とRuntime Adapterは2026-12-15に追記）
 
 関連仕様:
 [`dsl-4-design.md`](dsl-4-design.md)、
@@ -145,8 +145,11 @@ Copyright © 2026 Hiroya Kubo.
 
 ## 1. 文書の範囲
 
-この文書は、DSL 4.0の台本を検証してsource／runtime codeが自己完結したpackaged SB3へ格納するbuild経路と、TurboWarp上で
-SB3を再検証してからシナリオを実行するruntime経路を、現行source codeに対応付けて説明します。
+この文書は、DSL 4.0の台本を検証して配布用SB3を作り、TurboWarpでシナリオを実行するまでを説明します。
+Standardの既定のビルドでは、再生用JavaScriptを作品に埋め込みます。`remote-cacheable` を選ぶと、
+`extensionStorage` に作品データを残し、`project.json` 直下の `kamishibaiRuntime` に実行契約を記録します。
+[Runtime Adapter](../dsl4-runtime-binding.ja.md) はVMへの読み込み前に契約を検査し、必要な機能を持つ公開版を検証して
+一時コピーの `extensionURLs.kubohiroyakamishibai4` に埋め込みます。元の作品は変更せず、再生中の版は固定します。
 Web Preview、source／asset live reload、reload overlayの内部protocolは対象外とし、
 それぞれの専用設計文書を正本とします。
 
@@ -184,8 +187,8 @@ flowchart TB
     SOURCEIO["Stable entry-source read<br/>dsl4-external-source.js"]
     GRAPHIO["Optional graph load<br/>dsl4-source-graph.js"]
     ASSETIO["Asset snapshot<br/>dsl4-local-assets.js"]
-    BUILDER["Build coordination<br/>dsl4-build.js"]
-    OUTPUT["Atomic output<br/>dsl4-build-output.js"]
+    BUILDER["Build coordination<br/>dsl4-build-core.ts"]
+    OUTPUT["Atomic output<br/>dsl4-build-output.ts"]
   end
 
   subgraph CORE["Platform-independent core — src/dsl4"]
@@ -203,7 +206,8 @@ flowchart TB
 
   subgraph PACKAGE["Packaged boundary"]
     EMBED["Source + artifact + asset bundle<br/>stored in project.json extensionStorage"]
-    SB3["Packaged DSL 4.0 SB3<br/>source/runtime code self-contained"]
+    SB3["Packaged DSL 4.0 SB3"]
+    ADAPTER["Runtime Adapter<br/>resolve, verify and embed in a copy"]
   end
 
   subgraph PLATFORM["TurboWarp adapter — src/dsl4/platform"]
@@ -240,7 +244,9 @@ flowchart TB
   LOADER --> OUTPUT
   OUTPUT --> SB3
 
-  SB3 --> ENTRY
+  SB3 -->|embedded| ENTRY
+  SB3 -->|remote-cacheable| ADAPTER
+  ADAPTER --> ENTRY
   ENTRY --> SHELL
   SHELL --> HOST
   HOST --> STARTUP
@@ -293,7 +299,9 @@ DSL 4.0対応toolはscene keyをsortせず、parse、serialize、parseのround t
 | Source Graph             | [`source-graph.js`](../../src/dsl4/source-graph.js)、[`source-graph-frontend.js`](../../src/dsl4/source-graph-frontend.js)                                                                                                                                                                                                                                                          | immutable graphのcycle／宣言整合性を検査してcomposed sourceを作り、診断とsource位置を元sourceへ投影する。entryが`include`を宣言した場合だけ使用する          |
 | source frontend          | [`source-frontend.js`](../../src/dsl4/source-frontend.js)、[`semantic-validator.js`](../../src/dsl4/semantic-validator.js)、[`story-document.js`](../../src/dsl4/story-document.js)                                                                                                                                                                                                 | text正規化、上限付きYAML parse、JSON Schema、semantic／resource／式の事前検査を行い、Source Map付き`StoryDocument`を生成する                                 |
 | production frontend      | [`dsl4-source-frontend.js`](../../src/builder/dsl4-source-frontend.js)                                                                                                                                                                                                                                                                                                              | pure frontendへ固定Runtime Expression compositionを注入し、buildとruntimeで同じ式文法を使う                                                                  |
-| build core               | [`dsl4-build.js`](../../src/builder/dsl4-build.js)                                                                                                                                                                                                                                                                                                                                  | source、asset snapshot、descriptorをまとめ、SB3へ格納し、memory上の生成物を共有loaderで再検証する                                                            |
+| build core               | [`dsl4-build-core.ts`](../../src/builder/dsl4-build-core.ts)                                                                                                                                                                                                                                                                                                                        | source、asset snapshot、descriptorをまとめ、SB3へ格納し、memory上の生成物を共有loaderで再検証する                                                            |
+| 実行契約                 | [`runtime-contract.ts`](../../src/dsl4/runtime-contract.ts)                                                                                                                                                                                                                                                                                                                         | 拡張ID、必要な機能、版の指定を検査し、実行契約と別の拡張URLやマニフェストの併存を拒否する                                                                    |
+| Runtime Adapter          | [`runtime-adapter.ts`](../../src/runtime-adapter.ts)                                                                                                                                                                                                                                                                                                                                | 上演単位で再生用の版を解決し、検証済みコードを含むコピーをVMに渡す                                                                                           |
 | artifact境界             | [`source-descriptor.js`](../../src/dsl4/source-descriptor.js)、[`source-origin-descriptor.js`](../../src/dsl4/source-origin-descriptor.js)、[`runtime-artifact-descriptor.js`](../../src/dsl4/runtime-artifact-descriptor.js)、[`asset-bundle-descriptor.js`](../../src/dsl4/asset-bundle-descriptor.js)、[`runtime-artifact-loader.js`](../../src/dsl4/runtime-artifact-loader.js) | source integrity、source origin、channel、control profile、asset metadata／byte列の整合性を検証する                                                          |
 | extension entry          | [`dsl4-runtime-extension-entry.js`](../../scripts/sb3/dsl4-runtime-extension-entry.js)                                                                                                                                                                                                                                                                                              | Scratch lifecycle eventを直列化し、project開始時にapp shellを再生成、停止時に所有resourceをdisposeする                                                       |
 | app shell                | [`standard-app-shell.js`](../../src/dsl4/platform/standard-app-shell.js)                                                                                                                                                                                                                                                                                                            | title／loading／error等の共通表示と任意のpose状態表示を所有し、runtime hostの寿命を管理する                                                                  |
@@ -358,6 +366,9 @@ sequenceDiagram
     Embed-->>Build: in-memory candidate project and bytes
     Build->>Loader: reload and validate in-memory candidate
     Loader-->>Build: verified RuntimeComponent
+    opt remote-cacheable
+      Build->>Build: remove playback URL and record the runtime contract
+    end
     Build-->>Output: candidate bytes + verified component
     Output->>Output: install into temporary candidate directory
     Output->>Loader: read disk candidate and validate again
@@ -367,7 +378,7 @@ sequenceDiagram
   end
 ```
 
-build core自体はdiskを書き換えません。SB3出力mutationは`dsl4-build-output.js`へ隔離され、候補byte列が
+build core自体はdiskを書き換えません。SB3出力mutationは`dsl4-build-output.ts`へ隔離され、候補byte列が
 変化していないことと、diskから読み直したSB3が共有loaderを通ることを確認した後だけ既存出力を
 置換します。新規cache identityを選択されたsource manifestへ同じYAML／JSON形式で保存する操作はSB3置換transactionとは別であり、
 両fileを一つのatomic transactionとして扱うものではありません。

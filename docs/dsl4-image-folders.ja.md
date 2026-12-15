@@ -78,6 +78,10 @@ pnpm exec turbowarp-kamishibai build-dsl4 --project-root work --source story.k4.
 `--base` を省略できるのは、4.0.97以降のCLIです（4.0.96は公開されていません）。4.0.95までのCLIでは、GitHub Releasesまたはダウンロードページの `kamishibai-4.0.x.sb3` を `--base` に指定し、`--replace-existing` を付けてください。
 省略したときはCLIに同梱した土台SB3を使い、その中の紙芝居ランタイムをCLIのものに置き換えます。手持ちのSB3を `--base` に指定した場合は、従来どおりランタイムの置き換えに `--replace-existing` が必要です。
 
+この例では、画像と再生用ランタイムの両方が作品に入ります。対応ホストで再生する場合は、
+`--help` に `--runtime-binding` があるCLIで、上のコマンドに `--runtime-binding remote-cacheable` を追加できます。
+画像は作品に残り、再生用ランタイムはホストが読み込みます。このSB3を通常のTurboWarpで直接再生することはできません。
+
 実行すると、追加したスプライト・コスチューム・背景の一覧を表示してから、通常の `build-dsl4` と同じ手順で作品を組み立てます。
 
 ```text
@@ -130,7 +134,12 @@ console.log(result.imageTargets); // 追加したスプライト・コスチュ�
 | `bitmapResolution` |      | 追加するPNG・JPEGの解像度で、`1`（既定）か `2` です。`sprites` か `backdrops` を指定したときだけ使えます。                     |
 | `baseSb3`          |      | 土台SB3のパスです。省略するとパッケージに同梱した同じ版の土台SB3を使います。                                                   |
 | `replaceExisting`  |      | 土台SB3が持つ紙芝居ランタイムを置き換えるかどうかです。既定は、同梱の土台SB3なら `true`、`baseSb3` を指定したら `false` です。 |
-| `channel`          |      | `bundled`（既定）はランタイムを作品に埋め込み、`unbundled` は紙芝居のサイトから読み込みます。                                  |
+| `channel`          |      | 作品データの保存先です。同梱のStandardベースでは `bundled`（既定）を使います。`unbundled` は単独拡張用です。                   |
+| `runtimeBinding`   |      | `embedded`（既定）はランタイムを作品に入れます。`remote-cacheable` はStandardの `bundled` 専用です。                           |
+| `runtimeVersion`   |      | `remote-cacheable` のときだけ指定できます。`latest-compatible`（既定）または `4.0.98` のような固定版です。                     |
+
+`runtimeBinding` と `runtimeVersion` は4.0.97・4.0.98には含まれません。対応版でのホストの準備と
+オフライン再生の条件は[実行契約とRuntime Adapter](dsl4-runtime-binding.ja.md)を参照してください。
 
 相対パスは、プログラムを実行したときのカレントディレクトリから解決します。
 

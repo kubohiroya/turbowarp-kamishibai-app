@@ -8,6 +8,10 @@ DSLは4.0のまま。authoring sourceの書き方は変えず、配布artifact�
 
 ## Distribution profile
 
+`--distribution-profile` はSB3に残す台本の形式を選ぶ。再生用JavaScriptを含めるかどうかは
+[`--runtime-binding`](../dsl4-runtime-binding.ja.md) で選ぶ。Standardの `bundled` では `source` と
+`compiled` のどちらでも、既定の埋め込み方式と、対応ホストで実行契約を解決する `remote-cacheable` を使える。
+
 | profile    | SB3に入るもの                                       | 状態                             |
 | ---------- | --------------------------------------------------- | -------------------------------- |
 | `source`   | YAMLのsource descriptor（従来どおり。既定）         | 既存                             |

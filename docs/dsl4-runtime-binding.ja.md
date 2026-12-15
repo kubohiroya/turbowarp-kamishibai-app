@@ -2,7 +2,23 @@
 
 通常の配布や初回からオフラインで使う作品では、従来どおり `build-dsl4` でランタイムを埋め込みます。ホスト側で読み込み処理を管理できる場合は、`remote-cacheable` を選ぶと、同じ作品ファイルで互換性のある App の修正版を使えます。DSL の版は 4.0 のままです。
 
+## 利用する前に
+
+[実行契約を追加した変更](https://github.com/kubohiroya/turbowarp-kamishibai-app/pull/1406)は4.0.98の公開後に入りました。
+ビルド側では `pnpm exec turbowarp-kamishibai --help` に `--runtime-binding` があることを、
+ホスト側ではパッケージの `/runtime-adapter` をインポートできることを確認してください。
+以下の `4.0.98` は再生用に選ぶ版の例です。4.0.98のCLIにはこのオプションがありません。
+
+| 指定                                              | 選ぶもの                                                    |
+| ------------------------------------------------- | ----------------------------------------------------------- |
+| `--channel bundled`                               | Standard拡張内の作品データの保存先                          |
+| `--distribution-profile source` / `compiled`      | 台本をYAMLで残すか、検証済みの台本データだけを残すか        |
+| `--runtime-binding embedded` / `remote-cacheable` | 再生用の実装をSB3に入れるか、対応ホストが上演前に用意するか |
+| `--runtime-version`                               | `remote-cacheable` でホストが選ぶ再生用の版                 |
+
 ## 作品を作る
+
+次の例は、対応するパッケージをインストールした作品フォルダーで実行します。
 
 ```sh
 pnpm exec turbowarp-kamishibai build-dsl4 \
@@ -11,9 +27,18 @@ pnpm exec turbowarp-kamishibai build-dsl4 \
   --runtime-binding remote-cacheable --runtime-version latest-compatible
 ```
 
+Appのソースから試す場合は、依存パッケージをインストールしたAppのルートで `pnpm sb3:dev-base` を実行します。
+作品フォルダーでは上の `pnpm exec turbowarp-kamishibai` の部分を
+`node /path/to/turbowarp-kamishibai-app/bin/turbowarp-kamishibai.mjs` に置き換えます。
+`pnpm build:lib` は開発用のベースSB3も削除するため、再ビルド後は `pnpm sb3:dev-base` を再実行します。
+
 - `--runtime-binding` の既定値は `embedded` です。新方式は Standard の `bundled` ベースで使います。従来の `unbundled`、Plus マニフェスト、他の拡張 URL を含む作品には対応しません。
 - 新方式で `--runtime-version` を省略すると `latest-compatible` になります。上演前に検証した版を固定するには、例として `--runtime-version 4.0.98` を指定します。固定版が使えないときは別の版に切り替わりません。
 - `source` と `compiled` のどちらの配布形式でも使えます。パッケージ API の `buildDsl4Story` と `buildDsl4RuntimeComponent` では `runtimeBinding` と `runtimeVersion` を指定します。
+
+ビルドの成功だけでは、指定版が作品に必要な機能をすべて持つかは分かりません。配布前に対象ホストで
+`session.runtime.version` を確認し、実際に上演してください。オフラインで使う場合は、同じブラウザーと
+オリジンで元のSB3を `{offline: true}` でもう一度読み込み、外部素材を含めて再生を確認します。
 
 ビルダーは台本と成果物を検証し、作品から再生実装の URL を取り除きます。たとえばナレーションを使う作品の `project.json` には次の契約が残ります。
 

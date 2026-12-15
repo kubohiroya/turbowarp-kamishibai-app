@@ -102,12 +102,16 @@ YAML + assets
     ↓
 source frontend (parse, schema, semantic validation)
     ↓
-browser preview / CLI build
-    ↓
-self-contained SB3
-    ↓
-TurboWarp runtime + Teachable Machine
+build-dsl4
+    ├─ embedded (default) → SB3 with runtime → TurboWarp
+    └─ remote-cacheable → SB3 with contract → Runtime Adapter → TurboWarp
 ```
+
+The 4.0.98 example above embeds the runtime. Use it when readers open the SB3 directly.
+If your CLI lists `--runtime-binding` in `--help`, you can add `--runtime-binding remote-cacheable`
+to a Standard `--channel bundled` build. The host must use the Runtime Adapter before loading that SB3.
+By default it selects a compatible stable 4.0 release at the start of each session.
+Use `--runtime-version 4.0.98` to pin playback to that release.
 
 Preview, validation, build, and runtime loading use the same StoryDocument and diagnostics. Local assets are embedded in the story SB3; remote assets declare integrity and a distribution profile; failed builds preserve existing output and replace it only with a validated candidate.
 
