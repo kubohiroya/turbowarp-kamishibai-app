@@ -28,7 +28,7 @@ This repository contains the runtime, DSL, CLI and JavaScript APIs, distributabl
 
 ## Choose a Version
 
-|                 | 3.2.3                                           | 4.0.100                                             |
+|                 | 3.2.3                                           | 4.0.100                                            |
 | --------------- | ----------------------------------------------- | -------------------------------------------------- |
 | Status          | Stable for existing 3.1/3.2 stories             | See [release status][current-release]              |
 | Best for        | Workshops, stable use, existing 3.1/3.2 stories | YAML authoring, browser workflows, and the CLI/API |
