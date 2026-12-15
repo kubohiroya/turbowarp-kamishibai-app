@@ -83,9 +83,10 @@ async function bundleExample(outdir: string) {
 }
 
 /**
- * The smallest Teachable Machine pose model with the two classes stand and kime. Its one dense layer
- * ignores the PoseNet features and always answers kime: the camera is Chrome's fake device, so the
- * classifier is a stand-in while PoseNet, the TM runtime and the Kamishibai runtime are the real ones.
+ * A two-class model with raw labels deliberately reversed relative to the story's classOrder.
+ * Its dense layer ignores PoseNet features and always selects the second raw label (stand).
+ * The story must recognize the result as kime by position. The classifier and Chrome camera are
+ * stand-ins; PoseNet, Teachable Machine and Kamishibai are the real runtimes.
  */
 function twoClassPoseModel(modelBase: string) {
   const features = 14739;
@@ -148,7 +149,7 @@ function twoClassPoseModel(modelBase: string) {
           timeStamp: '2026-12-14T00:00:00.000Z',
           userMetadata: {},
           modelName: 'tm-my-image-model',
-          labels: ['stand', 'kime'],
+          labels: ['kime', 'stand'],
           modelSettings: {
             posenet: {
               architecture: 'MobileNetV1',
@@ -212,7 +213,7 @@ const contentType = (name: string) =>
           : 'application/octet-stream';
 
 test(
-  'builds a Tekona work in a browser worker, hands it to the player and recognizes kime only',
+  'builds a Tekona work in a browser worker and recognizes only the chosen pose by class order',
   {timeout: 300_000},
   async () => {
     const directory = await mkdtemp(path.join(tmpdir(), 'dsl4-tekona-poc-chromium-'));

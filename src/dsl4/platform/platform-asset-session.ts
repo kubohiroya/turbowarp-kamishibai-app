@@ -610,8 +610,16 @@ export function createDsl4PlatformAssetSession(options: {
     const parallelModelInitialization =
       typeof modelInitialization.parallel === 'boolean' ? modelInitialization.parallel : false;
 
+    const storyAssets = isRecord(storyDocument.assets) ? storyDocument.assets : {};
     const tmPlatform = createDsl4TMPlatform({
       runtime: tmPoseRuntime,
+      classOrderForAsset(assetId) {
+        // Recognition semantics belong to the validated story, not the model bytes or manifest.
+        const definition = Object.hasOwn(storyAssets, assetId) ? storyAssets[assetId] : undefined;
+        return isRecord(definition) && definition.kind === 'recognitionModel'
+          ? definition.classOrder
+          : undefined;
+      },
       ...(options.compute === undefined ? {} : {compute: options.compute}),
       ...(options.computeMode === undefined ? {} : {computeMode: options.computeMode}),
       modelInitializationPolicy,

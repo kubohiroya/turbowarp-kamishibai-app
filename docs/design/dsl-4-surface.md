@@ -200,12 +200,18 @@ assets:
       size: 654321
   LivePose:
     kind: recognitionModel
+    classOrder: [stand, kime]
     delivery: remote
     loading: lazy
     retention: scene
     source:
       url: https://teachablemachine.withgoogle.com/models/example/
 ```
+
+`recognitionModel` の `classOrder` は、学習済みモデルのクラスをメタデータ順で台本の名前に対応させる任意の設定です。
+例では1番目を `stand`、2番目を `kime` と呼び、元の表示名は変更しません。モデルごとに指定し、
+省略すれば従来どおり元のクラス名を使用します。空や重複した名前は指定できません。
+この設定を使う作品には、順番による対応付けをサポートする Teachable Machine ランタイムが必要です。
 
 `kind`は`backdrop`、`costume`、`sound`、`poseModel`のいずれかです。`costume`は`target`を
 必須とします。`file`に絶対path、`.`または`..` path segment、HTTP(S)を含むURIなどの外部URIを

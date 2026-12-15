@@ -954,6 +954,55 @@ test('uses the story-scoped IndexedDB cache before calling the host loader', asy
   await second.dispose('second-session-complete');
 });
 
+test('uses the story model class order without changing the original metadata bytes', async () => {
+  const metadata = '{"labels":["Class 1","Class 2"]}';
+  const remoteBytes = zipSync({
+    'metadata.json': strToU8(metadata),
+    'model.json': strToU8('{"model":true}'),
+    'weights.bin': Uint8Array.from([1, 2, 3]),
+  });
+  const component = remotePoseRuntimeComponent(remoteBytes);
+  component.storyDocument.assets = {
+    RemotePose: {kind: 'recognitionModel', classOrder: ['stand', 'kime']},
+  };
+  const log: LogEntry[] = [];
+  let modelRequested = false;
+  const setup = options(component, log, {
+    tm: {
+      async registerPoseModel(input: {
+        name: string;
+        classOrder: string[];
+        files: {path: string; bytes: Uint8Array}[];
+      }) {
+        modelRequested = true;
+        assert.deepEqual(input.classOrder, ['stand', 'kime']);
+        assert.equal(
+          new TextDecoder().decode(
+            input.files.find((file) => file.path === 'metadata.json')?.bytes,
+          ),
+          metadata,
+        );
+        return {name: input.name, labels: input.classOrder};
+      },
+    },
+  });
+  const session = createDsl4PlatformAssetSession({
+    ...setup.value,
+    cacheIdentity,
+    poseArchiveLimits: poseArchiveLimits(),
+    subtleCrypto: webcrypto.subtle,
+    async loadRemoteAsset() {
+      return {bytes: remoteBytes, contentType: 'application/zip'};
+    },
+  });
+  try {
+    await session.lifecycle.prepare({assetIds: ['RemotePose']}, context());
+    assert.equal(modelRequested, true);
+  } finally {
+    await session.dispose('model-class-order-complete');
+  }
+});
+
 test('extracts a verified remote pose archive inside the platform boundary', async () => {
   const remoteBytes = zipSync({
     'metadata.json': strToU8('{"labels":["rescue"]}'),

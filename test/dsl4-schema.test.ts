@@ -100,6 +100,27 @@ function assertDeepFrozen(value: unknown) {
   for (const child of Object.values(value)) assertDeepFrozen(child);
 }
 
+test('recognition model class order is per asset, ordered, and requires distinct names', async () => {
+  const source = await readFile(
+    path.join(fixtureRoot, 'valid', 'comprehensive.kamishibai.yaml'),
+    'utf8',
+  );
+  const modelKind = '    kind: recognitionModel';
+  const parseWithOrder = (order: string) =>
+    frontend.parse(source.replace(modelKind, `${modelKind}\n    classOrder: ${order}`));
+  const result = parseWithOrder('[stand, kime, rejected]');
+  assert.equal(result.ok, true);
+  assert.deepEqual(entry(storyOf(result).assets, '救助Pose').classOrder, [
+    'stand',
+    'kime',
+    'rejected',
+  ]);
+  assertDeepFrozen(entry(storyOf(result).assets, '救助Pose').classOrder);
+  for (const invalid of ['[]', '[stand, stand]', '[stand, "  "]', '{stand: "Class 1"}']) {
+    assert.equal(parseWithOrder(invalid).ok, false, invalid);
+  }
+});
+
 test('the approved comprehensive DSL 4.0 example satisfies schema and semantics', async () => {
   const result = await validateFixture('valid', 'comprehensive.kamishibai.yaml');
   assert.equal(result.ok, true);

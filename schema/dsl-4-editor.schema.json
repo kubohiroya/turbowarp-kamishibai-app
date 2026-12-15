@@ -1076,6 +1076,15 @@
         "kind": {
           "const": "recognitionModel"
         },
+        "classOrder": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
         "file": {
           "$ref": "#/$defs/filePath"
         },
@@ -7667,6 +7676,25 @@
               "$ref": "#/$defs/storyConstantReference"
             }
           ]
+        },
+        "classOrder": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              {
+                "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
+              }
+            ]
+          }
         },
         "file": {
           "anyOf": [

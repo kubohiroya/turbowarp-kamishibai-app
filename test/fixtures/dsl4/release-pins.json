@@ -15,7 +15,7 @@
     "@kubohiroya/turbowarp-runtime-expression": "0.13.2",
     "@kubohiroya/turbowarp-svg-text": "0.17.3",
     "@kubohiroya/turbowarp-camera-source": "0.26.1",
-    "@kubohiroya/turbowarp-teachable-machine": "4.5.1"
+    "@kubohiroya/turbowarp-teachable-machine": "4.6.1"
   },
   "devDependencies": {
     "@kubohiroya/sb3-toolchain": "0.35.2"
