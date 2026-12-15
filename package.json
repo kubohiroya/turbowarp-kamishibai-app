@@ -321,6 +321,7 @@
     "tm-runtime-4.4.0": "npm:@kubohiroya/turbowarp-teachable-machine@4.4.0",
     "tm-runtime-4.4.3": "npm:@kubohiroya/turbowarp-teachable-machine@4.4.3",
     "tm-runtime-4.5.0": "npm:@kubohiroya/turbowarp-teachable-machine@4.5.0",
+    "tm-runtime-4.5.1": "npm:@kubohiroya/turbowarp-teachable-machine@4.5.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "typescript7": "npm:typescript@7.0.2",

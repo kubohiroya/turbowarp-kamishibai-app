@@ -37,7 +37,7 @@ license表示とsource repositoryを正本とします。
 | @kubohiroya/turbowarp-runtime-expression     | 0.13.2            | MPL-2.0      | `kubohiroya/turbowarp-runtime-expression`      |
 | @kubohiroya/turbowarp-runtime-adapter        | 0.6.1             | MPL-2.0      | `kubohiroya/turbowarp-runtime-adapter`         |
 | @kubohiroya/turbowarp-svg-text               | 0.17.3            | MPL-2.0      | `kubohiroya/turbowarp-svg-text`                |
-| @kubohiroya/turbowarp-teachable-machine      | 4.5.1             | MPL-2.0      | `kubohiroya/turbowarp-teachable-machine`       |
+| @kubohiroya/turbowarp-teachable-machine      | 4.6.1             | MPL-2.0      | `kubohiroya/turbowarp-teachable-machine`       |
 | @kubohiroya/turbowarp-document-data          | 0.8.3             | MPL-2.0      | `kubohiroya/turbowarp-document-data`           |
 | @kubohiroya/turbowarp-named-data             | 0.9.1             | MPL-2.0      | `kubohiroya/turbowarp-named-data`              |
 | @kubohiroya/turbowarp-document-source        | 0.4.1             | MPL-2.0      | `kubohiroya/turbowarp-document-source`         |

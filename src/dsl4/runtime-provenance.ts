@@ -79,7 +79,7 @@ export const dsl4RuntimeProvenance = Object.freeze([
   {
     title: 'Teachable Machine',
     source: '@kubohiroya/turbowarp-teachable-machine',
-    version: '4.5.1',
+    version: '4.6.1',
     copyright: 'Hiroya Kubo',
     license: 'MPL-2.0',
   },

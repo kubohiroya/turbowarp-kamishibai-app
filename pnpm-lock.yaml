@@ -176,6 +176,9 @@ importers:
       tm-runtime-4.5.0:
         specifier: npm:@kubohiroya/turbowarp-teachable-machine@4.5.0
         version: '@kubohiroya/turbowarp-teachable-machine@4.5.0'
+      tm-runtime-4.5.1:
+        specifier: npm:@kubohiroya/turbowarp-teachable-machine@4.5.1
+        version: '@kubohiroya/turbowarp-teachable-machine@4.5.1'
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -599,6 +602,10 @@ packages:
   '@kubohiroya/turbowarp-teachable-machine@4.5.0':
     resolution: {integrity: sha512-hIFidobjQtxce+56wcw/c4poXYKJ279gh9ZCVMWIcXKZdmdEAokTJXXjWVqBnP3U9deC9yVMnqTtynszX6trXQ==}
     engines: {node: '>=24'}
+
+  '@kubohiroya/turbowarp-teachable-machine@4.5.1':
+    resolution: {integrity: sha512-InKGl5bMnk7soaicI4aKxiCYO1DWLmgjhEun2Gxqf2FZYB6upXGikK89gH/tu8acpa+qLBry7O6LiDLbDl5dqg==}
+    engines: {node: ^22.18.0 || >=24}
 
   '@kubohiroya/turbowarp-teachable-machine@4.6.1':
     resolution: {integrity: sha512-LPa1qvYMW+2uQRd667i7e6RSIjduTcH55zzHzH1xyHeWgOiFApxN1s6GfrSZqLkOWNtY788idXCsGlYaoMH+xQ==}
@@ -4131,6 +4138,8 @@ snapshots:
   '@kubohiroya/turbowarp-teachable-machine@4.4.3': {}
 
   '@kubohiroya/turbowarp-teachable-machine@4.5.0': {}
+
+  '@kubohiroya/turbowarp-teachable-machine@4.5.1': {}
 
   '@kubohiroya/turbowarp-teachable-machine@4.6.1': {}
 
