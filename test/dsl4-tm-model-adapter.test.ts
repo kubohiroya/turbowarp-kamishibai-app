@@ -64,6 +64,47 @@ function fakeComposition(overrides: Record<string, unknown> = {}) {
   };
 }
 
+test('forwards separate ordinal label contracts and exposes the canonical registration labels', async () => {
+  const registered: Array<{name: string; classOrder?: string[]}> = [];
+  const labels = {FirstPose: ['stand', 'kime'], SecondPose: ['stand', 'kime', 'rejected']};
+  const orders = new Map(Object.entries(labels));
+  const adapter = createDsl4TMModelAdapter({
+    composition: {
+      async registerPoseModel(input: {name: string; classOrder?: string[]}) {
+        registered.push(input);
+        return {name: input.name, labels: input.classOrder ?? ['raw']};
+      },
+      async releasePoseModel() {},
+    },
+    classOrderForAsset: (id) => orders.get(id),
+  });
+  for (const [id, expected] of orders) {
+    const resource = await adapter.prepare(poseModel(id));
+    assert.deepEqual(adapter.getPoseModelLabels(id), expected);
+    assert.deepEqual(resource.labels, expected);
+    assert.equal(Object.isFrozen(resource.labels), true);
+  }
+  await adapter.prepare(poseModel('NoOrder'));
+  assert.deepEqual(
+    registered.map((input) => input.classOrder),
+    [labels.FirstPose, labels.SecondPose, undefined],
+  );
+  assert.deepEqual(adapter.getPoseModelLabels('NoOrder'), ['raw']);
+});
+
+test('a legacy composition cannot silently ignore an explicit class order', async () => {
+  const fake = fakeComposition();
+  const adapter = createDsl4TMModelAdapter({
+    composition: fake.composition,
+    classOrderForAsset: () => ['stand', 'kime'],
+  });
+  await assert.rejects(adapter.prepare(poseModel()), {
+    code: 'K4-TM-ADAPTER-006',
+  });
+  assert.deepEqual(fake.calls.release, ['RescuePose']);
+  assert.equal(adapter.getPoseModelLabels('RescuePose'), null);
+});
+
 test('router and pose adapter retry failed release and join concurrent cleanup attempts', async () => {
   let attempts = 0;
   const gate = deferred();

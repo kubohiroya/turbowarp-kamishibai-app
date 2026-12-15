@@ -90,11 +90,33 @@ function validateFiles(files: unknown[], assetId: string) {
   }
 }
 
+type ClassOrderForAsset = (assetId: string) => unknown;
+
+function validateClassOrder(value: unknown, assetId: string): readonly string[] | undefined {
+  if (value === undefined) return undefined;
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    value.some((label) => typeof label !== 'string' || !/\S/u.test(label)) ||
+    new Set(value).size !== value.length
+  ) {
+    throw adapterError(
+      'K4-TM-ADAPTER-006',
+      `Pose model ${assetId} classOrder must contain distinct non-empty class names`,
+    );
+  }
+  return Object.freeze([...value] as string[]);
+}
+
 /** Adapt a validated DSL 4.0 recognitionModel materialization to one Teachable Machine composition. */
-export function createDsl4TMModelAdapter(options: {composition: unknown}) {
+export function createDsl4TMModelAdapter(options: {
+  composition: unknown;
+  classOrderForAsset?: ClassOrderForAsset;
+}) {
   if (!isRecord(options))
     throw new TypeError('Teachable Machine adapter options must be an object');
   const composition = validateComposition(options.composition);
+  const {classOrderForAsset} = options;
   const ownedResources = new WeakSet();
   const releasedResources = new WeakSet();
   const releasingResources = new WeakMap<object, Promise<void>>();
@@ -129,6 +151,7 @@ export function createDsl4TMModelAdapter(options: {composition: unknown}) {
         );
       }
       validateFiles(payload.files, assetId);
+      const classOrder = validateClassOrder(classOrderForAsset?.(assetId), assetId);
       const signal = validateSignal(context.signal);
       if (signal?.aborted) throw abortError();
 
@@ -149,6 +172,7 @@ export function createDsl4TMModelAdapter(options: {composition: unknown}) {
         const registration = await composition.registerPoseModel(
           {
             name: assetId,
+            ...(classOrder === undefined ? {} : {classOrder}),
             files: payload.files.map((file) => ({
               path: (file as Record<string, unknown>).path,
               bytes: (file as Record<string, unknown>).bytes,
@@ -172,6 +196,15 @@ export function createDsl4TMModelAdapter(options: {composition: unknown}) {
           throw adapterError(
             'K4-TM-ADAPTER-004',
             `Teachable Machine returned an invalid registration for ${assetId}`,
+          );
+        }
+        const labels = registration.labels;
+        if (classOrder && classOrder.some((label, index) => labels[index] !== label)) {
+          cancelRegistration();
+          await cancellation;
+          throw adapterError(
+            'K4-TM-ADAPTER-006',
+            `Pose model ${assetId} did not apply classOrder; an order-aware Teachable Machine runtime is required`,
           );
         }
         const resource = Object.freeze({
@@ -231,6 +264,7 @@ export function createDsl4TMPlatform(options: {
   parallelModelInitialization?: boolean;
   compute?: TMCompositionOptions['compute'];
   computeMode?: TMCompositionOptions['computeMode'];
+  classOrderForAsset?: ClassOrderForAsset;
 }) {
   if (!isRecord(options))
     throw new TypeError('Teachable Machine platform options must be an object');
@@ -272,7 +306,12 @@ export function createDsl4TMPlatform(options: {
     () =>
       Object.freeze({
         composition,
-        adapter: createDsl4TMModelAdapter({composition}),
+        adapter: createDsl4TMModelAdapter({
+          composition,
+          ...(options.classOrderForAsset === undefined
+            ? {}
+            : {classOrderForAsset: options.classOrderForAsset}),
+        }),
       }),
     'Teachable Machine composition initialization cleanup failed',
   );

@@ -686,6 +686,12 @@
         "kind": {
           "const": "recognitionModel"
         },
+        "classOrder": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "\\S"}
+        },
         "file": {
           "$ref": "#/$defs/filePath"
         },
