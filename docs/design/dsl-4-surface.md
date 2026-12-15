@@ -210,7 +210,10 @@ assets:
 `kind`は`backdrop`、`costume`、`sound`、`poseModel`のいずれかです。`costume`は`target`を
 必須とします。`file`に絶対path、`.`または`..` path segment、HTTP(S)を含むURIなどの外部URIを
 指定できません。`delivery`の省略時と短形式は`embedded`です。builderは`embedded`の参照byte列を
-成果物へ埋め込み、ネットワークなしで動作するself-containedなSB3を生成します。
+成果物へ埋め込みます。その素材の読み込みに通信は不要です。
+再生用ランタイムの配布方法は別に指定します。すべての素材が `embedded` でも、
+[`--runtime-binding remote-cacheable`](../dsl4-runtime-binding.ja.md) の作品には対応ホストが必要です。
+初回からオフラインで再生する場合はランタイムも埋め込んでください。
 
 `delivery: remote`はSB3の初期download量を減らす必要がある作品だけが使用するopt-inです。
 `source.url`はhostnameを持つ絶対HTTPS URLだけを認め、credentialとfragmentを禁止します。poseModelは
