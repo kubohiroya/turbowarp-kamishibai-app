@@ -199,6 +199,7 @@ export function prepareWorkStory(
       if (model === undefined)
         throw new WorkSb3Error('no-model', `${sceneId} に recognitionModel がありません`);
       document.setIn(['assets', model, 'source', 'url'], options.modelUrl);
+      document.setIn(['assets', model, 'classOrder'], ['stand', 'kime']);
     }
   }
   if (options.mode === 'scene')
