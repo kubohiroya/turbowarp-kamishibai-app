@@ -4,7 +4,7 @@
 
 ## 利用する前に
 
-[実行契約を追加した変更](https://github.com/kubohiroya/turbowarp-kamishibai-app/pull/1406)は4.0.98の公開後に入りました。
+[実行契約を追加した変更](https://github.com/kubohiroya/turbowarp-kamishibai-app/pull/1406)は App 4.0.99 から利用できます。
 ビルド側では `pnpm exec turbowarp-kamishibai --help` に `--runtime-binding` があることを、
 ホスト側ではパッケージの `/runtime-adapter` をインポートできることを確認してください。
 以下の `4.0.98` は再生用に選ぶ版の例です。4.0.98のCLIにはこのオプションがありません。
