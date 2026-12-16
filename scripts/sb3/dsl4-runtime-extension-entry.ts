@@ -193,6 +193,8 @@ const extensionId = 'kubohiroyakamishibairuntime4';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
+/** How long a stop-all keeps the title or menu artwork for the green flag's scripts to restart. */
+const stopAllScreenBackdropGraceMs = 500;
 const limits = Object.freeze({
   maxSourceBytes: 1024 * 1024,
   maxAssetFiles: 64,
@@ -924,7 +926,18 @@ class KamishibaiDsl4RuntimeExtension {
     this.cameraControls = null;
     this.turboWarpHost.onRuntimeEvent('PROJECT_STOP_ALL', () => {
       this.projectStartupGeneration += 1;
-      return this.enqueue(() => this.stop('project-stop-all'), 'shutdown');
+      // The green flag stops everything just before its title script runs again, and a player
+      // presses it right after loading. Taking the title or menu artwork down here would show the
+      // backdrop the work was saved with until the title is back. A restart puts its own screen
+      // up; otherwise the artwork goes once the flag's scripts have had their turn.
+      const hold = this.holdScreenBackdrop();
+      globalThis.setTimeout(() => {
+        void this.enqueue(() => this.releaseScreenBackdrop(hold), 'shutdown');
+      }, stopAllScreenBackdropGraceMs);
+      return this.enqueue(
+        () => this.stop('project-stop-all', {keepScreenBackdrop: true}),
+        'shutdown',
+      );
     });
     // The first title is drawn from here, before the project exists, so the camera step cannot
     // read the story yet. The project arriving is the moment it can.
@@ -948,6 +961,12 @@ class KamishibaiDsl4RuntimeExtension {
       }
       // The skip choice belongs to one story; a new project starts from what its story says.
       this.playbackPreferences.setSkipOverride(null);
+      // The artwork is in the project's storage now. Reading the whole project below can take a
+      // second for a large work, and until the title artwork is up the Stage shows the backdrop
+      // the work was saved with.
+      if (this.status === 'ready' && this.projectStartup() !== 'story') {
+        this.setAppScreenBackdrop('title', this.titleLocale, {useCostumeFallback: false});
+      }
       queueMicrotask(() => {
         if (startupGeneration !== this.projectStartupGeneration) return;
         this.computeSettings?.dispose();
@@ -3131,7 +3150,9 @@ class KamishibaiDsl4RuntimeExtension {
     /** Leave the title or menu artwork up for the story about to start (a replay). */
     keepScreenBackdrop?: boolean;
   } = {}) {
-    await this.stop('project-restart', {keepScreenBackdrop});
+    // A restart to the title puts the title artwork straight back, so stopping must not take the
+    // artwork down meanwhile: the Stage would show the backdrop the work was saved with.
+    await this.stop('project-restart', {keepScreenBackdrop: keepScreenBackdrop || showTitle});
     this.hideAllDisplayTargets();
     this.status = 'starting';
     this.lastError = '';
