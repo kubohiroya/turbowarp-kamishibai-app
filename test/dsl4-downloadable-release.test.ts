@@ -666,6 +666,19 @@ function fakeRenderer(document?: FakeDocument | null) {
   };
 }
 
+/** A renderer present while the project loads: the calls a load makes are inert. */
+function loadingRenderer(document?: FakeDocument | null) {
+  const renderer: Record<string, unknown> = fakeRenderer(document);
+  let nextId = 1_000;
+  return new Proxy(renderer, {
+    get(target, property) {
+      if (property in target) return target[property as string];
+      if (typeof property !== 'string') return undefined;
+      return property.startsWith('create') ? () => nextId++ : () => {};
+    },
+  });
+}
+
 async function extensionReporter(vm: ScratchVm, opcode: string) {
   const service = vm.extensionManager._loadedExtensions.get(bundleExtensionId);
   assert(service, 'The embedded DSL 4.0 runtime extension was not loaded.');
@@ -2660,6 +2673,68 @@ test('consumes the packaged scene-skip key before the Editor can skip an unread 
     );
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'running');
     vm.stopAll();
+  } finally {
+    vm.quit();
+    restoreGlobals();
+  }
+});
+
+test('shows the title artwork as soon as the project has loaded', async () => {
+  const archive = await buildEmbeddedStoryRelease({navigationFixture: true});
+  const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
+  const vm = new VirtualMachine();
+  try {
+    vm.setCompatibilityMode(false);
+    vm.setTurboMode(false);
+    vm.setCompilerOptions({enabled: false});
+    vm.securityManager.canLoadExtensionFromProject = () => true;
+    vm.securityManager.getSandboxMode = () => 'unsandboxed';
+    // A web player attaches its renderer before the project, and a large project takes a while to
+    // serialize. Until the runtime has read it, the Stage shows the backdrop the work was saved with.
+    const renderer = loadingRenderer(restoreGlobals.document);
+    // Replacing the artwork removes and adds it in one go; only a removal left standing shows.
+    const titleRemovals: string[] = [];
+    const removeOverlay = renderer.removeOverlay as (element: FakeElement) => void;
+    renderer.removeOverlay = (element: FakeElement) => {
+      removeOverlay(element);
+      queueMicrotask(() => {
+        const shown = shellBody(restoreGlobals).children.some(
+          (child) => child.dataset.dsl4AppScreenBackdrop,
+        );
+        if (!shown) titleRemovals.push(String(element.dataset.dsl4AppScreenBackdrop));
+      });
+    };
+    vm.runtime.renderer = renderer;
+    const toJSON = vm.toJSON.bind(vm);
+    let serializing = true;
+    vm.toJSON = (...args: unknown[]) => {
+      if (serializing) throw new Error('Wait for project loading to finish before saving');
+      return toJSON(...args);
+    };
+    await loadProjectQuietly(vm, archive);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
+
+    serializing = false;
+    // The player presses the green flag next, which stops everything before the title script
+    // starts the title again. The artwork must stay up across that stop.
+    const titleDeadline = Date.now() + 5_000;
+    vm.greenFlag();
+    while (Date.now() < titleDeadline) {
+      vm.runtime._step();
+      if ((await extensionReporter(vm, 'statusReporter')) === 'title') break;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.deepEqual(titleRemovals, [], 'The title artwork must not come down on the way up.');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
+
+    // A stop that nothing restarts still takes the artwork down.
+    vm.stopAll();
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    assert.deepEqual(titleRemovals, ['title']);
   } finally {
     vm.quit();
     restoreGlobals();
