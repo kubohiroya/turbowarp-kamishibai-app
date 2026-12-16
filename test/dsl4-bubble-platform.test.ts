@@ -89,6 +89,8 @@ test('maps DSL 4.0 bubble styles into one host-owned Bubble composition', async 
           textStyle: 'dialogue-text',
           placement: 'up-right',
           visualStyle: 'WAVY',
+          fillColor: '#dbeeff',
+          borderColor: '#3f6d9e',
           characterIntervalSeconds: 0.05,
           portrait: {
             base: 'Face',
@@ -135,6 +137,8 @@ test('maps DSL 4.0 bubble styles into one host-owned Bubble composition', async 
       textStyle: 'dialogue-text',
       placement: 'up-right',
       visualStyle: 'WAVY',
+      fillColor: '#dbeeff',
+      borderColor: '#3f6d9e',
       portrait: {
         base: 'Face',
         lipSync: {frames: ['Lip1', 'Lip2'], frameIntervalSeconds: 0.08},
