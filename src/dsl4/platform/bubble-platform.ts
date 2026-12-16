@@ -51,6 +51,8 @@ const bubbleStyleFields = Object.freeze([
   'tailLength',
   'offset',
   'visualStyle',
+  'fillColor',
+  'borderColor',
   'portrait',
   'continueIndicator',
   'reveal',

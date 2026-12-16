@@ -1624,6 +1624,8 @@
             }
           ]
         },
+        "fillColor": {"type": "string", "pattern": "^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]+|(?:rgb|rgba|hsl|hsla)\\([0-9.,%\\s]+\\))$", "description": "Fill colour of the speech body, such as #dbeeff. Give each speaker its own colour so readers can tell who is talking."},
+        "borderColor": {"type": "string", "pattern": "^(?:#[0-9A-Fa-f]{3,8}|[A-Za-z]+|(?:rgb|rgba|hsl|hsla)\\([0-9.,%\\s]+\\))$", "description": "Outline colour of the speech body."},
         "visualStyle": {
           "enum": [
             "NORMAL",

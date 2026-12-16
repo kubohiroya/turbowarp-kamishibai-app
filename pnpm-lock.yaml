@@ -23,8 +23,8 @@ importers:
         specifier: ^0.15.1
         version: 0.15.1
       '@kubohiroya/turbowarp-bubble':
-        specifier: ^0.23.5
-        version: 0.23.5(@kubohiroya/turbowarp-asset-cache@0.10.3(@kubohiroya/turbowarp-named-data@0.9.1))(@kubohiroya/turbowarp-async-input@0.15.1)(@kubohiroya/turbowarp-runtime-expression@0.13.2)
+        specifier: ^0.25.0
+        version: 0.25.0(@kubohiroya/turbowarp-asset-cache@0.10.3(@kubohiroya/turbowarp-named-data@0.9.1))(@kubohiroya/turbowarp-async-input@0.15.1)(@kubohiroya/turbowarp-runtime-expression@0.13.2)
       '@kubohiroya/turbowarp-camera-source':
         specifier: ^0.26.1
         version: 0.26.1
@@ -493,13 +493,13 @@ packages:
       '@kubohiroya/turbowarp-zxing':
         optional: true
 
-  '@kubohiroya/turbowarp-bubble@0.23.5':
-    resolution: {integrity: sha512-6d/5yfdIiybi7h7lGozM5wjVbC9/k7kY3WBadD9AIovYFLw2JA29s3nq4Mu7FDUt7y3qchG3YKmzniGYXb0V8Q==}
+  '@kubohiroya/turbowarp-bubble@0.25.0':
+    resolution: {integrity: sha512-tTlypJKF18kf09fwPP+IfytDJxYfjkI08LxpLhGvIWa4owTxPInyDBcZ1lnAUjdr8MWeD8x/DURSP8Th1DobBA==}
     engines: {node: ^22.18.0 || >=24}
     peerDependencies:
-      '@kubohiroya/turbowarp-asset-cache': ^0.10.1
-      '@kubohiroya/turbowarp-async-input': ^0.15.0
-      '@kubohiroya/turbowarp-runtime-expression': ^0.12.1
+      '@kubohiroya/turbowarp-asset-cache': ^0.10.3
+      '@kubohiroya/turbowarp-async-input': ^0.16.0
+      '@kubohiroya/turbowarp-runtime-expression': ^0.13.2
     peerDependenciesMeta:
       '@kubohiroya/turbowarp-asset-cache':
         optional: true
@@ -4073,7 +4073,7 @@ snapshots:
 
   '@kubohiroya/turbowarp-async-input@0.15.1': {}
 
-  '@kubohiroya/turbowarp-bubble@0.23.5(@kubohiroya/turbowarp-asset-cache@0.10.3(@kubohiroya/turbowarp-named-data@0.9.1))(@kubohiroya/turbowarp-async-input@0.15.1)(@kubohiroya/turbowarp-runtime-expression@0.13.2)':
+  '@kubohiroya/turbowarp-bubble@0.25.0(@kubohiroya/turbowarp-asset-cache@0.10.3(@kubohiroya/turbowarp-named-data@0.9.1))(@kubohiroya/turbowarp-async-input@0.15.1)(@kubohiroya/turbowarp-runtime-expression@0.13.2)':
     dependencies:
       '@cto.af/linebreak': 4.0.3
       '@kubohiroya/turbowarp-svg-text': 0.17.3

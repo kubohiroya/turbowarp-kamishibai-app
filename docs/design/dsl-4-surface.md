@@ -41,25 +41,25 @@ Copyright © 2026 Hiroya Kubo.
 台本はUTF-8で記述した単一のYAML 1.2文書です。トップレベルで使用できるキーは次だけです。
 未知のキーは警告ではなくエラーにします。
 
-| キー                  | 必須 | 役割                              |
-| --------------------- | ---- | --------------------------------- |
-| `kamishibai`          | 必須 | 文字列`'4.0'`                     |
+| キー                  | 必須 | 役割                                   |
+| --------------------- | ---- | -------------------------------------- |
+| `kamishibai`          | 必須 | 文字列`'4.0'`                          |
 | `titleScreen`         | 任意 | タイトル画面の作品情報と素材クレジット |
-| `ending`              | 任意 | 自然終演のカードとタイトル復帰     |
-| `assets`              | 任意 | 型付きアセットの宣言              |
-| `actors`              | 任意 | actorと初期costumeの対応          |
-| `cover`               | 任意 | 表紙の背景とBGM                   |
-| `textStyles`          | 任意 | SVG Textの名前付きstyle           |
-| `bubbleStyles`        | 任意 | say／thinkの名前付き吹き出しstyle |
-| `bubbleClosePolicies` | 任意 | say／thinkの名前付き終了条件      |
-| `variables`           | 任意 | string、number、booleanの初期値   |
-| `loading`             | 任意 | 読み込み中の背景とcostume列       |
-| `poseRecognition`     | 任意 | 待機中と認識成功時の音・認識設定  |
-| `controls`            | 任意 | 環境別の開発・チート機能用keymap  |
-| `branches`            | 任意 | 順序付き条件分岐                  |
-| `presentation`        | 任意 | scene・背景・actorの遷移既定値    |
-| `audio`               | 任意 | BGM遷移の既定値                   |
-| `scenes`              | 必須 | 一つ以上のscene                   |
+| `ending`              | 任意 | 自然終演のカードとタイトル復帰         |
+| `assets`              | 任意 | 型付きアセットの宣言                   |
+| `actors`              | 任意 | actorと初期costumeの対応               |
+| `cover`               | 任意 | 表紙の背景とBGM                        |
+| `textStyles`          | 任意 | SVG Textの名前付きstyle                |
+| `bubbleStyles`        | 任意 | say／thinkの名前付き吹き出しstyle      |
+| `bubbleClosePolicies` | 任意 | say／thinkの名前付き終了条件           |
+| `variables`           | 任意 | string、number、booleanの初期値        |
+| `loading`             | 任意 | 読み込み中の背景とcostume列            |
+| `poseRecognition`     | 任意 | 待機中と認識成功時の音・認識設定       |
+| `controls`            | 任意 | 環境別の開発・チート機能用keymap       |
+| `branches`            | 任意 | 順序付き条件分岐                       |
+| `presentation`        | 任意 | scene・背景・actorの遷移既定値         |
+| `audio`               | 任意 | BGM遷移の既定値                        |
+| `scenes`              | 必須 | 一つ以上のscene                        |
 
 actor、style、variable、branch、action、parameterなど、DSL構文上の識別子にはUnicodeの文字、数字、
 `_`、`-`を使用できます。先頭は文字または`_`とし、`.`はactor actionの区切りとして予約します。
@@ -569,10 +569,24 @@ actionが参照するeffective styleに含まれる全frameを、sceneのasset�
 
 Bubble Compositionでは
 `textStyle`は本文レイヤーの`textStyles` IDで、省略時は`default`です。`placement`、`distance`、
-`tailLength`、`offset`、`visualStyle`、`portrait`、`continueIndicator`で吹き出しsurfaceを構成し、
+`tailLength`、`offset`、`visualStyle`、`fillColor`、`borderColor`、`portrait`、`continueIndicator`で
+吹き出しsurfaceを構成し、
 `characterIntervalSeconds`、`characterSound`、`noSoundCharacters`、`restCharacters`、
 `restCharacterIntervalSeconds`で文字送りを指定できます。本文、完了条件、吹き出し開始時の音声は
 セリフごとに異なるため、`text`、`seconds`、`waitFor`、`startSound`をstyleへ含めません。
+
+`fillColor`と`borderColor`は吹き出し本体の塗りと枠の色です（`#dbeeff`などのCSSの色。既定は
+`#fff4cc`と`#6f5b45`）。話者ごとに色の違うstyleを用意し、`say`の`styles`で指定すると、誰のセリフかが
+分かりやすくなります。
+
+```yaml
+bubbleStyles:
+  pura: {fillColor: '#dbeeff', borderColor: '#4a78a8'}
+  moko: {fillColor: '#dcf5dc', borderColor: '#4f8f55'}
+scenes:
+  talk:
+    - Pura.say: {text: こんにちは, styles: [pura], waitFor: advance}
+```
 
 Bubble 0.23.1では、セリフのしっぽを吹き出し輪郭上で話し手の表示範囲に最も近い点から、
 スプライト中心と上端との中点へ向けます。先端はスプライトの手前で止め、`distance`（既定12）と
@@ -878,13 +892,13 @@ capture、一時drawable、BGM voice channelを作成しません。transition�
 
 標準再生では、台本に指定がない操作に次のキーを割り当てます。
 
-| キー | 操作 | コマンド |
-| --- | --- | --- |
-| スペース | 再生・一時停止 | `playback.togglePause`（再生側の既定操作） |
-| → | アクションを先に進める | `navigation.nextAction` |
-| ← | アクションを前に戻す | `history.previousAction` |
-| ↑ | 前のシーンに戻す | `history.previousScene` |
-| ↓ | 次のシーンに進める | `navigation.nextScene` |
+| キー     | 操作                   | コマンド                                   |
+| -------- | ---------------------- | ------------------------------------------ |
+| スペース | 再生・一時停止         | `playback.togglePause`（再生側の既定操作） |
+| →        | アクションを先に進める | `navigation.nextAction`                    |
+| ←        | アクションを前に戻す   | `history.previousAction`                   |
+| ↑        | 前のシーンに戻す       | `history.previousScene`                    |
+| ↓        | 次のシーンに進める     | `navigation.nextScene`                     |
 
 `controls`を省略した台本では`production`を選択できます。台本で操作に別のキーを割り当てると、
 その操作の既定キーは外れます。既定キーに`null`を指定すると、そのキーへの既定割り当てを無効にできます。
@@ -907,13 +921,13 @@ keymapに明記したコマンドと作品内入力の衝突は検証エラー�
 builderでは`controlProfile`を指定します。`controls`を書く場合は、選択するprofileを定義してください。
 再生中の進行操作は、現在のアクション位置と再生状態に応じて動作します。
 
-| 操作 | 動作 |
-| --- | --- |
-| アクションを前に戻す | 直前のアクションの完了時点に戻って一時停止する。シーン内で繰り返せる。 |
-| 再生・一時停止 | 再生中は設定画面と同じ安全な境界で一時停止し、一時停止中は選択位置から再開する。 |
+| 操作                   | 動作                                                                                                           |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- |
+| アクションを前に戻す   | 直前のアクションの完了時点に戻って一時停止する。シーン内で繰り返せる。                                         |
+| 再生・一時停止         | 再生中は設定画面と同じ安全な境界で一時停止し、一時停止中は選択位置から再開する。                               |
 | アクションを先に進める | 次のアクション（本文送りでは次の本文表示）へ進む。再生中は再生を続け、一時停止中は移動先で停止したままにする。 |
-| 前のシーンに戻す | シーンの途中ならその冒頭、冒頭で停止中なら前のシーンの冒頭で一時停止する。 |
-| 次のシーンに進める | 次のシーンの冒頭へ移動する。再生中はそのまま再生し、一時停止中は冒頭で停止する。 |
+| 前のシーンに戻す       | シーンの途中ならその冒頭、冒頭で停止中なら前のシーンの冒頭で一時停止する。                                     |
+| 次のシーンに進める     | 次のシーンの冒頭へ移動する。再生中はそのまま再生し、一時停止中は冒頭で停止する。                               |
 
 一時停止中はステージ中央に一時停止ボタンが表示されます。クリックまたはタップでその位置から再開できます。
 画面右端のダブルクリック・ダブルタップも右矢印と同じ送り操作で、再生状態を維持します。
@@ -1034,25 +1048,25 @@ iconへ反映します。
 
 ### 7.1 Global action
 
-| action                    | 引数                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------ |
-| `stage`                   | backdrop ID、または`{backdrop, transition?, stableId?}`                        |
-| `bgm`                     | sound ID、または`{sound, transition?, restart?, loop?, volume?, stableId?}`           |
-| `stopBgm`                 | 引数なし（`stopBgm:`）、fade-out 秒数、または`{seconds?, stableId?}`           |
-| `setBgmVolume`            | 0〜100、または`{volume, seconds?, stableId?}`                                  |
-| `sound`                   | sound ID、または`{sound, stableId?}`                                           |
-| `wait`                    | 秒数、または`{seconds, stableId?}`                                             |
-| `debugger`                | 引数なし（`debugger:`）                                                        |
-| `broadcastMessageAndWait` | message名、または`{message, saveSafe?, stableId?}`                             |
-| `transition`              | `{effect, seconds, layer?, holdSeconds?, stableId?}`                           |
-| `goto`                    | scene ID、または`{scene, stableId?}`                                           |
-| `branch`                  | branch ID、または`{branch, stableId?}`                                         |
-| `setVariable`             | `{name, value}`または`{name, expression}`                                      |
-| `changeVariable`          | `{name, by}`                                                                   |
-| `toggleVariable`          | variable ID、または`{name}`                                                    |
-| `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                                    |
-| `touchInputToChangeScene` | actor IDからscene IDへのmapping                                                |
-| `poseInputToChangeScene`  | pose IDからscene IDへのmapping                                                 |
+| action                    | 引数                                                                                                                                                                                                |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stage`                   | backdrop ID、または`{backdrop, transition?, stableId?}`                                                                                                                                             |
+| `bgm`                     | sound ID、または`{sound, transition?, restart?, loop?, volume?, stableId?}`                                                                                                                         |
+| `stopBgm`                 | 引数なし（`stopBgm:`）、fade-out 秒数、または`{seconds?, stableId?}`                                                                                                                                |
+| `setBgmVolume`            | 0〜100、または`{volume, seconds?, stableId?}`                                                                                                                                                       |
+| `sound`                   | sound ID、または`{sound, stableId?}`                                                                                                                                                                |
+| `wait`                    | 秒数、または`{seconds, stableId?}`                                                                                                                                                                  |
+| `debugger`                | 引数なし（`debugger:`）                                                                                                                                                                             |
+| `broadcastMessageAndWait` | message名、または`{message, saveSafe?, stableId?}`                                                                                                                                                  |
+| `transition`              | `{effect, seconds, layer?, holdSeconds?, stableId?}`                                                                                                                                                |
+| `goto`                    | scene ID、または`{scene, stableId?}`                                                                                                                                                                |
+| `branch`                  | branch ID、または`{branch, stableId?}`                                                                                                                                                              |
+| `setVariable`             | `{name, value}`または`{name, expression}`                                                                                                                                                           |
+| `changeVariable`          | `{name, by}`                                                                                                                                                                                        |
+| `toggleVariable`          | variable ID、または`{name}`                                                                                                                                                                         |
+| `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                                                                                                                                                         |
+| `touchInputToChangeScene` | actor IDからscene IDへのmapping                                                                                                                                                                     |
+| `poseInputToChangeScene`  | pose IDからscene IDへのmapping                                                                                                                                                                      |
 | `choice`                  | `{options, presentation?, timeout?, stableId?}`。optionごとに`{scene, key?, touch?, pose?, label?, button?, variables?}`。`label`は`{text\|labelId, style, actor?}`。`timeout`は`{seconds, option}` |
 
 `transition`は見た目の効果だけを実行し、scene遷移を暗黙に行いません。scene移動には別の`goto`、
@@ -1710,11 +1724,11 @@ DSL 4.0 の `say`、`think`、`setText` の本文と `choice` の各optionの `l
 実行したときに新しい値が反映されます。式には文字列・有限数のリテラル、宣言済みの台本変数や
 台本定数、二項の「つなげる」を使えます。定数は台本を読み込む時点で解決します。
 
-| 値の型 | 文字列化の規則 |
-| ------ | -------------- |
-| 文字列 | 空白や改行を含め、値をそのまま連結します。 |
-| 数値 | ECMAScriptの標準の数値文字列を使います。小数点は `.` で、桁区切りはありません。例えば `1234.5`、`1e+21`、負のゼロは `0` です。 |
-| 真偽値 | 変数または定数の参照から得た値を、小文字で `true` または `false` と表示します。 |
+| 値の型 | 文字列化の規則                                                                                                                 |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| 文字列 | 空白や改行を含め、値をそのまま連結します。                                                                                     |
+| 数値   | ECMAScriptの標準の数値文字列を使います。小数点は `.` で、桁区切りはありません。例えば `1234.5`、`1e+21`、負のゼロは `0` です。 |
+| 真偽値 | 変数または定数の参照から得た値を、小文字で `true` または `false` と表示します。                                                |
 
 上の既定の文字列化は、ブラウザーやアプリの言語設定、字幕・音声トラックの選択にかかわらず同じです。
 言語別の台詞やラベルはトラックに文言を用意し、`lineId` や `labelId` で参照します。
