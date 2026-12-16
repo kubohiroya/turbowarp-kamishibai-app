@@ -37,7 +37,8 @@ function identifier(value: unknown): value is string {
   );
 }
 
-function childBodies(action: Mapping): [NarrativePath, unknown][] {
+/** The action sequences nested in one action: if/else branches and loop or section bodies. */
+export function dsl4NestedActionBodies(action: Mapping): [NarrativePath, unknown][] {
   if (mapping(action.if))
     return [
       [['if', 'then'], action.if.then],
@@ -49,6 +50,11 @@ function childBodies(action: Mapping): [NarrativePath, unknown][] {
   return [];
 }
 
+/** Whether an action-position include names an action fragment rather than a macro. */
+function isDsl4ActionFragmentIncludeValue(value: unknown) {
+  return mapping(value) && Object.hasOwn(value, 'actions') && !Object.hasOwn(value, 'macro');
+}
+
 export function findDsl4ActionMacroPath(source: unknown): NarrativePath | undefined {
   if (!mapping(source)) return undefined;
   if (Object.hasOwn(source, 'macros')) return ['macros'];
@@ -57,8 +63,10 @@ export function findDsl4ActionMacroPath(source: unknown): NarrativePath | undefi
     if (!Array.isArray(body) || depth > 64) return undefined;
     for (const [index, action] of body.entries()) {
       if (!mapping(action)) continue;
-      if (Object.hasOwn(action, 'include')) return [...path, index, 'include'];
-      for (const [part, child] of childBodies(action)) {
+      // An action fragment include is composed away before macros are read.
+      if (Object.hasOwn(action, 'include') && !isDsl4ActionFragmentIncludeValue(action.include))
+        return [...path, index, 'include'];
+      for (const [part, child] of dsl4NestedActionBodies(action)) {
         const found = find(child, [...path, index, ...part], depth + 1);
         if (found) return found;
       }
@@ -157,7 +165,7 @@ export function readDsl4ActionMacros(source: Mapping, maxNesting: number) {
           check(findMacro(action.include, call, declarations).definition, chain, call);
         }
         if (mapping(action.invalidate) && action.invalidate.condition === false) continue;
-        for (const [part, child] of childBodies(action))
+        for (const [part, child] of dsl4NestedActionBodies(action))
           walk(child, [...position, ...part], depth + 1);
       }
     }
@@ -173,6 +181,12 @@ function findMacro(
   path: NarrativePath,
   declarations: ReadonlyMap<string, Dsl4ActionMacro>,
 ) {
+  if (mapping(value) && Object.hasOwn(value, 'actions') && !Object.hasOwn(value, 'macro'))
+    throw new Dsl4ActionMacroError(
+      'K4-FRAGMENT-INCLUDE-003',
+      'An action fragment is composed from its document; build the story from its files so include: {actions: …} can be read',
+      path,
+    );
   if (!mapping(value) || !identifier(value.macro))
     throw new Dsl4ActionMacroError(
       'K4-MACRO-CALL-001',

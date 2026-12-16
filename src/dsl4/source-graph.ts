@@ -1,5 +1,6 @@
 import {isAlias, isMap, isPair, isScalar, isSeq, LineCounter, parseAllDocuments, visit} from 'yaml';
 
+import {Dsl4ActionFragmentError, forEachDsl4ActionFragmentInclude} from './action-fragments.js';
 import {canonicalizeDsl4LocalizedLocale, isDsl4LocalizedLineId} from './localized-story.js';
 import type {Dsl4LocalizedLabels, Dsl4LocalizedLine} from './localized-story.js';
 import {canonicalizeDsl4Source} from './source-canonicalizer.js';
@@ -423,6 +424,45 @@ function inspectIncludes(
   return deepFreeze(includes);
 }
 
+/**
+ * Discover the action fragments a source includes where an action goes. They join the include
+ * graph, so missing files, cycles and the depth limit are diagnosed as they are for documents.
+ */
+function inspectFragmentIncludes(
+  {document, lineCounter}: ReturnType<typeof parseSourceDocument>,
+  sourcePath: string,
+) {
+  const edges: Dsl4SourceGraphEdge[] = [];
+  const range = (path: readonly (string | number)[]) => {
+    for (let end = path.length; end >= 0; end--) {
+      const node = document.getIn(path.slice(0, end), true);
+      if (node) return sourceRangeForNode(node, lineCounter);
+    }
+    return sourceRangeForNode(document.contents, lineCounter);
+  };
+  let source: unknown;
+  try {
+    source = document.toJS({maxAliasCount: 0});
+  } catch {
+    // Aliases are not DSL YAML; the composing frontend reports them with their location.
+    return edges;
+  }
+  try {
+    forEachDsl4ActionFragmentInclude(source, (specifier, path) => {
+      edges.push({...resolveSourceEdge(sourcePath, specifier, range(path)), fragment: true});
+    });
+  } catch (error) {
+    if (!(error instanceof Dsl4ActionFragmentError)) throw error;
+    fail(error.code, error.message, {sourceId: sourcePath, sourcePath, range: range(error.path)});
+  }
+  return edges;
+}
+
+/** Whether a source is an action fragment: a document that holds a top-level `actions`. */
+function isActionFragmentSource({document}: ReturnType<typeof parseSourceDocument>) {
+  return document.has('actions');
+}
+
 /** Group a source's include edges back into include entries, by resolved path. */
 export function dsl4IncludeEntriesFromEdges(
   edges: readonly Dsl4SourceGraphEdge[],
@@ -431,6 +471,8 @@ export function dsl4IncludeEntriesFromEdges(
   let section:
     {entry: number; condition: Dsl4IncludeSection['condition']; paths: string[]} | undefined;
   for (const edge of edges) {
+    // Action fragments are written where an action goes, not in the document's include list.
+    if (edge.fragment) continue;
     if (!edge.section) {
       section = undefined;
       entries.push(edge.path);
@@ -777,6 +819,11 @@ export interface Dsl4SourceGraphEdge {
   readonly sourceId: string;
   readonly range: SourceRange;
   /**
+   * Present when the source includes an action fragment where an action goes
+   * (`include: {actions: …}`) rather than listing a document in its top-level `include`.
+   */
+  readonly fragment?: true;
+  /**
    * Present when the path is listed in a top-level `invalidate` section. An OFF section's file
    * is read and kept (see `retainedNodes`), but it is not composed. `entry` is the position in the
    * composition order after placing sections by `after`.
@@ -994,7 +1041,10 @@ export async function createDsl4SourceGraph(
       validateLocalizedYaml(parsed.document, sourcePath, parsed.lineCounter);
       validatedTrackSources.add(sourcePath);
     }
-    const includes = inspectIncludes(parsed, sourcePath);
+    const includes = [
+      ...inspectIncludes(parsed, sourcePath),
+      ...(referencedFrom ? [] : inspectFragmentIncludes(parsed, sourcePath)),
+    ];
     const baseSegments = sourceDirectorySegments(sourcePath);
     const source = {
       parsed,
@@ -1044,6 +1094,61 @@ export async function createDsl4SourceGraph(
     return [...scheduled];
   }
 
+  /**
+   * A fragment holds only `actions` and is reached only where an action goes; a document listed
+   * in `include` is never a fragment. The entry is a story, not a fragment.
+   */
+  function validateActionFragments(sourcePaths: readonly string[]) {
+    for (const sourcePath of sourcePaths) {
+      const {parsed, node} = loadedSources.get(sourcePath)!;
+      if (isActionFragmentSource(parsed)) {
+        const {document, lineCounter} = parsed;
+        if (sourcePath === entry)
+          fail('K4-FRAGMENT-SOURCE-001', 'The entry source cannot be an action fragment', {
+            sourceId: sourcePath,
+            sourcePath,
+            range: sourceRangeForNode(document.get('actions', true), lineCounter),
+          });
+        const other = (document.contents as {items: {key: unknown}[]}).items.find(
+          ({key}) => !isScalar(key) || key.value !== 'actions',
+        );
+        if (other)
+          fail(
+            'K4-FRAGMENT-SOURCE-001',
+            'An action fragment holds only actions; declare everything else in another document',
+            {sourceId: sourcePath, sourcePath, range: sourceRangeForNode(other.key, lineCounter)},
+          );
+        const actions = document.get('actions', true);
+        if (
+          !isSeq(actions) ||
+          actions.items.some((item) => !isMap(item) || item.items.length !== 1)
+        )
+          fail('K4-FRAGMENT-SOURCE-001', 'actions must be a sequence of actions', {
+            sourceId: sourcePath,
+            sourcePath,
+            range: sourceRangeForNode(actions, lineCounter),
+          });
+      }
+      for (const edge of node.includes) {
+        const target = loadedSources.get(edge.path);
+        if (!target) continue;
+        const fragment = isActionFragmentSource(target.parsed);
+        if (edge.fragment && !fragment)
+          fail(
+            'K4-FRAGMENT-INCLUDE-002',
+            `include: {actions: …} names ${edge.path}, which is not an action fragment (a document with only actions)`,
+            {sourceId: sourcePath, sourcePath, range: edge.range},
+          );
+        if (!edge.fragment && fragment)
+          fail(
+            'K4-FRAGMENT-INCLUDE-002',
+            `${edge.path} is an action fragment; include it where an action goes with include: {actions: …}`,
+            {sourceId: sourcePath, sourcePath, range: edge.range},
+          );
+      }
+    }
+  }
+
   function validateDepth(includeDepth: number) {
     if (includeDepth > limits.maxIncludeDepth) {
       fail(
@@ -1062,6 +1167,7 @@ export async function createDsl4SourceGraph(
     localizedStoryEnabled,
   );
   const retainedDiscoveryOrder = await discoverSources(entry, undefined, true);
+  validateActionFragments(retainedDiscoveryOrder);
   const getNode = (path: string) => loadedSources.get(path)?.node;
   // Turning a section on must not create a cycle or exceed the depth limit, so check both with
   // every edge; the composed order and depth follow the composed edges only.

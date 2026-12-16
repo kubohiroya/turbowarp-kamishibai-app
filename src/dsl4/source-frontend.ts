@@ -1,5 +1,6 @@
 import {Dsl4StoryConstantError, resolveDsl4StoryConstants} from './story-constants.js';
 import {Dsl4ActionMacroError, findDsl4ActionMacroPath} from './action-macros.js';
+import {forEachDsl4ActionFragmentInclude} from './action-fragments.js';
 import Ajv2020 from 'ajv/dist/2020.js';
 import type {ErrorObject} from 'ajv';
 import {dsl4SchemaValidationDetail} from './schema-validation-detail.js';
@@ -859,6 +860,32 @@ export function createDsl4SourceFrontend(
         path: escapedJsonPath(path),
         range: sourceRangeForNode(nodeAtPath(originalDocument, [...path]), parsed.lineCounter),
       });
+      // Composition replaces fragment includes; one that reaches here was never composed.
+      let fragmentPath: readonly (string | number)[] | undefined;
+      try {
+        forEachDsl4ActionFragmentInclude(originalStory, (_specifier, path) => {
+          fragmentPath ??= path;
+        });
+      } catch (error) {
+        if (!(error instanceof Error && 'path' in error)) throw error;
+        fragmentPath = (error as {path: (string | number)[]}).path;
+      }
+      if (fragmentPath)
+        return deepFreeze({
+          ok: false as const,
+          canonicalSource,
+          diagnostics: [
+            {
+              ...sourceLocation(fragmentPath),
+              version: 1 as const,
+              code: 'K4-FRAGMENT-INCLUDE-003',
+              severity: 'error' as const,
+              message:
+                'An action fragment is composed from its document; read the story with its include graph so include: {actions: …} can be resolved',
+              related: [],
+            },
+          ],
+        });
       function validateAuthoredLines(
         authoredLines: ReturnType<typeof collectDsl4LocalizedSayLines>,
       ) {

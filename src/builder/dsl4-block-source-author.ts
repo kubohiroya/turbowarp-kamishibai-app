@@ -62,7 +62,12 @@ import {
 import {createDsl4SourceGraphFrontend} from '../dsl4/source-graph-frontend.js';
 import {createDsl4BlockSourceGraph} from '../dsl4/block-source-export.js';
 import {dsl4StandardProductionFeatureFlags} from '../dsl4/feature-flags.js';
-import {dsl4IncludeEntriesFromEdges} from '../dsl4/source-graph.js';
+import {dsl4IncludeEntriesFromEdges, resolveDsl4IncludePath} from '../dsl4/source-graph.js';
+import {
+  dsl4ActionFragmentsRuntimeCapability,
+  hasDsl4ActionFragmentInclude,
+  rewriteDsl4ActionFragmentIncludes,
+} from '../dsl4/action-fragments.js';
 import type {createDsl4SourceGraph} from '../dsl4/source-graph.js';
 import type {Dsl4IncludeEntry} from '../dsl4/source-include-entries.js';
 import {serializeDsl4CanonicalDocument} from './dsl4-validate.js';
@@ -222,6 +227,18 @@ function writeAuthoredProject(
         'K4-INVALIDATE-RUNTIME-001',
       );
   }
+  if (
+    modules.some(({source}) => Array.isArray(source.actions)) &&
+    !dsl4HasRuntimeCapability(
+      undefined,
+      definitionRecord(project.extensionURLs)[runtimeExtensionId],
+      dsl4ActionFragmentsRuntimeCapability,
+    )
+  )
+    fail(
+      'Action fragments require a Kamishibai authoring runtime that reads them',
+      'K4-FRAGMENT-RUNTIME-001',
+    );
   const stage = stageOf(project);
   const runtimeUrl = definitionRecord(project.extensionURLs)[
     form === 'bundle' ? dsl4BlockSourceBundleExtensionId : dsl4BlockSourceRuntimeExtensionId
@@ -449,7 +466,10 @@ export function authorDsl4BlockSourceSb3({
   narrativeRuntimeSource?: string;
 }) {
   const canonicalSource = canonicalizeDsl4Source(sourceText);
-  if (/^(?:include|invalidate):/mu.test(canonicalSource)) {
+  if (
+    /^(?:include|invalidate):/mu.test(canonicalSource) ||
+    hasDsl4ActionFragmentInclude(parse(canonicalSource))
+  ) {
     fail(
       'A story with includes requires authorDsl4BlockSourceGraphSb3 or the author-block-dsl CLI',
       'K4-BLOCK-AUTHOR-INCLUDE-001',
@@ -548,6 +568,10 @@ export async function authorDsl4BlockSourceGraphSb3({
     const source = parse(node.canonicalSource) as Record<string, unknown>;
     delete source.include;
     delete source.invalidate;
+    // A fragment include names its document by the label the block script gives that document.
+    rewriteDsl4ActionFragmentIncludes(source, (specifier) =>
+      resolveDsl4IncludePath(sourcePath, specifier),
+    );
     // All authored modules live at the virtual root. Keep file references rooted at the same
     // project directory rather than changing their meaning when nested modules are exported.
     for (const asset of sourceGraph.assetFiles) {
