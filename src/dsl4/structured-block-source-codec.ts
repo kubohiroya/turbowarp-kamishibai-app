@@ -390,6 +390,20 @@ export function createDsl4BlockAuthoringInfo({
       scriptRelations: dsl4SceneRelationTarget,
     },
     {
+      // The body of an action fragment document; a scene includes it with includeActions.
+      opcode: 'actionFragment',
+      blockType: 'command',
+      branchCount: 1,
+      blockIconURI: dsl4BlockAuthoringEditorIcon,
+      text: 'action fragment',
+    },
+    {
+      opcode: 'includeActions',
+      blockType: 'command',
+      text: 'include action fragment [LABEL]',
+      arguments: {LABEL: stringArgument('')},
+    },
+    {
       opcode: 'useSection',
       blockType: 'command',
       branchCount: 1,
@@ -641,6 +655,11 @@ export function createDsl4StructuredBlockSourceDeclaration({
     const command = sourceCommand.slice(separator + 1);
     const target = separator < 0 ? null : sourceCommand.slice(0, separator);
     const value = sourceAction[sourceCommand];
+    if (sourceCommand === 'include' && isRecord(value) && Object.hasOwn(value, 'actions')) {
+      if (typeof value.actions !== 'string' || Object.keys(value).length !== 1)
+        fail('An action fragment include requires one document label');
+      return add(`${prefix}includeActions`, {LABEL: value.actions});
+    }
     if (sourceCommand === 'include') {
       if (!isRecord(value) || typeof value.macro !== 'string')
         fail('Action include requires a macro name');
@@ -1017,7 +1036,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
     }
   }
   for (const [key, value] of Object.entries(source)) {
-    if (key === 'scenes' || key === 'kamishibai') continue;
+    if (key === 'scenes' || key === 'kamishibai' || key === 'actions') continue;
     if (key === 'include' || key === 'invalidate')
       fail('Includes must be represented by includeBlocks');
     if (key === 'localization' && isRecord(value) && isRecord(value.tracks)) {
@@ -1097,6 +1116,19 @@ export function createDsl4StructuredBlockSourceDeclaration({
     for (const [path, child] of entries) {
       const id = add(`${prefix}property`, {PATH: json(path), VALUE: json(child)});
       appendDeclaration(id, key);
+    }
+  }
+  if (source.actions !== undefined) {
+    if (!Array.isArray(source.actions)) fail('An action fragment must contain actions');
+    const fragmentId = add(`${prefix}actionFragment`);
+    connect(previous, fragmentId);
+    previous = fragmentId;
+    let previousAction = fragmentId;
+    for (const sourceAction of source.actions) {
+      if (!isRecord(sourceAction)) fail('Source action must be a mapping');
+      const actionId = action(sourceAction);
+      connect(previousAction, actionId, previousAction === fragmentId);
+      previousAction = actionId;
     }
   }
   if (source.scenes !== undefined && !isRecord(source.scenes))
@@ -1536,6 +1568,8 @@ export function readDsl4StructuredBlockSource(
       [`${prefix}setTextLabel`]: ['TARGET', 'LABEL', 'STYLE', 'STABLEID'],
       [`${prefix}customAction`]: ['TARGET', 'COMMAND', 'ARGUMENTS', 'STABLEID'],
       [`${prefix}includeMacro`]: ['MACRO', 'ARGS'],
+      [`${prefix}includeActions`]: ['LABEL'],
+      [`${prefix}actionFragment`]: ['SUBSTACK'],
       [dsl4IncludeBlocksOpcode]: ['LABEL'],
       ...Object.fromEntries(
         Object.entries(dsl4NarrativeBlockInputs).map(([name, inputs]) => [
@@ -1852,6 +1886,10 @@ export function readDsl4StructuredBlockSource(
           },
         };
         if (enabled) actions.push(located(value, id));
+      } else if (block.opcode === `${prefix}includeActions`) {
+        if (!resolveInclude) fail('includeActions requires a project label resolver', id);
+        const fragment = resolveInclude(id);
+        if (enabled) actions.push(located({include: {actions: fragment}}, id));
       } else if (block.opcode === `${prefix}includeMacro`) {
         const macro = String(input(block, 'MACRO'));
         const source = String(input(block, 'ARGS'));
@@ -2090,6 +2128,11 @@ export function readDsl4StructuredBlockSource(
           fail(`${definition.opcode} definition must contain a JSON object`, id);
         }
         if (enabled) assignProperty(path, value, id);
+      } else if (block.opcode === `${prefix}actionFragment`) {
+        if (depth) fail('An action fragment must stay outside definition sections', id);
+        if (Object.hasOwn(source, 'actions')) fail('A document holds one action fragment', id);
+        const actions = actionChain(substack(block), id, enabled);
+        assignProperty(['actions'], actions, id);
       } else if (block.opcode === `${prefix}scene`) {
         if (depth) fail('Scenes must stay outside definition sections', id);
         const name = String(input(block, 'SCENE'));

@@ -1932,6 +1932,8 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'recognition',
       'viewport',
       'scene',
+      'actionFragment',
+      'includeActions',
       'actionOptions',
       'poseSteps',
       'poseStep',
@@ -3686,4 +3688,65 @@ test('Standard runtime enables narrative controls while an explicit disabled bui
     new URL('../src/builder/generated/dsl4-playback-runtime-extension.js', import.meta.url),
   );
   assert(standard.equals(checkedIn));
+});
+
+test('the Standard runtime loads, edits and resaves a block script with action fragments', async () => {
+  const {authorDsl4BlockSourceGraphSb3} =
+    await import('../src/builder/dsl4-block-source-author.js');
+  const {createDsl4SourceGraph} = await import('../src/dsl4/source-graph.js');
+  const {createDsl4SourceGraphFrontend} = await import('../src/dsl4/source-graph-frontend.js');
+  const {createDsl4BlockSourceGraph} = await import('../src/dsl4/block-source-export.js');
+  const {extractDsl4BlockSourcesFromProject} =
+    await import('../src/dsl4/turbowarp-yaml-json-block-source.js');
+  const {dsl4TestProductionSourceFrontend: frontend} =
+    await import('./helpers/dsl4-test-frontend.ts');
+  const files: Record<string, string> = {
+    'story.k4.yml':
+      "kamishibai: '4.0'\nscenes:\n  opening:\n    - include: {actions: part.k4.yml}\n    - wait: 3\n",
+    'part.k4.yml': 'actions:\n  - wait: 1\n  - wait: 2\n',
+  };
+  const graph = await createDsl4SourceGraph('story.k4.yml', {readSource: (path) => files[path]!});
+  const result = await buildRelease();
+  const authored = await authorDsl4BlockSourceGraphSb3({
+    baseBytes: result.archive,
+    sourceGraph: graph,
+    sourceFrontend: frontend,
+  });
+  assert(authored.ok, JSON.stringify(authored.diagnostics));
+  const restoreGlobals = installUnsandboxedScriptDom();
+  const vm = new VirtualMachine();
+  try {
+    vm.securityManager.canLoadExtensionFromProject = () => true;
+    vm.securityManager.getSandboxMode = () => 'unsandboxed';
+    await loadProjectQuietly(vm, authored.bytes);
+    const stage = vm.runtime.getTargetForStage();
+    const blocks = stage.blocks._blocks as Record<
+      string,
+      {opcode: string; parent: string | null; inputs: Record<string, {block: string}>}
+    >;
+    const fragment = Object.entries(blocks).find(([, block]) =>
+      block.opcode.endsWith('__actionFragment'),
+    );
+    assert(fragment, 'The fragment body block did not survive loading.');
+    assert(Object.values(blocks).some((block) => block.opcode.endsWith('__includeActions')));
+    // The first wait in the fragment, edited the way the editor changes a number field.
+    const firstWait = blocks[fragment[1].inputs.SUBSTACK!.block]!;
+    stage.blocks.changeBlock({
+      id: firstWait.inputs.SECONDS!.block,
+      element: 'field',
+      name: 'NUM',
+      value: '7',
+    });
+    const saved = JSON.parse(vm.toJSON());
+    const readBack = await createDsl4BlockSourceGraph(extractDsl4BlockSourcesFromProject(saved));
+    const parsed = createDsl4SourceGraphFrontend(frontend).parse(readBack, {
+      featureFlags: {dsl4Runtime: true},
+      maxComposedSourceBytes: 1024 * 1024,
+    });
+    assert.equal(parsed.ok, true, JSON.stringify(parsed.diagnostics));
+    assert.match(parsed.canonicalSource, /- wait: 7\n\s+- wait: 2\n\s+- wait: 3\n/u);
+  } finally {
+    vm.quit?.();
+    restoreGlobals();
+  }
 });

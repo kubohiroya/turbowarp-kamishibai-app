@@ -102,6 +102,7 @@ import {
 } from '../../dist/dsl4/platform/session-backing-diagnostic.js';
 import {dsl4NarrationRuntimeCapability} from '../../dist/dsl4/narration-capability.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../../dist/dsl4/presentation-effects-gate.js';
+import {dsl4ActionFragmentsRuntimeCapability} from '../../dist/dsl4/action-fragments.js';
 import {
   dsl4TextFormattingBlocksRuntimeCapability,
   dsl4TextFormattingRuntimeCapability,
@@ -774,6 +775,8 @@ class KamishibaiDsl4RuntimeExtension {
     ? dsl4PoseCycleRuntimeCapability
     : undefined;
   readonly presentationEffectsCapability = dsl4PresentationEffectsRuntimeCapability;
+  /** Block scripts may keep a scene's actions in action fragment documents. */
+  readonly actionFragmentsCapability = dsl4ActionFragmentsRuntimeCapability;
   readonly textInterpolationCapability = dsl4TextInterpolationRuntimeCapability;
   readonly textFormattingCapability = dsl4TextFormattingRuntimeCapability;
   /** The number and true/false text reporters are defined. */

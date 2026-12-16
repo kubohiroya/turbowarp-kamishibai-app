@@ -931,6 +931,30 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-FRAGMENT-(?:INCLUDE-00[123]|SOURCE-001)$/u,
+    title: ['命令の断片を取り込めません', 'The action fragment cannot be included'],
+    explanation: [
+      '命令の断片は actions だけを持つ文書で、場面の命令の位置に include: {actions: 文書} と書いて取り込みます。',
+      'An action fragment is a document with only actions. A scene includes it where an action goes with include: {actions: document}.',
+    ],
+    recovery: [
+      '断片の文書には actions だけを書き、トップレベルの include ではなく命令の位置の include: {actions: …} で取り込んでください。断片を使う台本は、取り込む文書と一緒に読み込んでください。',
+      'Keep only actions in the fragment and include it with include: {actions: …} where an action goes, not in the top-level include. Read the story together with the documents it includes.',
+    ],
+  },
+  {
+    when: /^K4-FRAGMENT-RUNTIME-001$/u,
+    title: ['命令の断片を読める実行環境が必要です', 'Action fragments need a newer runtime'],
+    explanation: [
+      'ブロック台本の命令の断片を読むには、それに対応した紙芝居ランタイムが必要です。',
+      'A block script with action fragments needs a Kamishibai runtime that reads them.',
+    ],
+    recovery: [
+      '命令の断片に対応した版の紙芝居Appで作ったベースSB3を使ってください。',
+      'Use a base SB3 made with a Kamishibai App version that supports action fragments.',
+    ],
+  },
+  {
     when: /^K4-MACRO-(?:ARGUMENT|DECLARATION|PARAMETER)-001$/u,
     title: [
       '命令マクロの定義や引数を確認してください',

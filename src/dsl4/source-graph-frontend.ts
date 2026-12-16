@@ -9,7 +9,14 @@ import {
   visit,
 } from 'yaml';
 
+import {
+  Dsl4ActionFragmentError,
+  expandDsl4ActionFragments,
+  hasDsl4ActionFragmentInclude,
+} from './action-fragments.js';
+import type {Dsl4ActionFragmentOrigin} from './action-fragments.js';
 import {resolveDsl4FeatureFlags} from './feature-flags.js';
+import {resolveDsl4IncludePath} from './source-graph.js';
 import type {Dsl4Diagnostic, Dsl4SourceFrontend, ParseResult} from './source-frontend.js';
 import {createStoryDocument, deepFreeze, sourceRangeForNode} from './story-document.js';
 import type {SourceRange} from './story-document.js';
@@ -39,6 +46,8 @@ const singletonDeclarationNames = new Set([
 ]);
 const allowedTopLevelKeys = new Set([
   'include',
+  // An action fragment's body; composition puts it where the fragment is included.
+  'actions',
   // Top-level invalidate holds includes behind "use this part"; the Source Graph reads it.
   'invalidate',
   'kamishibai',
@@ -69,6 +78,28 @@ function jsonPathSegments(path: string) {
     segments.push(match[2] === undefined ? value : Number(value));
   }
   return segments;
+}
+
+/** Where each composed action came from, for the scenes and macros that include fragments. */
+class Dsl4FragmentOrigins {
+  readonly #origins = new Map<string, Dsl4ActionFragmentOrigin>();
+  static key(path: readonly (string | number)[]) {
+    return path.map(String).join('\u0000');
+  }
+  set(path: readonly (string | number)[], origin: Dsl4ActionFragmentOrigin) {
+    this.#origins.set(Dsl4FragmentOrigins.key(path), origin);
+  }
+  get size() {
+    return this.#origins.size;
+  }
+  /** The document and in-document path of a composed path, through its longest recorded prefix. */
+  locate(path: readonly (string | number)[]) {
+    for (let end = path.length; end > 0; end--) {
+      const origin = this.#origins.get(Dsl4FragmentOrigins.key(path.slice(0, end)));
+      if (origin) return {sourceId: origin.sourcePath, path: [...origin.path, ...path.slice(end)]};
+    }
+    return undefined;
+  }
 }
 
 /**
@@ -385,13 +416,44 @@ function composeRawStory(
     graph.assetFiles.map((asset) => [`${asset.sourcePath}\0${asset.assetId}`, asset]),
   );
 
+  const origins = new Dsl4FragmentOrigins();
+  /** Expand the fragments one scene or macro includes; diagnose a fragment that cannot be read. */
+  function expandDeclaration(sourcePath: string, namespace: string, id: string, value: unknown) {
+    const wrapped = {[namespace]: {[id]: value}};
+    if (!hasDsl4ActionFragmentInclude(wrapped)) return value;
+    const long = isRecord(value);
+    const body = long ? value.actions : value;
+    if (!Array.isArray(body)) return value;
+    const path = [namespace, id, ...(long || namespace === 'macros' ? ['actions'] : [])];
+    const actions = expandDsl4ActionFragments(body, {
+      sourcePath,
+      bodyPath: path,
+      composedPath: path,
+      resolve(specifier, from, at) {
+        const fragmentPath = resolveDsl4IncludePath(from, specifier);
+        const fragment = parsedNodes.get(fragmentPath)?.raw.actions;
+        if (!Array.isArray(fragment))
+          throw new Dsl4ActionFragmentError(
+            'K4-FRAGMENT-INCLUDE-002',
+            `include: {actions: …} names ${fragmentPath}, which is not an action fragment`,
+            at,
+          );
+        // Each inclusion is its own copy; shared objects would be written as YAML aliases.
+        return {sourcePath: fragmentPath, actions: structuredClone(fragment)};
+      },
+      onOrigin: (at, origin) => origins.set(at, origin),
+    });
+    return long ? {...value, actions} : actions;
+  }
+
   for (const sourcePath of graph.discoveryOrder) {
     const parsed = parsedNodes.get(sourcePath);
     // Every discovery path was parsed into this map before composition began.
     if (!parsed) continue;
     const raw = parsed.raw;
     for (const [name, value] of Object.entries(raw)) {
-      if (name === 'include' || name === 'invalidate') continue;
+      // A fragment's actions are composed where it is included, not as a declaration.
+      if (name === 'include' || name === 'invalidate' || name === 'actions') continue;
       if (name === 'kamishibai') {
         if (sourcePath !== graph.entryPath) {
           diagnostics.push(
@@ -425,7 +487,29 @@ function composeRawStory(
         }
         const target = (composed[name] ?? {}) as Record<string, unknown>;
         composed[name] = target;
-        for (const [id, declaration] of Object.entries(value)) {
+        for (const [id, written] of Object.entries(value)) {
+          let declaration: unknown = written;
+          if (name === 'scenes' || name === 'macros') {
+            try {
+              declaration = expandDeclaration(sourcePath, name, id, written);
+            } catch (error) {
+              if (!(error instanceof Dsl4ActionFragmentError)) throw error;
+              const located = origins.locate(error.path);
+              const at = located?.path ?? error.path;
+              const origin = parsedNodes.get(located?.sourceId ?? sourcePath) ?? parsed;
+              diagnostics.push(
+                diagnostic(
+                  error.code,
+                  error.message,
+                  located?.sourceId ?? sourcePath,
+                  `$.${at.join('.')}`,
+                  nodeAtPath(origin.document, at),
+                  origin.lineCounter,
+                ),
+              );
+              continue;
+            }
+          }
           const cloned = structuredClone(declaration) as Record<string, unknown>;
           if (name === 'assets' && isRecord(cloned) && typeof cloned.file === 'string') {
             const resolved = assetPaths.get(`${sourcePath}\0${id}`);
@@ -440,7 +524,7 @@ function composeRawStory(
       }
     }
   }
-  return {composed, diagnostics};
+  return {composed, diagnostics, origins};
 }
 
 function projectStoryOrigins(
@@ -448,6 +532,7 @@ function projectStoryOrigins(
   parsedNodes: ReadonlyMap<string, Dsl4ComposableGraphNode>,
   storyDocument: Dsl4ComposedStoryDocument,
   artifactSourceId: string,
+  fragmentOrigins: Dsl4FragmentOrigins,
 ) {
   type StoryOrigin = {sourceId: string; range: unknown};
   const knownOrigins: Record<string, StoryOrigin> = {};
@@ -462,6 +547,7 @@ function projectStoryOrigins(
     } as Record<string, unknown>;
     delete partialStory.include;
     delete partialStory.invalidate;
+    delete partialStory.actions;
     const partial = createStoryDocument(
       partialStory,
       parsed.document,
@@ -483,15 +569,27 @@ function projectStoryOrigins(
   }
   let order = 0;
   for (const scene of storyDocument.scenes) {
-    const sourceId = sceneSources.get(scene.id) ?? graph.entryPath;
-    const parsed = parsedNodes.get(sourceId);
-    if (!parsed) continue;
-    for (const action of scene.actions) {
+    const sceneSourceId = sceneSources.get(scene.id) ?? graph.entryPath;
+    const sceneSource = parsedNodes.get(sceneSourceId);
+    if (!sceneSource) continue;
+    // A scene that includes fragments has a composed action list; read its raw form for paths.
+    const written = (sceneSource.raw.scenes as Record<string, unknown> | undefined)?.[scene.id];
+    const scenePath = ['scenes', scene.id, ...(isRecord(written) ? ['actions'] : [])];
+    for (const [index, action] of scene.actions.entries()) {
       const narrative = (action as unknown as Record<string, unknown>).narrative as
         import('./narrative-control.js').NarrativeOrigin | undefined;
-      if (!narrative) continue;
+      const composedPath = narrative
+        ? (narrative.callPath ?? narrative.path)
+        : fragmentOrigins.size
+          ? [...scenePath, index]
+          : undefined;
+      if (!composedPath) continue;
+      const located = fragmentOrigins.locate(composedPath);
+      if (!located && !narrative) continue;
+      const sourceId = located?.sourceId ?? sceneSourceId;
+      const parsed = parsedNodes.get(sourceId) ?? sceneSource;
       const range = sourceRangeForNode(
-        parsed.document.getIn(narrative.callPath ?? narrative.path, true),
+        parsed.document.getIn(located?.path ?? composedPath, true),
         parsed.lineCounter,
       );
       actionOrigins.set(action.id, {sourceId, range, order: order++});
@@ -544,6 +642,7 @@ function projectDiagnostics(
   parsedNodes: ReadonlyMap<string, Dsl4ComposableGraphNode>,
   input: Readonly<{diagnostics: readonly Dsl4Diagnostic[]}>,
   artifactSourceId: string,
+  fragmentOrigins: Dsl4FragmentOrigins,
 ) {
   const declarationOrigins = new Map<string, Dsl4SourceGraphDeclaration>(
     graph.declarations.map((declaration) => [
@@ -561,6 +660,17 @@ function projectDiagnostics(
     const section = segments[0];
     // Track diagnostics already use the original source path and range.
     if (graph.localization && (section === 'lines' || section === 'labels')) return value;
+    const fragment = fragmentOrigins.locate(segments);
+    if (fragment) {
+      const parsed = parsedNodes.get(fragment.sourceId);
+      const node = parsed?.document ? nodeAtPath(parsed.document, fragment.path) : null;
+      if (parsed && node)
+        return {
+          ...value,
+          sourceId: fragment.sourceId,
+          range: sourceRangeForNode(node, parsed.lineCounter),
+        };
+    }
     const name = segments[1];
     const declaration =
       typeof section === 'string' &&
@@ -682,7 +792,7 @@ export function createDsl4SourceGraphFrontend(sourceFrontend: Dsl4SourceFrontend
         return deepFreeze({
           ...parsed,
           diagnostics: sortDiagnostics(
-            projectDiagnostics(graph, composableNodes, parsed, artifactSourceId),
+            projectDiagnostics(graph, composableNodes, parsed, artifactSourceId, composed.origins),
             [
               ...discoveryOrder,
               ...(graph.localization?.nodes.map(({sourcePath}) => sourcePath) ?? []),
@@ -698,6 +808,7 @@ export function createDsl4SourceGraphFrontend(sourceFrontend: Dsl4SourceFrontend
           // The single-source frontend already validated the document it returns on `ok`.
           parsed.storyDocument as unknown as Dsl4ComposedStoryDocument,
           artifactSourceId,
+          composed.origins,
         ),
       });
     },
