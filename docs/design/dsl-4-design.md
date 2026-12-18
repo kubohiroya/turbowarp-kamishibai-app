@@ -1231,7 +1231,7 @@ Kamishibai Adapterが初めて、汎用scopeへ紙芝居の意味を対応付け
 | action             | scene scopeの子scope                  | action完了、失敗、scene遷移、error  |
 | manual             | 明示的に選択したowner scopeまたはroot | 呼び出し側の`free`または親scope解放 |
 
-- StoryDocumentを`kamishibai.storyDocument` type tagでstory scopeへ格納する
+- StoryDocumentの種別・版・場面数を`kamishibai.storyDocument` type tagでstory scopeへ格納し、不変の場面列をIteratorで保持する
 - ActionViewと一時query結果をaction scopeへ格納する
 - Generic Store ErrorへStoryPathとSource Mapを付加し、`K4-*`診断へ変換する
 - Scratch Action RegistryのthreadとActionContext referenceを関連付ける

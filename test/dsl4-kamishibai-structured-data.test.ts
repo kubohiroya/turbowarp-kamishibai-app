@@ -126,7 +126,7 @@ test('owns StoryDocument, scene, and ActionView in nested scopes with no orphan'
   assert.deepEqual(session.debugSnapshot().counts, {
     scopes: 2,
     entries: 1,
-    nodes: 28,
+    nodes: 4,
     leases: 0,
     handles: 3,
     tombstones: 0,
@@ -209,6 +209,40 @@ test('owns StoryDocument, scene, and ActionView in nested scopes with no orphan'
     tombstones: 0,
     referenceEdges: 0,
   });
+});
+
+test('plays a long story within the same ownership budget as a short one', () => {
+  const scenes = Array.from({length: 5000}, (_, index) => ({
+    id: String(index),
+    actions: [
+      {
+        id: `/scenes/${index}/actions/0`,
+        command: 'wait',
+        target: null,
+        args: {seconds: index},
+      },
+    ],
+  }));
+  const store = createDsl4ObjectStore();
+  const session = createDsl4KamishibaiStructuredDataSession({
+    storyDocument: {...story, scenes},
+    store,
+  });
+  session.beginStory();
+  assert.equal(store.debugSnapshot().counts.nodes, 4);
+  const last = requireDefined(scenes.at(-1), 'the last scene');
+  requireDefined(last.actions[0], 'the last action').args.seconds = 0;
+  for (const index of [0, 4999, 1]) {
+    const {scene, sceneIndex} = session.enterScene(String(index));
+    assert.equal(sceneIndex, index);
+    assert.deepEqual(scene.actions[0]?.args, {seconds: index});
+    const step = actionStep(session.beginNextAction(), 'the current action');
+    assert.equal(step.action.command, 'wait');
+    assert.equal(store.debugSnapshot().counts.entries, 2);
+  }
+  session.endStory();
+  assert.equal(store.debugSnapshot().counts.nodes, 0);
+  session.dispose();
 });
 
 test('rejects invalid typed positions without partially changing Store ownership', () => {
