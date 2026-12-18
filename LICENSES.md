@@ -25,23 +25,23 @@ license表示とsource repositoryを正本とします。
 | -------------------------------------------- | ----------------- | ------------ | ---------------------------------------------- |
 | @kubohiroya/turbowarp-app-shell              | 0.6.4             | MPL-2.0      | `kubohiroya/turbowarp-app-shell`               |
 | @kubohiroya/turbowarp-asset-cache            | 0.10.3            | MPL-2.0      | `kubohiroya/turbowarp-asset-cache`             |
-| @kubohiroya/turbowarp-kvs                    | 0.7.2             | MPL-2.0      | `kubohiroya/turbowarp-kvs`                     |
-| @kubohiroya/turbowarp-async-input            | 0.15.1            | MPL-2.0      | `kubohiroya/turbowarp-async-input`             |
-| @kubohiroya/turbowarp-bubble                 | 0.25.0            | MPL-2.0      | `kubohiroya/turbowarp-bubble`                  |
-| @kubohiroya/turbowarp-camera-source          | 0.26.1            | MPL-2.0      | `kubohiroya/turbowarp-camera-source`           |
+| @kubohiroya/turbowarp-kvs                    | 0.7.3             | MPL-2.0      | `kubohiroya/turbowarp-kvs`                     |
+| @kubohiroya/turbowarp-async-input            | 0.16.0            | MPL-2.0      | `kubohiroya/turbowarp-async-input`             |
+| @kubohiroya/turbowarp-bubble                 | 0.25.1            | MPL-2.0      | `kubohiroya/turbowarp-bubble`                  |
+| @kubohiroya/turbowarp-camera-source          | 0.26.2            | MPL-2.0      | `kubohiroya/turbowarp-camera-source`           |
 | @kubohiroya/turbowarp-extension-manifest     | 0.10.2            | MPL-2.0      | `kubohiroya/turbowarp-extension-manifest`      |
 | @kubohiroya/turbowarp-extension-loader       | 0.19.2            | MPL-2.0      | `kubohiroya/turbowarp-extension-loader`        |
-| @kubohiroya/turbowarp-sb3-save-format        | 0.8.5             | MPL-2.0      | `kubohiroya/turbowarp-sb3-save-format`         |
-| @kubohiroya/turbowarp-local-preview          | 0.3.1             | MPL-2.0      | `kubohiroya/turbowarp-local-preview`           |
+| @kubohiroya/turbowarp-sb3-save-format        | 0.8.6             | MPL-2.0      | `kubohiroya/turbowarp-sb3-save-format`         |
+| @kubohiroya/turbowarp-local-preview          | 0.3.2             | MPL-2.0      | `kubohiroya/turbowarp-local-preview`           |
 | @kubohiroya/turbowarp-live-reload-controller | 0.4.2             | MPL-2.0      | `kubohiroya/turbowarp-live-reload-controller`  |
 | @kubohiroya/turbowarp-runtime-expression     | 0.13.2            | MPL-2.0      | `kubohiroya/turbowarp-runtime-expression`      |
 | @kubohiroya/turbowarp-runtime-adapter        | 0.6.1             | MPL-2.0      | `kubohiroya/turbowarp-runtime-adapter`         |
 | @kubohiroya/turbowarp-svg-text               | 0.17.3            | MPL-2.0      | `kubohiroya/turbowarp-svg-text`                |
 | @kubohiroya/turbowarp-teachable-machine      | 4.6.1             | MPL-2.0      | `kubohiroya/turbowarp-teachable-machine`       |
-| @kubohiroya/turbowarp-document-data          | 0.8.3             | MPL-2.0      | `kubohiroya/turbowarp-document-data`           |
+| @kubohiroya/turbowarp-document-data          | 0.9.0             | MPL-2.0      | `kubohiroya/turbowarp-document-data`           |
 | @kubohiroya/turbowarp-named-data             | 0.9.1             | MPL-2.0      | `kubohiroya/turbowarp-named-data`              |
-| @kubohiroya/turbowarp-document-source        | 0.4.1             | MPL-2.0      | `kubohiroya/turbowarp-document-source`         |
-| @kubohiroya/turbowarp-yaml-json              | 0.12.3            | MPL-2.0      | `kubohiroya/turbowarp-yaml-json`               |
+| @kubohiroya/turbowarp-document-source        | 0.4.3             | MPL-2.0      | `kubohiroya/turbowarp-document-source`         |
+| @kubohiroya/turbowarp-yaml-json              | 0.12.5            | MPL-2.0      | `kubohiroya/turbowarp-yaml-json`               |
 | @teachablemachine/pose                       | 0.8.6             | Apache-2.0   | `googlecreativelab/teachablemachine-libraries` |
 | @tensorflow/tfjs                             | 4.22.0            | Apache-2.0   | `tensorflow/tfjs`                              |
 | @turbowarp/scratch-storage                   | 2.2.0             | BSD-3-Clause | `TurboWarp/scratch-storage`                    |
@@ -65,7 +65,7 @@ npm runtime packageへ直接組み込みません。Packagerが成果物へ含�
 
 | package                                     | version | license      | source repository                            |
 | ------------------------------------------- | ------- | ------------ | -------------------------------------------- |
-| @kubohiroya/sb3-toolchain                   | 0.35.2  | MPL-2.0      | `kubohiroya/sb3-toolchain`                   |
+| @kubohiroya/sb3-toolchain                   | 0.35.3  | MPL-2.0      | `kubohiroya/sb3-toolchain`                   |
 | @kubohiroya/vite-plugin-turbowarp-extension | 1.0.2   | MPL-2.0      | `kubohiroya/vite-plugin-turbowarp-extension` |
 | @turbowarp/packager                         | 3.14.0  | MPL-2.0      | `TurboWarp/packager`                         |
 | @turbowarp/sbdl                             | 7.0.0   | MIT          | `forkphorus/sb-downloader`                   |
