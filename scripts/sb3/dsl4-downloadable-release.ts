@@ -550,7 +550,7 @@ export async function createDsl4RuntimeExtensionSource({
   profile = 'authoring',
   narrativeControlEnabled = dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
   localizedStoryEnabled = dsl4StandardProductionFeatureFlags.dsl4LocalizedStory,
-  actionMacrosEnabled = false,
+  actionMacrosEnabled = dsl4StandardProductionFeatureFlags.dsl4ActionMacros,
 } = {}) {
   if (!runtimeProfiles.has(profile)) {
     throw new TypeError('DSL 4.0 runtime profile must be authoring or playback');
@@ -601,6 +601,7 @@ async function buildDsl4RuntimeExtensionSource(
             profile: 'playback',
             narrativeControlEnabled,
             localizedStoryEnabled,
+            actionMacrosEnabled,
           }),
         )
       : null;
@@ -697,7 +698,7 @@ export async function createDsl4RuntimeBundleSource({
   profile = 'authoring',
   narrativeControlEnabled = dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
   localizedStoryEnabled = dsl4StandardProductionFeatureFlags.dsl4LocalizedStory,
-  actionMacrosEnabled = false,
+  actionMacrosEnabled = dsl4StandardProductionFeatureFlags.dsl4ActionMacros,
 } = {}) {
   const [runtimeExtensionSource, externalExtensionSources] = await Promise.all([
     createDsl4RuntimeExtensionSource({

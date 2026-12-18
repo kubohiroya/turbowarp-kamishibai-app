@@ -58,6 +58,7 @@ import {
 import {
   createDsl4StructuredBlockSourceDeclaration,
   dsl4BlockAuthoringExtensionId,
+  dsl4BlockAuthoringDefaultFeatureFlags,
 } from '../dsl4/structured-block-source.js';
 import {createDsl4SourceGraphFrontend} from '../dsl4/source-graph-frontend.js';
 import {createDsl4BlockSourceGraph} from '../dsl4/block-source-export.js';
@@ -154,7 +155,7 @@ function removeRetiredSourceBlocks(url: unknown): unknown {
 function writeAuthoredProject(
   baseBytes: Uint8Array,
   modules: readonly AuthoringModule[],
-  sourceSections = false,
+  sourceSections: boolean = dsl4BlockAuthoringDefaultFeatureFlags.sourceSections,
   narrativeRuntimeSource?: string,
   invalidatedRecognition = false,
   presentationEffects = false,
@@ -323,7 +324,8 @@ function writeAuthoredProject(
     );
   // A current runtime defines the declarations itself; an older base keeps the retired extension.
   const declarations =
-    (!usesActionMacros || baseSupportsMacros) &&
+    (!usesActionMacros ||
+      dsl4HasRuntimeCapability(undefined, runtimeUrl, dsl4ActionMacrosRuntimeCapability)) &&
     dsl4HasRuntimeCapability(undefined, runtimeUrl, dsl4UnifiedDeclarationsRuntimeCapability)
       ? 'unified'
       : 'legacy';
@@ -455,7 +457,7 @@ export function authorDsl4BlockSourceSb3({
   sourceText,
   sourceFrontend,
   sourceId = 'main',
-  sourceSections = false,
+  sourceSections = dsl4BlockAuthoringDefaultFeatureFlags.sourceSections,
   narrativeRuntimeSource,
 }: {
   baseBytes: Uint8Array;
@@ -534,7 +536,7 @@ export async function authorDsl4BlockSourceGraphSb3({
   sourceGraph,
   sourceFrontend,
   sourceId = 'main',
-  sourceSections = false,
+  sourceSections = dsl4BlockAuthoringDefaultFeatureFlags.sourceSections,
   narrativeRuntimeSource,
 }: {
   baseBytes: Uint8Array;

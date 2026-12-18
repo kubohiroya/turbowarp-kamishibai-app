@@ -7,9 +7,12 @@ interface DocumentViewsStartupEnvironment {
 export function readEmbeddedYamlDocumentViewsFlag(
   environment: DocumentViewsStartupEnvironment = globalThis as DocumentViewsStartupEnvironment,
 ): boolean {
-  if (environment.TW_EMBEDDED_DOCUMENT_VIEWS === true) return true;
+  if (typeof environment.TW_EMBEDDED_DOCUMENT_VIEWS === 'boolean')
+    return environment.TW_EMBEDDED_DOCUMENT_VIEWS;
   const search = environment.location?.search;
-  return typeof search === 'string' && new URLSearchParams(search).get('twPlusYamlEditor') === '1';
+  const value =
+    typeof search === 'string' ? new URLSearchParams(search).get('twPlusYamlEditor') : null;
+  return value !== '0' && value !== 'false';
 }
 
 /** Fixed once when the owner runtime starts; pure source codecs do not read this environment. */

@@ -57,6 +57,7 @@ const client = createDsl4LocalPreviewBrowserBootstrap({
     localizedStoryEnabled,
   }),
   featureFlags: {
+    dsl4ActionMacros: actionMacrosEnabled,
     dsl4NarrativeControl: narrativeControlEnabled,
     dsl4LocalizedStory: localizedStoryEnabled,
     dsl4PresentationEffects: presentationEffectsEnabled,

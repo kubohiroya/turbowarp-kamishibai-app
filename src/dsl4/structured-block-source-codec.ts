@@ -7,6 +7,7 @@ import {
   type Dsl4TextValue,
 } from './text-interpolation.js';
 import {isDsl4ActorCoreSourceAction, isDsl4ReservedCustomActionName} from './action-registry.js';
+import {dsl4StandardProductionFeatureFlags as standard} from './feature-flags.js';
 import {dsl4BlockAuthoringIconSvg} from './authoring-icon.js';
 import {dsl4AuthoringPaletteGroups, withDsl4PaletteGroups} from './block-palette-i18n.js';
 import {parse, stringify} from 'yaml';
@@ -72,7 +73,7 @@ export const dsl4ConfigDefinitionKeys = new Set([
   'recognition',
 ]);
 export const dsl4IncludeBlocksOpcode = `${dsl4BlockAuthoringExtensionId}_includeBlocks`;
-export const dsl4BlockAuthoringDefaultFeatureFlags = Object.freeze({sourceSections: false});
+export const dsl4BlockAuthoringDefaultFeatureFlags = Object.freeze({sourceSections: true});
 const prefix = `${dsl4BlockAuthoringExtensionId}_`;
 /** The "use this part" menu value of a story constant: `constant:<name>`. */
 export const dsl4SectionConstantPrefix = 'constant:';
@@ -321,10 +322,10 @@ function decodeLocalizedBlockText(text: string) {
 /** Pure declarations shared by authored extensions and isolated read-only previews. */
 export function createDsl4BlockAuthoringInfo({
   sourceSections = dsl4BlockAuthoringDefaultFeatureFlags.sourceSections,
-  narrativeControlEnabled = false,
-  actionMacrosEnabled = false,
+  narrativeControlEnabled = standard.dsl4NarrativeControl,
+  actionMacrosEnabled = standard.dsl4ActionMacros,
   referenceViews = true,
-  localizedStoryEnabled = false,
+  localizedStoryEnabled = standard.dsl4LocalizedStory,
 }: {
   sourceSections?: boolean;
   narrativeControlEnabled?: boolean;

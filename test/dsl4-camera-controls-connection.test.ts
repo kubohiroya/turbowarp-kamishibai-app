@@ -61,7 +61,7 @@ async function createEntry({
       getComputedStyle: () => ({getPropertyValue: () => stageAngle}),
     });
     Object.assign(document, {
-      documentElement: {dataset: stageCameraRotation ? {dsl4StageCameraRotation: 'true'} : {}},
+      documentElement: {dataset: stageCameraRotation ? {} : {dsl4StageCameraRotation: 'false'}},
     });
   }
   const microtasks: Array<() => void> = [];

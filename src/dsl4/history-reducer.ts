@@ -247,6 +247,7 @@ function move(
   command: string,
   current: HistoryCurrentPosition | null,
   completedBoundaries: boolean,
+  previousSceneFromAnywhere: boolean,
 ) {
   if (command === 'history.previousAction') {
     if (completedBoundaries) return moveToPreviousCompletion(state, command, current);
@@ -286,7 +287,8 @@ function move(
     completedBoundaries && current
       ? current.actionIndex === 0 && !current.inProgress
       : isAtSceneStart(state, current);
-  const offset = command === 'history.previousScene' ? (atStart ? -1 : 0) : 1;
+  const offset =
+    command === 'history.previousScene' ? (atStart || previousSceneFromAnywhere ? -1 : 0) : 1;
   const nextSceneVisitCursor = state.sceneVisitCursor + offset;
   if (nextSceneVisitCursor < 0 || nextSceneVisitCursor >= state.sceneVisits.length) {
     return success(state, false);
@@ -376,7 +378,13 @@ export function createDsl4HistoryReducer({
     if (event.type === 'history.previousAction' && matchesPreviousText)
       return moveToPreviousText(state, event.type, matchesPreviousText, event.displayedTextIndex);
     if (historyCommands.has(event.type))
-      return move(state, event.type, readCurrentPosition(event.current), completedBoundaries);
+      return move(
+        state,
+        event.type,
+        readCurrentPosition(event.current),
+        completedBoundaries,
+        event.previousSceneFromAnywhere === true,
+      );
     if (event.type !== 'scene.enter' && event.type !== 'action.commit') {
       return failure(state, 'K4-HISTORY-EVENT-001', `Unsupported history event: ${event.type}`);
     }

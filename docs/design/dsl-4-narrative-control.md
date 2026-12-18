@@ -205,7 +205,7 @@ lockfile固定で依存を用意して`pnpm build:lib`後の`bin/turbowarp-kamis
 
 共通の命令列を `macros` に名前付きで定義し、シーンの命令位置に `include: {macro: 名前, args: {...}}`
 と書いて呼び出します。同じ台本内でも、トップレベルの `include` で取り込んだ別ファイルでも、呼び出し方は共通です。
-この構文は既定OFFの機能フラグ `dsl4ActionMacros` で段階導入します。 [Issue #1302](https://github.com/kubohiroya/turbowarp-kamishibai-app/issues/1302)
+StandardとCLIはこの構文を既定で受け付けます。[導入時の仕様](https://github.com/kubohiroya/turbowarp-kamishibai-app/issues/1302)と[現在の既定値](dsl-4-feature-defaults.ja.md)を参照してください。
 
 ```yaml
 kamishibai: "4.0"
@@ -268,15 +268,12 @@ YAMLと編集用ブロック台本の往復では、`macros` の定義、命令�
 `include` のファイル境界を保持します。編集ブロックでは定義の `params` と `actions`、呼び出しの `args` を
 JSON欄で編集できます。台本と編集用ハットのバージョンは `4.0` です。
 
-CLIの `validate-dsl4`、`author-block-dsl`、`export-block-dsl`、`preview-dsl4`、
-`build-dsl4` では `--action-macros` で有効にします。
-通常のStandardランタイムで上演する作品は `build-dsl4 --action-macros --distribution-profile compiled`
-で生成します。編集用SB3とsourceプロファイルのSB3を直接再生する場合は、
-`createDsl4RuntimeBundleSource({actionMacrosEnabled: true})` で生成した対応ランタイムをベースに使用します。
-対応ランタイムのないsourceプロファイルのビルドは `K4-MACRO-RUNTIME-001` で診断します。
+CLIの `validate-dsl4`、`author-block-dsl`、`export-block-dsl`、`preview-dsl4`、`build-dsl4` は追加指定なしでマクロを扱えます。
+Standard の編集用SB3ではマクロの定義と呼び出しを元の文書に分けて保持します。
+`--action-macros` は従来のコマンドとの互換性のために残しています。マクロを禁止して検証するには `--no-action-macros` を指定します。
 
-切り戻しは実装コミットをrevertします。旧版でマクロを使う作品を扱う場合は、呼び出しを通常命令に展開した台本を使います。
-作品への適用とAppの配布は別作業です。
+独自の古いランタイムがマクロを読めない場合、source形式のビルドは `K4-MACRO-RUNTIME-001` で止まります。
+旧版に渡すときは、元の台本を残して `build-dsl4 --distribution-profile compiled` で展開済みの配布版を作ります。
 
 長い場面の命令列を別の文書に分けるには、命令マクロではなく[命令の断片](dsl-4-action-fragments.md)を使います。
 断片は合成時に展開し、ブロック台本では通常の命令ブロックのスクリプトになります。

@@ -231,13 +231,8 @@ APIを持たないホストでも専用色と絵文字のメニューを表示�
 装飾は編集用拡張へ埋め込むため、既存のSB3へ反映する場合は更新したCLIで再生成します。
 見た目の切り戻しは以前のCLIでの再生成、パレットの切り戻しは`sourceSections: false`です。
 
-生成時のパレット表示フラグ`sourceSections`は既定OFFです。読み取り場所と既定値は
-`src/dsl4/structured-block-source.ts`の`dsl4BlockAuthoringDefaultFeatureFlags`です。
-CLIでは次のように明示して有効化します。
-
-```sh
-turbowarp-kamishibai author-block-dsl --input story.k4.yml --base base.sb3 --output blocks.sb3 --block-sections true
-```
+編集用パレットの「この部分を使う」は既定で表示します。旧拡張で生成時に非表示にするときは
+`author-block-dsl --block-sections false` を指定します。Standardの起動設定は[新機能の既定値](dsl-4-feature-defaults.ja.md)を参照してください。
 
 台本の宣言列では定義を、sceneの内側では命令を囲みます。scene全体とincludeBlocksは囲めません。
 最大32段の入れ子に制限します。オフでも接続・循環・JSON構文・基本型の安全な読み取りは検査し、

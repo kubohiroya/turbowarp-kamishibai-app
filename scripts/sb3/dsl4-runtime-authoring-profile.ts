@@ -19,6 +19,7 @@ import {
   requestDsl4BrowserDistributionSaveTarget,
   saveDsl4BrowserDistributionSb3,
 } from '../../dist/dsl4/platform/browser-distribution-build.js';
+import {createDsl4AuthoringAssetOptions} from '../../dist/dsl4/platform/browser-preview-asset-options.js';
 import {createDsl4BrowserPreviewRuntimeComponent} from '../../dist/dsl4/platform/browser-preview-runtime-component.js';
 import {
   buildDsl4BrowserSelectedStoryProject,
@@ -124,6 +125,7 @@ export function installDsl4RuntimeAuthoringProfile(
     createProjectTMRuntime,
     createTransitionPort,
     playbackRuntime = null,
+    actionMacrosEnabled = dsl4NonEmbeddedDevelopmentFeatureFlags.dsl4ActionMacros,
     narrativeControlEnabled = dsl4NonEmbeddedDevelopmentFeatureFlags.dsl4NarrativeControl,
     localizedStoryEnabled = dsl4NonEmbeddedDevelopmentFeatureFlags.dsl4LocalizedStory,
   }: {
@@ -133,6 +135,7 @@ export function installDsl4RuntimeAuthoringProfile(
      * when it cannot be fetched and verified, the work keeps the authoring runtime.
      */
     playbackRuntime?: Dsl4PlaybackRuntimeSite | null;
+    actionMacrosEnabled?: boolean;
     narrativeControlEnabled?: boolean;
     localizedStoryEnabled?: boolean;
     // The runtime entry owns the limits; naming its record keeps every field here.
@@ -157,6 +160,7 @@ export function installDsl4RuntimeAuthoringProfile(
 ) {
   const developmentFeatureFlags = {
     ...dsl4NonEmbeddedDevelopmentFeatureFlags,
+    dsl4ActionMacros: actionMacrosEnabled,
     dsl4NarrativeControl: narrativeControlEnabled,
     dsl4LocalizedStory: localizedStoryEnabled,
   };
@@ -225,6 +229,7 @@ export function installDsl4RuntimeAuthoringProfile(
       if (!document || Array.isArray(document.scripts)) return null;
       const component = await loadDsl4RuntimeComponent(project, this.frontend, {
         ...limits,
+        historyNavigationAvailable: developmentFeatureFlags.dsl4CompletedSceneNavigation,
         localizedStoryEnabled,
         subtleCrypto: globalThis.crypto?.subtle,
       } as unknown as Parameters<typeof loadDsl4RuntimeComponent>[2]);
@@ -252,6 +257,7 @@ export function installDsl4RuntimeAuthoringProfile(
       let liveReload: ReturnType<typeof createDsl4LiveReloadSession>;
       const createSession = createDsl4TurboWarpPreviewSessionFactory({
         featureFlags: developmentFeatureFlags,
+        historyNavigationAvailable: developmentFeatureFlags.dsl4CompletedSceneNavigation,
         preferredStoryLanguages: readDsl4BrowserPreferredLanguages(globalThis.navigator),
         runtimeVersion,
         runtimeComponent: component,
@@ -406,6 +412,17 @@ export function installDsl4RuntimeAuthoringProfile(
       }
       let previewShell;
       try {
+        const assetPipelineOptions =
+          developmentFeatureFlags.dsl4WebPreviewAssetLiveReload &&
+          document.documentElement?.dataset?.dsl4WebPreviewAssetLiveReload !== 'false'
+            ? await createDsl4AuthoringAssetOptions({
+                runtimeVersion,
+                maxFiles: limits.maxAssetFiles,
+                maxTotalBytes: limits.maxTotalAssetBytes,
+                generations: generationComponents,
+                restart: (choice) => this.previewShell?.restart(choice),
+              })
+            : undefined;
         previewShell = createDsl4WebPreviewShell({
           environment: 'development',
           presentation: 'runtime',
@@ -422,7 +439,11 @@ export function installDsl4RuntimeAuthoringProfile(
             : 'en',
           document,
           mount,
-          featureFlags: developmentFeatureFlags,
+          featureFlags: {
+            ...developmentFeatureFlags,
+            dsl4WebPreviewAssetLiveReload: !!assetPipelineOptions,
+          },
+          ...(assetPipelineOptions ? {assetPipelineOptions} : {}),
           protocolSession,
           sessionId: 'nonembedded-sb3',
           sourceFrontend: bindDsl4ProjectSourceFrontend(this.frontend, project),

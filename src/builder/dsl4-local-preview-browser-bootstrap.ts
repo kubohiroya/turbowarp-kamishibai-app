@@ -84,6 +84,7 @@ export function createDsl4LocalPreviewBrowserBootstrap(optionsInput: object) {
     throw new TypeError('browser crypto.randomUUID is required');
   }
   const sessionId = options.sessionId ?? `browser-${globalObject.crypto.randomUUID()}`;
+  const featureFlags = {...dsl4StandardProductionFeatureFlags, ...(options.featureFlags ?? {})};
   return createDsl4LocalPreviewBrowserClient({
     document: globalObject.document,
     location: globalObject.location,
@@ -99,7 +100,8 @@ export function createDsl4LocalPreviewBrowserBootstrap(optionsInput: object) {
       setLoading() {},
     },
     sessionId,
-    featureFlags: {...dsl4StandardProductionFeatureFlags, ...(options.featureFlags ?? {})},
+    featureFlags,
+    historyNavigationAvailable: featureFlags.dsl4CompletedSceneNavigation,
     maxProjectBytes: options.maxProjectBytes,
     maxProjectJsonBytes: options.maxProjectJsonBytes,
     maxSourceBytes:

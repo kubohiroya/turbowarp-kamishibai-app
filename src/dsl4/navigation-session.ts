@@ -660,8 +660,12 @@ export function createDsl4NavigationSession({
     throw error;
   }
 
+  // Tutorial authors opt into free navigation without granting credit for skipped work.
+  const freeNavigation = controlProfile === 'tutorial';
+
   function sceneAdvanceBlocked(runtime = controller.getState()) {
     return (
+      !freeNavigation &&
       sceneProgress !== undefined &&
       (runtime.status === 'running' || runtime.status === 'paused') &&
       typeof runtime.sceneId === 'string' &&
@@ -1052,6 +1056,7 @@ export function createDsl4NavigationSession({
           undefined,
           {
             canSkipScene: (sceneId) =>
+              freeNavigation ||
               !sceneProgress ||
               (paused && sceneId === runtime.sceneId) ||
               sceneProgress.hasCompleted(sceneId),
@@ -1104,7 +1109,9 @@ export function createDsl4NavigationSession({
         if (target === undefined) return unchanged();
         const failure = resumeHistory();
         if (failure) return commandFailure(failure.code, failure.message);
-        trackNavigation(controller.fastForward(command, {sceneId: target, paused}));
+        trackNavigation(
+          controller.fastForward(command, {sceneId: target, paused: paused && !freeNavigation}),
+        );
         return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
       }
       if (defaultNavigationKeysEnabled && historyState?.mode === 'history') {
@@ -1154,6 +1161,7 @@ export function createDsl4NavigationSession({
     const result = historyReducer.reduce(historyState, {
       type: command,
       current: historyCurrentPosition(historyState),
+      previousSceneFromAnywhere: freeNavigation,
       ...(textNavigationEnabled && command === 'history.previousAction'
         ? {displayedTextIndex: displayedTextIndex(runtime)}
         : {}),
@@ -1192,6 +1200,8 @@ export function createDsl4NavigationSession({
       command,
       textNavigationEnabled && command === 'history.previousAction',
     );
+    // A tutorial opens on the destination's first prompt, after its scene setup has run.
+    if (freeNavigation && command === 'history.previousScene') void resumePlayback();
     return deepFreeze({ok: true, changed: true, state: snapshot(), diagnostics: []});
   }
 

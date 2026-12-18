@@ -38,6 +38,8 @@ const featureFlagKeys = new Set([
   'structuredDataIntegrationEnabled',
 ]);
 
+// Bare adapters do not supply the ports required by the App. Its entry points use the
+// Standard or development profile below instead of starting a host in the codec layer.
 export const dsl4DefaultFeatureFlags = deepFreeze({
   dsl4NarrativeControl: false,
   dsl4ActionMacros: false,
@@ -97,6 +99,9 @@ export const dsl4DefaultFeatureFlags = deepFreeze({
 // instead of being re-read and re-hashed from the archive on every re-materialization. Its `prefer`
 // default falls back to direct reads when IndexedDB is unavailable, so enabling it never hard-fails.
 export const dsl4StandardProductionFeatureFlags = deepFreeze({
+  dsl4ActionMacros: true,
+  dsl4CompletedSceneNavigation: true,
+  structuredDataIntegrationEnabled: true,
   dsl4LocalizedStory: true,
   dsl4NarrativeControl: true,
   dsl4Runtime: true,
@@ -129,6 +134,7 @@ export const dsl4StandardProductionFeatureFlags = deepFreeze({
 export const dsl4NonEmbeddedDevelopmentFeatureFlags = deepFreeze({
   ...dsl4StandardProductionFeatureFlags,
   dsl4WebPreviewAdapter: true,
+  dsl4WebPreviewAssetLiveReload: true,
   dsl4BrowserDistributionBuild: true,
   dsl4PreviewReloadOverlay: true,
   dsl4Debugger: true,
@@ -270,6 +276,9 @@ export function resolveDsl4LocalPreviewFeatureFlags(input: unknown = {}) {
   if (!isRecord(input)) return resolveDsl4FeatureFlags(input);
   return resolveDsl4FeatureFlags({
     dsl4Runtime: true,
+    dsl4ActionMacros: dsl4StandardProductionFeatureFlags.dsl4ActionMacros,
+    dsl4NarrativeControl: dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
+    dsl4CompletedSceneNavigation: input.dsl4Runtime !== false,
     dsl4LocalizedStory: input.dsl4Runtime !== false,
     dsl4PresentationEffects: input.dsl4Runtime !== false,
     ...input,

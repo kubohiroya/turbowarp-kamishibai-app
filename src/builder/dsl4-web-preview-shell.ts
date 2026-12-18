@@ -514,7 +514,14 @@ export function createDsl4WebPreviewShell(input: unknown = {}) {
   if (unknownKeys.length > 0) {
     throw new TypeError(`Unknown web preview shell option: ${unknownKeys.sort().join(', ')}`);
   }
-  const featureFlags = resolveDsl4FeatureFlags(options.featureFlags);
+  const flags = options.featureFlags;
+  const featureFlags = resolveDsl4FeatureFlags(
+    isRecord(flags) &&
+      flags.dsl4WebPreviewAdapter === true &&
+      options.assetPipelineOptions !== undefined
+      ? {dsl4WebPreviewAssetLiveReload: true, ...flags}
+      : flags,
+  );
   if (!featureFlags.dsl4WebPreviewAdapter) {
     const snapshot = deepFreeze({version: 1, enabled: false, disposed: false, featureFlags});
     return Object.freeze({
@@ -705,7 +712,13 @@ export function createDsl4WebPreviewShell(input: unknown = {}) {
     }
 
     function queueAssetSource(result: WebPreviewSourceResult) {
-      if (!assetPipeline || !assetPipelineOptions || !selectedProjectRoot || disposed) {
+      if (
+        !assetPipeline ||
+        !assetPipelineOptions ||
+        !selectedProjectRoot ||
+        selectedProjectRoot.dsl4SourceOnly === true ||
+        disposed
+      ) {
         return Promise.resolve();
       }
       const context = {
@@ -728,6 +741,7 @@ export function createDsl4WebPreviewShell(input: unknown = {}) {
       requireActive();
       if (
         result.ok !== true ||
+        selectedProjectRoot?.dsl4SourceOnly === true ||
         !composedFromIncludes(result) ||
         !featureFlags.dsl4WebPreviewAssetLiveReload
       ) {

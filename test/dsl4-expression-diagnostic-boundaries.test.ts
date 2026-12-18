@@ -84,6 +84,7 @@ test('validates every branch expression before creating a stageable StoryDocumen
   const sourceFrontend = frontend(
     {},
     {
+      runtimeStateExpressionsEnabled: false,
       createRuntimeExpressionComposition() {
         calls.push('create');
         return {
