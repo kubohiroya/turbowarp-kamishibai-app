@@ -13,6 +13,7 @@ import {
   dsl4AssetReloadProtocolCapabilities,
 } from '../src/dsl4/index.js';
 import {createFakeDocument} from './helpers/fake-dom.ts';
+import {createDsl4AuthoringAssetOptions} from '../src/dsl4/platform/browser-preview-asset-options.js';
 import {requireRecord} from './helpers/require-value.ts';
 import {thrown} from './helpers/thrown-error.ts';
 
@@ -206,6 +207,59 @@ test('runs a browser file update through stable read, protocol, prepare, activat
   assert.equal(disposed.disposed, true);
   assert.equal(requireRecord(disposed.adapter, 'the disposed adapter').providerCount, 0);
 });
+
+test.each([true, false])(
+  'authoring asset updates preserve the active generation on restart failure (%s)',
+  async (fail) => {
+    const files = project();
+    const source = context();
+    const story = source.sourceResult.storyDocument!;
+    const original = Object.freeze({storyDocument: story});
+    const generations = new WeakMap<object, Readonly<Record<string, unknown>>>([[story, original]]);
+    const restarts: string[] = [];
+    const options = await createDsl4AuthoringAssetOptions({
+      runtimeVersion: '4.0.0',
+      maxFiles: 4,
+      maxTotalBytes: 1024,
+      generations,
+      inspectors: {
+        async inspectImage() {
+          return {width: 12, height: 20};
+        },
+        async inspectAudio() {
+          throw new Error('No audio in fixture');
+        },
+      },
+      restart(choice) {
+        const read = generations.get(story)?.getAssetFile as (
+          id: string,
+          path: string,
+        ) => Uint8Array;
+        assert.match(new TextDecoder().decode(read('Picture', 'picture.svg')), /two/);
+        restarts.push(choice);
+        if (fail) throw new Error('blocked restart');
+      },
+    });
+    assert.ok(options);
+    const instance = createDsl4BrowserAssetReloadPipeline({
+      ...options,
+      sessionId: 'authoring-assets',
+      adapterOptions: {...options.adapterOptions, watchOptions: {clock: clock()}},
+    });
+    try {
+      await instance.start(files.root, source);
+      await instance.commit();
+      assert.deepEqual(restarts, []);
+      files.update();
+      await instance.pollNow();
+      await instance.commit({actualAnchor: 'scene'});
+      assert.deepEqual(restarts, ['currentScene']);
+      assert.equal(generations.get(story) === original, fail);
+    } finally {
+      await instance.dispose();
+    }
+  },
+);
 
 test('auto-applies validated asset generations through the shared reload surface', async () => {
   const document = createFakeDocument();

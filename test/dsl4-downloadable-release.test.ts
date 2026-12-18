@@ -1917,7 +1917,7 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'canNavigateToNextAction',
     ];
     // The Block Script declarations the runtime now defines, in palette order; the source hats,
-    // legacy properties, includes and sections stay hidden from the palette.
+    // legacy properties and includes stay hidden from the palette.
     const declarations = [
       'asset',
       'control',
@@ -1925,6 +1925,7 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'textStyle',
       'variable',
       'constant',
+      'macro',
       'titleScreen',
       'ending',
       'cover',
@@ -1934,6 +1935,7 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'scene',
       'actionFragment',
       'includeActions',
+      'useSection',
       'actionOptions',
       'poseSteps',
       'poseStep',
@@ -1958,9 +1960,21 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'narrativeLogicList',
       'narrativeNot',
       'customAction',
+      'includeMacro',
     ];
     const bundledCommands = [
+      'embeddedYamlRoot',
       'embeddedYaml',
+      'embeddedYamlInclude',
+      'yamlMap',
+      'yamlKey',
+      'yamlSequence',
+      'yamlItem',
+      'yamlScalar',
+      'yamlText',
+      'yamlTextLine',
+      'yamlLineComment',
+      'yamlInlineComment',
       ...declarations,
       ...commands,
       ...stateSurfaceReporters,

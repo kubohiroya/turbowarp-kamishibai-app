@@ -142,18 +142,16 @@ scenes:
     - branch: choice
   ending: []
 `;
-  const disabled = createDsl4ProductionSourceFrontend(schema).parse(
-    story('runtime["status"] == "running"'),
-  );
+  const disabled = createDsl4ProductionSourceFrontend(schema, {
+    runtimeStateExpressionsEnabled: false,
+  }).parse(story('runtime["status"] == "running"'));
   assert.equal(disabled.ok, false);
   assert.equal(
     requireDefined(disabled.diagnostics[0], 'the first diagnostic').code,
     'K4-EXPRESSION-SYNTAX-001',
   );
 
-  const enabledFrontend = createDsl4ProductionSourceFrontend(schema, {
-    runtimeStateExpressionsEnabled: true,
-  });
+  const enabledFrontend = createDsl4ProductionSourceFrontend(schema);
   assert.equal(enabledFrontend.parse(story('runtime["status"] == "running"')).ok, true);
   const unknown = enabledFrontend.parse(story('runtime["private"] == 1'));
   assert.equal(unknown.ok, false);

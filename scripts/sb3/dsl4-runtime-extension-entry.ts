@@ -661,10 +661,9 @@ const productionFeatureFlags = resolveDsl4FeatureFlags({
   dsl4NarrativeControl: DSL4_NARRATIVE_CONTROL,
   dsl4ActionMacros: DSL4_ACTION_MACROS,
   dsl4LocalizedStory: DSL4_LOCALIZED_STORY,
-  dsl4CompletedSceneNavigation: true,
 });
 const stageCameraRotationEnabledAtStartup =
-  globalThis.document?.documentElement?.dataset?.dsl4StageCameraRotation === 'true';
+  globalThis.document?.documentElement?.dataset?.dsl4StageCameraRotation !== 'false';
 
 declare const DSL4_APPLICATION_MENU_ICONS: Readonly<Record<string, string>>;
 declare const DSL4_OFFICIAL_WEBSITE_ICON: string;
@@ -789,8 +788,9 @@ class KamishibaiDsl4RuntimeExtension {
   readonly appScreenCapability = dsl4AppScreenRuntimeCapability;
   /** Writers check this marker before giving the declarations the runtime's own opcodes. */
   readonly unifiedDeclarationsCapability = dsl4UnifiedDeclarationsRuntimeCapability;
-  /** Whether the palette offers the "use this part" block; it follows the loaded project. */
-  sectionBlocksVisible = false;
+  /** Read palette overrides once when the authoring runner starts. */
+  readonly sectionBlocksVisible =
+    globalThis.document?.documentElement?.dataset?.dsl4BlockSections !== 'false';
   lastError: string;
   titleLocale: RuntimeEntryLocale;
   selectedProject: Readonly<Record<string, unknown>> | null;
@@ -992,7 +992,6 @@ class KamishibaiDsl4RuntimeExtension {
         }, 'project-direct-start');
       });
       this.retryCameraPermissionGateAfterStack();
-      this.refreshSectionBlockVisibility();
     });
     // Declarations are inert: their hats never start, and a clicked one does nothing. The builder
     // and the runtime read them as the story's source.
@@ -1230,16 +1229,6 @@ class KamishibaiDsl4RuntimeExtension {
         );
       })
     );
-  }
-
-  /** Offer "use this part" when the loaded project already has sections, and refresh if that changed. */
-  refreshSectionBlockVisibility() {
-    const visible = this.hasAuthoringBlock('useSection');
-    if (visible === this.sectionBlocksVisible) return;
-    this.sectionBlocksVisible = visible;
-    (
-      this.Scratch.vm as {extensionManager?: {refreshBlocks?: () => unknown}} | undefined
-    )?.extensionManager?.refreshBlocks?.();
   }
 
   private localizedMenuSource: unknown;
@@ -3185,7 +3174,7 @@ class KamishibaiDsl4RuntimeExtension {
           ...limits,
           subtleCrypto: globalThis.crypto?.subtle,
           // The runtime host below allows the back commands, so a block story may use them.
-          historyNavigationAvailable: true,
+          historyNavigationAvailable: productionFeatureFlags.dsl4CompletedSceneNavigation,
           onBlockSources: (sources) => {
             this.runtimeBlockDiagnosticLocator = createDsl4RuntimeBlockDiagnosticLocator(
               sources,
@@ -3211,6 +3200,7 @@ class KamishibaiDsl4RuntimeExtension {
       sourceFrontend: this.frontend,
       ...limits,
       globalObject: globalThis,
+      historyNavigationAvailable: productionFeatureFlags.dsl4CompletedSceneNavigation,
       localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
       subtleCrypto: globalThis.crypto?.subtle,
     });
@@ -3335,7 +3325,7 @@ class KamishibaiDsl4RuntimeExtension {
           // commands) run here too; before 4.0.40 only the Editor preview allowed them, and such a
           // story failed to start in a published work. The artifact still records whether its
           // keymap uses history, and a story without those commands runs as before.
-          historyNavigationAvailable: true,
+          historyNavigationAvailable: productionFeatureFlags.dsl4CompletedSceneNavigation,
           historyLimits: dsl4PlaybackHistoryLimits,
           ...(editorDebug ? {debugExecution: editorDebug.coordinator} : {}),
           project,
@@ -3492,6 +3482,7 @@ export type {KamishibaiDsl4RuntimeExtension};
 
 if (DSL4_AUTHORING_PROFILE) {
   installDsl4RuntimeAuthoringProfile(KamishibaiDsl4RuntimeExtension, {
+    actionMacrosEnabled: productionFeatureFlags.dsl4ActionMacros,
     narrativeControlEnabled: productionFeatureFlags.dsl4NarrativeControl,
     localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
     runtimeVersion: extensionVersion,

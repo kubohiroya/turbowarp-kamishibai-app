@@ -1,5 +1,7 @@
 # DSL 4.0 feature flag inventory
 
+> この文書は導入当時の判定を記録したものです。現行の環境別の既定値と切り戻しは [#1420 の対応表](dsl-4-feature-defaults.ja.md) を参照してください。
+
 追跡 Issue: [#794](https://github.com/kubohiroya/turbowarp-kamishibai-app/issues/794)（GA 前の flag 棚卸し）。gate: [#782](https://github.com/kubohiroya/turbowarp-kamishibai-app/issues/782)（4.0 GA release gate）。親 Epic: [#636](https://github.com/kubohiroya/turbowarp-kamishibai-app/issues/636)。
 
 `src/dsl4/feature-flags.ts` の flag それぞれについて、**「出荷 profile で ON」か「意図して OFF」かを 1 行の根拠つきで確定させる。** 4.0 を正式版と呼ぶ前に、実装と test を伴ったまま暗転している在庫を無くすのが目的で、新機能の作業ではない。
@@ -175,12 +177,10 @@ graph の三上限（`--max-source-files`、`--max-total-source-bytes`、`--max-
 
 なお `standard-app-shell.ts:20` は `webPlayer`／`regularEditor`／`packager`／`developmentPreview` の 4 surface を受理値として持つが、**出荷経路で実際に渡されるのは `packager` と `regularEditor` の 2 つだけ**で、`webPlayer` は test と fixture にしか現れない（`scripts/sb3/dsl4-runtime-extension-entry.ts:1288` が唯一の production 呼び出し）。flag は surface 非依存の起動時固定値なので上の表の意味は保たれるが、surface ごとに条件を変えたくなった時点でこの構造を見直す必要がある。
 
-## 編集用パレットの明示 opt-in
+## 編集用パレット
 
-`sourceSections`はruntimeの実行フラグではなく、生成する編集用SB3の「この部分を使う」ブロックを
-パレットへ表示する起動時設定です。既定false、CLIの`--block-sections true`で有効化します。
-読み取り場所は`src/dsl4/structured-block-source.ts`の`dsl4BlockAuthoringDefaultFeatureFlags`です。
-既存の台本と保存済みブロックの読取互換性を保ち、falseに戻すと新規生成時のパレットで非表示にします。
+「この部分を使う」は既定で表示します。`sourceSections` は旧拡張向けのパレット表示を指定します。
+`--block-sections false` で隠しても既存の台本と保存済みブロックを読めます。
 
 ## 物語の反復と条件分岐（4.0 RC改訂・未配布）
 

@@ -88,10 +88,9 @@ export async function buildDsl4Story(
     maxAssetFileBytes: dsl4CliDefaultLimits.maxAssetFileBytes,
     maxAssetFiles: dsl4CliDefaultLimits.maxAssetFiles,
     maxTotalAssetBytes: dsl4CliDefaultLimits.maxTotalAssetBytes,
-    featureFlags: {dsl4NarrativeControl: narrativeControlEnabled, dsl4ActionMacros: false},
+    featureFlags: dsl4StandardProductionFeatureFlags,
     replaceExisting: options.replaceExisting ?? options.baseSb3 === undefined,
     sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
-      actionMacrosEnabled: false,
       narrativeControlEnabled,
       limits: {maxCanonicalSourceBytes: dsl4CliDefaultLimits.maxSourceBytes},
     }),

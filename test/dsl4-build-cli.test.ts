@@ -225,7 +225,14 @@ test('parses build-dsl4 defaults and rejects incomplete or invalid input', () =>
   assert.equal(parsedBuild.channel, 'bundled');
   assert.equal(parsedBuild.controlProfile, 'production');
   assert.equal(parsedBuild.maxAssetFiles, limits.maxAssetFiles);
-  assert.equal(parsedBuild.historyNavigationAvailable, false);
+  assert.equal(parsedBuild.historyNavigationAvailable, undefined);
+  assert.equal(
+    parsedOptions(
+      parseCliArguments([...cliArguments(fixture), '--no-history-navigation']),
+      'build-dsl4',
+    ).historyNavigationAvailable,
+    false,
+  );
   assert.equal(parsedBuild.replaceExisting, false);
   assert.match(usage(), /build-dsl4/u);
   assert.match(usage(), /--enable-source-includes/u);

@@ -1,3 +1,4 @@
+import {dsl4StandardProductionFeatureFlags as standard} from '../dsl4/feature-flags.js';
 export {serializeDsl4CanonicalDocument} from '../dsl4/canonical-document.js';
 import {readFile, stat} from 'node:fs/promises';
 import path from 'node:path';
@@ -97,8 +98,8 @@ export async function validateDsl4SourceFile({
   sourceFrontend,
   maxSourceBytes,
   sourceId = 'main',
-  localizedStoryEnabled = false,
-  actionMacrosEnabled = false,
+  localizedStoryEnabled = standard.dsl4LocalizedStory,
+  actionMacrosEnabled = standard.dsl4ActionMacros,
 }: {
   input: string | URL;
   sourceFrontend: Dsl4SourceFrontend;
@@ -207,7 +208,7 @@ export async function validateDsl4SourceFile({
   try {
     if (
       (localizedStoryEnabled && dsl4SourceDeclaresLocalization(canonicalSource)) ||
-      (actionMacrosEnabled && dsl4SourceDeclaresIncludes(canonicalSource))
+      dsl4SourceDeclaresIncludes(canonicalSource)
     ) {
       const inputPath = typeof input === 'string' ? input : fileURLToPath(input);
       const graph = await loadDsl4BuildSourceGraph(

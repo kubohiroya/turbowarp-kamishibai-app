@@ -50,6 +50,8 @@ function runtimeBlocks(): Block[] {
 describe('palette groups', () => {
   test('every authoring block belongs to a group, and every group opcode names a block', () => {
     const info = createDsl4BlockAuthoringInfo({
+      // This fixture describes the legacy palette, which lacks the runtime's locale menus.
+      localizedStoryEnabled: false,
       sourceSections: true,
       narrativeControlEnabled: true,
       actionMacrosEnabled: true,
@@ -82,6 +84,8 @@ describe('palette groups', () => {
 
   test('each group has its own icon, the extension icon with a badge, safe in a CSS url()', () => {
     const info = createDsl4BlockAuthoringInfo({
+      // This fixture describes the legacy palette, which lacks the runtime's locale menus.
+      localizedStoryEnabled: false,
       sourceSections: true,
       narrativeControlEnabled: true,
     });
@@ -122,6 +126,8 @@ describe('palette groups', () => {
 describe('Japanese texts', () => {
   test('every translated text keeps the arguments of the English one', () => {
     const authoring = createDsl4BlockAuthoringInfo({
+      // This fixture describes the legacy palette, which lacks the runtime's locale menus.
+      localizedStoryEnabled: false,
       sourceSections: true,
       narrativeControlEnabled: true,
     }).blocks as Block[];
@@ -235,6 +241,8 @@ describe('script relation declarations', () => {
       ['choice', {references: [options]}],
     ]);
     const info = createDsl4BlockAuthoringInfo({
+      // This fixture describes the legacy palette, which lacks the runtime's locale menus.
+      localizedStoryEnabled: false,
       sourceSections: true,
       narrativeControlEnabled: true,
     });

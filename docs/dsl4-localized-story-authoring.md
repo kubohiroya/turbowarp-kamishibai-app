@@ -77,19 +77,18 @@ lines:
 
 ## 2. 編集用SB3を作る
 
-`standard-with-narrator.sb3` には、Standard DSL 4.0のベースをTurboWarp Plus Editorで開き、登場人物や背景を追加したSB3を指定します。元のSB3を残したまま、多言語対応ランタイムを持つ編集用・配布用のベースを作ります。ベースの出力先には新しいファイル名を使います。
+Standardでは多言語台本を既定で扱えます。登場人物や背景を追加したベースを `standard-with-narrator.sb3` とし、
+編集用と配布用の作品をそれぞれ別の名前で出力します。多言語台本を使わない環境での互換性を確認するには
+`--no-localized-story` を指定します。
 
 ~~~sh
 pnpm install
 pnpm build:lib
 
-node scripts/sb3/create-localized-dsl4-base.ts standard-with-narrator.sb3 localized-authoring-base.sb3 authoring
-node scripts/sb3/create-localized-dsl4-base.ts standard-with-narrator.sb3 localized-playback-base.sb3 playback
+node bin/turbowarp-kamishibai.mjs validate-dsl4 --input work/story.k4.yml
 
-node bin/turbowarp-kamishibai.mjs validate-dsl4 --localized-story --input work/story.k4.yml
-
-node bin/turbowarp-kamishibai.mjs build-dsl4 --localized-story \
-  --base localized-authoring-base.sb3 --project-root work --source story.k4.yml \
+node bin/turbowarp-kamishibai.mjs build-dsl4 \
+  --base standard-with-narrator.sb3 --project-root work --source story.k4.yml \
   --control-profile production --channel bundled --replace-existing --output editable.sb3
 ~~~
 
@@ -101,7 +100,7 @@ node bin/turbowarp-kamishibai.mjs build-dsl4 --localized-story \
 ブロック編集後にYAMLを正本に戻すには、保存したSB3を書き出します。
 
 ~~~sh
-node bin/turbowarp-kamishibai.mjs export-block-dsl --localized-story \
+node bin/turbowarp-kamishibai.mjs export-block-dsl \
   --input editable.sb3 --output-dir export --name my-story
 ~~~
 
@@ -112,8 +111,8 @@ node bin/turbowarp-kamishibai.mjs export-block-dsl --localized-story \
 編集用SB3とは別ファイルに、配布用SB3を生成します。`compiled` は共通台本と各言語の台詞・選択肢の表示文を上演用データにまとめ、元のYAMLや台本編集ブロックを省きます。ローカル素材はSB3に同梱されます。多言語に対応していないベースでは生成時に `K4-LOCALIZATION-RUNTIME` が出ます。
 
 ~~~sh
-node bin/turbowarp-kamishibai.mjs build-dsl4 --localized-story \
-  --base localized-playback-base.sb3 --project-root work --source story.k4.yml \
+node bin/turbowarp-kamishibai.mjs build-dsl4 \
+  --base standard-with-narrator.sb3 --project-root work --source story.k4.yml \
   --control-profile production --channel bundled --replace-existing --distribution-profile compiled \
   --output distribution.sb3
 ~~~

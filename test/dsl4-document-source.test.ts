@@ -58,9 +58,10 @@ const only = (registry: {list(): readonly DocumentSourceMetadata[]}): DocumentSo
   return documents[0]!;
 };
 
-test('the launch environment alone enables the capability, and it stays off by default', () => {
-  assert.equal(readKamishibaiDocumentSourceFlag({}), false);
-  assert.equal(readKamishibaiDocumentSourceFlag({location: {search: '?lang=ja'}}), false);
+test('only the launch environment can turn off document sources', () => {
+  assert.equal(readKamishibaiDocumentSourceFlag({}), true);
+  assert.equal(readKamishibaiDocumentSourceFlag({TW_PLUS_DOCUMENT_SOURCE: false}), false);
+  assert.equal(readKamishibaiDocumentSourceFlag({location: {search: '?lang=ja'}}), true);
   assert.equal(
     readKamishibaiDocumentSourceFlag({location: {search: '?twPlusDocumentSource=0'}}),
     false,

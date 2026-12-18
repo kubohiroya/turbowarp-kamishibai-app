@@ -17,6 +17,10 @@ export function dsl4SourceDeclaresLocalization(source: string): boolean {
   return dsl4SourceDeclares(source, 'localization');
 }
 
+export function dsl4SourceDeclaresMacros(source: string): boolean {
+  return dsl4SourceDeclares(source, 'macros');
+}
+
 function dsl4SourceDeclares(source: string, key: string): boolean {
   try {
     const documents = parseAllDocuments(source, {prettyErrors: false, version: '1.2'});

@@ -54,8 +54,9 @@ v2をv3へ読み替えたり、nested entryのbasenameをroot entryとして推�
 
 ## 3. builderとロールバック
 
-`dsl4RootBinaryEntryPackaging`はbuild開始時に一度解決する既定OFFのflagです。
-CLIでは`build-dsl4 --enable-root-binary-entries`がONにします。
+Standardの `build-dsl4` では、Packager アダプターを使う `--runtime-binding remote-cacheable` で外部素材の配布設定がないときにZIP直下の格納を選びます。
+エディターへ直接読み込む作品と外部素材の保管用コピーがある作品は従来の格納方式を使います。
+明示指定は `--enable-root-binary-entries` と `--disable-root-binary-entries` です。
 
 - OFF: 既存のBase64 descriptorを生成する
 - ON: v3 descriptorとroot binary entryを生成する

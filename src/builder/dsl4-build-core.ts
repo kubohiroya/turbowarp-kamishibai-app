@@ -44,6 +44,7 @@ import type {Dsl4SourceFrontend} from '../dsl4/source-frontend.js';
 import {Dsl4SourceGraphError, dsl4SourceGraphDefaultLimits} from '../dsl4/source-graph.js';
 import {
   dsl4SourceDeclaresIncludes,
+  dsl4SourceDeclaresMacros,
   dsl4SourceDeclaresLocalization,
 } from '../dsl4/source-include-detection.js';
 import {createDsl4SourceGraphFrontend} from '../dsl4/source-graph-frontend.js';
@@ -392,9 +393,10 @@ export async function buildDsl4RuntimeComponent(options: {
     maxSourceBytes,
   }).maxSourceFileBytes;
 
-  // Keep the original language documents until the source projection is verified and compiled.
-  const compileLocalizedGraph =
-    distributionProfile === 'compiled' && !usesBlockSource && featureFlags.dsl4LocalizedStory;
+  // Preserve editable macro definitions and language tracks only for stories that use them.
+  const captureMacros =
+    !usesBlockSource && distributionProfile === 'source' && featureFlags.dsl4ActionMacros;
+  const allowLocalizedGraph = !usesBlockSource && featureFlags.dsl4LocalizedStory;
   let blockSourceSet = null;
   const source = usesBlockSource
     ? await loadDsl4BlockSourceFromSb3(baseSb3Bytes, {
@@ -407,7 +409,7 @@ export async function buildDsl4RuntimeComponent(options: {
         fileSystem,
         path,
         preserveOriginalSource:
-          embeddedSourceDocuments || compileLocalizedGraph || localPreviewRuntime,
+          embeddedSourceDocuments || allowLocalizedGraph || captureMacros || localPreviewRuntime,
         ...(readSource === undefined ? {} : {readSource}),
       });
   if (usesBlockSource) {
@@ -426,12 +428,13 @@ export async function buildDsl4RuntimeComponent(options: {
   const declaresLocalization = dsl4SourceDeclaresLocalization(source.descriptor.text);
   const retainSourceGraph =
     embeddedSourceDocuments ||
-    ((compileLocalizedGraph || localPreviewRuntime) && declaresLocalization);
+    ((allowLocalizedGraph || localPreviewRuntime) && declaresLocalization);
   const sourceGraphEnabled =
     usesBlockSource ||
     retainSourceGraph ||
     declaresLocalization ||
-    dsl4SourceDeclaresIncludes(source.descriptor.text);
+    dsl4SourceDeclaresIncludes(source.descriptor.text) ||
+    (captureMacros && dsl4SourceDeclaresMacros(source.descriptor.text));
   const sourceLimits = resolveDsl4BuildSourceLimits({
     sourceIncludesEnabled: sourceGraphEnabled,
     maxSourceBytes,
@@ -455,13 +458,20 @@ export async function buildDsl4RuntimeComponent(options: {
       ? await createDsl4VirtualBlockSourceGraph(blockSourceSet, graphLimits)
       : await loadDsl4BuildSourceGraph(projectRoot, source, {
           limits: graphLimits,
-          preserveOriginalSources: retainSourceGraph,
+          preserveOriginalSources: retainSourceGraph || captureMacros,
           localizedStoryEnabled: featureFlags.dsl4LocalizedStory,
           fileSystem,
           path,
           readSource,
         });
-    if (retainSourceGraph) {
+    const graphFrontend = createDsl4SourceGraphFrontend(sourceFrontend);
+    parsed = graphFrontend.parse(sourceGraph, {
+      project: readSb3(baseSb3Bytes).project,
+      featureFlags,
+      sourceId: source.descriptor.sourceId,
+      maxComposedSourceBytes: sourceLimits.maxComposedSourceBytes,
+    }) as unknown as Dsl4BuildParseResult;
+    if (retainSourceGraph || (captureMacros && parsed.ok && parsed.usesActionMacros)) {
       const originals = 'originalSources' in sourceGraph ? sourceGraph.originalSources : undefined;
       if (!originals) throw new TypeError('The build did not capture the original source files.');
       sourceDocuments = await createEmbeddedYamlSourceGraphRecord(
@@ -472,13 +482,6 @@ export async function buildDsl4RuntimeComponent(options: {
         {subtleCrypto, localizedStoryEnabled: featureFlags.dsl4LocalizedStory},
       );
     }
-    const graphFrontend = createDsl4SourceGraphFrontend(sourceFrontend);
-    parsed = graphFrontend.parse(sourceGraph, {
-      project: readSb3(baseSb3Bytes).project,
-      featureFlags,
-      sourceId: source.descriptor.sourceId,
-      maxComposedSourceBytes: sourceLimits.maxComposedSourceBytes,
-    }) as unknown as Dsl4BuildParseResult;
     if (parsed.ok) {
       try {
         sourceDescriptor = await createDsl4EmbeddedSourceDescriptor(
