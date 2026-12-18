@@ -356,7 +356,12 @@ export function createDsl4KamishibaiStructuredDataSession({
         ownerScopeRef: store.rootScopeRef,
         label: 'kamishibai.story',
         typeTag: storyTypeTag,
-        value: copyTree(sourceStoryDocument),
+        // Keep ownership independent of the size of the script and its source map.
+        value: {
+          kind: sourceStoryDocument.kind,
+          version: sourceStoryDocument.version,
+          sceneCount: sourceStoryDocument.scenes.length,
+        },
         references: [],
       }),
       'beginStory',
@@ -369,7 +374,12 @@ export function createDsl4KamishibaiStructuredDataSession({
           'Structured Data story type is invalid',
         );
       }
-      storyIterator = createDsl4StoryIterator(stored.value);
+      // Snapshot the typed scenes once per run, including for callers with mutable input.
+      storyIterator = createDsl4StoryIterator({
+        kind: sourceStoryDocument.kind,
+        version: sourceStoryDocument.version,
+        scenes: deepFreeze(copyTree(sourceStoryDocument.scenes)),
+      });
     } catch (error) {
       const cleanup = store.releaseScope(created.scopeRef);
       if (!cleanup.ok) {
