@@ -34,9 +34,9 @@
         "maxDepth": 64,
         "maxEntries": 1024,
         "maxHandles": 4096,
-        "maxNodes": 32768,
+        "maxNodes": 262144,
         "maxNonceAttempts": 8,
-        "maxOperationSteps": 100000,
+        "maxOperationSteps": 1048576,
         "maxScopes": 1024,
         "maxStringLength": 1048576
       }

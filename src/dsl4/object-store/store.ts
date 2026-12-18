@@ -15,13 +15,16 @@ const base64UrlAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0
 const scopeBundleKeys = new Set(['label', 'ownerScopeRef', 'references', 'typeTag', 'value']);
 const scopeBundleReferenceKeys = new Set(['path', 'source']);
 
+// beginStory copies the whole compiled story into one scope bundle, so maxNodes bounds the
+// largest story that can play, and each copied node costs about four operation steps.
+// A course that joins six tutorial units compiles to about 42,000 nodes in the Editor.
 const defaultLimits = Object.freeze({
   maxDepth: 64,
   maxEntries: 1024,
   maxHandles: 4096,
-  maxNodes: 32768,
+  maxNodes: 262144,
   maxNonceAttempts: 8,
-  maxOperationSteps: 100000,
+  maxOperationSteps: 1048576,
   maxScopes: 1024,
   maxStringLength: 1048576,
 });
@@ -92,6 +95,7 @@ interface StoreCommittedNodeRecord extends Omit<StoreNodeRecord, 'members'> {
 
 interface StoreWorkingRoot {
   nextSlot: number;
+  /** Highest first, so the lowest free slot is reused with a constant-time pop. */
   freeSlots: number[];
   generations: Map<number, number>;
   handles: Map<string, StoreHandleRecord>;
@@ -298,7 +302,7 @@ function cloneRoot(root: Dsl4StoreCommittedRoot): StoreWorkingRoot {
   const nodes = root.nodes;
   return {
     nextSlot: root.nextSlot,
-    freeSlots: [...root.freeSlots],
+    freeSlots: [...root.freeSlots].sort((left, right) => right - left),
     generations: new Map(generations.map((record) => [record.slot, record.generation])),
     handles: new Map(handles.map((record) => [record.token, {...record}])),
     scopes: new Map(scopes.map((record) => [record.slot, {...record}])),
@@ -326,7 +330,7 @@ function cloneRoot(root: Dsl4StoreCommittedRoot): StoreWorkingRoot {
 }
 
 function allocateSlot(working: StoreWorkingRoot) {
-  const reused = working.freeSlots.shift();
+  const reused = working.freeSlots.pop();
   const slot = reused ?? working.nextSlot++;
   const generation = (working.generations.get(slot) ?? 0) + 1;
   working.generations.set(slot, generation);
@@ -336,7 +340,23 @@ function allocateSlot(working: StoreWorkingRoot) {
 function releaseSlot(working: StoreWorkingRoot, slot: number) {
   if (working.freeSlots.includes(slot)) throw new StoreInvariantFailure('Slot released twice');
   working.freeSlots.push(slot);
-  working.freeSlots.sort((left: number, right: number) => left - right);
+  working.freeSlots.sort((left: number, right: number) => right - left);
+}
+
+/**
+ * Return many slots at once, leaving the free list ordered as {@link releaseSlot} does.
+ *
+ * Releasing a story's scope frees tens of thousands of node slots; checking and sorting the free
+ * list once per slot made that quadratic, so the closure checks and sorts once for the batch.
+ */
+function releaseSlots(working: StoreWorkingRoot, slots: readonly number[]) {
+  if (slots.length === 0) return;
+  const free = new Set(working.freeSlots);
+  for (const slot of slots) {
+    if (free.has(slot)) throw new StoreInvariantFailure('Slot released twice');
+    free.add(slot);
+  }
+  working.freeSlots = [...free].sort((left, right) => right - left);
 }
 
 function issueHandle(
@@ -826,6 +846,7 @@ function releaseClosure(
     }
   }
 
+  const releasedSlots: number[] = [];
   for (const leaseSlot of leaseSlots) {
     const lease = working.leases.get(leaseSlot);
     if (!lease) throw new StoreInvariantFailure('Release closure lease is missing');
@@ -836,7 +857,7 @@ function releaseClosure(
     }
     markHandleTerminal(working, 'lease', lease.slot, lease.generation, 'released');
     working.leases.delete(lease.slot);
-    releaseSlot(working, lease.slot);
+    releasedSlots.push(lease.slot);
   }
 
   for (const sourceNode of working.nodes.values()) {
@@ -854,19 +875,20 @@ function releaseClosure(
     if (!entry) throw new StoreInvariantFailure('Release closure entry is missing');
     markHandleTerminal(working, 'owner', entry.slot, entry.generation, 'freed');
     working.entries.delete(entry.slot);
-    releaseSlot(working, entry.slot);
+    releasedSlots.push(entry.slot);
   }
   for (const nodeSlot of nodeSlots) {
     working.nodes.delete(nodeSlot);
-    releaseSlot(working, nodeSlot);
+    releasedSlots.push(nodeSlot);
   }
   for (const scopeSlot of [...scopeSlots].sort((left, right) => right - left)) {
     const scope = working.scopes.get(scopeSlot);
     if (!scope) throw new StoreInvariantFailure('Release closure scope is missing');
     markHandleTerminal(working, 'scope', scope.slot, scope.generation, 'released');
     working.scopes.delete(scope.slot);
-    releaseSlot(working, scope.slot);
+    releasedSlots.push(scope.slot);
   }
+  releaseSlots(working, releasedSlots);
 }
 
 function verifyWorking(working: StoreWorkingRoot, limits: StoreLimits) {

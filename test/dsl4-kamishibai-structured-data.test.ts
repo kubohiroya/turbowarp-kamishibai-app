@@ -301,3 +301,36 @@ test('fails closed without a resumable partial Iterator when scoped Store creati
   assert.equal(requireRecord(failingSession.debugSnapshot().counts, 'the store counts').nodes, 0);
   failingSession.dispose();
 });
+
+test('begins a story the size of a joined multi-unit course under the default Store limits', () => {
+  // Six tutorial units joined into one story compile to about 42,000 nodes in the Editor; this
+  // story is about 60,000, past the former limits (32,768 nodes and 100,000 operation steps).
+  const scenes = Array.from({length: 75}, (_, sceneIndex) => ({
+    id: `scene-${sceneIndex}`,
+    actions: Array.from({length: 100}, (_, actionIndex) => ({
+      id: `/scenes/scene-${sceneIndex}/actions/${actionIndex}`,
+      command: 'wait',
+      handler: 'core',
+      target: null,
+      args: {seconds: 1},
+    })),
+  }));
+  const largeStory = {...story, scenes, metadata: {sourceId: 'large-course-test'}};
+
+  const formerLimits = createDsl4KamishibaiStructuredDataSession({
+    storyDocument: largeStory,
+    objectStoreOptions: {limits: {maxNodes: 32768, maxOperationSteps: 100000}},
+  });
+  assert.throws(
+    () => formerLimits.beginStory(),
+    (error) => {
+      assert.equal(thrown(error).code, 'K4-STRUCTURED-DATA-001');
+      return true;
+    },
+  );
+
+  const session = createDsl4KamishibaiStructuredDataSession({storyDocument: largeStory});
+  session.beginStory();
+  assert.equal(session.enterScene('scene-74').scene.id, 'scene-74');
+  assert.equal(session.endStory(), true);
+});
