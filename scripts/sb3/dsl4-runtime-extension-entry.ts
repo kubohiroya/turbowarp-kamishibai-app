@@ -346,6 +346,7 @@ interface RuntimeEntryRuntimeHost extends RuntimeEntryRuntimeInvoker {
     save?: unknown;
     sceneId?: string;
     actionIndex?: number;
+    replayFromSceneStart?: boolean;
   }): Promise<{status: string; diagnostic?: unknown; failureContext?: unknown}>;
   getDeepLinkTargets?(): {
     readonly targets: ReadonlyMap<string, {readonly sceneId: string; readonly actionIndex: number}>;
@@ -3281,7 +3282,11 @@ class KamishibaiDsl4RuntimeExtension {
             ? {save}
             : position === undefined
               ? undefined
-              : {sceneId: position.sceneId, actionIndex: position.actionIndex},
+              : {
+                  sceneId: position.sceneId,
+                  actionIndex: position.actionIndex,
+                  replayFromSceneStart: true,
+                },
         );
         if (this.shell !== shell) return;
         if (result.status === 'failed') {

@@ -2210,7 +2210,11 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
   }>;
   const session = successfulStartup.session;
 
-  function startSessionUntilTerminal(startOptions?: {sceneId?: string; actionIndex?: number}) {
+  function startSessionUntilTerminal(startOptions?: {
+    sceneId?: string;
+    actionIndex?: number;
+    replayFromSceneStart?: boolean;
+  }) {
     return runSessionUntilTerminal('runtime.start', () => session.start(startOptions));
   }
 
@@ -2303,7 +2307,12 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
      * Run the story until it ends. With `save`, playback begins at that save point instead of the
      * first scene: the save is restored first, and a rejected save fails the start.
      */
-    start(startOptions?: {sceneId?: string; actionIndex?: number; save?: unknown}) {
+    start(startOptions?: {
+      sceneId?: string;
+      actionIndex?: number;
+      replayFromSceneStart?: boolean;
+      save?: unknown;
+    }) {
       ensureActive();
       cacheExecutionId += 1;
       const activeCacheExecutionId = cacheExecutionId;
