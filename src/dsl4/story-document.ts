@@ -657,6 +657,7 @@ export function createStoryDocument(
   for (const [field, value] of [
     ['titleScreen', titleScreen],
     ['ending', ending],
+    ['stage', story.stage],
     ['presentation', presentation],
     ['audio', audio],
   ] as Array<[string, Record<string, unknown> | undefined]>) {
@@ -752,6 +753,7 @@ export function createStoryDocument(
     recognition: normalizeRecognition(story.recognition ?? story.poseRecognition ?? null),
     controls: cloneValue(story.controls ?? null),
     branches: cloneValue(sourceBranches),
+    ...(story.stage === undefined ? {} : {stage: cloneValue(story.stage)}),
     ...(presentation === undefined ? {} : {presentation}),
     ...(audio === undefined ? {} : {audio}),
     scenes,

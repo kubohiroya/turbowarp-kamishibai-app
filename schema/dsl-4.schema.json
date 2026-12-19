@@ -9,6 +9,7 @@
     "kamishibai": {"const": "4.0"},
     "titleScreen": {"$ref": "#/$defs/titleScreen"},
     "ending": {"$ref": "#/$defs/ending"},
+    "stage": {"$ref": "#/$defs/stageSettings"},
     "viewport": {"$ref": "#/$defs/viewport"},
     "assets": {"$ref": "#/$defs/assets"},
     "actors": {"$ref": "#/$defs/actors"},
@@ -82,6 +83,17 @@
       }
     },
     "endingColor": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},
+    "stageSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": {"type": "integer", "minimum": 1, "maximum": 4096},
+        "height": {"type": "integer", "minimum": 1, "maximum": 4096},
+        "mode": {"enum": ["fixed", "short", "width", "height", "expand"]},
+        "fit": {"enum": ["contain", "cover", "stretch"]},
+        "backdrop": {"enum": ["original", "contain", "cover", "repeat"]}
+      }
+    },
     "viewport": {
       "type": "object",
       "additionalProperties": false,
@@ -300,6 +312,21 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "layout": {"enum": ["chat", "stage"]},
+        "history": {"type": "boolean"},
+        "chatTitle": {"type": "string", "minLength": 1},
+        "speakers": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "side": {"enum": ["left", "right"]},
+              "name": {"type": "string", "minLength": 1}
+            }
+          }
+        },
         "captions": {"$ref": "#/$defs/captionPresentation"},
         "transitions": {
           "type": "object",
