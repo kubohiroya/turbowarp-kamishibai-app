@@ -175,13 +175,7 @@ export function validateDsl4Semantics(
   const speakers = (story.presentation as {speakers?: Record<string, unknown>} | undefined)
     ?.speakers;
   for (const id of Object.keys(speakers ?? {})) {
-    if (!Object.hasOwn(actors, id)) {
-      issues.push({
-        code: 'K4-CHAT-SPEAKER-001',
-        path: `$.presentation.speakers.${id}`,
-        message: 'A chat speaker must reference a declared actor.',
-      });
-    }
+    addReferenceIssue(issues, actors, id, undefined, `$.presentation.speakers.${id}`);
   }
   const captions = (
     story.presentation as
