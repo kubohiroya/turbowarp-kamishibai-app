@@ -60,7 +60,7 @@ tableへ登録しない。Adapter上ではactiveからreleaseまたはexpiryに�
 @os1.<realmNonce>.<handleNonce>
 ```
 
-`realmNonce`と`handleNonce`はそれぞれ128 bit以上の暗号学的乱数をbase64urlで符号化する。
+`realmNonce`と`handleNonce`の乱数部分は、128 bitの暗号学的乱数をbase64urlで符号化する。
 kind、slot、generation、scope label、type tag、台本名、filesystem pathを文字列へ含めない。Coreはtokenを
 分解してentryへ直接到達せず、realm内のhandle tableを引いて次の内部recordを検証する。
 
@@ -80,8 +80,16 @@ token -> {kind, slot, generation, state, ownerScopeSlot}
 5. released／freedなら対応するreleasedまたはstale errorを返す。
 6. slotの現在generationとhandle recordが一致しなければ`STORE-REFERENCE-STALE`を返す。
 
-released／freed handleのtombstoneはrealm終了まで保持する。handle数には明示的な上限を設けるため、
-tombstone保持はunboundedにならない。slot再利用時はgenerationを1増やし、新しいhandleNonceを生成する。
+解放済みの記録（tombstone）は二重解放の診断用に一時保持する。次の発行時にtombstoneが64件以上あるか、
+handle tableが上限に達していれば、解放済みの記録だけをまとめて破棄する。scope bundleの事前判定では
+使用中のscope、entry、leaseだけを数える。使用中だけで上限を超える要求は従来どおり拒否する。
+
+記録を破棄するたびにrealm内の発行区間を1進め、以降の`handleNonce`には固定長の乱数部分の後ろに
+`_`と区間番号（36進数）を付ける。初期区間には接尾辞がない。同じ区間ではtableで衝突を検出し、
+区間をまたいで同じ乱数が出ても以前のtokenは再発行しない。区間番号は循環させない。
+slot再利用時のgeneration検証は維持する。記録の破棄、区間の更新、新規発行を同じtransactionで行うため、
+commit失敗時は元の記録と区間が残る。使用中のtokenは区間が変わっても有効である。
+
 realm dispose後はStore instance自体が`STORE-REALM-DISPOSED`を返し、tableを全破棄する。
 
 ## 4. 状態遷移
@@ -98,9 +106,10 @@ RefValue:    attached ──replace/remove/free─> detached
 TurboWarp Adapter固有の`ExceptionRef`は、Core状態遷移の外でactiveからreleaseまたはexpiryにより
 expiredへ遷移する。
 
-terminal状態から同じ解放操作を再実行しても成功扱いにはしない。leaseの二重releaseは
-`STORE-REFERENCE-RELEASED`、ownerの再freeは`STORE-REFERENCE-STALE`、scopeの再releaseは
-`STORE-SCOPE-RELEASED`を返す。realmの`disposeRealm`だけはhost cleanupを単純にするためidempotentとし、
+terminal状態から同じ解放操作を再実行しても成功扱いにはしない。記録の保持中はleaseの二重releaseに
+`STORE-REFERENCE-RELEASED`、ownerの再freeに`STORE-REFERENCE-STALE`、scopeの再releaseに
+`STORE-SCOPE-RELEASED`を返す。記録を破棄した後の古いtokenは`STORE-REFERENCE-INVALID`で拒否する。
+realmの`disposeRealm`だけはhost cleanupを単純にするためidempotentとし、
 二回目以降も同じdisposed snapshotを返す。
 
 ## 5. 公開Resultとerror
