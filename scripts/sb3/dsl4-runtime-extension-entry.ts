@@ -3013,6 +3013,7 @@ class KamishibaiDsl4RuntimeExtension {
 
     const Scratch = this.Scratch;
     const turboWarpHost = this.turboWarpHost;
+    let pointing = false;
     // Put the title backdrop back before preparing the new story, which may wait for assets or a URL.
     if (showTitle) this.setScratchTitleBackdrop(applicationLocale(Scratch));
     // A URL script is read again here, so playback never replays a cached remote copy.
@@ -3210,6 +3211,31 @@ class KamishibaiDsl4RuntimeExtension {
           runtime: turboWarpHost.runtime,
           audioMixer: this.audioMixer,
           onEvent: (event: Readonly<Record<string, unknown>>) => {
+            const positioned =
+              event.type === 'action.start' || event.type === 'navigation.reposition';
+            const point = positioned
+              ? (event.details as {point?: unknown} | undefined)?.point
+              : undefined;
+            if (
+              point !== undefined ||
+              (pointing &&
+                (positioned ||
+                  [
+                    'action.commit',
+                    'action.cancel',
+                    'scene.enter',
+                    'runtime.stop',
+                    'runtime.finish',
+                    'runtime.fail',
+                  ].includes(String(event.type))))
+            ) {
+              pointing = point !== undefined;
+              const runtime = turboWarpHost.runtime as {emit?(name: string, data: unknown): void};
+              runtime.emit?.(
+                'KAMISHIBAI_GUIDE_POINT',
+                pointing ? {path: event.actionPath, point} : null,
+              );
+            }
             if (dsl4RuntimeEventReleasesAppScreen(event)) {
               this.releaseScreenBackdrop(storyBackdropHold);
             }

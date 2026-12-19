@@ -4299,8 +4299,51 @@
         }
       ]
     },
+    "guidePoint": {
+      "description": "Optional visual cue for a registered editor control or the current lesson's practice block. Does not complete an operation.",
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-zA-Z0-9.-]{0,127}$"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "block"
+          ],
+          "properties": {
+            "block": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "input": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          }
+        }
+      ]
+    },
     "narrationArgs": {
-      "$ref": "#/$defs/speechArgs"
+      "allOf": [
+        {
+          "$ref": "#/$defs/speechArgs"
+        },
+        {
+          "not": {
+            "type": "object",
+            "required": [
+              "point"
+            ],
+            "properties": {
+              "point": true
+            }
+          }
+        }
+      ]
     },
     "speechArgs": {
       "type": "object",
@@ -4358,6 +4401,9 @@
         },
         "text": {
           "$ref": "#/$defs/bodyText"
+        },
+        "point": {
+          "$ref": "#/$defs/guidePoint"
         },
         "closePolicy": {
           "$ref": "#/$defs/bubbleClosePolicyName"
@@ -4474,6 +4520,9 @@
         },
         "lineId": {
           "$ref": "#/$defs/localizedLineId"
+        },
+        "point": {
+          "$ref": "#/$defs/guidePoint"
         },
         "closePolicy": {
           "$ref": "#/$defs/bubbleClosePolicyName"
@@ -5345,7 +5394,7 @@
       "additionalProperties": false,
       "patternProperties": {
         "^[\\p{L}_][\\p{L}\\p{N}_-]*\\.think$": {
-          "$ref": "#/$defs/speechArgs"
+          "$ref": "#/$defs/narrationArgs"
         }
       }
     },
@@ -15263,8 +15312,91 @@
         }
       ]
     },
+    "editorAction_guidePoint": {
+      "anyOf": [
+        {
+          "description": "Optional visual cue for a registered editor control or the current lesson's practice block. Does not complete an operation.",
+          "oneOf": [
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z][a-zA-Z0-9.-]{0,127}$"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "block"
+              ],
+              "properties": {
+                "block": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
+                "input": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "$ref": "#/$defs/editorScopedNarrative_reference"
+        },
+        {
+          "$ref": "#/$defs/storyConstantReference"
+        }
+      ]
+    },
     "editorAction_narrationArgs": {
-      "$ref": "#/$defs/editorAction_speechArgs"
+      "allOf": [
+        {
+          "$ref": "#/$defs/editorAction_speechArgs"
+        },
+        {
+          "not": {
+            "type": "object",
+            "required": [
+              "point"
+            ],
+            "properties": {
+              "point": true
+            }
+          }
+        }
+      ]
     },
     "editorAction_speechArgs": {
       "type": "object",
@@ -15334,6 +15466,19 @@
           "anyOf": [
             {
               "$ref": "#/$defs/editorAction_bodyText"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "point": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_guidePoint"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15568,6 +15713,19 @@
         },
         "lineId": {
           "$ref": "#/$defs/editorAction_localizedLineId"
+        },
+        "point": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_guidePoint"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
         },
         "closePolicy": {
           "anyOf": [
@@ -17099,7 +17257,7 @@
       "additionalProperties": false,
       "patternProperties": {
         "^[\\p{L}_][\\p{L}\\p{N}_-]*\\.think$": {
-          "$ref": "#/$defs/editorAction_speechArgs"
+          "$ref": "#/$defs/editorAction_narrationArgs"
         }
       }
     },

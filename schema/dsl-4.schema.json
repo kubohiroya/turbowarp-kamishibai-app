@@ -3133,7 +3133,27 @@
         }
       ]
     },
-    "narrationArgs": {"$ref": "#/$defs/speechArgs"},
+    "guidePoint": {
+      "description": "Optional visual cue for a registered editor control or the current lesson's practice block. Does not complete an operation.",
+      "oneOf": [
+        {"type": "string", "pattern": "^[a-z][a-zA-Z0-9.-]{0,127}$"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["block"],
+          "properties": {
+            "block": {"type": "string", "minLength": 1, "maxLength": 128},
+            "input": {"type": "string", "minLength": 1, "maxLength": 128}
+          }
+        }
+      ]
+    },
+    "narrationArgs": {
+      "allOf": [
+        {"$ref": "#/$defs/speechArgs"},
+        {"not": {"type": "object", "required": ["point"], "properties": {"point": true}}}
+      ]
+    },
     "speechArgs": {
       "type": "object",
       "additionalProperties": false,
@@ -3152,6 +3172,7 @@
         "text": {
           "$ref": "#/$defs/bodyText"
         },
+        "point": {"$ref": "#/$defs/guidePoint"},
         "closePolicy": {"$ref": "#/$defs/bubbleClosePolicyName"},
         "seconds": {"type": "number", "minimum": 0},
         "waitFor": {"const": "advance"},
@@ -3191,6 +3212,7 @@
       "properties": {
         "stableId": {"$ref": "#/$defs/stableId"},
         "lineId": {"$ref": "#/$defs/localizedLineId"},
+        "point": {"$ref": "#/$defs/guidePoint"},
         "closePolicy": {"$ref": "#/$defs/bubbleClosePolicyName"},
         "seconds": {"type": "number", "minimum": 0},
         "waitFor": {"const": "advance"},
@@ -3720,7 +3742,7 @@
       "additionalProperties": false,
       "patternProperties": {
         "^[\\p{L}_][\\p{L}\\p{N}_-]*\\.think$": {
-          "$ref": "#/$defs/speechArgs"
+          "$ref": "#/$defs/narrationArgs"
         }
       }
     },
