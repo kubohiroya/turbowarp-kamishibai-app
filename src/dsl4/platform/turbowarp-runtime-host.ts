@@ -1,4 +1,5 @@
 import {createDsl4BubblePlaybackState} from './bubble-playback-state.js';
+import {collectDsl4DeepLinkTargets} from '../deep-link.js';
 import {createDsl4StageChoiceButtonPort} from './stage-choice-button-port.js';
 import {createDsl4TurboWarpChoicePointer} from './turbowarp-choice-pointer.js';
 import type {AssetManagerAudioPlayback} from '@kubohiroya/turbowarp-asset-cache/composition';
@@ -2209,7 +2210,7 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
   }>;
   const session = successfulStartup.session;
 
-  function startSessionUntilTerminal(startOptions?: {sceneId?: string}) {
+  function startSessionUntilTerminal(startOptions?: {sceneId?: string; actionIndex?: number}) {
     return runSessionUntilTerminal('runtime.start', () => session.start(startOptions));
   }
 
@@ -2302,7 +2303,7 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
      * Run the story until it ends. With `save`, playback begins at that save point instead of the
      * first scene: the save is restored first, and a rejected save fails the start.
      */
-    start(startOptions?: {sceneId?: string; save?: unknown}) {
+    start(startOptions?: {sceneId?: string; actionIndex?: number; save?: unknown}) {
       ensureActive();
       cacheExecutionId += 1;
       const activeCacheExecutionId = cacheExecutionId;
@@ -2404,6 +2405,16 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
     getTitleScreen() {
       const story = successfulStartup.runtimeComponent.storyDocument;
       return isRecord(story) ? story.titleScreen : undefined;
+    },
+    /** Stable-id links to actions, for the title's direct-link check. */
+    getDeepLinkTargets() {
+      const story = successfulStartup.runtimeComponent.storyDocument;
+      const scenes = isRecord(story) && Array.isArray(story.scenes) ? story.scenes : [];
+      return collectDsl4DeepLinkTargets(scenes as Parameters<typeof collectDsl4DeepLinkTargets>[0]);
+    },
+    getControlProfile() {
+      const artifact = successfulStartup.runtimeComponent.runtimeArtifact as {controlProfile?: unknown};
+      return String(artifact.controlProfile);
     },
     getState() {
       return session.getState();
