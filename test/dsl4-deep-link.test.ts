@@ -7,21 +7,21 @@ import {
   type Dsl4DeepLinkProgress,
 } from '../src/dsl4/deep-link.js';
 
-// Scenes as the normalized story exposes them: the stableId sits on the action itself.
+// Scenes as the normalized story exposes them: the anchor sits on the action itself.
 const scenes = [
   {
     id: 'opening',
     actions: [
-      {kind: 'Action', command: 'wait', args: {seconds: 1}, stableId: 'intro'},
+      {kind: 'Action', command: 'wait', args: {seconds: 1}, anchor: 'intro'},
       {kind: 'Action', command: 'say', args: {}},
-      {kind: 'Action', command: 'say', args: {}, stableId: 'bow'},
+      {kind: 'Action', command: 'say', args: {}, anchor: 'bow'},
     ],
   },
   {
     id: 'middle',
     actions: [
       {kind: 'Action', command: 'wait', args: {seconds: 1}},
-      {kind: 'Action', command: 'wait', args: {seconds: 2}, stableId: 'second'},
+      {kind: 'Action', command: 'wait', args: {seconds: 2}, anchor: 'second'},
     ],
   },
   {id: 'ending', actions: []},
@@ -42,7 +42,7 @@ function progress({
 
 const {targets, problems} = collectDsl4DeepLinkTargets(scenes);
 
-test('stableId values index their scene and action without problems', () => {
+test('anchor values index their scene and action without problems', () => {
   assert.deepEqual(problems, []);
   assert.deepEqual(
     [...targets.entries()],
@@ -54,10 +54,10 @@ test('stableId values index their scene and action without problems', () => {
   );
 });
 
-test('a duplicated stableId is reported and not indexed', () => {
+test('a duplicated anchor is reported and not indexed', () => {
   const duplicated = collectDsl4DeepLinkTargets([
-    {id: 'a', actions: [{command: 'wait', args: {seconds: 1}, stableId: 'same'}]},
-    {id: 'b', actions: [{command: 'wait', args: {seconds: 1}, stableId: 'same'}]},
+    {id: 'a', actions: [{command: 'wait', args: {seconds: 1}, anchor: 'same'}]},
+    {id: 'b', actions: [{command: 'wait', args: {seconds: 1}, anchor: 'same'}]},
   ]);
   assert.equal(duplicated.problems.length, 1);
   assert.ok(duplicated.problems[0]!.includes('"same"'));

@@ -219,7 +219,7 @@ test('script mistakes name the correction instead of reporting an undetermined c
     ['K4-REF-003', /コスチューム/u],
     ['K4-REF-002', /種類/u],
     ['K4-BRANCH-001', /else/u],
-    ['K4-STABLE-ID-001', /stableId/u],
+    ['K4-ANCHOR-001', /anchor/u],
     ['K4-ID-INVALID', /NFC/u],
     ['K4-KEY-UNSUPPORTED', /KeyA/u],
     ['K4-KEY-001', /別のキー/u],

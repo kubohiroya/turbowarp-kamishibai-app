@@ -23,7 +23,7 @@ interface SchemaAction extends Record<string, unknown> {
   command: string;
   target?: unknown;
   args: Record<string, unknown>;
-  stableId?: string;
+  anchor?: string;
 }
 
 interface SchemaScene extends Record<string, unknown> {
@@ -84,11 +84,11 @@ function semanticProjection(storyDocument: SchemaStory) {
     scenes: storyDocument.scenes.map((scene) => ({
       id: scene.id,
       recognitionModel: scene.recognitionModel,
-      actions: scene.actions.map(({command, target, args, stableId}) => ({
+      actions: scene.actions.map(({command, target, args, anchor}) => ({
         command,
         target,
         args,
-        ...(stableId ? {stableId} : {}),
+        ...(anchor ? {anchor} : {}),
       })),
     })),
   };
@@ -134,7 +134,7 @@ test('the approved comprehensive DSL 4.0 example satisfies schema and semantics'
     ['opening', 'rescue', 'seaRoute', 'ending'],
   );
   assert.equal(actionAt(sceneAt(storyOf(result), 0), 2).id, '/scenes/opening/actions/2');
-  assert.equal(actionAt(sceneAt(storyOf(result), 0), 2).stableId, 'openingTitle');
+  assert.equal(actionAt(sceneAt(storyOf(result), 0), 2).anchor, 'openingTitle');
   assert.ok(storyOf(result).sourceMap['/scenes/opening/actions/2/args/text']);
   assert.deepEqual(storyOf(result).recognition.modelInitialization, {
     policy: 'latest-needed',
@@ -247,16 +247,16 @@ scenes:
     - broadcastMessageAndWait: "Opening Effect"
     - broadcastMessageAndWait:
         message: "演出 メッセージ"
-        stableId: broadcast-2
+        anchor: broadcast-2
 `;
   const result = frontend.parse(source, {sourceId: 'broadcast.kamishibai.yaml'});
   assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
   assert.deepEqual(
-    sceneAt(storyOf(result), 0).actions.map(({command, target, args, stableId}) => ({
+    sceneAt(storyOf(result), 0).actions.map(({command, target, args, anchor}) => ({
       command,
       target,
       args,
-      ...(stableId ? {stableId} : {}),
+      ...(anchor ? {anchor} : {}),
     })),
     [
       {
@@ -268,19 +268,19 @@ scenes:
         command: 'broadcastMessageAndWait',
         target: null,
         args: {message: '演出 メッセージ'},
-        stableId: 'broadcast-2',
+        anchor: 'broadcast-2',
       },
     ],
   );
   assert.ok(storyOf(result).sourceMap['/scenes/opening/actions/0/args/message']);
   assert.ok(storyOf(result).sourceMap['/scenes/opening/actions/1/args/message']);
-  assert.ok(storyOf(result).sourceMap['/scenes/opening/actions/1/stableId']);
+  assert.ok(storyOf(result).sourceMap['/scenes/opening/actions/1/anchor']);
 
   for (const action of [
     '    - broadcastMessageAndWait: ""',
     '    - broadcastMessageAndWait: 1',
     '    - broadcastMessageAndWait: {message: ok, unexpected: true}',
-    '    - broadcastMessageAndWait: {stableId: missing-message}',
+    '    - broadcastMessageAndWait: {anchor: missing-message}',
   ]) {
     const invalid = frontend.parse(`kamishibai: '4.0'\nscenes:\n  opening:\n${action}\n`, {
       sourceId: 'story.kamishibai.yaml',
@@ -339,7 +339,7 @@ scenes:
         text: 入力で進む
         waitFor: advance
     - Hero.think:
-        stableId: thinking
+        anchor: thinking
         text: どちらか早い方
         seconds: 5
         waitFor: advance
@@ -353,11 +353,11 @@ scenes:
   const result = frontend.parse(source, {sourceId: 'speech.kamishibai.yaml'});
   assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
   assert.deepEqual(
-    sceneAt(storyOf(result), 0).actions.map(({command, target, args, stableId}) => ({
+    sceneAt(storyOf(result), 0).actions.map(({command, target, args, anchor}) => ({
       command,
       target,
       args,
-      ...(stableId ? {stableId} : {}),
+      ...(anchor ? {anchor} : {}),
     })),
     [
       {command: 'say', target: 'Hero', args: {text: '時間で進む', seconds: 2}},
@@ -376,7 +376,7 @@ scenes:
           restCharacters: '、。…',
           restCharacterIntervalSeconds: 0.5,
         },
-        stableId: 'thinking',
+        anchor: 'thinking',
       },
     ],
   );
@@ -393,7 +393,7 @@ scenes:
   ]) {
     assert.ok(storyOf(result).sourceMap[`/scenes/opening/actions/2/args/${field}`], field);
   }
-  assert.ok(storyOf(result).sourceMap['/scenes/opening/actions/2/stableId']);
+  assert.ok(storyOf(result).sourceMap['/scenes/opening/actions/2/anchor']);
 });
 
 test('normalizes named bubble close policies and rejects ambiguous completion', () => {
@@ -1009,9 +1009,9 @@ scenes:
     assert.ok(storyOf(result).sourceMap['/scenes/opening/actions/0/args/transparency']);
   }
 
-  const named = frontend.parse(source('\n        stableId: halfVisible\n        transparency: 50'));
+  const named = frontend.parse(source('\n        anchor: halfVisible\n        transparency: 50'));
   assert.equal(named.ok, true, JSON.stringify(named.diagnostics));
-  assert.equal(actionAt(sceneAt(storyOf(named), 0), 0).stableId, 'halfVisible');
+  assert.equal(actionAt(sceneAt(storyOf(named), 0), 0).anchor, 'halfVisible');
   assert.deepEqual(actionAt(sceneAt(storyOf(named), 0), 0).args, {transparency: 50});
 
   for (const invalid of [-1, 101, 'half', '{transparency: 50, extra: true}']) {
@@ -1050,12 +1050,12 @@ ${argumentsSource}
 
   const background = frontend.parse(
     source(
-      '        stableId: fadeHero\n        from: 0\n        to: 50\n        seconds: 1\n        background: true',
+      '        anchor: fadeHero\n        from: 0\n        to: 50\n        seconds: 1\n        background: true',
     ),
     {sourceId: 'background-transparency.yaml'},
   );
   assert.equal(background.ok, true, JSON.stringify(background.diagnostics));
-  assert.equal(actionAt(sceneAt(storyOf(background), 0), 0).stableId, 'fadeHero');
+  assert.equal(actionAt(sceneAt(storyOf(background), 0), 0).anchor, 'fadeHero');
   assert.deepEqual(actionAt(sceneAt(storyOf(background), 0), 0).args, {
     from: 0,
     to: 50,
@@ -1439,7 +1439,7 @@ test('accepts Japanese NFC identifiers and keeps case-distinct identifiers separ
   );
   assert.equal(storyOf(result).actors.主人公, '主人公衣装');
   assert.equal(storyOf(result).variables.得点, 1);
-  assert.equal(actionAt(sceneAt(storyOf(result), 0), 1).stableId, '開始表示');
+  assert.equal(actionAt(sceneAt(storyOf(result), 0), 1).anchor, '開始表示');
 });
 
 test('preserves literal asset and scene IDs with whitespace, punctuation, controls, and Unicode form', () => {
@@ -1721,7 +1721,7 @@ for (const name of ['invalid-id.kamishibai.yaml', 'non-nfc-id.kamishibai.yaml'])
 }
 
 const semanticFixtures: [string, string][] = [
-  ['duplicate-stable-id.kamishibai.yaml', 'K4-STABLE-ID-001'],
+  ['duplicate-anchor.kamishibai.yaml', 'K4-ANCHOR-001'],
   ['else-not-last.kamishibai.yaml', 'K4-BRANCH-001'],
   ['keymap-collision.kamishibai.yaml', 'K4-KEY-001'],
   ['missing-reference.kamishibai.yaml', 'K4-REF-001'],
@@ -1849,7 +1849,7 @@ ${actions}
 
 test('normalizes DSL 4.0 animation and typed presentation parameters without shadowing legacy actions', () => {
   const result = frontend.parse(
-    presentationActionStory(`    - Hero.animate: {to: {x: 12, y: -8, scale: 125, direction: -90, transparency: 40}, seconds: 2, delaySeconds: 1, repeat: 0, alternate: true, background: true, easing: easeInOut, stableId: hero-enter}
+    presentationActionStory(`    - Hero.animate: {to: {x: 12, y: -8, scale: 125, direction: -90, transparency: 40}, seconds: 2, delaySeconds: 1, repeat: 0, alternate: true, background: true, easing: easeInOut, anchor: hero-enter}
     - presentationEffect: {scope: stage, effect: shake, seconds: 1, params: {amplitude: 8, axis: x, cycles: 4}}
     - presentationEffect: {scope: stage, effect: zoom, seconds: 1, params: {scale: 2}}
     - presentationEffect: {scope: presentation, effect: wipe, seconds: 1, params: {direction: left, color: '#123AbC'}}
@@ -1880,7 +1880,7 @@ test('normalizes DSL 4.0 animation and typed presentation parameters without sha
   );
   const actor = requireDefined(actions[0], 'animation action');
   assert.equal(actor.target, 'Hero');
-  assert.equal(actor.stableId, 'hero-enter');
+  assert.equal(actor.anchor, 'hero-enter');
   assert.deepEqual(actor.args, {
     to: {x: 12, y: -8, scale: 125, direction: -90, transparency: 40},
     seconds: 2,

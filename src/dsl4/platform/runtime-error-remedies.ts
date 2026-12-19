@@ -652,14 +652,14 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
-    when: /^K4-STABLE-ID-001$/u,
-    title: ['stableId が重複しています', 'A stableId is used twice'],
+    when: /^K4-ANCHOR-001$/u,
+    title: ['anchor が重複しています', 'A anchor is used twice'],
     explanation: [
-      '同じ stableId が、複数の処理に付けられています。',
-      'The same stableId is attached to more than one action.',
+      '同じ anchor が、複数の処理に付けられています。',
+      'The same anchor is attached to more than one action.',
     ],
     recovery: [
-      '技術的な詳細に出ているもう一方の場所を確認し、どちらかの stableId を別の名前に変えてください。処理を複製したときに起こりやすい誤りです。',
+      '技術的な詳細に出ているもう一方の場所を確認し、どちらかの anchor を別の名前に変えてください。処理を複製したときに起こりやすい誤りです。',
       'Look at the other location in the technical details and rename one of them. This usually happens after copying an action.',
     ],
   },

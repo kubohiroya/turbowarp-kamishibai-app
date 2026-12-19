@@ -521,7 +521,7 @@
     "bubbleClosePolicyName": {
       "$ref": "#/$defs/bubbleStyleName"
     },
-    "stableId": {
+    "anchor": {
       "$ref": "#/$defs/id"
     },
     "visualTransition": {
@@ -1407,7 +1407,7 @@
             "muted": {
               "type": "boolean"
             },
-            "stableId": {
+            "anchor": {
               "$ref": "#/$defs/assetId"
             },
             "volume": {
@@ -1472,8 +1472,8 @@
                 "operation": {
                   "const": "playUntilDone"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1503,8 +1503,8 @@
                 "operation": {
                   "const": "play"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1534,8 +1534,8 @@
                 "operation": {
                   "const": "resume"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1565,8 +1565,8 @@
                 "operation": {
                   "const": "pause"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1584,8 +1584,8 @@
                 "operation": {
                   "const": "stop"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "fadeOut": {
                   "type": "number",
@@ -1607,8 +1607,8 @@
                 "operation": {
                   "const": "loop"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1639,8 +1639,8 @@
                 "operation": {
                   "const": "seek"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "seconds": {
                   "type": "number",
@@ -1663,8 +1663,8 @@
                 "operation": {
                   "const": "setVolume"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "volume": {
                   "type": "number",
@@ -1687,8 +1687,8 @@
                 "operation": {
                   "const": "setMuted"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "muted": {
                   "type": "boolean"
@@ -1710,8 +1710,8 @@
                 "operation": {
                   "const": "setPlaybackRate"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "rate": {
                   "type": "number",
@@ -1769,7 +1769,7 @@
             "muted": {
               "type": "boolean"
             },
-            "stableId": {
+            "anchor": {
               "$ref": "#/$defs/assetId"
             },
             "plane": {
@@ -1844,8 +1844,8 @@
                 "operation": {
                   "const": "playUntilDone"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1863,8 +1863,8 @@
                 "operation": {
                   "const": "play"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1882,8 +1882,8 @@
                 "operation": {
                   "const": "resume"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1901,8 +1901,8 @@
                 "operation": {
                   "const": "pause"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1920,8 +1920,8 @@
                 "operation": {
                   "const": "stop"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1939,8 +1939,8 @@
                 "operation": {
                   "const": "loop"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1959,8 +1959,8 @@
                 "operation": {
                   "const": "seek"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "seconds": {
                   "type": "number",
@@ -1983,8 +1983,8 @@
                 "operation": {
                   "const": "setVolume"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "volume": {
                   "type": "number",
@@ -2008,8 +2008,8 @@
                 "operation": {
                   "const": "setMuted"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "muted": {
                   "type": "boolean"
@@ -2031,8 +2031,8 @@
                 "operation": {
                   "const": "setPlaybackRate"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "rate": {
                   "type": "number",
@@ -3302,8 +3302,8 @@
             "backdrop"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "backdrop": {
               "$ref": "#/$defs/assetId"
@@ -3337,8 +3337,8 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "seconds": {
               "$ref": "#/$defs/bgmFadeSeconds"
@@ -3359,8 +3359,8 @@
             "volume"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "volume": {
               "$ref": "#/$defs/bgmVolume"
@@ -3384,8 +3384,8 @@
             "sound"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "sound": {
               "$ref": "#/$defs/assetId"
@@ -3419,8 +3419,8 @@
             "sound"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "sound": {
               "$ref": "#/$defs/assetId"
@@ -3442,8 +3442,8 @@
             "seconds"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "seconds": {
               "type": "number",
@@ -3466,8 +3466,8 @@
             "message"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "message": {
               "type": "string",
@@ -3503,8 +3503,8 @@
           "minimum": 0,
           "description": "Optional time to wait at the overlay opacity endpoint before the next action."
         },
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "effect": {
           "$ref": "#/$defs/id"
@@ -3527,8 +3527,8 @@
             "scene"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "scene": {
               "$ref": "#/$defs/sceneId"
@@ -3549,8 +3549,8 @@
             "branch"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "branch": {
               "$ref": "#/$defs/id"
@@ -3581,8 +3581,8 @@
             "routes"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "routes": {
               "$ref": "#/$defs/keyRoutes"
@@ -3613,8 +3613,8 @@
             "routes"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "routes": {
               "$ref": "#/$defs/touchRoutes"
@@ -3645,8 +3645,8 @@
             "routes"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "routes": {
               "$ref": "#/$defs/poseRoutes"
@@ -3866,8 +3866,8 @@
         "options"
       ],
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "options": {
           "type": "object",
@@ -3923,8 +3923,8 @@
         "scale"
       ],
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "skin": {
           "$ref": "#/$defs/assetId"
@@ -3964,8 +3964,8 @@
             "transparency"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "transparency": {
               "type": "number",
@@ -3983,8 +3983,8 @@
             "seconds"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "from": {
               "type": "number",
@@ -4016,8 +4016,8 @@
         "seconds"
       ],
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "x": {
           "type": "number"
@@ -4047,8 +4047,8 @@
         "seconds"
       ],
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "to": {
           "type": "object",
@@ -4118,8 +4118,8 @@
             "params"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "scope": {
               "enum": [
@@ -4173,8 +4173,8 @@
             "params"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "scope": {
               "enum": [
@@ -4216,8 +4216,8 @@
             "params"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "scope": {
               "enum": [
@@ -4263,8 +4263,8 @@
             "params"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "scope": {
               "enum": [
@@ -4353,8 +4353,8 @@
         }
       ],
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "text": {
           "$ref": "#/$defs/bodyText"
@@ -4469,8 +4469,8 @@
         }
       ],
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "lineId": {
           "$ref": "#/$defs/localizedLineId"
@@ -4529,8 +4529,8 @@
             "skin"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "skin": {
               "$ref": "#/$defs/assetId"
@@ -4550,8 +4550,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "transition": {
           "$ref": "#/$defs/visualTransition"
@@ -4576,8 +4576,8 @@
             "layer"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "layer": {
               "oneOf": [
@@ -4620,8 +4620,8 @@
         "steps"
       ],
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "steps": {
           "type": "array",
@@ -4859,8 +4859,8 @@
         "labelId": {
           "$ref": "#/$defs/localizedLineId"
         },
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "text": {
           "$ref": "#/$defs/bodyText"
@@ -4910,8 +4910,8 @@
         }
       ],
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "steps": {
           "type": "array",
@@ -4968,8 +4968,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "arguments": {
           "$ref": "#/$defs/customArguments"
@@ -6685,7 +6685,7 @@
         }
       ]
     },
-    "editorAction_stableId": {
+    "editorAction_anchor": {
       "anyOf": [
         {
           "$ref": "#/$defs/editorAction_id"
@@ -8461,7 +8461,7 @@
                 }
               ]
             },
-            "stableId": {
+            "anchor": {
               "anyOf": [
                 {
                   "$ref": "#/$defs/editorAction_assetId"
@@ -8596,10 +8596,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -8687,10 +8687,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -8778,10 +8778,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -8869,10 +8869,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -8918,10 +8918,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -8981,10 +8981,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9073,10 +9073,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9137,10 +9137,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9201,10 +9201,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9264,10 +9264,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9423,7 +9423,7 @@
                 }
               ]
             },
-            "stableId": {
+            "anchor": {
               "anyOf": [
                 {
                   "$ref": "#/$defs/editorAction_assetId"
@@ -9578,10 +9578,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9627,10 +9627,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9676,10 +9676,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9725,10 +9725,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9774,10 +9774,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9823,10 +9823,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9873,10 +9873,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9937,10 +9937,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -10002,10 +10002,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -10065,10 +10065,10 @@
                     }
                   ]
                 },
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -12878,10 +12878,10 @@
                 "backdrop"
               ],
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -12983,10 +12983,10 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13045,10 +13045,10 @@
                 "volume"
               ],
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13120,10 +13120,10 @@
                 "sound"
               ],
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13235,10 +13235,10 @@
                 "sound"
               ],
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13298,10 +13298,10 @@
                 "seconds"
               ],
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13362,10 +13362,10 @@
                 "message"
               ],
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13457,10 +13457,10 @@
             }
           ]
         },
-        "stableId": {
+        "anchor": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13523,10 +13523,10 @@
                 "scene"
               ],
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13585,10 +13585,10 @@
                 "branch"
               ],
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13665,10 +13665,10 @@
             "routes"
           ],
           "properties": {
-            "stableId": {
+            "anchor": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor"
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13727,10 +13727,10 @@
             "routes"
           ],
           "properties": {
-            "stableId": {
+            "anchor": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor"
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13789,10 +13789,10 @@
             "routes"
           ],
           "properties": {
-            "stableId": {
+            "anchor": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor"
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14200,10 +14200,10 @@
         "options"
       ],
       "properties": {
-        "stableId": {
+        "anchor": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14307,10 +14307,10 @@
         "scale"
       ],
       "properties": {
-        "stableId": {
+        "anchor": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14440,10 +14440,10 @@
                 "transparency"
               ],
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14479,10 +14479,10 @@
                 "seconds"
               ],
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14570,10 +14570,10 @@
         "seconds"
       ],
       "properties": {
-        "stableId": {
+        "anchor": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14651,10 +14651,10 @@
         "seconds"
       ],
       "properties": {
-        "stableId": {
+        "anchor": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14842,10 +14842,10 @@
             "params"
           ],
           "properties": {
-            "stableId": {
+            "anchor": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor"
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14967,10 +14967,10 @@
             "params"
           ],
           "properties": {
-            "stableId": {
+            "anchor": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor"
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15060,10 +15060,10 @@
             "params"
           ],
           "properties": {
-            "stableId": {
+            "anchor": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor"
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15167,10 +15167,10 @@
             "params"
           ],
           "properties": {
-            "stableId": {
+            "anchor": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor"
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15317,10 +15317,10 @@
         }
       ],
       "properties": {
-        "stableId": {
+        "anchor": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15553,10 +15553,10 @@
         }
       ],
       "properties": {
-        "stableId": {
+        "anchor": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15735,10 +15735,10 @@
                 "skin"
               ],
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15804,10 +15804,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "stableId": {
+        "anchor": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15872,10 +15872,10 @@
                 "layer"
               ],
               "properties": {
-                "stableId": {
+                "anchor": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor"
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15984,10 +15984,10 @@
         "steps"
       ],
       "properties": {
-        "stableId": {
+        "anchor": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -16313,10 +16313,10 @@
         "labelId": {
           "$ref": "#/$defs/editorAction_localizedLineId"
         },
-        "stableId": {
+        "anchor": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -16424,10 +16424,10 @@
         }
       ],
       "properties": {
-        "stableId": {
+        "anchor": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -16552,10 +16552,10 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "stableId": {
+        "anchor": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor"
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"

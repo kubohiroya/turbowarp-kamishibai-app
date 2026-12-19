@@ -261,7 +261,7 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       localizedSceneLabels: 'シーン [SCENE] の表示ラベル',
       localizedLabel: 'ラベル [LABEL] 表示文 [TEXT]',
       setTextLabel:
-        '文字の登場人物 [TARGET] をラベルID [LABEL] にする 書式 [STYLE] 固定ID [STABLEID]',
+        '文字の登場人物 [TARGET] をラベルID [LABEL] にする 書式 [STYLE] アンカー [ANCHOR]',
       sayLine: '登場人物 [TARGET] が台詞ID [LINE] を言う 送り [WAIT] 追加設定 JSON [OPTIONS]',
       narrativeIf: ['もし [CONDITION] ならば', 'でなければ'],
       narrativeRepeat: '[TIMES] 回くりかえす 回次の名前 [AS]',
@@ -274,7 +274,7 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       narrativeLogicList: '[OP] 条件の一覧 [VALUES]',
       narrativeNot: '[VALUE] ではない',
       customAction:
-        '登場人物 [TARGET] の独自の命令 [COMMAND] 引数 JSON [ARGUMENTS] 固定ID [STABLEID]',
+        '登場人物 [TARGET] の独自の命令 [COMMAND] 引数 JSON [ARGUMENTS] アンカー [ANCHOR]',
     },
     menus: {
       sectionEnabled: {on: '✅ オン', off: '🚫 オフ'},

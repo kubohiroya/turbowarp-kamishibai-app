@@ -82,7 +82,7 @@ test('nested repeat resolves lexical scopes and gives repeated stable IDs distin
             repeat: {
               times: 2,
               as: 'inner',
-              do: [{wait: {seconds: {ref: 'outer.number'}, stableId: 'pause'}}],
+              do: [{wait: {seconds: {ref: 'outer.number'}, anchor: 'pause'}}],
             },
           },
         ],
@@ -91,13 +91,13 @@ test('nested repeat resolves lexical scopes and gives repeated stable IDs distin
   ]);
   const sequence = (result.story.scenes as Record<string, Record<string, unknown>[]>).opening!;
   const waits = sequence.flatMap((action) =>
-    typeof action.wait === 'object' ? [action.wait as {seconds: number; stableId: string}] : [],
+    typeof action.wait === 'object' ? [action.wait as {seconds: number; anchor: string}] : [],
   );
   assert.deepEqual(
     waits.map((args) => args.seconds),
     [1, 1, 2, 2],
   );
-  assert.equal(new Set(waits.map((args) => args.stableId)).size, 4);
+  assert.equal(new Set(waits.map((args) => args.anchor)).size, 4);
 });
 
 test('all rows and unselected arms are checked rather than silently discarded', () => {

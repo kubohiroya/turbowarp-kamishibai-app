@@ -26,7 +26,7 @@ function storyWithAction(command: string, args: unknown) {
 
 test('localized say accepts a literal cue ID with legacy presentation arguments', () => {
   const directSpeech = {text: 'Hello', waitFor: 'advance'};
-  const cue = {lineId: 'arrival', waitFor: 'advance', stableId: 'resume', styles: ['narration']};
+  const cue = {lineId: 'arrival', waitFor: 'advance', anchor: 'resume', styles: ['narration']};
   for (const [command, args] of [
     ['say', directSpeech],
     ['think', directSpeech],

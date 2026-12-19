@@ -1,8 +1,8 @@
 /**
- * Direct links into a DSL 4.0 story. A link name is an action's `stableId`: the existing
+ * Direct links into a DSL 4.0 story. A link name is an action's `anchor`: the existing
  * per-action identifier that stays the same when actions are inserted, moved or renamed around it.
  * Scene openings are the actions that come first in their scene, so a scene is linked by its first
- * action's `stableId`.
+ * action's `anchor`.
  *
  * The gate is decided per scene, not per link:
  * - the tutorial profile is unrestricted;
@@ -35,7 +35,7 @@ export type Dsl4DeepLinkDecision =
   | {ok: false; code: 'unknown-label' | 'not-cleared'; label: string};
 
 /**
- * Index every action that carries a `stableId`. Returns the targets and one message per name that
+ * Index every action that carries a `anchor`. Returns the targets and one message per name that
  * is used more than once, because a link must point at exactly one action.
  */
 export function collectDsl4DeepLinkTargets(scenes: readonly Dsl4DeepLinkScene[]): {
@@ -46,19 +46,19 @@ export function collectDsl4DeepLinkTargets(scenes: readonly Dsl4DeepLinkScene[])
   const duplicated = new Set<string>();
   for (const scene of scenes) {
     scene.actions.forEach((action, actionIndex) => {
-      const stableId = (action as {stableId?: unknown} | null)?.stableId;
-      if (typeof stableId !== 'string' || stableId.length === 0) return;
-      if (duplicated.has(stableId)) return;
-      if (targets.has(stableId)) {
-        targets.delete(stableId);
-        duplicated.add(stableId);
+      const anchor = (action as {anchor?: unknown} | null)?.anchor;
+      if (typeof anchor !== 'string' || anchor.length === 0) return;
+      if (duplicated.has(anchor)) return;
+      if (targets.has(anchor)) {
+        targets.delete(anchor);
+        duplicated.add(anchor);
         return;
       }
-      targets.set(stableId, {sceneId: scene.id, actionIndex});
+      targets.set(anchor, {sceneId: scene.id, actionIndex});
     });
   }
   const problems = [...duplicated].map(
-    (name) => `stableId "${name}" is used by more than one action, so it cannot name a direct link`,
+    (name) => `anchor "${name}" is used by more than one action, so it cannot name a direct link`,
   );
   return {targets, problems};
 }

@@ -495,12 +495,12 @@ export function createDsl4BlockAuthoringInfo({
           {
             opcode: 'setTextLabel',
             blockType: 'command',
-            text: 'set text actor [TARGET] to label ID [LABEL] style [STYLE] stable ID [STABLEID]',
+            text: 'set text actor [TARGET] to label ID [LABEL] style [STYLE] anchor [ANCHOR]',
             arguments: {
               TARGET: stringArgument('StairsLabel'),
               LABEL: stringArgument('takeStairs'),
               STYLE: stringArgument('ChoiceLabel'),
-              STABLEID: stringArgument(''),
+              ANCHOR: stringArgument(''),
             },
           },
           {
@@ -524,12 +524,12 @@ export function createDsl4BlockAuthoringInfo({
     {
       opcode: 'customAction',
       blockType: 'command',
-      text: 'actor [TARGET] custom action [COMMAND] arguments JSON [ARGUMENTS] stable id [STABLEID]',
+      text: 'actor [TARGET] custom action [COMMAND] arguments JSON [ARGUMENTS] anchor [ANCHOR]',
       arguments: {
         TARGET: stringArgument('Actor'),
         COMMAND: stringArgument('action'),
         ARGUMENTS: stringArgument('{}'),
-        STABLEID: stringArgument(''),
+        ANCHOR: stringArgument(''),
       },
     },
     ...(actionMacrosEnabled
@@ -753,7 +753,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
         TARGET: target,
         LABEL: value.labelId,
         STYLE: typeof value.style === 'string' ? value.style : '',
-        STABLEID: value.stableId ?? '',
+        ANCHOR: value.anchor ?? '',
       });
       if (isRecord(value.style)) attachNode(id, 'STYLE', value.style);
       return id;
@@ -788,7 +788,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
         TARGET: target,
         COMMAND: command,
         ARGUMENTS: json(value.arguments ?? {}),
-        STABLEID: value.stableId ?? '',
+        ANCHOR: value.anchor ?? '',
       });
     }
     const primary = scalarFields[command];
@@ -1566,8 +1566,8 @@ export function readDsl4StructuredBlockSource(
       [`${prefix}sayLine`]: ['TARGET', 'LINE', 'WAIT', 'OPTIONS'],
       [`${prefix}localizedSceneLabels`]: ['SCENE', 'SUBSTACK'],
       [`${prefix}localizedLabel`]: ['LABEL', 'TEXT'],
-      [`${prefix}setTextLabel`]: ['TARGET', 'LABEL', 'STYLE', 'STABLEID'],
-      [`${prefix}customAction`]: ['TARGET', 'COMMAND', 'ARGUMENTS', 'STABLEID'],
+      [`${prefix}setTextLabel`]: ['TARGET', 'LABEL', 'STYLE', 'ANCHOR'],
+      [`${prefix}customAction`]: ['TARGET', 'COMMAND', 'ARGUMENTS', 'ANCHOR'],
       [`${prefix}includeMacro`]: ['MACRO', 'ARGS'],
       [`${prefix}includeActions`]: ['LABEL'],
       [`${prefix}actionFragment`]: ['SUBSTACK'],
@@ -1644,12 +1644,12 @@ export function readDsl4StructuredBlockSource(
       };
     }
     if (block.opcode === `${prefix}setTextLabel`) {
-      const stableId = String(input(block, 'STABLEID'));
+      const anchor = String(input(block, 'ANCHOR'));
       return {
         [`${String(input(block, 'TARGET'))}.setText`]: {
           labelId: String(input(block, 'LABEL')),
           style: input(block, 'STYLE'),
-          ...(stableId ? {stableId} : {}),
+          ...(anchor ? {anchor} : {}),
         },
       };
     }
@@ -1661,11 +1661,11 @@ export function readDsl4StructuredBlockSource(
       )
         fail('Core actions must use their own runtime blocks');
       const args = recordJson(block, 'ARGUMENTS');
-      const stableId = String(input(block, 'STABLEID'));
+      const anchor = String(input(block, 'ANCHOR'));
       return {
         [`${String(input(block, 'TARGET'))}.${command}`]: {
           arguments: args,
-          ...(stableId ? {stableId} : {}),
+          ...(anchor ? {anchor} : {}),
         },
       };
     }

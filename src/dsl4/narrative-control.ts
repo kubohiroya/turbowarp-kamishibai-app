@@ -615,10 +615,10 @@ export function compileDsl4NarrativeSource(
           }
           const resolved = resolve(action, scopes, path, params) as RecordValue;
           const args = resolved[command!];
-          if (record(args) && typeof args.stableId === 'string') {
-            if (invocation) args.stableId += `__macro_${invocation.id}`;
+          if (record(args) && typeof args.anchor === 'string') {
+            if (invocation) args.anchor += `__macro_${invocation.id}`;
             if (parent.frames.length)
-              args.stableId += `__iteration_${parent.frames.map((frame) => frame.index).join('_')}`;
+              args.anchor += `__iteration_${parent.frames.map((frame) => frame.index).join('_')}`;
           }
           emit(resolved, origin, active);
         }
