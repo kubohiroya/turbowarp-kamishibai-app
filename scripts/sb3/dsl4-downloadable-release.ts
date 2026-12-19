@@ -58,12 +58,6 @@ const officialWebsiteFaviconPath = path.join(
   projectRoot,
   'scripts/sb3/assets/title-website-icon.png',
 );
-const applicationMenuIconPaths = Object.freeze({
-  open: path.join(projectRoot, 'scripts/sb3/assets/application-menu-open.svg'),
-  reload: path.join(projectRoot, 'scripts/sb3/assets/application-menu-reload.svg'),
-  about: path.join(projectRoot, 'scripts/sb3/assets/application-menu-about.svg'),
-  settings: path.join(projectRoot, 'scripts/sb3/assets/application-menu-settings.svg'),
-});
 const extensionId = 'kubohiroyakamishibai4';
 const runtimeExtensionId = dsl4RuntimeExtensionMetadata.id;
 const runtimeExtensionPath = `extensions/${runtimeExtensionId}.js`;
@@ -580,17 +574,7 @@ async function buildDsl4RuntimeExtensionSource(
   localizedStoryEnabled: boolean,
   actionMacrosEnabled: boolean,
 ) {
-  const [officialWebsiteFavicon, ...applicationMenuIconFiles] = await Promise.all([
-    readFile(officialWebsiteFaviconPath),
-    ...Object.values(applicationMenuIconPaths).map((filename) => readFile(filename)),
-  ]);
-  const applicationMenuIcons = Object.fromEntries(
-    Object.keys(applicationMenuIconPaths).map((action, index) => [
-      action,
-      // The icon files are read in the same order as their names.
-      `data:image/svg+xml;base64,${applicationMenuIconFiles[index]?.toString('base64')}`,
-    ]),
-  );
+  const officialWebsiteFavicon = await readFile(officialWebsiteFaviconPath);
   // A work built in the editor carries the playback runtime of the same release, so the authoring
   // runtime records which bytes that is.
   const playbackRuntime =
@@ -611,7 +595,6 @@ async function buildDsl4RuntimeExtensionSource(
     configFile: false,
     logLevel: 'silent',
     define: {
-      DSL4_APPLICATION_MENU_ICONS: JSON.stringify(applicationMenuIcons),
       DSL4_OFFICIAL_WEBSITE_ICON: JSON.stringify(
         `data:image/png;base64,${officialWebsiteFavicon.toString('base64')}`,
       ),

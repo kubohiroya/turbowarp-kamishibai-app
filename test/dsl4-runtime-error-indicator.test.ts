@@ -77,7 +77,7 @@ test('a late navigation result cannot dismiss a newer diagnostic', async () => {
   indicator.dispose();
 });
 
-test('shows a localized structured diagnostic and returns to the menu from the Stage', async () => {
+test('shows a localized structured diagnostic and returns to the title from the Stage', async () => {
   const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   Object.defineProperty(globalThis, 'navigator', {
     configurable: true,
@@ -139,7 +139,7 @@ test('shows a localized structured diagnostic and returns to the menu from the S
       requireString(message.style.cssText, 'the message style'),
       /overflow-wrap:anywhere/u,
     );
-    assert.equal(returnButton.textContent, 'メニューに戻る');
+    assert.equal(returnButton.textContent, 'タイトルに戻る');
     assert.equal(document.activeElement, returnButton);
     returnButton.click();
     await Promise.resolve();
@@ -253,7 +253,7 @@ test('clipboard failure offers selected diagnostic text and late completions can
   indicator.dispose();
 });
 
-test('failed menu navigation preserves the error and offers closing without unhandled rejection', async () => {
+test('failed title navigation preserves the error and offers closing without unhandled rejection', async () => {
   const document = createFakeDocument();
   const indicator = createDsl4RuntimeErrorIndicator({
     document,

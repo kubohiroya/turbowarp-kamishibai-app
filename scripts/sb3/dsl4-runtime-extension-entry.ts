@@ -90,7 +90,6 @@ import {createDsl4RuntimeBlockDiagnosticLocator} from '../../dist/dsl4/platform/
 import {runtimeErrorCauses} from '../../dist/dsl4/runtime-error-context.js';
 import {normalizeDsl4VmProjectSnapshot} from '../../dist/dsl4/platform/vm-project-snapshot.js';
 import type {Dsl4BlockErrorHost} from '../../dist/dsl4/platform/block-error-location.js';
-import {createDsl4RuntimeApplicationMenu} from '../../dist/dsl4/platform/runtime-application-menu.js';
 import {
   createDsl4RuntimeTitleControls,
   type Dsl4RuntimeTitleMode,
@@ -192,9 +191,8 @@ import {
 
 const extensionId = 'kubohiroyakamishibairuntime4';
 const blockIconURI = dsl4RuntimeBlockIconURI;
-const applicationMenuIcons = DSL4_APPLICATION_MENU_ICONS;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
-/** How long a stop-all keeps the title or menu artwork for the green flag's scripts to restart. */
+/** How long a stop-all keeps the title artwork for the green flag's scripts to restart. */
 const stopAllScreenBackdropGraceMs = 500;
 const limits = Object.freeze({
   maxSourceBytes: 1024 * 1024,
@@ -665,7 +663,6 @@ const productionFeatureFlags = resolveDsl4FeatureFlags({
 const stageCameraRotationEnabledAtStartup =
   globalThis.document?.documentElement?.dataset?.dsl4StageCameraRotation !== 'false';
 
-declare const DSL4_APPLICATION_MENU_ICONS: Readonly<Record<string, string>>;
 declare const DSL4_OFFICIAL_WEBSITE_ICON: string;
 declare const DSL4_AUTHORING_PROFILE: boolean;
 declare const DSL4_NARRATIVE_CONTROL: boolean;
@@ -733,7 +730,11 @@ class KamishibaiDsl4RuntimeExtension {
   declare isDistributionBuildEnabled: () => boolean;
   declare openStoryFile: () => unknown;
   operation: Promise<unknown>;
-  declare startAuthoringMenu: (project: unknown, options: {showTitle: unknown}) => Promise<unknown>;
+  declare showAuthoringTitle: () => void;
+  declare initializeAuthoringTitle: (
+    project: unknown,
+    options: {showTitle: unknown},
+  ) => Promise<unknown>;
   /**
    * The mounted app shell. `createDsl4StandardAppShell` can answer with a disabled shell, but this
    * entry only stores one it has already read `runtimeHost` and `diagnostics` off, so the field is
@@ -805,7 +806,6 @@ class KamishibaiDsl4RuntimeExtension {
   previewHasCurrent: boolean;
   distributionBuildStatus: string;
   fileInput: RuntimeEntryFileInput | null;
-  applicationMenu: ReturnType<typeof createDsl4RuntimeApplicationMenu> | null;
   computePreferences = createDsl4ComputePreferences({globalObject: globalThis});
   computeSettings: ReturnType<typeof createDsl4ComputeSettings> | null = null;
   /** Device audio preferences and this story's skip choice, shared by every generation. */
@@ -843,13 +843,13 @@ class KamishibaiDsl4RuntimeExtension {
   saveList: ReturnType<typeof createDsl4SaveList> | null = null;
   /** Counts title offers, so a slow save lookup cannot change a later title. */
   saveOfferGeneration = 0;
-  /** The story the person quit from the saved games; its stop returns to the menu. */
+  /** The story the person quit from the saved games; its stop returns to the title. */
   exitRequestedShell: RuntimeEntryAppShell | null = null;
 
   titleControls: ReturnType<typeof createDsl4RuntimeTitleControls> | null;
   private appScreenBackdrop?: ReturnType<typeof createDsl4AppScreenBackdropSurface>;
   /**
-   * The start that still shows the title or menu artwork. That artwork is not a Stage costume, so
+   * The start that still shows the title artwork. That artwork is not a Stage costume, so
    * taking it away at once would show whatever backdrop the project was saved with until the
    * first scene draws its own. Each start holds it with a token of its own, so an event from a
    * story that has already gone cannot take away the artwork a newer start is holding.
@@ -860,7 +860,6 @@ class KamishibaiDsl4RuntimeExtension {
   /** Whether the Editor preview's replayed run has started under that hold. */
   previewBackdropHoldStarted = false;
   sourceChooser: RuntimeEntrySourceChooser | null;
-  sourceChoiceReturn: 'title' | 'settings' | null = null;
   /** The camera the person granted on the title, held for as long as the story runs. */
   cameraPermission: ReturnType<typeof createCameraPermissionOwner>;
   cameraPermissionGate: ReturnType<typeof createDsl4UserMediaGate> | null;
@@ -913,7 +912,6 @@ class KamishibaiDsl4RuntimeExtension {
     this.previewHasCurrent = false;
     this.distributionBuildStatus = '';
     this.fileInput = null;
-    this.applicationMenu = null;
     this.titleControls = null;
     this.sourceChooser = null;
     // A key moved in the settings applies to the running story at once.
@@ -930,7 +928,7 @@ class KamishibaiDsl4RuntimeExtension {
     this.turboWarpHost.onRuntimeEvent('PROJECT_STOP_ALL', () => {
       this.projectStartupGeneration += 1;
       // The green flag stops everything just before its title script runs again, and a player
-      // presses it right after loading. Taking the title or menu artwork down here would show the
+      // presses it right after loading. Taking the title artwork down here would show the
       // backdrop the work was saved with until the title is back. A restart puts its own screen
       // up; otherwise the artwork goes once the flag's scripts have had their turn.
       const hold = this.holdScreenBackdrop();
@@ -1532,13 +1530,12 @@ class KamishibaiDsl4RuntimeExtension {
     const locale = applicationLocale(this.Scratch);
     if (locale === this.titleLocale) return;
     this.titleLocale = locale;
-    this.applicationMenu?.setLocale(locale);
     this.playbackSettings?.setLocale(locale);
     const onTitle = this.status === 'title' || this.status === 'ready';
     if (onTitle) {
       this.titleControls?.show(locale);
       this.setAppScreenBackdrop('title', locale);
-    } else if (this.status === 'menu') this.setAppScreenBackdrop('menu', locale);
+    }
   }
 
   actionInvoker(): RuntimeEntryActionInvoker {
@@ -1736,47 +1733,6 @@ class KamishibaiDsl4RuntimeExtension {
     return this.invokeCoreActionBlock('pose', args);
   }
 
-  ensureApplicationMenu() {
-    if (this.applicationMenu) return this.applicationMenu;
-    const document = globalThis.document;
-    if (!document || Array.isArray(document.scripts)) return null;
-    try {
-      this.applicationMenu = createDsl4RuntimeApplicationMenu({
-        document,
-        mount: resolveRuntimeMount(this.Scratch),
-        locales: {
-          en: appShellLocales.en.ui,
-          ja: appShellLocales.ja.ui,
-        },
-        icons: applicationMenuIcons,
-        openVisible: DSL4_AUTHORING_PROFILE,
-        ...(DSL4_AUTHORING_PROFILE ? {onOpen: () => this.openStoryFile()} : {}),
-        onReload: () => this.reloadStory(),
-        ...(DSL4_AUTHORING_PROFILE
-          ? {
-              onBuild: () => this.buildDistributionSb3(),
-              onBuildCompiled: () => this.buildDistributionSb3('compiled'),
-            }
-          : {}),
-        onAbout: () => this.showAbout(),
-        onSettings: () => {
-          if (!this.ensurePlaybackSettings()) return;
-          this.hideScratchMenu({keepBackdrop: true});
-          this.openPlaybackSettings('menu');
-        },
-        initialLocale: this.titleLocale,
-        onError: (error) => this.reportFailure(error, 'application-menu'),
-        reloadEnabled: this.selectedProject !== null || this.shell !== null,
-        buildVisible: false,
-        buildEnabled: false,
-      });
-    } catch (error) {
-      kamishibaiLog.error('application-menu failed.', loggedError(error));
-      return null;
-    }
-    return this.applicationMenu;
-  }
-
   tmComputeOptions() {
     const compute = teachableMachineRuntime()
       .compute as unknown as TMCompositionOptions['compute'] & {getSelection(): unknown};
@@ -1847,7 +1803,7 @@ class KamishibaiDsl4RuntimeExtension {
       onApply: async (mode) => {
         // Restart owns disposal. Never switch the shared backend while old models still exist.
         this.computePreferences.setMode(mode);
-        if (this.status === 'menu') return;
+        if (this.status === 'title') return;
         if (this.previewShell && this.previewHasCurrent) {
           await this.previewShell.restart('storyStart');
           return;
@@ -1985,7 +1941,27 @@ class KamishibaiDsl4RuntimeExtension {
         mount: resolveRuntimeMount(this.Scratch),
         preferences: this.playbackPreferences,
         onClose: (context) => this.closePlaybackSettings(context),
-        ...(DSL4_AUTHORING_PROFILE ? {onOpenStoryFile: () => this.openStoryFile()} : {}),
+        onAbout: () => this.showScratchTitle(this.titleLocale, 'about'),
+        ...(DSL4_AUTHORING_PROFILE
+          ? {
+              onOpenStoryFile: () => this.openStoryFile(),
+              getBuildState: () => {
+                if (!this.previewShell || !this.isDistributionBuildEnabled()) return null;
+                const {enabled} = this.previewShell.getDistributionBuildState();
+                return {
+                  enabled: enabled === true,
+                  busy: this.status === 'building',
+                  status:
+                    this.distributionBuildStatus ||
+                    (enabled ? '' : appShellLocales[this.titleLocale].ui.buildUnavailable),
+                };
+              },
+              onBuild: (profile: 'source' | 'compiled') =>
+                this.buildDistributionSb3(profile).catch((error) =>
+                  this.reportFailure(error, 'distribution-build'),
+                ),
+            }
+          : {}),
         onReturnToTitle: () =>
           this.enqueue(
             () =>
@@ -2057,13 +2033,10 @@ class KamishibaiDsl4RuntimeExtension {
       if (stage !== this.turboWarpHost.getStageTarget()) return;
       if (this.status === 'ready') {
         const project = this.readPackagedProject();
-        if (packagedApplicationMode(project) === 'story') {
-          // Prepare the same story settings as the green flag without starting playback.
-          await this.restart({projectOverride: project});
-          (this.titleControls?.element as HTMLElement | undefined)
-            ?.querySelector<HTMLButtonElement>('[data-dsl4-title-action="config"]')
-            ?.focus();
-        }
+        await this.restart({projectOverride: project});
+        (this.titleControls?.element as HTMLElement | undefined)
+          ?.querySelector<HTMLButtonElement>('[data-dsl4-title-action="config"]')
+          ?.focus();
       }
       if (this.status === 'ready' || this.status === 'title') this.openPlaybackSettings('title');
     }, 'title-settings');
@@ -2107,15 +2080,7 @@ class KamishibaiDsl4RuntimeExtension {
   async closePlaybackSettings(context: Dsl4PlaybackSettingsContext) {
     this.computeSettings?.hide();
     this.saveList?.hide();
-    if (context !== 'playback') {
-      if (context === 'menu' && this.status === 'menu') {
-        this.showScratchMenu(this.titleLocale);
-        this.applicationMenu?.element
-          .querySelector?.<HTMLButtonElement>('[data-dsl4-menu-action="settings"]')
-          ?.focus?.();
-      }
-      return;
-    }
+    if (context !== 'playback') return;
     await this.playbackFeatures().refreshLocalizedLabels?.();
     const pause = this.settingsPause;
     this.settingsPause = null;
@@ -2343,7 +2308,7 @@ class KamishibaiDsl4RuntimeExtension {
         onSave: () => this.saveCurrentStory(),
         canSave: () =>
           this.status === 'running' ||
-          (this.status === 'menu' &&
+          (this.status === 'title' &&
             this.shell?.runtimeHost.getState?.()?.runtime?.status === 'finished'),
         onExit: () => this.exitStory(),
         onClose: (context) => this.closeSaveList(context),
@@ -2360,7 +2325,6 @@ class KamishibaiDsl4RuntimeExtension {
     const list = this.ensureSaveList();
     if (!list || list.isOpen()) return undefined;
     if (context === 'title' && this.status !== 'title') return undefined;
-    if (context === 'menu' && this.status !== 'menu') return undefined;
     if (context === 'playback' && (this.status !== 'running' || !this.shell)) return undefined;
     if (context === 'playback') this.pauseForSettings();
     return list.show({context, locale: this.titleLocale});
@@ -2421,11 +2385,10 @@ class KamishibaiDsl4RuntimeExtension {
    * save replaces the current point and the story continues from it.
    */
   async loadSave(slot: string) {
-    if (this.status === 'title' || this.status === 'menu') this.playbackShake?.requestPermission();
+    if (this.status === 'title') this.playbackShake?.requestPermission();
     const shell = this.shell;
     const save = await this.readSave(slot);
     if (this.shell !== shell) return;
-    if (this.status === 'menu') return this.reloadStory({save, slot});
     if (this.status === 'title') {
       const pending = this.pendingStart;
       if (!pending || pending.shell !== this.shell || !pending.startFromSave)
@@ -2469,13 +2432,13 @@ class KamishibaiDsl4RuntimeExtension {
         this.reportFailure(error, 'story-runtime'),
       );
     } else {
-      // A save made at the end has nothing left to play: go to the menu as the end would.
+      // A save made at the end has nothing left to play: return to the title.
       this.exitRequestedShell = shell;
       host.stop?.('save-restore-finished');
     }
   }
 
-  /** Stop the story and show the menu, as if it had reached its end. */
+  /** Stop the story and return to the title. */
   async exitStory() {
     const shell = this.shell;
     const host = shell?.runtimeHost;
@@ -2515,9 +2478,12 @@ class KamishibaiDsl4RuntimeExtension {
         websiteIconUrl: officialWebsiteIcon,
         initialLocale: this.titleLocale,
         onWebsite: () => this.openOfficialWebsite(),
-        onClose: () => this.closeTitle(),
+        onStart: () => this.closeTitle(),
+        onClose: () => {
+          this.showScratchTitle(this.titleLocale);
+          this.openPlaybackSettings('title');
+        },
         onConfig: () => this.openTitlePlaybackSettings(),
-        ...(DSL4_AUTHORING_PROFILE ? {onOpenStoryFile: () => this.openStoryFile()} : {}),
         onSaveList: () => this.openSaveList('title'),
         onError: (error) => this.reportFailure(error, 'title-controls'),
       });
@@ -2526,67 +2492,6 @@ class KamishibaiDsl4RuntimeExtension {
       return null;
     }
     return this.titleControls;
-  }
-
-  reloadStory(resume?: {save: unknown; slot: string}) {
-    if (this.status !== 'menu') return undefined;
-    if (this.previewShell && this.previewHasCurrent) {
-      const previewShell = this.previewShell;
-      // The menu (or title) artwork stays until the replayed story's first scene is set up.
-      this.hideScratchMenu({keepBackdrop: true});
-      this.previewBackdropHold = this.holdScreenBackdrop();
-      this.previewBackdropHoldStarted = false;
-      this.status = 'starting';
-      return this.enqueue(async () => {
-        try {
-          await previewShell.restart('storyStart');
-        } catch (error) {
-          if (this.status !== 'error') {
-            this.status = 'menu';
-            this.showScratchMenu(this.titleLocale);
-          }
-          throw error;
-        }
-      }, 'story-reload');
-    }
-    const packagedProject = this.readPackagedProject();
-    const project =
-      this.selectedProject ??
-      (packagedApplicationMode(packagedProject) === 'story' ? packagedProject : null);
-    if (!project) return undefined;
-    this.playbackShake?.requestPermission();
-    return this.enqueue(
-      () =>
-        this.restart({
-          projectOverride: project,
-          showTitle: false,
-          forceStory: true,
-          resume,
-          previousLocalization: this.playbackFeatures().localization,
-          previousCaptionMode: this.playbackFeatures().captions?.getMode(),
-          keepScreenBackdrop: true,
-        }),
-      'story-reload',
-    );
-  }
-
-  showAbout() {
-    if (this.status !== 'menu') return undefined;
-    const shell = this.shell;
-    this.hideScratchMenu();
-    this.pendingStart = {
-      shell,
-      start: async () => {
-        if (this.shell !== shell) return;
-        this.pendingStart = null;
-        this.hideScratchTitle();
-        this.showScratchMenu(this.titleLocale);
-        this.status = 'menu';
-      },
-    };
-    this.status = 'title';
-    this.showScratchTitle(this.titleLocale, 'about');
-    return undefined;
   }
 
   setTargetCostume(target: RuntimeEntryStageTarget | null | undefined, costumeName: string) {
@@ -2644,14 +2549,10 @@ class KamishibaiDsl4RuntimeExtension {
   showScratchTitle(locale: RuntimeEntryLocale, mode: Dsl4RuntimeTitleMode = 'launch') {
     this.previewShell?.setReloadVisible(false);
     this.shell?.hideTitle();
-    this.hideScratchMenu();
     this.setScratchTitleBackdrop(locale);
     const titleControls = this.ensureTitleControls();
     titleControls?.setStoryTitleScreen(
       (this.shell?.runtimeHost ?? this.previewLiveReload)?.getTitleScreen?.(),
-    );
-    titleControls?.setOpenStoryFileVisible(
-      DSL4_AUTHORING_PROFILE && mode === 'launch' && this.pendingStart?.shell === null,
     );
     titleControls?.show(locale, mode);
     void this.refreshTitleSaveOffer();
@@ -2854,14 +2755,14 @@ class KamishibaiDsl4RuntimeExtension {
     this.setStageCursor('auto');
   }
 
-  /** Keep the title or menu artwork up through a start; the token releases it. */
+  /** Keep the title artwork up through a start; the token releases it. */
   holdScreenBackdrop() {
     const hold = {};
     this.screenBackdropHold = hold;
     return hold;
   }
 
-  /** Whether a start is keeping the title or menu artwork up. */
+  /** Whether a start is keeping the title artwork up. */
   isHoldingScreenBackdrop() {
     return this.screenBackdropHold !== null;
   }
@@ -2871,47 +2772,6 @@ class KamishibaiDsl4RuntimeExtension {
     if (hold === null || this.screenBackdropHold !== hold) return;
     this.screenBackdropHold = null;
     this.appScreenBackdrop?.hide();
-  }
-
-  showScratchMenu(locale: RuntimeEntryLocale) {
-    this.previewShell?.setReloadVisible(false);
-    this.hideScratchTitle();
-    this.sourceChooser?.hide();
-    this.setAppScreenBackdrop('menu', locale);
-    const menu = this.ensureApplicationMenu();
-    menu?.setReloadEnabled(
-      this.selectedProject !== null || this.shell !== null || this.previewHasCurrent,
-    );
-    const previewShell = this.previewShell;
-    const buildVisible =
-      DSL4_AUTHORING_PROFILE && previewShell !== null && this.isDistributionBuildEnabled();
-    const buildState = buildVisible
-      ? previewShell.getDistributionBuildState()
-      : {enabled: false, reason: null};
-    menu?.setBuildState({
-      visible: buildVisible,
-      enabled: buildState.enabled === true,
-      status:
-        this.distributionBuildStatus ||
-        (buildVisible && buildState.enabled !== true
-          ? (
-              appShellLocales as Readonly<
-                Record<RuntimeEntryLocale, {ui: {buildUnavailable: string}}>
-              >
-            )[locale].ui.buildUnavailable
-          : ''),
-    });
-    menu?.show(locale);
-    this.setStageCursor('pointer');
-  }
-
-  hideScratchMenu({keepBackdrop = false} = {}) {
-    if (!keepBackdrop) {
-      this.screenBackdropHold = null;
-      this.appScreenBackdrop?.hide('menu');
-    }
-    this.applicationMenu?.hide();
-    this.setStageCursor('auto');
   }
 
   enqueue(operation: () => unknown | Promise<unknown>, phase = 'operation') {
@@ -2926,7 +2786,7 @@ class KamishibaiDsl4RuntimeExtension {
    *
    * `enqueue` serializes setup and teardown, and both the red stop button's teardown and the green
    * flag's restart are queued operations. A story awaited inside the queue therefore starves them
-   * until it ends on its own: a replay from the end-of-story menu, an opened story file and a
+   * until it ends on its own: a replay, an opened story file and a
    * compute-mode change all left the stop button and the green flag dead that way. Starting a
    * story publishes `status`, hides the title and leaves only the run itself pending, so a caller
    * still observes a started story once this returns.
@@ -2989,10 +2849,9 @@ class KamishibaiDsl4RuntimeExtension {
       ? appShellLocales[locale].ui.invalidScript
       : runtimeErrorTitles[locale];
     this.status = 'error';
-    this.sourceChoiceReturn = null;
     this.lastError = message;
     this.hideScratchTitle();
-    this.hideScratchMenu();
+    this.playbackSettings?.hide();
     this.sourceChooser?.hide();
     try {
       this.errorIndicator ??= createDsl4RuntimeErrorIndicator({
@@ -3005,8 +2864,13 @@ class KamishibaiDsl4RuntimeExtension {
           ja: {title: appShellLocales.ja.ui.invalidScript},
         },
         onReturnToMenu: () => {
-          this.showScratchMenu(this.titleLocale);
-          this.status = 'menu';
+          if (DSL4_AUTHORING_PROFILE && this.previewShell) this.showAuthoringTitle();
+          else {
+            // Leave a broken project alone until the viewer explicitly retries it.
+            this.pendingStart = {shell: this.shell, start: () => this.startStory()};
+            this.status = 'title';
+            this.showScratchTitle(this.titleLocale);
+          }
           this.errorPresentation += 1;
           this.blockErrorLocation?.clearHighlight();
           this.blockErrorLocation = null;
@@ -3062,12 +2926,10 @@ class KamishibaiDsl4RuntimeExtension {
     this.blockErrorLocation = null;
     this.runtimeBlockDiagnosticLocator = null;
     this.pendingStart = null;
-    this.sourceChoiceReturn = null;
     this.fileInput?.remove?.();
     this.fileInput = null;
-    // A replay from the menu keeps the menu artwork up until the new story's first scene is set up.
+    // A replay keeps the title artwork up until the new story's first scene is set up.
     this.hideScratchTitle({keepBackdrop: keepScreenBackdrop});
-    this.hideScratchMenu({keepBackdrop: keepScreenBackdrop});
     this.sourceChooser?.hide();
     const errorIndicator = this.errorIndicator;
     this.errorIndicator = null;
@@ -3139,7 +3001,7 @@ class KamishibaiDsl4RuntimeExtension {
     resume?: {save: unknown; slot: string} | undefined;
     previousLocalization?: Dsl4PlaybackFeatures['localization'];
     previousCaptionMode?: Dsl4CaptionMode | undefined;
-    /** Leave the title or menu artwork up for the story about to start (a replay). */
+    /** Leave the title artwork up for the story about to start (a replay). */
     keepScreenBackdrop?: boolean;
   } = {}) {
     // A restart to the title puts the title artwork straight back, so stopping must not take the
@@ -3189,7 +3051,7 @@ class KamishibaiDsl4RuntimeExtension {
       if (!DSL4_AUTHORING_PROFILE) {
         throw new Error('The playback runtime cannot open a non-embedded authoring project.');
       }
-      await this.startAuthoringMenu(project, {showTitle});
+      await this.initializeAuthoringTitle(project, {showTitle});
       return;
     }
     const loadRemoteAsset = createDsl4BrowserRemoteAssetLoader({
@@ -3213,9 +3075,8 @@ class KamishibaiDsl4RuntimeExtension {
       this.pendingStart = null;
       naturallyFinished = false;
       shell.hideTitle();
-      // The title or menu artwork stays until the first scene has set itself up (see onEvent).
+      // The title artwork stays until the first scene has set itself up (see onEvent).
       this.hideScratchTitle({keepBackdrop: true});
-      this.hideScratchMenu({keepBackdrop: true});
       storyBackdropHold = this.holdScreenBackdrop();
       this.status = 'starting';
       try {
@@ -3237,38 +3098,52 @@ class KamishibaiDsl4RuntimeExtension {
           }
           return;
         }
-        // Quitting from the saved games stops the story; the menu follows as it does at the end.
+        // Quitting from the saved games stops the story; return to the title without a card.
         const exited = result.status === 'stopped' && this.exitRequestedShell === shell;
         if (this.exitRequestedShell === shell) this.exitRequestedShell = null;
         if (result.status === 'finished' || exited) {
-          if (result.status === 'finished' && naturallyFinished) {
-            const ending = shell.runtimeHost.getStoryEnding();
-            if (ending) {
-              this.playbackShake?.setPlaying(false);
-              this.settingsPause = null;
-              this.playbackSettings?.hide();
-              this.saveList?.hide();
-              this.status = 'ending';
-              if (!(await shell.showStoryEnding(ending, this.titleLocale)) || this.shell !== shell)
-                return;
-              if (ending.returnToTitle) return true;
-            }
-          }
+          this.playbackShake?.setPlaying(false);
+          this.settingsPause = null;
+          this.computeSettings?.hide();
+          this.playbackSettings?.hide();
+          this.saveList?.hide();
+          this.status = 'ending';
+          const ending =
+            result.status === 'finished' && naturallyFinished
+              ? shell.runtimeHost.getStoryEnding()
+              : null;
+          if (ending && !(await shell.showStoryEnding(ending, this.titleLocale))) return;
+          if (this.shell !== shell) return;
+          // Clear the stage but retain the finished session for saving and title settings.
           await shell.runtimeHost.prepareMenu();
           if (this.shell !== shell) return;
-          turboWarpHost.startHats('event_whenbroadcastreceived', {
-            BROADCAST_OPTION: 'showCover',
-          });
-          this.showScratchMenu(this.titleLocale);
-          turboWarpHost.startHats('event_whenbroadcastreceived', {
-            BROADCAST_OPTION: 'showMenu',
-          });
-          this.status = 'menu';
-          if (this.playbackSettings?.getContext() === 'playback') {
-            this.settingsPause = null;
-            this.hideScratchMenu({keepBackdrop: true});
-            this.openPlaybackSettings('menu');
-          }
+          const replay = async (resume?: {save: unknown; slot: string}) => {
+            if (this.shell !== shell || this.status !== 'title') return;
+            this.playbackShake?.requestPermission();
+            this.pendingStart = null;
+            this.hideScratchTitle({keepBackdrop: true});
+            this.status = 'starting';
+            await this.enqueue(() => {
+              if (this.shell !== shell) return;
+              const features = this.playbackFeatures();
+              return this.restart({
+                showTitle: false,
+                forceStory: true,
+                keepScreenBackdrop: true,
+                resume,
+                previousLocalization: features.localization,
+                previousCaptionMode: features.captions?.getMode(),
+              });
+            }, 'story-replay');
+            return this.storyRun;
+          };
+          this.pendingStart = {
+            shell,
+            start: () => replay(),
+            startFromSave: (save, slot) => replay({save, slot}),
+          };
+          this.status = 'title';
+          this.showScratchTitle(this.titleLocale);
           return;
         }
         this.status = result.status;
@@ -3284,19 +3159,8 @@ class KamishibaiDsl4RuntimeExtension {
     const startRuntime = (save?: unknown, slot?: string) => {
       if (started || this.shell !== shell) return;
       started = true;
-      const completion = runStory(save, slot).then((returnToTitle) => {
-        if (this.storyRun !== completion) return;
-        this.storyRun = null;
-        if (returnToTitle && this.shell === shell) {
-          void this.enqueue(() => {
-            if (this.shell !== shell) return;
-            const features = this.playbackFeatures();
-            return this.restart({
-              previousLocalization: features.localization,
-              previousCaptionMode: features.captions?.getMode(),
-            });
-          }, 'natural-end-return-to-title');
-        }
+      const completion = runStory(save, slot).finally(() => {
+        if (this.storyRun === completion) this.storyRun = null;
       });
       this.storyRun = completion;
       return completion;
@@ -3449,26 +3313,12 @@ class KamishibaiDsl4RuntimeExtension {
     this.shell = shell;
     this.applyKeyBindings();
     this.binaryRuntimeSurface = binaryRuntime?.surface ?? null;
-    const startAfterTitle =
-      applicationMode === 'story'
-        ? () => startRuntime(resume?.save, resume?.slot)
-        : async () => {
-            if (this.shell !== shell) return;
-            this.pendingStart = null;
-            this.hideScratchTitle();
-            this.showScratchMenu(this.titleLocale);
-            turboWarpHost.startHats('event_whenbroadcastreceived', {
-              BROADCAST_OPTION: 'showMenu',
-            });
-            this.status = 'menu';
-          };
+    const startAfterTitle = () => startRuntime(resume?.save, resume?.slot);
     if (showTitle) {
       this.pendingStart = {
         shell,
         start: startAfterTitle,
-        ...(applicationMode === 'story'
-          ? {startFromSave: (save: unknown, slot: string) => startRuntime(save, slot)}
-          : {}),
+        startFromSave: (save: unknown, slot: string) => startRuntime(save, slot),
       };
       this.status = 'title';
       this.showScratchTitle(this.titleLocale);

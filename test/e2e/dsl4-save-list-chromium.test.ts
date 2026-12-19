@@ -85,7 +85,7 @@ async function startFixtureServer(root: string) {
 
 /**
  * The saved games are the viewer's only way to keep a place in a published work. A viewer saves
- * from the settings Esc opens, quits to the menu, and back on the title finds the saves offered:
+ * from the settings Esc opens, quits to the title and finds the saves offered:
  * the start action says it begins again, and the list plays the story from the saved action, not
  * from the first.
  */
@@ -139,7 +139,6 @@ test(
       const runningAt = (actionIndex: number, sceneId = 'opening') =>
         `(() => { const d = ${diagnostics}; return d.status === 'running' && d.runtime?.status === 'running' && d.runtime?.sceneId === ${JSON.stringify(sceneId)} && d.runtime?.actionIndex === ${actionIndex}; })()`;
       const titleShown = `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`;
-      const menuShown = `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`;
       const offered = `document.querySelector('[data-dsl4-title-action=save-list]')?.style.display === 'flex'`;
       const listOpen = `document.querySelector('[data-dsl4-save-list=true]')?.style.display === 'flex'`;
       const entryCount = `document.querySelectorAll('[data-dsl4-save-list-entry]').length`;
@@ -251,12 +250,10 @@ test(
         'the save names its scene',
       );
 
-      // Quit to the menu, then return to the title with the green flag.
+      // Quit directly to the title.
       await page.click('[data-dsl4-save-list-action=exit]');
-      await page.waitForFunction(menuShown, null, {timeout: 10_000});
+      await page.waitForFunction(titleShown, null, {timeout: 10_000});
       assert.equal(await page.locator('[data-dsl4-playback-settings=true]').isVisible(), false);
-      await page.evaluate('globalThis.Scratch.vm.greenFlag()');
-      await page.waitForFunction(titleShown, null, {timeout: 30_000});
       await page.waitForFunction(offered, null, {timeout: 10_000});
       assert.equal(
         await page
@@ -291,8 +288,8 @@ test(
       assert.deepEqual(await completedScenes(slot), ['opening', 'middle']);
       assert.deepEqual(await completedScenes('default'), ['opening']);
 
-      await page.waitForFunction(menuShown, null, {timeout: 10_000});
-      await page.click('[data-dsl4-menu-action=settings]');
+      await page.waitForFunction(titleShown, null, {timeout: 10_000});
+      await page.click('[data-dsl4-title-action=config]');
       await page.click('[data-dsl4-settings-open=save-list]');
       await page.waitForFunction(`${listOpen} && ${entryCount} === 1`, null, {timeout: 10_000});
       assert.equal(await page.locator('[data-dsl4-save-list-action=exit]').isVisible(), false);
@@ -318,9 +315,7 @@ test(
       await page.waitForFunction(`${entryCount} === 0`, null, {timeout: 10_000});
       assert.deepEqual(await completedScenes(slot), []);
       await page.click('[data-dsl4-save-list-action=exit]');
-      await page.waitForFunction(menuShown, null, {timeout: 10_000});
-      await page.evaluate('globalThis.Scratch.vm.greenFlag()');
-      await page.waitForFunction(titleShown, null, {timeout: 30_000});
+      await page.waitForFunction(titleShown, null, {timeout: 10_000});
       await page.waitForTimeout(500);
       assert.equal(await page.evaluate(offered), false);
 

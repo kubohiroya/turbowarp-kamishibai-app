@@ -21,8 +21,8 @@ DSLは4.0のまま。authoring sourceの書き方は変えず、配布artifact�
 選び方:
 
 - CLI: `build-dsl4 --distribution-profile compiled`（API: `buildDsl4RuntimeComponent({distributionProfile: 'compiled'})`）。
-- Standardアプリ（単一story）: メニューの「YAMLなしで配布用SB3を作る」（Build distribution SB3 without YAML）。
-  「配布用SB3を作る」と同じ行に並び、表示・有効/無効・進行表示を共有する（API: `createDsl4BrowserDistributionSb3({distributionProfile: 'compiled'})`）。
+- Standardアプリ（単一story）: タイトルの「設定」→「作品の管理」→「YAMLなしで配布用SB3を作る」（Build distribution SB3 without YAML）。
+  「配布用SB3を作る」と表示・有効/無効・進行表示を共有する（API: `createDsl4BrowserDistributionSb3({distributionProfile: 'compiled'})`）。
 - Standardアプリ（複数章）: 「Save SB3 without YAML / YAMLなしでSB3を保存」ボタン。すでにcompiledのpublicationでは表示しない。
   既定は`source`で、既存のビルド・SB3・Playerの挙動は変わらない。
 

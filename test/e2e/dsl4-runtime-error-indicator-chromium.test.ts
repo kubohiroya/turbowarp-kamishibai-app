@@ -86,7 +86,7 @@ test('default runtime error dialog fits small stages, traps focus, copies and re
     );
     await page.getByRole('button', {name: '診断情報をコピー', exact: true}).click();
     assert.match(await page.evaluate('window.errorHarness.copied'), /browser-test/u);
-    await page.getByRole('button', {name: 'メニューに戻る', exact: true}).focus();
+    await page.getByRole('button', {name: 'タイトルに戻る', exact: true}).focus();
     await page.keyboard.press('Tab');
     assert.equal(
       await page.locator('summary').evaluate((node) => node === document.activeElement),
@@ -95,7 +95,7 @@ test('default runtime error dialog fits small stages, traps focus, copies and re
     await page.keyboard.press('Shift+Tab');
     assert.equal(
       await page
-        .getByRole('button', {name: 'メニューに戻る', exact: true})
+        .getByRole('button', {name: 'タイトルに戻る', exact: true})
         .evaluate((node) => node === document.activeElement),
       true,
     );
@@ -105,7 +105,7 @@ test('default runtime error dialog fits small stages, traps focus, copies and re
     });
     await mkdir('test-results/runtime-errors', {recursive: true});
     await page.screenshot({path: 'test-results/runtime-errors/schema-ja.png'});
-    await page.getByRole('button', {name: 'メニューに戻る', exact: true}).click();
+    await page.getByRole('button', {name: 'タイトルに戻る', exact: true}).click();
     assert.equal(await page.evaluate('window.errorHarness.returns'), 1);
     assert.equal(await page.evaluate('window.errorHarness.starts'), 0);
     await page.evaluate('window.errorHarness.show()');

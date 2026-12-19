@@ -52,7 +52,7 @@ const labels = {
     phase: '失敗した段階',
     version: 'アプリのバージョン',
     causes: '原因例外',
-    menu: 'メニューに戻る',
+    menu: 'タイトルに戻る',
     close: '閉じる',
     locate: '該当ブロックを表示',
     sourceAction: '該当行を開く',
@@ -62,7 +62,7 @@ const labels = {
     locateFailed:
       '編集箇所を表示できませんでした。コードタブまたは台本を開き、対象が残っているか確認してください。',
     returnFailed:
-      'メニューに戻れませんでした。診断情報をコピーしてから、閉じる操作で編集画面へ戻れます。',
+      'タイトルに戻れませんでした。診断情報をコピーしてから、閉じる操作で編集画面へ戻れます。',
     excerpt: '該当箇所の抜粋',
     generated: 'この行番号は生成台本の位置です。修正は元のブロックで行ってください。',
     stopped: '閉じても再生は再開しません。',
@@ -82,7 +82,7 @@ const labels = {
     phase: 'Phase',
     version: 'App version',
     causes: 'Cause chain',
-    menu: 'Back to menu',
+    menu: 'Back to title',
     close: 'Close',
     locate: 'Show block',
     sourceAction: 'Open source line',
@@ -92,7 +92,7 @@ const labels = {
     locateFailed:
       'Could not open the location. Open the Code tab or script and check that it still exists.',
     returnFailed:
-      'Could not return to the menu. Copy the diagnostics, then close this dialog to return to editing.',
+      'Could not return to the title. Copy the diagnostics, then close this dialog to return to editing.',
     excerpt: 'Source excerpt',
     generated: 'These line numbers refer to generated source. Edit the original blocks.',
     stopped: 'Closing this dialog will not resume playback.',

@@ -85,8 +85,6 @@ type AuthoringRuntimeComponent = Parameters<
   typeof createDsl4BrowserPreviewRuntimeComponent
 >[0]['baseComponent'];
 
-type AuthoringDistributionBuildState = Readonly<{enabled?: boolean}>;
-
 type AuthoringLocale = 'en' | 'ja';
 
 function pickerWasCancelled(error: unknown) {
@@ -206,12 +204,12 @@ export function installDsl4RuntimeAuthoringProfile(
         return;
       }
       const onDragOver = (event: AuthoringDragEvent) => {
-        if (this.status !== 'menu') return;
+        if (this.status !== 'title') return;
         event.preventDefault?.();
         if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
       };
       const onDrop = (event: AuthoringDropEvent) => {
-        if (this.status !== 'menu') return;
+        if (this.status !== 'title') return;
         event.preventDefault?.();
         const collecting = collectDsl4BrowserDroppedFiles(event.dataTransfer, {
           maxEntries: limits.maxSelectedEntries,
@@ -272,10 +270,9 @@ export function installDsl4RuntimeAuthoringProfile(
         runtime: turboWarpHost.runtime,
         resetManagedPresentation: () => {
           this.previewStoryCard?.clear();
-          // A replay keeps the title or menu artwork until its first scene is set up.
+          // A replay keeps the title artwork until its first scene is set up.
           const keepBackdrop = this.isHoldingScreenBackdrop();
           this.hideScratchTitle({keepBackdrop});
-          this.hideScratchMenu({keepBackdrop});
           this.hideAllDisplayTargets();
         },
         cameraPreviewControls: this.cameraPreviewControlOptions(),
@@ -332,36 +329,25 @@ export function installDsl4RuntimeAuthoringProfile(
           }
           if (event.type === 'runtime.start' || event.type === 'runtime.resume') {
             this.previewStoryCard?.clear();
+            this.playbackSettings?.hide();
+            this.distributionBuildStatus = '';
             this.previewHasCurrent = true;
             this.pendingStart = null;
-            this.sourceChoiceReturn = null;
             const keepBackdrop = this.isHoldingScreenBackdrop();
             this.hideScratchTitle({keepBackdrop});
-            this.hideScratchMenu({keepBackdrop});
             this.status = 'running';
             this.previewShell?.setReloadVisible(true);
             return;
           }
           if (event.type === 'runtime.finish' && this.status === 'running') {
-            const showMenu = () => {
-              this.status = 'menu';
-              this.showScratchMenu(this.titleLocale);
-              turboWarpHost.startHats('event_whenbroadcastreceived', {
-                BROADCAST_OPTION: 'showMenu',
-              });
-            };
             const ending =
               event.details?.natural === true ? readDsl4StoryEnding(storyDocument) : null;
-            if (!ending) {
-              showMenu();
+            if (!ending || !mount) {
+              this.showAuthoringTitle();
               return;
             }
             this.status = 'ending';
             this.previewShell?.setReloadVisible(false);
-            if (!mount) {
-              showMenu();
-              return;
-            }
             this.previewStoryCard ??= createDsl4StoryCardPresenter(
               document as unknown as Parameters<typeof createDsl4StoryCardPresenter>[0],
               mount as unknown as Parameters<typeof createDsl4StoryCardPresenter>[1],
@@ -371,22 +357,7 @@ export function installDsl4RuntimeAuthoringProfile(
               .then((completed) => {
                 if (!completed || this.previewLiveReload !== liveReload || this.status !== 'ending')
                   return;
-                if (!ending.returnToTitle) {
-                  showMenu();
-                  return;
-                }
-                this.pendingStart = {
-                  shell: this.shell,
-                  start: () => {
-                    this.pendingStart = null;
-                    // The replay holds the title artwork until the first scene is set up.
-                    this.hideScratchTitle({keepBackdrop: true});
-                    this.status = 'menu';
-                    return this.reloadStory();
-                  },
-                };
-                this.status = 'title';
-                this.showScratchTitle(this.titleLocale);
+                this.showAuthoringTitle();
               })
               .catch((error: unknown) => this.reportFailure(error, 'preview-ending'));
             return;
@@ -465,21 +436,10 @@ export function installDsl4RuntimeAuthoringProfile(
             });
             generationComponents.set(result.storyDocument, generation);
           },
-          onDistributionBuildState: (state: AuthoringDistributionBuildState) => {
-            if (this.status !== 'menu' || !this.applicationMenu) return;
-            this.distributionBuildStatus =
-              state.enabled === true
-                ? ''
-                : (
-                    appShellLocales as Readonly<
-                      Record<AuthoringLocale, {ui: {buildUnavailable: string}}>
-                    >
-                  )[this.titleLocale].ui.buildUnavailable;
-            this.applicationMenu.setBuildState({
-              visible: true,
-              enabled: state.enabled === true,
-              status: this.distributionBuildStatus,
-            });
+          onDistributionBuildState: () => {
+            if (this.status !== 'title') return;
+            this.distributionBuildStatus = '';
+            this.playbackSettings?.refreshBuild();
           },
           onDiagnostic: (diagnostic: Readonly<{severity?: unknown}>) => {
             if (diagnostic?.severity === 'error' && this.status === 'starting') {
@@ -503,19 +463,15 @@ export function installDsl4RuntimeAuthoringProfile(
     },
 
     openStoryFile() {
-      if (this.status !== 'title' && this.status !== 'menu') return undefined;
-      if (this.status === 'title') {
-        this.sourceChoiceReturn = this.playbackSettings?.isOpen() ? 'settings' : 'title';
-        this.hideScratchTitle();
-        this.status = 'menu';
-      }
+      if (this.status !== 'title') return;
+      this.hideScratchTitle();
+      this.status = 'choosing';
       this.playbackSettings?.hide();
       const projectSupported = inspectDsl4BrowserPreviewSupport({
         globalObject: globalThis,
       }).supported;
       const storyFileSupported = filePickerSupported();
       if (this.previewShell && (storyFileSupported || projectSupported)) {
-        this.hideScratchMenu();
         const chooser = this.ensureSourceChooser();
         if (chooser) {
           chooser.show(this.titleLocale, {
@@ -524,7 +480,6 @@ export function installDsl4RuntimeAuthoringProfile(
           });
           return undefined;
         }
-        if (!this.sourceChoiceReturn) this.showScratchMenu(this.titleLocale);
       }
       return this.openOneShotStoryFile();
     },
@@ -547,7 +502,7 @@ export function installDsl4RuntimeAuthoringProfile(
     },
 
     openWatchedProjectDirectory() {
-      if (this.status !== 'menu' || !this.previewShell) return undefined;
+      if (this.status !== 'choosing' || !this.previewShell) return undefined;
       const picker = (globalThis as AuthoringBrowserPickerHost).showDirectoryPicker;
       if (typeof picker !== 'function')
         throw new Error('This browser cannot open a project folder.');
@@ -575,15 +530,15 @@ export function installDsl4RuntimeAuthoringProfile(
     async startNewWatchedSource(projectRoot: unknown) {
       if (this.previewShell?.getSnapshot()?.coordinator?.source?.started === true) {
         await this.restart({showTitle: false});
+        this.hideScratchTitle();
       }
       if (!this.previewShell) throw new Error('The watched story preview is unavailable.');
-      this.hideScratchMenu();
       this.status = 'starting';
       return this.completeWatchedSourceOpen(this.previewShell.start(projectRoot));
     },
 
     async openWatchedStoryFile() {
-      if (this.status !== 'menu' || !this.previewShell) return undefined;
+      if (this.status !== 'choosing' || !this.previewShell) return undefined;
       const picker = (globalThis as AuthoringBrowserPickerHost).showOpenFilePicker;
       if (typeof picker !== 'function') throw new Error('This browser cannot watch a story file.');
       this.sourceChooser?.hide();
@@ -615,17 +570,13 @@ export function installDsl4RuntimeAuthoringProfile(
 
     cancelSourceChoice() {
       this.sourceChooser?.hide();
-      const returnTo = this.sourceChoiceReturn;
-      this.sourceChoiceReturn = null;
       if (this.status === 'error') return;
-      if (returnTo && this.pendingStart) {
+      if (!this.pendingStart) this.showAuthoringTitle();
+      else {
         this.status = 'title';
         this.showScratchTitle(this.titleLocale);
-        if (returnTo === 'settings') this.openPlaybackSettings('title');
-      } else {
-        this.status = 'menu';
-        this.showScratchMenu(this.titleLocale);
       }
+      this.openPlaybackSettings('title');
     },
 
     openOneShotStoryFile() {
@@ -699,7 +650,6 @@ export function installDsl4RuntimeAuthoringProfile(
 
     async loadSelectedEntries(entries: unknown) {
       this.status = 'starting';
-      this.hideScratchMenu();
       this.setStageCursor('wait');
       const baseProject = JSON.parse(this.Scratch.vm.toJSON());
       const selected = await buildDsl4BrowserSelectedStoryProject({
@@ -717,10 +667,9 @@ export function installDsl4RuntimeAuthoringProfile(
     },
 
     async buildDistributionSb3(distributionProfile: 'source' | 'compiled' = 'source') {
-      if (this.status !== 'menu' || !this.previewShell || !this.previewGenerationComponents) {
+      if (this.status !== 'title' || !this.previewShell || !this.previewGenerationComponents) {
         return undefined;
       }
-      const menu = this.ensureApplicationMenu();
       const ui = (
         appShellLocales as Readonly<
           Record<
@@ -743,7 +692,7 @@ export function installDsl4RuntimeAuthoringProfile(
       )[this.titleLocale].ui;
       this.status = 'building';
       this.distributionBuildStatus = ui.buildPreparing;
-      menu?.setBuildState({visible: true, enabled: false, status: this.distributionBuildStatus});
+      this.playbackSettings?.refreshBuild();
       this.setStageCursor('wait');
       try {
         const suggestedFilename = createDsl4BrowserDistributionFilename(
@@ -754,14 +703,13 @@ export function installDsl4RuntimeAuthoringProfile(
           globalObject: globalThis,
         });
         if (saveTarget?.method === 'cancelled') {
-          this.status = 'menu';
+          this.status = 'title';
           this.distributionBuildStatus = ui.buildCancelled;
-          this.showScratchMenu(this.titleLocale);
           return saveTarget;
         }
         const prepared = await this.previewShell.prepareDistributionBuild();
         this.distributionBuildStatus = ui.buildVerifying;
-        menu?.setBuildState({visible: true, enabled: false, status: this.distributionBuildStatus});
+        this.playbackSettings?.refreshBuild();
         const initialRuntimeComponent = await createDsl4BrowserPreviewRuntimeComponent({
           baseComponent: this.previewGenerationComponents.get(
             prepared.sourceResult.storyDocument,
@@ -856,14 +804,14 @@ export function installDsl4RuntimeAuthoringProfile(
         this.distributionBuildStatus = built.delivery.networkRequired
           ? ui.buildSavingRemote
           : ui.buildSaving;
-        menu?.setBuildState({visible: true, enabled: false, status: this.distributionBuildStatus});
+        this.playbackSettings?.refreshBuild();
         const saved = await saveDsl4BrowserDistributionSb3({
           bytes: built.bytes,
           filename: built.filename,
           target: saveTarget,
           globalObject: globalThis,
         });
-        this.status = 'menu';
+        this.status = 'title';
         this.distributionBuildStatus = built.delivery.networkRequired
           ? saved.method === 'file-system'
             ? ui.buildSavedRemote
@@ -871,21 +819,26 @@ export function installDsl4RuntimeAuthoringProfile(
           : saved.method === 'file-system'
             ? ui.buildSaved
             : ui.buildDone;
-        this.showScratchMenu(this.titleLocale);
         if (playbackRuntimeFailure !== null) {
           this.setStageCursor('pointer');
           this.showFailure(playbackRuntimeFailure, {phase: 'distribution-build'});
         }
         return built;
       } catch (error) {
-        if (this.status !== 'error') this.status = 'menu';
+        if (this.status === 'building') {
+          this.status = 'title';
+          this.distributionBuildStatus = '';
+        }
         throw error;
       } finally {
-        if (this.status === 'menu') this.setStageCursor('pointer');
+        if (this.status === 'title') {
+          this.playbackSettings?.refreshBuild();
+          this.setStageCursor('pointer');
+        }
       }
     },
 
-    async startAuthoringMenu(project: unknown, {showTitle}: {showTitle: unknown}) {
+    async initializeAuthoringTitle(project: unknown, {showTitle}: {showTitle: unknown}) {
       try {
         await this.initializeNonEmbeddedPreview(project);
       } catch (error) {
@@ -894,24 +847,27 @@ export function installDsl4RuntimeAuthoringProfile(
           loggedError(error),
         );
       }
-      const turboWarpHost = this.turboWarpHost;
-      const showMenu = async () => {
-        if (this.shell !== null) return;
-        this.pendingStart = null;
-        this.hideScratchTitle();
-        this.showScratchMenu(this.titleLocale);
-        turboWarpHost.startHats('event_whenbroadcastreceived', {
-          BROADCAST_OPTION: 'showMenu',
-        });
-        this.status = 'menu';
+      if (showTitle) this.showAuthoringTitle();
+    },
+
+    showAuthoringTitle() {
+      this.status = 'title';
+      this.pendingStart = {
+        shell: this.shell,
+        start: () => {
+          if (this.status !== 'title' || this.playbackSettings?.isOpen()) return;
+          const preview = this.previewShell;
+          if (!preview || !this.previewHasCurrent) return this.openPlaybackSettings('title');
+          this.hideScratchTitle({keepBackdrop: true});
+          this.previewBackdropHold = this.holdScreenBackdrop();
+          this.previewBackdropHoldStarted = false;
+          this.status = 'starting';
+          return this.enqueue(async () => {
+            if (this.previewShell === preview) await preview.restart('storyStart');
+          }, 'story-reload');
+        },
       };
-      if (showTitle) {
-        this.pendingStart = {shell: null, start: showMenu};
-        this.status = 'title';
-        this.showScratchTitle(this.titleLocale);
-      } else {
-        await showMenu();
-      }
+      this.showScratchTitle(this.titleLocale);
     },
 
     /**
