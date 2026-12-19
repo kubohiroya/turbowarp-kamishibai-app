@@ -316,13 +316,19 @@ export function createDsl4StructuredDataComposition({
     if (record.validatedRevision === revision) return {ok: true, record};
     const inspected = store.readValue(token);
     if (!inspected.ok) {
+      // Only a previously registered wrapper can outlive its store tombstone.
       if (
+        inspected.error.code === 'STORE-REFERENCE-INVALID' ||
         inspected.error.code === 'STORE-REFERENCE-STALE' ||
         inspected.error.code === 'STORE-REFERENCE-RELEASED' ||
         inspected.error.code === 'STORE-SCOPE-RELEASED'
       ) {
         const cleanup = store.releaseScope(record.scopeRef);
-        if (!cleanup.ok && cleanup.error.code !== 'STORE-SCOPE-RELEASED') {
+        if (
+          !cleanup.ok &&
+          cleanup.error.code !== 'STORE-SCOPE-RELEASED' &&
+          cleanup.error.code !== 'STORE-REFERENCE-INVALID'
+        ) {
           return forwardFailure(cleanup, operation);
         }
         record.lifecycle = 'released';
