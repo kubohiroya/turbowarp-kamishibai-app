@@ -2,75 +2,85 @@ import assert from 'node:assert/strict';
 import {test} from 'vitest';
 
 import {
+  collectDsl4DeepLinkTargets,
   resolveDsl4DeepLink,
-  validateDsl4DeepLinkLabels,
   type Dsl4DeepLinkProgress,
 } from '../src/dsl4/deep-link.js';
 
+// Scenes as the normalized story exposes them: the stableId sits on the action itself.
 const scenes = [
-  {id: 'opening', actions: [{wait: 1}, {say: {}}, {say: {}}]},
-  {id: 'middle', actions: [{wait: 1}, {wait: 2}]},
+  {
+    id: 'opening',
+    actions: [
+      {kind: 'Action', command: 'wait', args: {seconds: 1}, stableId: 'intro'},
+      {kind: 'Action', command: 'say', args: {}},
+      {kind: 'Action', command: 'say', args: {}, stableId: 'bow'},
+    ],
+  },
+  {
+    id: 'middle',
+    actions: [
+      {kind: 'Action', command: 'wait', args: {seconds: 1}},
+      {kind: 'Action', command: 'wait', args: {seconds: 2}, stableId: 'second'},
+    ],
+  },
   {id: 'ending', actions: []},
 ];
 
 function progress({
   completed = [],
   started = [],
-}: {completed?: string[]; started?: string[]}): Dsl4DeepLinkProgress {
+}: {
+  completed?: string[];
+  started?: string[];
+}): Dsl4DeepLinkProgress {
   return {
     hasCompleted: (sceneId) => completed.includes(sceneId),
     hasStarted: (sceneId) => started.includes(sceneId) || completed.includes(sceneId),
   };
 }
 
-const labels = {
-  intro: {scene: 'opening'},
-  bow: {scene: 'opening', action: 2},
-  second: {scene: 'middle', action: 1},
-};
+const {targets, problems} = collectDsl4DeepLinkTargets(scenes);
 
-test('validation accepts scene and action labels within range', () => {
-  assert.deepEqual(validateDsl4DeepLinkLabels(labels, scenes), []);
+test('stableId values index their scene and action without problems', () => {
+  assert.deepEqual(problems, []);
+  assert.deepEqual(
+    [...targets.entries()],
+    [
+      ['intro', {sceneId: 'opening', actionIndex: 0}],
+      ['bow', {sceneId: 'opening', actionIndex: 2}],
+      ['second', {sceneId: 'middle', actionIndex: 1}],
+    ],
+  );
 });
 
-test('validation reports unknown scenes, out-of-range actions and bad names', () => {
-  const problems = validateDsl4DeepLinkLabels(
-    {
-      missing: {scene: 'nowhere'},
-      far: {scene: 'opening', action: 9},
-      negative: {scene: 'opening', action: -1},
-      'bad name': {scene: 'opening'},
-      empty: {scene: 'ending'},
-    },
-    scenes,
-  );
-  assert.equal(problems.length, 5);
-  assert.ok(problems.some((message) => message.includes('does not exist')));
-  assert.ok(problems.some((message) => message.includes('out of range')));
-  assert.ok(problems.some((message) => message.includes('non-negative integer')));
-  assert.ok(problems.some((message) => message.includes('letters, digits')));
-  assert.ok(problems.some((message) => message.includes('no actions')));
+test('a duplicated stableId is reported and not indexed', () => {
+  const duplicated = collectDsl4DeepLinkTargets([
+    {id: 'a', actions: [{command: 'wait', args: {seconds: 1}, stableId: 'same'}]},
+    {id: 'b', actions: [{command: 'wait', args: {seconds: 1}, stableId: 'same'}]},
+  ]);
+  assert.equal(duplicated.problems.length, 1);
+  assert.ok(duplicated.problems[0]!.includes('"same"'));
+  assert.equal(duplicated.targets.has('same'), false);
 });
 
 test('a cleared scene opens at any of its actions', () => {
-  const decision = resolveDsl4DeepLink({
-    label: 'bow',
-    labels,
-    progress: progress({completed: ['opening']}),
-  });
-  assert.deepEqual(decision, {ok: true, sceneId: 'opening', actionIndex: 2});
+  assert.deepEqual(
+    resolveDsl4DeepLink({label: 'bow', targets, progress: progress({completed: ['opening']})}),
+    {ok: true, sceneId: 'opening', actionIndex: 2},
+  );
 });
 
 test('a started, uncleared scene opens only at its first action', () => {
   const at = (label: string) =>
-    resolveDsl4DeepLink({label, labels, progress: progress({started: ['opening']})});
+    resolveDsl4DeepLink({label, targets, progress: progress({started: ['opening']})});
   assert.deepEqual(at('intro'), {ok: true, sceneId: 'opening', actionIndex: 0});
   assert.deepEqual(at('bow'), {ok: false, code: 'not-cleared', label: 'bow'});
 });
 
 test('an unstarted, uncleared scene cannot be entered by a direct link', () => {
   for (const label of ['intro', 'second']) {
-    assert.deepEqual(resolveDsl4DeepLink({label, labels, progress: progress({})}), {
+    assert.deepEqual(resolveDsl4DeepLink({label, targets, progress: progress({})}), {
       ok: false,
       code: 'not-cleared',
       label,
@@ -80,14 +90,14 @@ test('an unstarted, uncleared scene cannot be entered by a direct link', () => {
 
 test('the tutorial profile opens any label without progress', () => {
   assert.deepEqual(
-    resolveDsl4DeepLink({label: 'second', labels, unrestricted: true, progress: progress({})}),
+    resolveDsl4DeepLink({label: 'second', targets, unrestricted: true, progress: progress({})}),
     {ok: true, sceneId: 'middle', actionIndex: 1},
   );
 });
 
 test('an unknown label is refused', () => {
   assert.deepEqual(
-    resolveDsl4DeepLink({label: 'nope', labels, progress: progress({completed: ['opening']})}),
+    resolveDsl4DeepLink({label: 'nope', targets, progress: progress({completed: ['opening']})}),
     {ok: false, code: 'unknown-label', label: 'nope'},
   );
 });

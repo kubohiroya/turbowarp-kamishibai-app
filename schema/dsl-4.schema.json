@@ -26,8 +26,7 @@
     "presentation": {"$ref": "#/$defs/presentation"},
     "audio": {"$ref": "#/$defs/audio"},
     "localization": {"$ref": "#/$defs/localization"},
-    "scenes": {"$ref": "#/$defs/scenes"},
-    "labels": {"$ref": "#/$defs/labels"}
+    "scenes": {"$ref": "#/$defs/scenes"}
   },
   "$defs": {
     "titleScreen": {
@@ -3871,20 +3870,6 @@
       "minProperties": 1,
       "propertyNames": {"$ref": "#/$defs/sceneId"},
       "additionalProperties": {"$ref": "#/$defs/scene"}
-    },
-    "labels": {
-      "type": "object",
-      "propertyNames": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"},
-      "additionalProperties": {"$ref": "#/$defs/label"}
-    },
-    "label": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["scene"],
-      "properties": {
-        "scene": {"$ref": "#/$defs/sceneId"},
-        "action": {"type": "integer", "minimum": 0, "description": "Zero-based index into the scene's actions. Omit it to link to the scene's first action."}
-      }
     }
   }
 }
