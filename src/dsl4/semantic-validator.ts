@@ -172,6 +172,11 @@ export function validateDsl4Semantics(
   const scenes = (story.scenes ?? {}) as Record<string, unknown>;
   const branches = (story.branches ?? {}) as Record<string, Record<string, string>[]>;
   const textStyles = (story.textStyles ?? {}) as Record<string, unknown>;
+  const speakers = (story.presentation as {speakers?: Record<string, unknown>} | undefined)
+    ?.speakers;
+  for (const id of Object.keys(speakers ?? {})) {
+    addReferenceIssue(issues, actors, id, undefined, `$.presentation.speakers.${id}`);
+  }
   const captions = (
     story.presentation as
       | {captions?: {modes: string[]; default?: string; textStyles?: Record<string, string>}}

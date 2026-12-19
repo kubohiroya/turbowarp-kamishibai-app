@@ -34,6 +34,7 @@ const namedDeclarationNamespaces = Object.freeze([
 const singletonDeclarationNames = Object.freeze([
   'titleScreen',
   'ending',
+  'stage',
   'presentation',
   'cover',
   'loading',
