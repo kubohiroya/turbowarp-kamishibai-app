@@ -52,7 +52,7 @@ TurboWarp紙芝居は、カメラの前で取ったポーズをきっかけに�
 
 ### YAML projectには4.0を使う
 
-4.0.111では、`say` に [`point`](docs/dsl4-guide-point.ja.md) を付けて、Plus Editor の操作場所を指せます。4.0.110では、長い作品の場面移動で再生が止まる問題を修正しました。既存の配布用SB3には、この版で再生成すると修正が反映されます。4.0.109では、終演後にタイトル画面に戻ります。作者用アプリでは「設定」→「作品の管理」から台本を開いたり、配布用SB3を作成したりできます。4.0.103では、長い場面の命令列を `include: {actions: ...}` で別文書の断片に分けて取り込めます。4.0.102では、吹き出しのstyleに塗り色`fillColor`と枠色`borderColor`を指定でき、話者ごとに吹き出しの色を変えられます。4.0.101では、Web版のプレーヤーで作品を開いた直後に、保存時のStage背景がタイトルより先に一瞬見えないようにしました。4.0.100では、Teachable Machineのポーズクラスを順番で対応付けられます。対応ホストでは引き続き上演時にランタイムを選べます。既定のビルドは埋め込み方式です（[4.0.111のリリースノート][stable4]）。
+4.0.111では、`say` に [`point`](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-guide-point.ja.md) を付けて、Plus Editor の操作場所を指せます。4.0.110では、長い作品の場面移動で再生が止まる問題を修正しました。既存の配布用SB3には、この版で再生成すると修正が反映されます。4.0.109では、終演後にタイトル画面に戻ります。作者用アプリでは「設定」→「作品の管理」から台本を開いたり、配布用SB3を作成したりできます。4.0.103では、長い場面の命令列を `include: {actions: ...}` で別文書の断片に分けて取り込めます。4.0.102では、吹き出しのstyleに塗り色`fillColor`と枠色`borderColor`を指定でき、話者ごとに吹き出しの色を変えられます。4.0.101では、Web版のプレーヤーで作品を開いた直後に、保存時のStage背景がタイトルより先に一瞬見えないようにしました。4.0.100では、Teachable Machineのポーズクラスを順番で対応付けられます。対応ホストでは引き続き上演時にランタイムを選べます。既定のビルドは埋め込み方式です（[4.0.111のリリースノート][stable4]）。
 
 ```yaml
 kamishibai: '4.0'
@@ -160,7 +160,7 @@ pnpm verify:quick
 
 ## ドキュメント
 
-- [セリフの `point` で Plus Editor の操作場所を指す](docs/dsl4-guide-point.ja.md)
+- [セリフの `point` で Plus Editor の操作場所を指す](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-guide-point.ja.md)
 
 - [公開ドキュメント](https://kubohiroya.github.io/turbowarp-kamishibai-docs/): 操作、作者ガイド、コマンドリファレンス、トラブルシューティング、移行ノート、ワークショップ資料
 - [ドキュメントsource](https://github.com/kubohiroya/turbowarp-kamishibai-docs): 公開文書の原稿とissue
