@@ -323,8 +323,8 @@ test('starts one validated stage and bridge, then disposes bridge ownership befo
   assert.equal(requireRecord(started.stage, 'the stage').hasStage, true);
   assert.equal(requireRecord(started.bridge, 'the bridge').status, 'waiting');
   assert.equal(parseCount, 1);
-  assert.equal(options.dom.children.length, 3);
-  assert.equal(findByAttribute(options.dom.mount, 'data-dsl4-application-menu', 'true').length, 1);
+  assert.equal(options.dom.children.length, 2);
+  assert.equal(findByAttribute(options.dom.mount, 'data-dsl4-application-menu', 'true').length, 0);
   assert.equal(findByAttribute(options.dom.mount, 'data-dsl4-title-controls', 'true').length, 1);
   assert.equal(log.filter((entry) => entry === 'vm.loadProject').length, 1);
   assert.equal(
@@ -574,7 +574,7 @@ test('browser runtime retries failed Scratch restoration after releasing its sta
   assert.equal(runtime.hasPendingCleanup(), false);
 });
 
-test('displays a failed run instead of stopping silently, and returns to the menu', async () => {
+test('displays a failed run instead of stopping silently, and returns to the title', async () => {
   const project = structuredClone(await packagedProject());
   const runtimeEvents: unknown[] = [];
   const options = runtimeOptions(sb3(project), {
@@ -712,9 +712,9 @@ async function pressWithRestart(button: {click(): void}) {
 test('keeps the title artwork over a restart until the opening scene has set itself up', async () => {
   const {runtime, mount, onEvent, shown} = await startPreviewWithAppScreens();
 
-  // An ending that returns to the title offers "Start Kamishibai" again.
+  // A legacy opt-out no longer changes the destination.
   onEvent({type: 'runtime.start'});
-  onEvent({type: 'runtime.finish', details: {natural: true}}, {ending: {returnToTitle: true}});
+  onEvent({type: 'runtime.finish', details: {natural: true}}, {ending: {returnToTitle: false}});
   await flushMicrotasks();
   assert.deepEqual(shown(), ['title']);
 
@@ -729,22 +729,22 @@ test('keeps the title artwork over a restart until the opening scene has set its
   await runtime.dispose();
 });
 
-test('keeps the menu artwork over a replay until the opening scene has set itself up', async () => {
+test('keeps the title artwork over a replay until the opening scene has set itself up', async () => {
   const {runtime, mount, onEvent, shown} = await startPreviewWithAppScreens();
 
   onEvent({type: 'runtime.start'});
   onEvent({type: 'runtime.finish', details: {natural: true}}, {});
   await flushMicrotasks();
-  assert.deepEqual(shown(), ['menu']);
+  assert.deepEqual(shown(), ['title']);
 
-  await pressWithRestart(requireByAttribute(mount, 'data-dsl4-menu-action', 'reload'));
-  assert.deepEqual(shown(), ['menu'], 'the replay must not show the saved Stage backdrop');
+  await pressWithRestart(requireByAttribute(mount, 'data-dsl4-title-action', 'start'));
+  assert.deepEqual(shown(), ['title'], 'the replay must not show the saved Stage backdrop');
   // The run the replay replaces may still report its stop; that is not the new run ending.
   onEvent({type: 'runtime.stop'});
-  assert.deepEqual(shown(), ['menu'], 'a stale stop must not take the menu artwork away');
+  assert.deepEqual(shown(), ['title'], 'a stale stop must not take the title artwork away');
   onEvent({type: 'runtime.start'});
   onEvent({type: 'action.start', details: {sceneEntry: true}});
-  assert.deepEqual(shown(), ['menu'], 'the opening scene is still setting itself up');
+  assert.deepEqual(shown(), ['title'], 'the opening scene is still setting itself up');
   onEvent({type: 'action.start', details: {}});
   assert.deepEqual(shown(), [], 'the first scene shows once its setup is done');
 

@@ -10,10 +10,6 @@ import {
 } from '../dsl4/browser-turbowarp-stage.js';
 import {createDsl4TurboWarpPreviewSessionFactory} from '../dsl4/platform/turbowarp-preview-session.js';
 import {readDsl4BrowserPreferredLanguages} from '../dsl4/platform/browser-language-preferences.js';
-import {
-  createDsl4RuntimeApplicationMenu,
-  dsl4RuntimeApplicationMenuDefaultIcons,
-} from '../dsl4/platform/runtime-application-menu.js';
 import {createDsl4RuntimeErrorIndicator} from '../dsl4/platform/runtime-error-indicator.js';
 import {createDsl4NavigationSnackbar} from '../dsl4/platform/navigation-snackbar.js';
 import {createDsl4AudioMixer} from '../dsl4/platform/audio-mixer.js';
@@ -261,7 +257,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
   let disposeRequested = false;
   let stage: ReturnType<typeof createDsl4BrowserTurboWarpStage> | null = null;
   let bridge: ReturnType<typeof createDsl4BrowserPreviewRuntimeBridge> | null = null;
-  let applicationMenu: ReturnType<typeof createDsl4RuntimeApplicationMenu> | null = null;
+
   let playbackSettings: ReturnType<typeof createDsl4PlaybackSettings> | null = null;
   let titleControls: ReturnType<typeof createDsl4RuntimeTitleControls> | null = null;
   let errorIndicator: ReturnType<typeof createDsl4RuntimeErrorIndicator> | null = null;
@@ -307,10 +303,6 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
       () => {
         playbackSettings?.dispose();
         playbackSettings = null;
-      },
-      async () => {
-        await applicationMenu?.dispose();
-        applicationMenu = null;
       },
       async () => {
         await titleControls?.dispose();
@@ -434,9 +426,9 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             ? options.mount
             : ((canvas as unknown as HTMLCanvasElement)
                 .parentElement as unknown as Dsl4PreviewElement);
-        let applicationScreen: 'menu' | 'title' | null = null;
+        let titleVisible = false;
         let finishHandled = false;
-        // The title and menu artwork are an overlay, not the Stage backdrop. A start or a replay
+        // The title artwork is an overlay, not the Stage backdrop. A start or a replay
         // keeps it up until the opening scene has set itself up, so the project's saved backdrop
         // never shows in between.
         let holdingScreenBackdrop = false;
@@ -454,29 +446,19 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             // A stage that is resetting or gone has no overlay left to take away.
           }
         };
-        const showApplicationMenu = () => {
-          if (disposeRequested || disposed) return;
-          holdingScreenBackdrop = false;
-          applicationScreen = 'menu';
-          titleControls?.hide();
-          activeStage.showApplicationMenu(applicationLocale);
-          applicationMenu?.show(applicationLocale);
-        };
         const showApplicationTitle = (mode: 'launch' | 'about') => {
           if (disposeRequested || disposed) return;
           holdingScreenBackdrop = false;
-          applicationScreen = 'title';
-          applicationMenu?.hide();
+          titleVisible = true;
           activeStage.showApplicationTitle(applicationLocale);
           titleControls?.setStoryTitleScreen(bridge?.getTitleScreen());
           titleControls?.show(applicationLocale, mode);
         };
         const hideApplicationUi = ({keepBackdrop = false} = {}) => {
           storyCard?.clear();
-          applicationScreen = null;
+          titleVisible = false;
           playbackSettings?.hide();
           errorIndicator?.hide();
-          applicationMenu?.hide();
           titleControls?.hide();
           if (keepBackdrop) return;
           holdingScreenBackdrop = false;
@@ -489,9 +471,8 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             ? diagnosticInput
             : {message: String(diagnosticInput ?? 'DSL 4.0 story execution failed.')};
           try {
-            applicationScreen = null;
+            titleVisible = false;
             playbackSettings?.hide();
-            applicationMenu?.hide();
             titleControls?.hide();
             errorIndicator ??= createDsl4RuntimeErrorIndicator({
               document: options.document,
@@ -501,7 +482,7 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
               runtimeVersion: dsl4RuntimeProvenance[0]!.version,
               onReturnToMenu() {
                 errorIndicator?.hide();
-                showApplicationMenu();
+                showApplicationTitle('launch');
               },
             });
             errorIndicator.show(
@@ -517,61 +498,29 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             reportError(indicatorError);
           }
         };
-        applicationMenu = createDsl4RuntimeApplicationMenu({
-          document: options.document,
-          mount: presentationMount,
-          locales: {
-            en: {open: 'Open', reload: 'Reload', about: 'About'},
-            ja: {
-              open: '台本を開く',
-              reload: 'もう一度',
-              about: 'アプリ情報',
+        const openSettings = () => {
+          playbackSettings ??= createDsl4PlaybackSettings({
+            document: options.document,
+            mount: presentationMount,
+            preferences: playbackPreferences,
+            onClose() {},
+            onAbout: () => showApplicationTitle('about'),
+            onOpenStoryFile() {
+              const hostOpenButton = options.document.querySelector?.(
+                '#dsl4-web-preview-open-project',
+              );
+              if (typeof hostOpenButton?.click === 'function') return hostOpenButton.click();
+              if (options.onApplicationOpen) return options.onApplicationOpen();
+              throw new Error('This preview host does not provide a project-open action.');
             },
-          },
-          icons: dsl4RuntimeApplicationMenuDefaultIcons,
-          initialLocale: applicationLocale,
-          onOpen() {
-            const hostOpenButton = options.document.querySelector?.(
-              '#dsl4-web-preview-open-project',
-            );
-            if (typeof hostOpenButton?.click === 'function') return hostOpenButton.click();
-            if (options.onApplicationOpen) return options.onApplicationOpen();
-            throw new Error('This preview host does not provide a project-open action.');
-          },
-          async onReload() {
-            hideApplicationUi({keepBackdrop: true});
-            holdingScreenBackdrop = true;
-            heldRunStarted = false;
-            try {
-              await bridge?.restart('storyStart');
-            } catch (error) {
-              showApplicationMenu();
-              throw error;
-            }
-          },
-          onAbout: () => showApplicationTitle('about'),
-          onSettings() {
-            playbackSettings ??= createDsl4PlaybackSettings({
-              document: options.document,
-              mount: presentationMount,
-              preferences: playbackPreferences,
-              onClose() {
-                showApplicationMenu();
-                applicationMenu?.element
-                  .querySelector?.<HTMLButtonElement>('[data-dsl4-menu-action="settings"]')
-                  ?.focus?.();
-              },
-              onError: reportError,
-            });
-            applicationMenu?.hide();
-            playbackSettings.show({
-              features: bridge?.getPlaybackFeatures() ?? dsl4NoPlaybackFeatures,
-              locale: applicationLocale,
-              context: 'menu',
-            });
-          },
-          onError: reportError,
-        });
+            onError: reportError,
+          });
+          playbackSettings.show({
+            features: bridge?.getPlaybackFeatures() ?? dsl4NoPlaybackFeatures,
+            locale: applicationLocale,
+            context: 'title',
+          });
+        };
         titleControls = createDsl4RuntimeTitleControls({
           document: options.document,
           mount: presentationMount,
@@ -594,19 +543,21 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
             try {
               await bridge?.restart('storyStart');
             } catch (error) {
-              showApplicationMenu();
+              showApplicationTitle('launch');
               throw error;
             }
           },
-          onClose: showApplicationMenu,
+          onConfig: openSettings,
+          onClose() {
+            showApplicationTitle('launch');
+            openSettings();
+          },
           onError: reportError,
         });
         const refreshLocale = () => {
           applicationLocale = resolveAppShellLocale(globalObject.navigator);
-          applicationMenu?.setLocale(applicationLocale);
           playbackSettings?.setLocale(applicationLocale);
-          if (applicationScreen === 'menu') activeStage.showApplicationMenu(applicationLocale);
-          if (applicationScreen === 'title') {
+          if (titleVisible) {
             activeStage.showApplicationTitle(applicationLocale);
             titleControls?.show(applicationLocale);
           }
@@ -673,11 +624,10 @@ export function createDsl4LocalPreviewBrowserRuntime(optionsInput: object) {
                   .showEnding(ending, applicationLocale)
                   .then((completed) => {
                     if (!completed) return;
-                    if (ending.returnToTitle) showApplicationTitle('launch');
-                    else showApplicationMenu();
+                    showApplicationTitle('launch');
                   })
                   .catch(reportError);
-              } else showApplicationMenu();
+              } else showApplicationTitle('launch');
             } else if (event?.type === 'runtime.fail') {
               storyCard?.clear();
               navigationSnackbar?.hide();
