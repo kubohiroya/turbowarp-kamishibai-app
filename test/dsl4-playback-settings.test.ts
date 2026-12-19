@@ -534,16 +534,25 @@ test('language controls are independent and reflect each channel offered by the 
   assert.equal(requireByAttribute(root, 'data-dsl4-settings-paused', 'true').hidden, true);
   const subtitle = requireByAttribute(root, 'data-dsl4-settings-language', 'subtitle');
   const voice = requireByAttribute(root, 'data-dsl4-settings-language', 'voiceAsset');
-  assert.equal(subtitle.value, 'ja');
-  assert.equal(voice.value, 'ja');
-  assert.deepEqual(
-    voice.children.map(({value}) => value),
-    ['', 'ja'],
-  );
-  subtitle.value = 'en';
-  subtitle.dispatch('change');
-  voice.value = '';
-  voice.dispatch('change');
+  const radio = (group: FakeElement, value: string) =>
+    requireByAttribute(group, 'data-dsl4-settings-language-value', value) as FakeElement & {
+      checked: boolean;
+    };
+  assert.equal(subtitle.tagName, 'FIELDSET');
+  assert.equal(subtitle.children[0]?.textContent, '字幕');
+  assert.equal(radio(subtitle, 'ja').type, 'radio');
+  assert.equal(radio(subtitle, 'ja').checked, true);
+  assert.equal(radio(voice, 'ja').checked, true);
+  assert.equal(findByAttribute(voice, 'data-dsl4-settings-language-value', 'en').length, 0);
+  const english = radio(subtitle, 'en');
+  english.checked = true;
+  english.dispatch('change');
+  assert.equal(radio(subtitle, 'ja').checked, false);
+  assert.equal(radio(subtitle, 'en'), english, 'the focused control is not replaced');
+  assert.equal(radio(voice, 'ja').checked, true, 'changing subtitles keeps the voice');
+  const off = radio(voice, '');
+  off.checked = true;
+  off.dispatch('change');
   assert.deepEqual(localization.getSelection(), {subtitle: 'en', voiceAsset: null});
   settings.show({features: allFeatures, context: 'playback'});
   assert.equal(section(root, 'languages').hidden, true);
