@@ -2306,6 +2306,14 @@ class KamishibaiDsl4RuntimeExtension {
     if (!identity || !store) throw new Error('Saving is unavailable for this story.');
     const save = await store.get(identity.storyId, slot);
     if (!save) throw new Error('The save no longer exists.');
+    // Loading a save returns the clear state to what it was when the save was written.
+    if (productionFeatureFlags.dsl4CompletedSceneNavigation) {
+      const progress = await store.getSaveSceneProgress(identity.storyId, slot);
+      if (progress) {
+        await store.restoreSceneProgress(identity.storyId, slot, progress);
+        if (this.activeSceneProgress?.slot === slot) this.activeSceneProgress = null;
+      }
+    }
     return save;
   }
 
