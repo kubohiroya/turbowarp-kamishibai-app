@@ -28,7 +28,7 @@ TurboWarp紙芝居は、カメラの前で取ったポーズをきっかけに�
 
 ## どの版を使うか
 
-|                      | 3.2.3                                | 4.0.110                                |
+|                      | 3.2.3                                | 4.0.111                                |
 | -------------------- | ------------------------------------ | -------------------------------------- |
 | 状態                 | 既存3.1／3.2作品向け安定版           | [4.0公開状況][current-release]         |
 | 向いている用途       | 体験会、安定運用、既存の3.1／3.2作品 | YAML台本、ブラウザ制作、CLI／API       |
@@ -36,7 +36,7 @@ TurboWarp紙芝居は、カメラの前で取ったポーズをきっかけに�
 | 入手先               | [ダウンロードページ][downloads]      | [ダウンロードページ][downloads]（SB3） |
 | 変更時に確認する文書 | [公開ドキュメント][docs]             | [4.0公開状況][current-release]         |
 
-4.0.110はYAML制作フローと4.0 APIの凍結済みビルドです。[公開状況][current-release]を確認するか、ダウンロードページの公開済みビルドを使用してください。既存の3.1／3.2作品には引き続き3.2.3を使えます。公開済みの3.1／3.2作品は、4.0へ移行しなくても引き続き利用できます。
+4.0.111はYAML制作フローと4.0 APIの凍結済みビルドです。[公開状況][current-release]を確認するか、ダウンロードページの公開済みビルドを使用してください。既存の3.1／3.2作品には引き続き3.2.3を使えます。公開済みの3.1／3.2作品は、4.0へ移行しなくても引き続き利用できます。
 
 ## まず体験する
 
@@ -52,7 +52,7 @@ TurboWarp紙芝居は、カメラの前で取ったポーズをきっかけに�
 
 ### YAML projectには4.0を使う
 
-4.0.110では、長い作品の場面移動で再生が止まる問題を修正しました。既存の配布用SB3には、この版で再生成すると修正が反映されます。4.0.109では、終演後にタイトル画面に戻ります。作者用アプリでは「設定」→「作品の管理」から台本を開いたり、配布用SB3を作成したりできます。4.0.103では、長い場面の命令列を `include: {actions: ...}` で別文書の断片に分けて取り込めます。4.0.102では、吹き出しのstyleに塗り色`fillColor`と枠色`borderColor`を指定でき、話者ごとに吹き出しの色を変えられます。4.0.101では、Web版のプレーヤーで作品を開いた直後に、保存時のStage背景がタイトルより先に一瞬見えないようにしました。4.0.100では、Teachable Machineのポーズクラスを順番で対応付けられます。対応ホストでは引き続き上演時にランタイムを選べます。既定のビルドは埋め込み方式です（[4.0.110のリリースノート][stable4]）。
+4.0.111では、`say` に [`point`](docs/dsl4-guide-point.ja.md) を付けて、Plus Editor の操作場所を指せます。4.0.110では、長い作品の場面移動で再生が止まる問題を修正しました。既存の配布用SB3には、この版で再生成すると修正が反映されます。4.0.109では、終演後にタイトル画面に戻ります。作者用アプリでは「設定」→「作品の管理」から台本を開いたり、配布用SB3を作成したりできます。4.0.103では、長い場面の命令列を `include: {actions: ...}` で別文書の断片に分けて取り込めます。4.0.102では、吹き出しのstyleに塗り色`fillColor`と枠色`borderColor`を指定でき、話者ごとに吹き出しの色を変えられます。4.0.101では、Web版のプレーヤーで作品を開いた直後に、保存時のStage背景がタイトルより先に一瞬見えないようにしました。4.0.100では、Teachable Machineのポーズクラスを順番で対応付けられます。対応ホストでは引き続き上演時にランタイムを選べます。既定のビルドは埋め込み方式です（[4.0.111のリリースノート][stable4]）。
 
 ```yaml
 kamishibai: '4.0'
@@ -77,10 +77,10 @@ scenes:
 
 rc.64では認識の計算方式画面の初期言語を修正し、TurboWarpの表示言語、未指定ならブラウザ言語を使用します。タイトル・説明・操作ボタン・読み上げ用の名前は英語・日本語に対応し。Teachable Machine 4.0.2と計算方式選択はrc.63で追加しました。以前のrc.58ではpreview終了時の自己abort処理を修正しました。rc.51からrc.55でsealed保存した作品は引き続き利用できないため、元の台本からsourceまたはcompiled配布として再生成してください。以下のnpm例は4.0.46がnpmに公開された後に実行し、事前に[公開状況][current-release]を確認してください。
 
-[`@kubohiroya/turbowarp-kamishibai-app`](https://www.npmjs.com/package/@kubohiroya/turbowarp-kamishibai-app/v/4.0.110)のCLIは、CI、再現可能なbuild、大規模project、配布profileの管理に向いています。Node.js 22.18.0以上（推奨はNode.js 24以上）とpnpm 11を使用し、検証するversionを固定して導入します。CLIコマンド名は`turbowarp-kamishibai`です。`tm-kamishibai`は非推奨の互換aliasとして残ります。
+[`@kubohiroya/turbowarp-kamishibai-app`](https://www.npmjs.com/package/@kubohiroya/turbowarp-kamishibai-app/v/4.0.111)のCLIは、CI、再現可能なbuild、大規模project、配布profileの管理に向いています。Node.js 22.18.0以上（推奨はNode.js 24以上）とpnpm 11を使用し、検証するversionを固定して導入します。CLIコマンド名は`turbowarp-kamishibai`です。`tm-kamishibai`は非推奨の互換aliasとして残ります。
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-kamishibai-app@4.0.110
+pnpm add --save-exact @kubohiroya/turbowarp-kamishibai-app@4.0.111
 pnpm exec turbowarp-kamishibai --help
 pnpm exec turbowarp-kamishibai validate-dsl4 --input opening.k4.yml --format pretty
 pnpm exec turbowarp-kamishibai preview-dsl4 --watch --base kamishibai-4-base.sb3 --project-root . --control-profile production --channel bundled
@@ -108,7 +108,7 @@ YAML + 素材 → 台本の検証 → build-dsl4
     └─ remote-cacheable → 実行契約入りのSB3 → Runtime Adapter → TurboWarp
 ```
 
-TurboWarpで直接開く場合は、上の4.0.110の例のようにランタイムを埋め込みます。対応CLIで `--runtime-binding remote-cacheable` を指定した作品は、[Runtime Adapter](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-runtime-binding.ja.md) が再生時に互換版を選びます。
+TurboWarpで直接開く場合は、上の4.0.111の例のようにランタイムを埋め込みます。対応CLIで `--runtime-binding remote-cacheable` を指定した作品は、[Runtime Adapter](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-runtime-binding.ja.md) が再生時に互換版を選びます。
 
 preview、validator、builder、runtime loaderは同じStoryDocumentと診断を使います。local assetは作品SB3へ埋め込み、remote assetはintegrityと配布profileを明示します。build失敗時は既存成果物を保持し、検証済みcandidateだけを置き換えます。
 
@@ -160,6 +160,8 @@ pnpm verify:quick
 
 ## ドキュメント
 
+- [セリフの `point` で Plus Editor の操作場所を指す](docs/dsl4-guide-point.ja.md)
+
 - [公開ドキュメント](https://kubohiroya.github.io/turbowarp-kamishibai-docs/): 操作、作者ガイド、コマンドリファレンス、トラブルシューティング、移行ノート、ワークショップ資料
 - [ドキュメントsource](https://github.com/kubohiroya/turbowarp-kamishibai-docs): 公開文書の原稿とissue
 - [v4.0.0-rc.82リリースノート][rc82]: 上流パッケージの最新公開版とdocument-source 0.2の共通契約
@@ -187,5 +189,5 @@ pnpm verify:quick
 [rc81]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.0-rc.81.md
 [rc82]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.0-rc.82.md
 [rc88]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.0-rc.88.md
-[current-release]: https://github.com/kubohiroya/turbowarp-kamishibai-app/releases/tag/v4.0.110
-[stable4]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.110.md
+[current-release]: https://github.com/kubohiroya/turbowarp-kamishibai-app/releases/tag/v4.0.111
+[stable4]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.111.md
