@@ -609,6 +609,13 @@ export function compileDsl4NarrativeSource(
             );
           }
         } else {
+          // Each macro call expands the body separately, so one anchor would name several actions.
+          if (invocation && record(value) && typeof value.anchor === 'string')
+            throw new Dsl4NarrativeControlError(
+              'K4-ANCHOR-MACRO-001',
+              'anchor cannot be set inside a macro body, because each call expands it separately',
+              path,
+            );
           if (estimate) {
             emit(action, origin, active);
             return;

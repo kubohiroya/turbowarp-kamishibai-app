@@ -663,6 +663,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'Look at the other location in the technical details and rename one of them. This usually happens after copying an action.',
     ],
   },
+  {
+    when: /^K4-ANCHOR-MACRO-001$/u,
+    title: ['マクロの中に anchor は付けられません', 'An anchor cannot be set inside a macro'],
+    explanation: [
+      'マクロ本体は呼び出しごとに展開されるため、一つの anchor が複数の処理を指してしまいます。',
+      'A macro body is expanded separately for each call, so one anchor would name several actions.',
+    ],
+    recovery: [
+      'anchor を外してください。直リンクの対象にしたいアクションは、マクロを使わずに、その場所へ直接書いてください。',
+      'Remove the anchor. If the action needs a direct link, write it in the scene itself instead of in a macro.',
+    ],
+  },
 
   // Identifiers, keys and controls.
   {

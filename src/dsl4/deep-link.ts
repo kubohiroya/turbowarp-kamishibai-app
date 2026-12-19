@@ -35,7 +35,7 @@ export type Dsl4DeepLinkDecision =
   | {ok: false; code: 'unknown-label' | 'not-cleared'; label: string};
 
 /**
- * Index every action that carries a `anchor`. Returns the targets and one message per name that
+ * Index every action that carries an `anchor`. Returns the targets and one message per name that
  * is used more than once, because a link must point at exactly one action.
  */
 export function collectDsl4DeepLinkTargets(scenes: readonly Dsl4DeepLinkScene[]): {
