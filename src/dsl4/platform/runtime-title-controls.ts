@@ -199,8 +199,8 @@ export function createDsl4RuntimeTitleControls(options: {
     ...(options.onError === undefined ? {} : {onError: options.onError}),
   });
 
-  // Keep title actions above the canvas, below the host's later startup overlay.
-  controls.element.style.zIndex = '0';
+  // The renderer mounts the title artwork after this panel at z-index auto.
+  controls.element.style.zIndex = '1';
   controls.element.style.containerType = 'size';
 
   const root = controls.element as unknown as Dsl4RuntimeUiElement;
