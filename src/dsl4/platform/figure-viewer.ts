@@ -42,6 +42,8 @@ export function createDsl4FigureViewer(doc: Document | undefined) {
       dialog = d;
       d.dataset.dsl4FigureViewer = '';
       d.dataset.kamishibaiKeymapIgnore = '';
+      d.setAttribute('role', 'dialog');
+      d.setAttribute('aria-modal', 'true');
       d.setAttribute('aria-label', figure.caption || figure.alt);
       Object.assign(d.style, {border: '0', borderRadius: '14px', padding: '14px', margin: 'auto',
         boxSizing: 'border-box', width: 'min(92vw, 1100px)', maxHeight: '94dvh',
@@ -56,6 +58,7 @@ export function createDsl4FigureViewer(doc: Document | undefined) {
       const ja = /^ja\b/i.test(doc.documentElement.lang || doc.defaultView?.navigator.language || 'ja');
       dismiss.textContent = ja ? '閉じる' : 'Close';
       dismiss.autofocus = true;
+      Object.assign(dismiss.style, {border:'1px solid #9daebe', borderRadius:'8px', padding:'7px 16px', font:'inherit', cursor:'pointer', background:'#f4f7fa', color:'#142d45'});
       dismiss.onclick = close;
       const caption = doc.createElement('p');
       caption.textContent = figure.caption || figure.alt;

@@ -1866,6 +1866,8 @@ class KamishibaiDsl4RuntimeExtension {
     context: 'title' | 'playback' = 'playback',
   ) {
     if (this.playbackSettings?.isOpen() || this.saveList?.isOpen()) return false;
+    // A figure viewer owns Escape, even when a browser retargets the key to body.
+    if (globalThis.document?.querySelector?.('dialog[data-dsl4-figure-viewer][open]')) return false;
     if (context === 'title' && !this.titleControls?.canOpenSettings()) return false;
     if (context === 'playback' && (this.status !== 'running' || !this.shell)) return false;
     const element = target as HTMLElement | null;
@@ -1875,7 +1877,7 @@ class KamishibaiDsl4RuntimeExtension {
       (element.isContentEditable ||
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName) ||
         element.closest?.(
-          '[data-dsl4-compute-settings], [data-camera-source-settings], [role="dialog"]',
+          '[data-dsl4-compute-settings], [data-camera-source-settings], [role="dialog"], dialog[open], [data-kamishibai-keymap-ignore]',
         ))
     );
   }
