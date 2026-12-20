@@ -246,10 +246,11 @@ test(
         #stage {position:relative;overflow:hidden}
         #canvas-mount {position:relative}
         #stage, #canvas-mount, canvas {width:100%;height:100%}
+        #artwork {position:absolute;inset:0;background:#eff;pointer-events:none}
         #green-flag {position:absolute;inset:0;background:#0004;cursor:pointer}
         #modal {position:absolute;inset:0;z-index:510;background:white;display:none}
       </style>
-      <div id="stage-wrapper"><div id="stage"><div id="canvas-mount"><canvas></canvas></div></div><div id="green-flag"></div><div id="modal"></div></div>
+      <div id="stage-wrapper"><div id="stage" data-gui-stage><div id="canvas-mount"><canvas></canvas></div><div id="artwork"></div></div><div id="green-flag"></div><div id="modal"></div></div>
       <script type="module">
         import {createDsl4RuntimeTitleControls} from './bundle.js';
         const mount = document.querySelector('#canvas-mount');
@@ -287,7 +288,11 @@ test(
       assert.equal((await evaluateRecord(client, hit)).id, 'green-flag');
       await click(client, website);
       assert.equal((await evaluateRecord(client, 'globalThis.titleStacking.state')).starts, 1);
+      // Normally the artwork passes clicks through even when it hides a button. Include it
+      // in the hit test to check paint order, then restore normal canvas interaction.
+      await client.evaluate('document.querySelector("#artwork").style.pointerEvents = "auto"');
       assert.equal((await evaluateRecord(client, hit)).website, true);
+      await client.evaluate('document.querySelector("#artwork").style.pointerEvents = "none"');
       await click(client, website);
       assert.equal((await evaluateRecord(client, 'globalThis.titleStacking.state')).websites, 1);
       // The start button now covers the canvas center. Probe an uncovered point instead.

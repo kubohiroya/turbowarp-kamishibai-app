@@ -17,6 +17,7 @@ interface Dsl4RuntimeUiElement {
   append?(...children: Dsl4RuntimeUiElement[]): unknown;
   replaceChildren?(...children: Dsl4RuntimeUiElement[]): unknown;
   remove(): void;
+  closest?(selector: string): Dsl4RuntimeUiElement | null;
   focus?(): void;
   click?(): void;
   getAttribute?(name: string): string | null;
@@ -153,7 +154,10 @@ export function createDsl4RuntimeTitleControls(options: {
 }) {
   if (!isRecord(options)) throw new TypeError('title control options are required');
   const document = requireDocument(options.document);
-  const mount = requireElement(options.mount, 'mount');
+  const canvasMount = requireElement(options.mount, 'mount');
+  // In Plus Editor the renderer overlays are siblings of the canvas mount. Append the
+  // controls after those siblings inside this Stage, below the host's startup overlay.
+  const mount = canvasMount.closest?.('[data-gui-stage]') ?? canvasMount;
   if (typeof options.onWebsite !== 'function') throw new TypeError('onWebsite must be a function');
   if (typeof options.onClose !== 'function') throw new TypeError('onClose must be a function');
   if (options.onStart !== undefined && typeof options.onStart !== 'function')
@@ -199,8 +203,7 @@ export function createDsl4RuntimeTitleControls(options: {
     ...(options.onError === undefined ? {} : {onError: options.onError}),
   });
 
-  // The renderer mounts the title artwork after this panel at z-index auto.
-  controls.element.style.zIndex = '1';
+  controls.element.style.zIndex = '0';
   controls.element.style.containerType = 'size';
 
   const root = controls.element as unknown as Dsl4RuntimeUiElement;
