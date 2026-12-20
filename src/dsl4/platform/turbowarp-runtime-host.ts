@@ -809,6 +809,10 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         : []) as string[],
       bubbleComposition: bubbleCompositionProxy,
       onChatSpeech: chatPresentation.show,
+      inlineStyles: component.storyDocument.inlineStyles,
+      resolveFigure: chatPresentation.resolveFigure,
+      openFigure: chatPresentation.openFigure,
+      closeFigure: chatPresentation.closeFigure,
       ...(speechAdvanceTypewriterEnabled
         ? {
             speechAdvanceTypewriterEnabled: true,

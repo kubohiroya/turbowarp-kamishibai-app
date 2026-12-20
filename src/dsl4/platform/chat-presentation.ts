@@ -1,7 +1,6 @@
-import {normalizeDsl4ContentRuns, type Dsl4ContentRun} from '../content-run.js';
+import {normalizeDsl4ContentRuns, resolveDsl4InlineAppearance, type Dsl4ContentRun} from '../content-run.js';
 
-type ImageResource = {url: string; mimeType: string; release(): void};
-type Figure = {asset: string; alt: string; caption?: string};
+import {createDsl4FigureViewer, type Dsl4FigureResource as ImageResource, type Dsl4SpeechFigure as Figure} from './figure-viewer.js';
 type Speech = {actor: string; context: unknown; text: string | readonly Dsl4ContentRun[]; figure: unknown};
 type Style = {color?: string; fontWeight?: 'normal' | 'bold'};
 type Snapshot = {actor: string; path: string; generation: number; runs: readonly (Dsl4ContentRun & {appearance?: Style})[]; figure?: Figure};
@@ -12,6 +11,9 @@ function record(value: unknown): value is Record<string, unknown> {
 /** The chat UI reads this explicit surface. Native renderers may project spans to plain text. */
 export function createDsl4ChatPresentation(runtime: Record<string, unknown>, story: Readonly<Record<string, unknown>>,
   acquire: (asset: string) => Promise<ImageResource>) {
+  const renderer = record(runtime.renderer) ? runtime.renderer : undefined;
+  const canvas = renderer?.canvas as HTMLCanvasElement | undefined;
+  const viewer = createDsl4FigureViewer(canvas?.ownerDocument ?? globalThis.document);
   let snapshot: Snapshot | null = null;
   let live = true;
   const styles = record(story.inlineStyles) ? story.inlineStyles : {};
@@ -21,6 +23,8 @@ export function createDsl4ChatPresentation(runtime: Record<string, unknown>, sto
   };
   const surface = Object.freeze({
     getSnapshot: () => snapshot,
+    openFigure: viewer.open,
+    closeFigure: viewer.close,
     async resolveFigure(asset: string) {
       if (!live || !Object.hasOwn(assets, asset)) throw new Error('Unknown figure');
       const descriptor = assets[asset];
@@ -52,13 +56,9 @@ export function createDsl4ChatPresentation(runtime: Record<string, unknown>, sto
     if (!live || !record(speech.context) || typeof speech.context.actionPath !== 'string' ||
         typeof speech.context.generation !== 'number') return;
     const runs = normalizeDsl4ContentRuns(speech.text).map(run => {
-      if (run.type !== 'text' || !run.style || !Object.hasOwn(styles, run.style)) return run;
-      const spec = styles[run.style];
-      if (!record(spec)) return run;
-      const appearance: Style = {};
-      if (typeof spec.color === 'string' && /^#[0-9a-f]{6}$/i.test(spec.color)) appearance.color = spec.color;
-      if (spec.fontWeight === 'normal' || spec.fontWeight === 'bold') appearance.fontWeight = spec.fontWeight;
-      return Object.freeze({...run, appearance: Object.freeze(appearance)});
+      if (run.type !== 'text') return run;
+      const appearance = resolveDsl4InlineAppearance(run.style, styles);
+      return appearance === undefined ? run : Object.freeze({...run, appearance});
     });
     const f = speech.figure;
     const figure = record(f) && typeof f.asset === 'string' && typeof f.alt === 'string' ?
@@ -67,13 +67,17 @@ export function createDsl4ChatPresentation(runtime: Record<string, unknown>, sto
       runs: Object.freeze(runs), ...(figure ? {figure} : {})});
     notify();
   }
-  function clear() { snapshot = null; notify(); }
+  function clear() { viewer.close(); snapshot = null; notify(); }
   return Object.freeze({
     show,
     clear,
+    resolveFigure: surface.resolveFigure,
+    openFigure: viewer.open,
+    closeFigure: viewer.close,
     attach() { runtime.kamishibaiChatPresentation = surface; },
     dispose() {
       live = false;
+      viewer.dispose();
       if (runtime.kamishibaiChatPresentation === surface) {
         delete runtime.kamishibaiChatPresentation;
         clear();

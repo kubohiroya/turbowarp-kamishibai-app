@@ -46,9 +46,23 @@ function spanRun(value: unknown): Dsl4TextContentRun {
   return textRun(value.text, value.style);
 }
 
-/** Old renderer hosts retain ruby and text, but never receive unknown presentation fields. */
-export function dsl4RunsForLegacyRenderer(runs: readonly Dsl4ContentRun[]) {
-  return runs.map(run => run.type === 'text' ? textRun(run.text) : run);
+/** Resolve names once at the host boundary. Renderer packages know only appearance. */
+export type Dsl4InlineAppearance = Readonly<{color?: string; fontWeight?: 'normal' | 'bold'}>;
+export function resolveDsl4InlineAppearance(style: string | undefined, definitions: unknown): Dsl4InlineAppearance | undefined {
+  if (!style || !isRecord(definitions) || !Object.hasOwn(definitions, style)) return undefined;
+  const spec = definitions[style];
+  if (!isRecord(spec)) return undefined;
+  return Object.freeze({
+    ...(typeof spec.color === 'string' && /^#[0-9a-f]{6}$/i.test(spec.color) ? {color: spec.color} : {}),
+    ...(spec.fontWeight === 'normal' || spec.fontWeight === 'bold' ? {fontWeight: spec.fontWeight} : {}),
+  });
+}
+export function dsl4RunsForRenderer(runs: readonly Dsl4ContentRun[], definitions: unknown) {
+  return runs.map(run => {
+    if (run.type === 'ruby') return run;
+    const appearance = resolveDsl4InlineAppearance(run.style, definitions);
+    return Object.freeze({type: 'text' as const, text: run.text, ...(appearance === undefined ? {} : {appearance})});
+  });
 }
 
 function rubyRun(value: Readonly<Record<string, unknown>>): Dsl4RubyContentRun {

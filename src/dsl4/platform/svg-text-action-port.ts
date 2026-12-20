@@ -3,7 +3,7 @@ import {guardDsl4CompositionCreation} from '../creation-cleanup.js';
 import {createSvgTextComposition} from '@kubohiroya/turbowarp-svg-text/composition';
 import {
   dsl4ContentRunsNeedRichText,
-  dsl4RunsForLegacyRenderer,
+  dsl4RunsForRenderer,
   dsl4PlainTextFromContentRuns,
   normalizeDsl4ContentRuns,
 } from '../content-run.js';
@@ -253,7 +253,7 @@ export function createDsl4SvgTextPlatform(
         ensureActive();
         // Ruby needs the rich renderer; plain text keeps the simpler path and its existing layout.
         if (dsl4ContentRunsNeedRichText(runs)) {
-          composition.setRichText({styleName, target, runs: dsl4RunsForLegacyRenderer(runs)});
+          composition.setRichText({styleName, target, runs: dsl4RunsForRenderer(runs, storyDocument.inlineStyles)});
         } else {
           composition.setText({styleName, target, text: dsl4PlainTextFromContentRuns(runs)});
         }
