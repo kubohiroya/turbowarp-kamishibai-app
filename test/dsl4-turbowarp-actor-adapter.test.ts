@@ -1652,3 +1652,50 @@ for (const command of ['say', 'think', 'narration'] as const) {
     platform.dispose();
   });
 }
+
+test('ordinary speech installs the validated figure and releases its lease on advance', async () => {
+  const hero = fakeActor();
+  const clock = manualScheduler();
+  let attachment: {url: string; alt: string; onOpen(): void} | undefined;
+  let released = 0, opened = 0, closed = 0;
+  const platform = createDsl4TurboWarpActorPlatform({
+    runtimeHost: createTestTurboWarpRuntimeHost({targets: [hero.target]}),
+    scheduler: clock.scheduler,
+    inlineStyles: {},
+    speechAdvanceTypewriterEnabled: true,
+    async resolveFigure(asset) {
+      assert.equal(asset, 'diagram');
+      return {url: 'blob:diagram', mimeType: 'image/svg+xml', release() {released++;}};
+    },
+    openFigure(figure, resource) {
+      assert.equal(figure.alt, '図版');
+      assert.equal(resource.url, 'blob:diagram');
+      opened++;
+      return true;
+    },
+    closeFigure() {closed++;},
+    bubbleComposition: {
+      async show() {
+        return {
+          setFigure(figure: typeof attachment) {attachment = figure; return true;},
+          async setAnimationMode() {},
+          async close() {},
+        };
+      },
+      async releaseAll() {},
+    },
+  });
+  const operation = platform.host.createSay(hero.target, {
+    text: '図を見てね', waitFor: 'advance', figure: {asset: 'diagram', alt: '図版'},
+  });
+  const pending = operation.start();
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+  assert.ok(attachment);
+  attachment.onOpen();
+  assert.equal(opened, 1);
+  assert.equal(released, 0);
+  operation.finish('advance');
+  await pending;
+  assert.equal(closed, 1);
+  assert.equal(released, 1);
+});
