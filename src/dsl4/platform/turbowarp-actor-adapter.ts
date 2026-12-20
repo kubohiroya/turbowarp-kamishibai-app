@@ -5,6 +5,7 @@ import {
 } from '@kubohiroya/turbowarp-bubble/reveal';
 import {
   dsl4ContentRunsNeedRichText,
+  dsl4RunsForLegacyRenderer,
   dsl4PlainTextFromContentRuns,
   normalizeDsl4ContentRuns,
   type Dsl4ContentRun,
@@ -99,6 +100,7 @@ function validateSpeechSpec(value: unknown, operation: string, extended: boolean
     'bubbleReveal',
     'bubbleMotions',
     'subtitleHidden',
+    'figure',
     'waitFor',
   ]);
   const unknown = Object.keys(value).filter((key) => !allowed.has(key));
@@ -291,6 +293,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
   segmentText?: (text: string) => string[];
   /** Speech renderer owned by `@kubohiroya/turbowarp-bubble`. */
   bubbleComposition: unknown;
+  onChatSpeech?: (speech: {actor: string; context: unknown; text: string | readonly Dsl4ContentRun[]; figure: unknown}) => void;
 }) {
   if (!isRecord(options)) throw new TypeError('TurboWarp actor platform options must be an object');
   const speechAdvanceTypewriterEnabled = options.speechAdvanceTypewriterEnabled ?? false;
@@ -527,7 +530,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
         if (run.type === 'ruby') units.push(run);
         else if (run.text.length > 0) {
           for (const segment of segmentGraphemes(run.text, 'text')) {
-            units.push({type: 'text', text: segment});
+            units.push({type: 'text', text: segment, ...(run.style === undefined ? {} : {style: run.style})});
           }
         }
       }
@@ -538,8 +541,8 @@ export function createDsl4TurboWarpActorPlatform(options: {
       const runs: Dsl4ContentRun[] = [];
       for (const unit of units.slice(0, count)) {
         const last = runs.at(-1);
-        if (unit.type === 'text' && last?.type === 'text') {
-          runs[runs.length - 1] = {type: 'text', text: last.text + unit.text};
+        if (unit.type === 'text' && last?.type === 'text' && unit.style === last.style) {
+          runs[runs.length - 1] = {...last, text: last.text + unit.text};
         } else runs.push(unit);
       }
       return Object.freeze(runs);
@@ -547,7 +550,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
     const bubbleRevealChunks = bubbleReveal
       ? content === null
         ? splitBubbleText(text, bubbleReveal)
-        : splitBubbleContent(content, bubbleReveal)
+        : splitBubbleContent(dsl4RunsForLegacyRenderer(content), bubbleReveal)
       : [];
     const noSoundSegments = new Set(
       Object.hasOwn(value, 'noSoundCharacters')
@@ -620,7 +623,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
             actor,
             actorKey: actor.id,
             kind: kind === 'narration' ? 'say' : kind,
-            text: visibleText,
+            text: typeof visibleText === 'string' ? visibleText : dsl4RunsForLegacyRenderer(visibleText),
             styleName:
               bubbleStyle === '__dsl4_default__' && kind === 'think'
                 ? '__dsl4_default_think__'
@@ -638,10 +641,14 @@ export function createDsl4TurboWarpActorPlatform(options: {
             for (const motion of bubbleMotions) await createdHandle.animate(motion);
           }
         } else {
-          await bubbleHandle.setText(visibleText);
+          await bubbleHandle.setText(typeof visibleText === 'string' ? visibleText : dsl4RunsForLegacyRenderer(visibleText));
           if (fullyRevealed && waitForAdvance) {
             await bubbleHandle.setAnimationMode(continueAnimationMode);
           }
+        }
+        if (kind === 'say' && !(isRecord(context) && isRecord(context.signal) && context.signal.aborted)) {
+          try { options.onChatSpeech?.({actor: String(actor.id), context, text: visibleText, figure: value.figure}); }
+          catch { /* Presentation observers must not break the story. */ }
         }
       });
       void presentationTail.catch((error) => fail(error));

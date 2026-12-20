@@ -26,6 +26,7 @@ const namedDeclarationNamespaces = new Set([
   'assets',
   'actors',
   'textStyles',
+  'inlineStyles',
   'bubbleStyles',
   'variables',
   'constants',

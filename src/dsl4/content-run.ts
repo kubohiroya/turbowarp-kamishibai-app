@@ -12,6 +12,7 @@
 export interface Dsl4TextContentRun {
   readonly type: 'text';
   readonly text: string;
+  readonly style?: string;
 }
 
 export interface Dsl4RubyContentRun {
@@ -32,8 +33,22 @@ function contentRunError(message: string) {
   return error;
 }
 
-function textRun(text: string): Dsl4TextContentRun {
-  return Object.freeze({type: 'text', text});
+function textRun(text: string, style?: string): Dsl4TextContentRun {
+  return Object.freeze({type: 'text', text, ...(style === undefined ? {} : {style})});
+}
+
+function spanRun(value: unknown): Dsl4TextContentRun {
+  if (!isRecord(value) || Object.keys(value).length !== 2 ||
+      typeof value.text !== 'string' || !value.text ||
+      typeof value.style !== 'string' || !value.style) {
+    throw contentRunError('A span must provide text and a named style');
+  }
+  return textRun(value.text, value.style);
+}
+
+/** Old renderer hosts retain ruby and text, but never receive unknown presentation fields. */
+export function dsl4RunsForLegacyRenderer(runs: readonly Dsl4ContentRun[]) {
+  return runs.map(run => run.type === 'text' ? textRun(run.text) : run);
 }
 
 function rubyRun(value: Readonly<Record<string, unknown>>): Dsl4RubyContentRun {
@@ -75,8 +90,9 @@ export function normalizeDsl4ContentRuns(value: unknown): readonly Dsl4ContentRu
         if (typeof item.text !== 'string') {
           throw contentRunError('A text content run text must be a string');
         }
-        return textRun(item.text);
+        return Object.hasOwn(item, 'style') ? spanRun({text: item.text, style: item.style}) : textRun(item.text);
       }
+      if (Object.hasOwn(item, 'span') && Object.keys(item).length === 1) return spanRun(item.span);
       if (item.type === 'ruby') {
         return rubyRun(Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'type')));
       }
@@ -114,5 +130,5 @@ export function dsl4PlainTextFromContentRuns(runs: readonly Dsl4ContentRun[]): s
 
 /** Report whether a normalized run list needs the rich renderer rather than the plain one. */
 export function dsl4ContentRunsNeedRichText(runs: readonly Dsl4ContentRun[]) {
-  return runs.some((run) => run.type === 'ruby');
+  return runs.some((run) => run.type === 'ruby' || run.style !== undefined);
 }

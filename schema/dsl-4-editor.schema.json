@@ -36,6 +36,9 @@
     "textStyles": {
       "$ref": "#/$defs/textStyles"
     },
+    "inlineStyles": {
+      "$ref": "#/$defs/inlineStyles"
+    },
     "bubbleStyles": {
       "$ref": "#/$defs/bubbleStyles"
     },
@@ -4342,6 +4345,17 @@
               "point": true
             }
           }
+        },
+        {
+          "not": {
+            "type": "object",
+            "required": [
+              "figure"
+            ],
+            "properties": {
+              "figure": true
+            }
+          }
         }
       ]
     },
@@ -4404,6 +4418,9 @@
         },
         "point": {
           "$ref": "#/$defs/guidePoint"
+        },
+        "figure": {
+          "$ref": "#/$defs/speechFigure"
         },
         "closePolicy": {
           "$ref": "#/$defs/bubbleClosePolicyName"
@@ -4523,6 +4540,9 @@
         },
         "point": {
           "$ref": "#/$defs/guidePoint"
+        },
+        "figure": {
+          "$ref": "#/$defs/speechFigure"
         },
         "closePolicy": {
           "$ref": "#/$defs/bubbleClosePolicyName"
@@ -4720,6 +4740,78 @@
         }
       }
     },
+    "inlineStyles": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "fontWeight": {
+            "enum": [
+              "normal",
+              "bold"
+            ]
+          }
+        }
+      }
+    },
+    "spanContentRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "span"
+      ],
+      "properties": {
+        "span": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "style"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "style": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        }
+      }
+    },
+    "speechFigure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset",
+        "alt"
+      ],
+      "properties": {
+        "asset": {
+          "$ref": "#/$defs/assetId"
+        },
+        "alt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
+      }
+    },
     "contentRun": {
       "oneOf": [
         {
@@ -4727,6 +4819,9 @@
         },
         {
           "$ref": "#/$defs/rubyContentRun"
+        },
+        {
+          "$ref": "#/$defs/spanContentRun"
         }
       ]
     },
@@ -15395,6 +15490,17 @@
               "point": true
             }
           }
+        },
+        {
+          "not": {
+            "type": "object",
+            "required": [
+              "figure"
+            ],
+            "properties": {
+              "figure": true
+            }
+          }
         }
       ]
     },
@@ -15487,6 +15593,9 @@
               "$ref": "#/$defs/storyConstantReference"
             }
           ]
+        },
+        "figure": {
+          "$ref": "#/$defs/editorAction_speechFigure"
         },
         "closePolicy": {
           "anyOf": [
@@ -15726,6 +15835,9 @@
               "$ref": "#/$defs/storyConstantReference"
             }
           ]
+        },
+        "figure": {
+          "$ref": "#/$defs/editorAction_speechFigure"
         },
         "closePolicy": {
           "anyOf": [
@@ -16233,6 +16345,158 @@
         }
       }
     },
+    "editorAction_inlineStyles": {
+      "type": "object",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/editorAction_id"
+          },
+          {
+            "$ref": "#/$defs/editorScopedNarrative_reference"
+          },
+          {
+            "$ref": "#/$defs/storyConstantReference"
+          }
+        ]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              {
+                "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
+              }
+            ]
+          },
+          "fontWeight": {
+            "anyOf": [
+              {
+                "enum": [
+                  "normal",
+                  "bold"
+                ]
+              },
+              {
+                "$ref": "#/$defs/editorScopedNarrative_reference"
+              },
+              {
+                "$ref": "#/$defs/storyConstantReference"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "editorAction_spanContentRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "span"
+      ],
+      "properties": {
+        "span": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "text",
+            "style"
+          ],
+          "properties": {
+            "text": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "style": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_id"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "editorAction_speechFigure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asset",
+        "alt"
+      ],
+      "properties": {
+        "asset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_assetId"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "alt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        }
+      }
+    },
     "editorAction_contentRun": {
       "anyOf": [
         {
@@ -16252,6 +16516,9 @@
             },
             {
               "$ref": "#/$defs/editorAction_rubyContentRun"
+            },
+            {
+              "$ref": "#/$defs/editorAction_spanContentRun"
             }
           ]
         },

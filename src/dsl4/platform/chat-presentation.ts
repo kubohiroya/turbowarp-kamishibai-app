@@ -1,0 +1,83 @@
+import {normalizeDsl4ContentRuns, type Dsl4ContentRun} from '../content-run.js';
+
+type ImageResource = {url: string; mimeType: string; release(): void};
+type Figure = {asset: string; alt: string; caption?: string};
+type Speech = {actor: string; context: unknown; text: string | readonly Dsl4ContentRun[]; figure: unknown};
+type Style = {color?: string; fontWeight?: 'normal' | 'bold'};
+type Snapshot = {actor: string; path: string; generation: number; runs: readonly (Dsl4ContentRun & {appearance?: Style})[]; figure?: Figure};
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The chat UI reads this explicit surface. Native renderers may project spans to plain text. */
+export function createDsl4ChatPresentation(runtime: Record<string, unknown>, story: Readonly<Record<string, unknown>>,
+  acquire: (asset: string) => Promise<ImageResource>) {
+  let snapshot: Snapshot | null = null;
+  let live = true;
+  const styles = record(story.inlineStyles) ? story.inlineStyles : {};
+  const assets = record(story.assets) ? story.assets : {};
+  const notify = () => {
+    if (typeof runtime.emit === 'function') runtime.emit('KAMISHIBAI_CHAT_PRESENTATION');
+  };
+  const surface = Object.freeze({
+    getSnapshot: () => snapshot,
+    async resolveFigure(asset: string) {
+      if (!live || !Object.hasOwn(assets, asset)) throw new Error('Unknown figure');
+      const descriptor = assets[asset];
+      if (!record(descriptor) || descriptor.kind !== 'image' || descriptor.delivery === 'remote' ||
+          descriptor.retention === 'scene' || descriptor.loading === 'lazy') throw new Error('Invalid figure asset');
+      const resource = await acquire(asset);
+      try {
+        if (!live || resource.mimeType !== 'image/svg+xml' || !resource.url.startsWith('blob:')) throw new Error('Invalid figure resource');
+        const blob = await (await fetch(resource.url)).blob();
+        if (blob.size > 1024 * 1024) throw new Error('Figure exceeds size limit');
+        const text = await blob.text();
+        if (/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text)) throw new Error('Unsafe SVG declaration');
+        const xml = new DOMParser().parseFromString(text, 'image/svg+xml');
+        if (xml.documentElement.localName !== 'svg' || xml.querySelector('parsererror')) throw new Error('Invalid SVG');
+        for (const node of [xml.documentElement, ...xml.querySelectorAll('*')]) {
+          if (['script','foreignobject','iframe','object','embed','link','style','animate','set','animatetransform','animatemotion'].includes(node.localName.toLowerCase())) throw new Error('Unsafe SVG element');
+          for (const attr of [...node.attributes]) {
+            const name = attr.localName.toLowerCase(), val = attr.value.trim();
+            if (name.startsWith('on') || name === 'src' || (name === 'href' && !val.startsWith('#')) ||
+                /@import|url\(\s*['"]?(?!#)/i.test(val)) throw new Error('Unsafe SVG attribute');
+          }
+        }
+        if (!live) throw new Error('Figure session ended');
+        return resource;
+      } catch (error) { resource.release(); throw error; }
+    },
+  });
+  function show(speech: Speech) {
+    if (!live || !record(speech.context) || typeof speech.context.actionPath !== 'string' ||
+        typeof speech.context.generation !== 'number') return;
+    const runs = normalizeDsl4ContentRuns(speech.text).map(run => {
+      if (run.type !== 'text' || !run.style || !Object.hasOwn(styles, run.style)) return run;
+      const spec = styles[run.style];
+      if (!record(spec)) return run;
+      const appearance: Style = {};
+      if (typeof spec.color === 'string' && /^#[0-9a-f]{6}$/i.test(spec.color)) appearance.color = spec.color;
+      if (spec.fontWeight === 'normal' || spec.fontWeight === 'bold') appearance.fontWeight = spec.fontWeight;
+      return Object.freeze({...run, appearance: Object.freeze(appearance)});
+    });
+    const f = speech.figure;
+    const figure = record(f) && typeof f.asset === 'string' && typeof f.alt === 'string' ?
+      Object.freeze({asset: f.asset, alt: f.alt, ...(typeof f.caption === 'string' ? {caption: f.caption} : {})}) : undefined;
+    snapshot = Object.freeze({actor: speech.actor, path: speech.context.actionPath, generation: speech.context.generation,
+      runs: Object.freeze(runs), ...(figure ? {figure} : {})});
+    notify();
+  }
+  function clear() { snapshot = null; notify(); }
+  return Object.freeze({
+    show,
+    clear,
+    attach() { runtime.kamishibaiChatPresentation = surface; },
+    dispose() {
+      live = false;
+      if (runtime.kamishibaiChatPresentation === surface) {
+        delete runtime.kamishibaiChatPresentation;
+        clear();
+      }
+    },
+  });
+}
