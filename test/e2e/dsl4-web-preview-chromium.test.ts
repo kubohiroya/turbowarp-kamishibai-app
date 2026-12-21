@@ -657,6 +657,8 @@ test(
         const bounds = canvas.getBoundingClientRect();
         const frontElements = renderer._overlays.map(overlay => overlay.userElement);
         frontElements.forEach(video => { video.style.pointerEvents = 'auto'; });
+        // A front video stays hidden until its first frame decodes, so hit-test once every frame is ready.
+        await Promise.all(frontElements.map(video => video.readyState >= 2 ? null : new Promise(resolve => video.addEventListener('loadeddata', resolve, {once: true}))));
         const frontHitOrder = document.elementsFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2).filter(element => frontElements.includes(element)).map(element => frontElements.indexOf(element));
         const {releaseDsl4PlaybackAssets}=await import('./bundle.js');
         const objectUrl=videos.find(video=>video.getAttribute('src')).src;
