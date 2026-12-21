@@ -125,6 +125,26 @@ test('times an end card and cancels the older card without affecting its replace
   }
 });
 
+test('reads the next work an ending names, with or without a card', () => {
+  assert.deepEqual(readDsl4StoryEnding({ending: {next: 'chapter-02.sb3'}}), {
+    card: null,
+    credits: [],
+    next: 'chapter-02.sb3',
+  });
+  assert.equal(
+    readDsl4StoryEnding({ending: {card: {}, next: '../part-2/start.sb3'}})?.next,
+    '../part-2/start.sb3',
+  );
+  assert.equal(
+    readDsl4StoryEnding({ending: {next: 'https://example.com/works/2.sb3'}})?.next,
+    'https://example.com/works/2.sb3',
+  );
+  for (const next of ['javascript:alert(1).sb3', '/root.sb3', 'next.sb3?x=1', 'next.html', 1]) {
+    assert.equal(readDsl4StoryEnding({ending: {next}}), null, String(next));
+    assert.equal(readDsl4StoryEnding({ending: {card: {}, next}})?.next, undefined, String(next));
+  }
+});
+
 test('title controls invoke injected actions and report their failures', async () => {
   const {document, mount} = stageMount();
   const failures: unknown[] = [];

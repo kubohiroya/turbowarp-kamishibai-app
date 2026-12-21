@@ -181,6 +181,13 @@
         },
         "returnToTitle": {
           "type": "boolean"
+        },
+        "next": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1024,
+          "pattern": "^(?:https://[^\\s#?]+|[A-Za-z0-9._~%!$&'()*+,;=@-][A-Za-z0-9._~%!$&'()*+,;=@/-]*)\\.sb3$",
+          "description": "The next work that starts by itself after this story ends naturally: a path relative to this work's URL, or an HTTPS URL, ending in .sb3. Hosts that cannot start another work return to the title."
         }
       }
     },
@@ -6008,6 +6015,23 @@
           "anyOf": [
             {
               "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "next": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 5,
+              "maxLength": 1024,
+              "pattern": "^(?:https://[^\\s#?]+|[A-Za-z0-9._~%!$&'()*+,;=@-][A-Za-z0-9._~%!$&'()*+,;=@/-]*)\\.sb3$",
+              "description": "The next work that starts by itself after this story ends naturally: a path relative to this work's URL, or an HTTPS URL, ending in .sb3. Hosts that cannot start another work return to the title."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"

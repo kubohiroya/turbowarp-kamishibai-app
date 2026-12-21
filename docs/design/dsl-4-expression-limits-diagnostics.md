@@ -62,7 +62,7 @@ compositionは再利用可能です。source検証時のsyntax checkとruntime�
 | custom action      | 30秒、許容範囲100 ms〜300秒、failure message 256 scalar                  |
 | reload quiesce     | 5秒、許容範囲100 ms〜30秒                                                |
 | preview watch      | quiet 100 ms、retry 50 ms、stability timeout 2秒                         |
-| source frontend    | canonical source 1 MiB、YAML node 20,000、depth 64、scalar 16,384等      |
+| source frontend    | canonical source 1 MiB、YAML node 65,536、depth 64、scalar 16,384等      |
 | diagnostic表示     | 保持100件、UI 20件、excerpt 240 scalar、message 500 scalar、related 8件  |
 
 完全なfield名と値は機械可読contractを正本とし、testで公開定数または実装sourceと照合します。
@@ -79,7 +79,7 @@ variableから値を引き上げられません。
 | 上限             |        既定値 | 理由                                                                  |
 | ---------------- | ------------: | --------------------------------------------------------------------- |
 | canonical source |         1 MiB | 長い台詞を含む2,000 actionの計測で、4 MiBほどheapが増えない範囲を選択 |
-| YAML node        |        20,000 | mapping/sequence/scalarの総数を制限する                               |
+| YAML node        |        65,536 | 1 MiBの通常の台本（約70,000 node）と釣り合う総数に制限する            |
 | YAML depth       |            64 | nested collectionによるstack/memory増加を制限する                     |
 | scalar           | 16,384 scalar | 長文を許しつつ単一message/pathの肥大を防ぐ                            |
 | scene            |           512 | UIとruntime indexを有限化する                                         |
@@ -113,6 +113,34 @@ median増加を約20 ms、最大heap差の増加を約12 MiBに抑えました�
 150 MiBを超えたため採用しません。1 MiBをfrontendとCLIの共通上限とし、YAML node、scalar、scene、
 actionの独立上限を維持します。hostは採用上限以下へ下げられますが、台本から上げられません。
 境界は独立fixtureで検証します。
+
+2026-12-21、Node 22.23.5のLinux container環境で、56単元・224 scene・2,022 actionの実在の通し台本
+（`say`中心）と、それを2倍にした入力を3回ずつparseしました。
+
+| 入力             | UTF-8 byte | YAML node | action |   median | 最大heap差 |
+| ---------------- | ---------: | --------: | -----: | -------: | ---------: |
+| 通し台本         |    293,117 |    19,853 |  2,022 | 222.3 ms |   30.4 MiB |
+| 2倍              |    583,293 |    39,227 |  4,044 | 371.0 ms |   40.4 MiB |
+| 2倍・台詞をrun化 |    750,775 |    53,429 |  4,044 | 443.0 ms |   61.3 MiB |
+
+旧既定値の20,000 nodeは、この実在の台本（約290 KiB、byte上限の3割弱）で先に尽きました。通常の
+台本ではbyteとnodeの比がおおむね15 byte/nodeなので、1 MiBは約70,000 nodeに当たります。YAML nodeの
+既定値を65,536とし、byte・action上限と同じ規模の台本を受け入れます。費用は上表のとおり規模に
+ほぼ比例し、1 MiB・4,096 action規模でも採用済みの範囲に収まります。
+
+### 2.4 上限に近づいたときの警告と、超えたときの案内
+
+source byte、YAML node、total actionの各上限について、使用量が既定値または採用値の90%以上に
+なると、parseは成功のまま`severity: "warning"`のdiagnosticを返します（`K4-SOURCE-LIMIT-BYTES-002`、
+`K4-YAML-LIMIT-NODES-002`、`K4-ACTION-LIMIT-TOTAL-002`）。builderは`warnings`として呼び出し元へ渡し、
+CLIの`build-dsl4`と`validate-dsl4`はstderrへ表示します。YAML node上限の警告と超過
+（`K4-YAML-LIMIT-NODES-001`）のmessageには、実際のnode数と、nodeの多い上位3 sceneを
+`(53429 nodes; largest scenes: a (412), b (398), c (377))`の形で含め、作者が分割・整理する場所を
+示します。
+
+runtime extensionはSB3内の台本を同じsource frontendで読み直すため、build時だけ上限を引き上げると、
+buildに成功してもruntimeで読めないSB3ができます。上限は共有既定値として引き上げ、hostの指定は
+引き下げだけを許す方針を維持します。
 
 ## 3. Versioned diagnostic
 
