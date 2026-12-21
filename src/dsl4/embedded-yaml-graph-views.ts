@@ -377,6 +377,7 @@ function rawModuleDeclaration(
     version: '4.0',
     simpleSpeech: false,
     textSafeLiterals: true,
+    actorsInSettings: false,
   });
   for (const block of Object.values(declaration))
     for (const value of Object.values(block.inputs))

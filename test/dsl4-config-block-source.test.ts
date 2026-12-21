@@ -49,7 +49,7 @@ function chain(blocks: Blocks, hat: string) {
   return opcodes;
 }
 
-test('splits all seven configuration definitions from actors and scenes and reads them implicitly', () => {
+test('splits every configuration definition, actors included, from scenes and reads them implicitly', () => {
   const blocks = fixture();
   const [configId, config] = find(blocks, 'kamishibaiConfig');
   assert.equal(config.topLevel, true);
@@ -64,8 +64,9 @@ test('splits all seven configuration definitions from actors and scenes and read
     'variable',
     'loading',
     'recognition',
+    'actor',
   ]);
-  assert.deepEqual(chain(blocks, 'root'), ['actor', 'scene']);
+  assert.deepEqual(chain(blocks, 'root'), ['scene']);
   assert(
     !Object.values(blocks).some(
       (block) => canonicalDsl4AuthoringOpcode(String(block.opcode)) === prefix + 'includeBlocks',
@@ -85,7 +86,7 @@ test('retains the legacy inline definition chain without a configuration hat', (
       id !== 'root' &&
       id !== configId &&
       blocks[id]!.next === null &&
-      canonicalDsl4AuthoringOpcode(String(blocks[id]!.opcode)) === prefix + 'recognition',
+      canonicalDsl4AuthoringOpcode(String(blocks[id]!.opcode)) === prefix + 'actor',
   )!;
   blocks[tail]!.next = blocks.root!.next;
   blocks[blocks.root!.next!]!.parent = tail;
@@ -112,8 +113,8 @@ test('diagnoses overlaps between implicit configuration and root declarations', 
   assert(blocks[variableId]);
 });
 
-test('rejects actors, scenes and explicit includes attached to a configuration hat', () => {
-  for (const opcode of ['actor', 'scene', 'includeBlocks']) {
+test('rejects scenes and explicit includes attached to a configuration hat', () => {
+  for (const opcode of ['scene', 'includeBlocks']) {
     const blocks = fixture();
     const [configId, config] = find(blocks, 'kamishibaiConfig');
     blocks.bad = {

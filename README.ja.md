@@ -90,7 +90,7 @@ pnpm exec turbowarp-kamishibai author-block-dsl --input opening.k4.yml --base ka
 pnpm exec turbowarp-kamishibai export-block-dsl --input block-story.sb3 --output-dir dist
 ```
 
-`author-block-dsl`は、シーンごとのまとまりに各命令の実ブロックを配置した、編集用SB3を生成します。TurboWarpで入力・接続・順序を編集して保存すると、`export-block-dsl`により変更内容をYAMLへ書き戻せます。include付きYAMLはラベル付き台本と`includeBlocks`へ変換し、書き戻しでも分割と参照関係を保持します。設定定義（control / asset / cover / textStyle / variable / loading / recognition）は`kamishibaiConfig [名前]`ハットへ分離します。Stage上の空名`kamishibai`から、空名の設定を最初に、続いて名前順に暗黙に読み込みます。設定ハットの同名多重定義は、空名同士も含め起動時エラーになります。生成形式・補助ブロック・互換性は[相互変換ガイド](https://kubohiroya.github.io/turbowarp-kamishibai-docs/4.0/dsl-author-guides/dsl-4.0-block-script-conversion-guide/)を参照してください。
+`author-block-dsl`は、シーンごとのまとまりに各命令の実ブロックを配置した、編集用SB3を生成します。TurboWarpで入力・接続・順序を編集して保存すると、`export-block-dsl`により変更内容をYAMLへ書き戻せます。include付きYAMLはラベル付き台本と`includeBlocks`へ変換し、書き戻しでも分割と参照関係を保持します。設定定義（control / asset / cover / textStyle / variable / loading / recognition / viewport / titleScreen / ending）と登場人物（actor）は`kamishibaiConfig [名前]`ハットへ分離します。Stage上の空名`kamishibai`から、空名の設定を最初に、続いて名前順に暗黙に読み込みます。設定ハットの同名多重定義は、空名同士も含め起動時エラーになります。生成形式・補助ブロック・互換性は[相互変換ガイド](https://kubohiroya.github.io/turbowarp-kamishibai-docs/4.0/dsl-author-guides/dsl-4.0-block-script-conversion-guide/)を参照してください。
 
 セリフは`actor [actorName] say text [abc] seconds [10]`、心の声は`actor [actorName] think text [abc] seconds [10]`で、JSONを書かずに指定できます。どちらもYAMLの`actorName.say: {text: abc, seconds: 10}`／`actorName.think: {text: abc, seconds: 10}`に対応します。秒数は0以上です。textとsecondsだけのsay/thinkは台本生成時にも簡易版になります。装飾・入力待ち等の追加設定には既存のSPEC版を使います。
 

@@ -112,6 +112,7 @@ import {dsl4VariableExpressionRuntimeCapability} from '../../dist/dsl4/core-acti
 import {
   dsl4AuthoringBlockName,
   dsl4AuthoringBlockNames,
+  dsl4SettingsActorsRuntimeCapability,
   dsl4UnifiedDeclarationsRuntimeCapability,
 } from '../../dist/dsl4/block-source-shared.js';
 import {
@@ -830,6 +831,8 @@ class KamishibaiDsl4RuntimeExtension {
   readonly appScreenCapability = dsl4AppScreenRuntimeCapability;
   /** Writers check this marker before giving the declarations the runtime's own opcodes. */
   readonly unifiedDeclarationsCapability = dsl4UnifiedDeclarationsRuntimeCapability;
+  /** Writers check this marker before placing actors under the settings hat. */
+  readonly settingsActorsCapability = dsl4SettingsActorsRuntimeCapability;
   /** Read palette overrides once when the authoring runner starts. */
   readonly sectionBlocksVisible =
     globalThis.document?.documentElement?.dataset?.dsl4BlockSections !== 'false';

@@ -1033,6 +1033,21 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-SETTINGS-ACTORS-RUNTIME-001$/u,
+    title: [
+      '「紙芝居の設定」の登場人物を読める実行環境が必要です',
+      'Actors in the story settings need a newer runtime',
+    ],
+    explanation: [
+      '「紙芝居の設定」の下に置いた登場人物を読むには、それに対応した紙芝居ランタイムが必要です。',
+      'Actors placed under the settings hat need a Kamishibai runtime that reads them.',
+    ],
+    recovery: [
+      '対応した版の紙芝居Appで作ったベースSB3を使うか、登場人物を「紙芝居」の下へ移してください。',
+      'Use a base SB3 made with a Kamishibai App version that supports them, or move the actors under the story hat.',
+    ],
+  },
+  {
     when: /^K4-MACRO-(?:ARGUMENT|DECLARATION|PARAMETER)-001$/u,
     title: [
       '命令のまとまりの定義や引数を確認してください',

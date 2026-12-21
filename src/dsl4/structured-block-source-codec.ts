@@ -71,6 +71,7 @@ export const dsl4ConfigDefinitionKeys = new Set([
   'variables',
   'loading',
   'recognition',
+  'actors',
 ]);
 export const dsl4IncludeBlocksOpcode = `${dsl4BlockAuthoringExtensionId}_includeBlocks`;
 export const dsl4BlockAuthoringDefaultFeatureFlags = Object.freeze({sourceSections: true});
@@ -592,6 +593,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
   simpleSpeech = true,
   textSafeLiterals = false,
   declarations = 'unified',
+  actorsInSettings = true,
 }: {
   source: Record<string, unknown>;
   form: Dsl4BlockOpcodeForm;
@@ -606,6 +608,8 @@ export function createDsl4StructuredBlockSourceDeclaration({
   textSafeLiterals?: boolean;
   /** `legacy` keeps the retired extension's spelling for a base whose runtime predates the merge. */
   declarations?: Dsl4DeclarationSpelling;
+  /** `false` keeps actors under the story hat, for a runtime or a view that expects them there. */
+  actorsInSettings?: boolean;
 }): Record<string, Block> {
   if (sectionState) {
     const restored = restoreDsl4SectionBlocks(
@@ -1003,12 +1007,14 @@ export function createDsl4StructuredBlockSourceDeclaration({
   };
   let previous = hatId;
   let configPrevious: string | undefined;
-  if (Object.keys(source).some((key) => dsl4ConfigDefinitionKeys.has(key))) {
+  const belongsToSettings = (key: string) =>
+    dsl4ConfigDefinitionKeys.has(key) && (actorsInSettings || key !== 'actors');
+  if (Object.keys(source).some(belongsToSettings)) {
     configPrevious = add(dsl4ConfigBlockSourceHatOpcode, {LABEL: label});
     Object.assign(blocks[configPrevious]!, {topLevel: true, x: 940, y: 40});
   }
   function appendDeclaration(id: string, key: string) {
-    if (configPrevious && dsl4ConfigDefinitionKeys.has(key)) {
+    if (configPrevious && belongsToSettings(key)) {
       connect(configPrevious, id);
       configPrevious = id;
     } else {
@@ -1036,7 +1042,12 @@ export function createDsl4StructuredBlockSourceDeclaration({
       previousInclude = id;
     }
   }
-  for (const [key, value] of Object.entries(source)) {
+  // Actors close the settings chain, so YAML read back keeps the order it had when they stood at the
+  // head of the story chain.
+  const definitions = Object.entries(source);
+  if (actorsInSettings)
+    definitions.sort(([left], [right]) => Number(left === 'actors') - Number(right === 'actors'));
+  for (const [key, value] of definitions) {
     if (key === 'scenes' || key === 'kamishibai' || key === 'actions') continue;
     if (key === 'include' || key === 'invalidate')
       fail('Includes must be represented by includeBlocks');

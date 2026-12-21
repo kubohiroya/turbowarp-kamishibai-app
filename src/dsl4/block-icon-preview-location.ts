@@ -299,6 +299,7 @@ export async function projectDsl4NamedBlockIconPreview(
             includeLabels,
             simpleSpeech: false,
             textSafeLiterals: true,
+            actorsInSettings: false,
           }),
         );
         rootPaths.set(hatId, path);

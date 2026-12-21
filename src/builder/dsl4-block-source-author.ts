@@ -12,6 +12,8 @@ import {
   dsl4UsesSharedStoryPresentation,
 } from '../dsl4/story-presentation-capability.js';
 import {
+  dsl4AuthoringBlockName,
+  dsl4SettingsActorsRuntimeCapability,
   dsl4UnifiedDeclarationsRuntimeCapability,
   isDsl4ConfigBlockSourceHat,
   isDsl4LabeledBlockSourceHat,
@@ -149,6 +151,37 @@ function removeRetiredSourceBlocks(url: unknown): unknown {
   }
   const source = Buffer.from(url.slice(prefix.length), 'base64').toString('utf8');
   return prefix + Buffer.from(wrapDsl4AuthoredRuntimeSource(source)).toString('base64');
+}
+
+/**
+ * Modules whose definitions always apply. The settings hats of every module are read into the root,
+ * even for a module a "use this part" section leaves out, so actors of any other module must stay
+ * under that module's own hat.
+ */
+function alwaysIncludedLabels(modules: readonly AuthoringModule[]): ReadonlySet<string> {
+  const byLabel = new Map(modules.map((module) => [module.label, module]));
+  const reached = new Set<string>(['']);
+  for (const label of reached) {
+    for (const entry of byLabel.get(label)?.includeLabels ?? []) {
+      if (typeof entry === 'string') reached.add(entry);
+    }
+  }
+  return reached;
+}
+
+/** Whether a restored block graph holds an actor under a settings hat. */
+function hasActorInSettings(blocks: Record<string, unknown>): boolean {
+  const pending = Object.values(blocks).flatMap((block) =>
+    isRecord(block) && isDsl4ConfigBlockSourceHat(block.opcode) ? [block.next] : [],
+  );
+  for (const id of pending) {
+    const block = typeof id === 'string' ? blocks[id] : undefined;
+    if (!isRecord(block)) continue;
+    if (dsl4AuthoringBlockName(block.opcode) === 'actor') return true;
+    const branch = isRecord(block.inputs) ? block.inputs.SUBSTACK : undefined;
+    pending.push(block.next, Array.isArray(branch) ? branch[1] : undefined);
+  }
+  return false;
 }
 
 /** Install inert declarations in a copy of the base; never replace existing authoring work. */
@@ -372,6 +405,12 @@ function writeAuthoredProject(
         : [],
     ),
   );
+  const settingsActors = dsl4HasRuntimeCapability(
+    undefined,
+    runtimeUrl,
+    dsl4SettingsActorsRuntimeCapability,
+  );
+  const alwaysIncluded = alwaysIncludedLabels(modules);
   for (const [index, module] of modules.entries()) {
     const hatId = index === 0 ? hatBlockId : `${hatBlockId}${index}`;
     let declaration;
@@ -382,6 +421,7 @@ function writeAuthoredProject(
         form,
         simpleSpeech,
         declarations,
+        actorsInSettings: settingsActors && alwaysIncluded.has(module.label),
         hatId,
         idPrefix: index === 0 ? 'dsl4SourceBlock' : `dsl4Module${index}Block`,
       });
@@ -390,6 +430,12 @@ function writeAuthoredProject(
         throw new Dsl4BlockSourceAuthorError(error.message, {code: error.code, cause: error});
       }
       throw error;
+    }
+    if (!settingsActors && hasActorInSettings(declaration)) {
+      fail(
+        'Actors under the settings hat require a current Kamishibai authoring runtime.',
+        'K4-SETTINGS-ACTORS-RUNTIME-001',
+      );
     }
     for (const [blockId, block] of Object.entries(declaration)) {
       if (Object.hasOwn(blocks, blockId)) {
