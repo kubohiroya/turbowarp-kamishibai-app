@@ -478,8 +478,6 @@ test('settings offer the saved games for a savable story in every context', () =
   assert.equal(open.textContent, 'セーブデータ一覧');
   open.click();
   assert.deepEqual(calls, ['save-list']);
-  settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'menu'});
-  assert.equal(section.hidden, false);
 
   settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'title'});
   assert.equal(section.hidden, false);

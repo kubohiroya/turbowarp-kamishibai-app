@@ -60,7 +60,7 @@ export function readDsl4StoryCredits(titleScreen: unknown): readonly StoryCredit
 
 export function readDsl4StoryEnding(story: unknown) {
   if (!isRecord(story) || !isRecord(story.ending)) return null;
-  const {card, returnToTitle} = story.ending;
+  const {card} = story.ending;
   const color = (value: unknown, fallback: string) =>
     typeof value === 'string' && /^#[0-9a-f]{6}$/iu.test(value) ? value : fallback;
   const seconds = isRecord(card) ? card.seconds : undefined;
@@ -74,11 +74,10 @@ export function readDsl4StoryEnding(story: unknown) {
         showCredits: card.showCredits !== false,
       }
     : null;
-  if (settings === null && returnToTitle !== true) return null;
+  if (settings === null) return null;
   return {
     card: settings,
     credits: readDsl4StoryCredits(story.titleScreen),
-    returnToTitle: returnToTitle === true,
   };
 }
 

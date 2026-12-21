@@ -932,6 +932,16 @@ export function createDsl4RuntimeController({
     // Scene events name the scene even when a run enters it mid-scene (start at actionIndex > 0,
     // as a live reload at the current action does): history records a visit by its scene path.
     const action = type === 'scene.transition' || type === 'scene.enter' ? null : currentAction();
+    // A hint belongs to the visible action, never to the actor adapter or an input gate.
+    // Paused arrow-key navigation previews text without starting the action.
+    if (
+      (type === 'action.start' || type === 'navigation.reposition') &&
+      action?.command === 'say' &&
+      isRecord(action.args) &&
+      Object.hasOwn(action.args, 'point')
+    ) {
+      details = {...details, point: action.args.point};
+    }
     const scenePath =
       typeof scene?.id === 'string' ? `/scenes/${encodeDsl4StoryPathSegment(scene.id)}` : '/';
     const event = deepFreeze({
@@ -1726,6 +1736,11 @@ export function createDsl4RuntimeController({
       navigationBgmCut?: boolean;
     },
   ): Promise<Dsl4ActionDispatchResult> {
+    if (action.command === 'say' && isRecord(action.args) && Object.hasOwn(action.args, 'point')) {
+      const args = {...action.args};
+      delete args.point;
+      action = {...action, args};
+    }
     if (
       options?.navigationSkip &&
       ['say', 'think', 'narration', 'choice'].includes(String(action.command))

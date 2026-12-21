@@ -335,3 +335,21 @@ test('fails closed without a resumable partial Iterator when scoped Store creati
   assert.equal(requireRecord(failingSession.debugSnapshot().counts, 'the store counts').nodes, 0);
   failingSession.dispose();
 });
+
+test('keeps long playback and repeated scene navigation within the handle budget', () => {
+  const store = createDsl4ObjectStore();
+  const session = createDsl4KamishibaiStructuredDataSession({storyDocument: story, store});
+  session.beginStory();
+  for (let i = 0; i < 900; i++) {
+    session.enterScene('opening');
+    assert.equal(session.beginNextAction().status, 'item');
+    assert.equal(session.beginNextAction().status, 'item');
+    assert.equal(session.beginNextAction().status, 'done');
+  }
+  session.enterScene('ending');
+  assert.equal(session.beginNextAction().status, 'done');
+  assert.equal(session.endStory(), true);
+  const {handles, tombstones} = store.debugSnapshot().counts;
+  assert.equal(handles - tombstones, 1);
+  assert.ok(handles < 128);
+});

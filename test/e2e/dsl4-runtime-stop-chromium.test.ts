@@ -92,7 +92,7 @@ async function startFixtureServer(root: string) {
  * pressing the green flag afterwards must drop everything the run left behind and show the title
  * again.
  *
- * The second half is the regression. A replay started from the end-of-story menu used to be awaited
+ * The second half is the regression. A replay started from the title used to be awaited
  * inside the extension's serialized operation queue, where it starved the queued operations behind
  * it — the stop button's teardown and the green flag's restart — so a replayed story ran to its own
  * end with both controls dead. The eight-second stage effect is what makes that visible and tests packaged runtime support: both presses are
@@ -157,7 +157,6 @@ test.each(['embedded', 'remote-cacheable'] as const)(
       const hostStatus = `JSON.parse(${reporter('runtimeDiagnosticsReporter')}).status`;
       const storyRunning = `${reporter('storyStatusReporter')} === 'running'`;
       const titleShown = `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`;
-      const menuShown = `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`;
       const stageAnimating = 'globalThis.Scratch?.vm?.renderer?.canvas?.getAnimations().length > 0';
       const renderedBackdropIsTitle = `Boolean(document.querySelector('[data-dsl4-app-screen-backdrop=title]'))`;
       const settled = (expression: string) =>
@@ -223,15 +222,16 @@ test.each(['embedded', 'remote-cacheable'] as const)(
       const stopped = await settled(`${hostStatus} === 'stopped'`);
       const reset = await restartFromGreenFlag();
 
-      // The same two presses on a replay started from the end-of-story menu.
+      // The same two presses on a replay started from the title.
       await page.click('[data-dsl4-title-action=start]');
-      await page.waitForFunction(menuShown, null, {timeout: 30_000});
+      await page.waitForFunction(storyRunning, null, {timeout: 30_000});
+      await page.waitForFunction(titleShown, null, {timeout: 30_000});
       assert.equal(
         await page.locator('html').getAttribute('data-presentation-mask-observed'),
         'true',
       );
       assert.equal(await page.locator('[data-dsl4-presentation-effect-mask]').count(), 0);
-      await page.click('[data-dsl4-menu-action=reload]');
+      await page.click('[data-dsl4-title-action=start]');
       await page.waitForFunction(storyRunning, null, {timeout: 30_000});
       await page.waitForFunction(stageAnimating, null, {timeout: 10_000});
       assert.equal(await page.evaluate(renderedBackdropIsTitle), false);

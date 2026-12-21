@@ -1,3 +1,4 @@
+import type {Dsl4SpeechFigure, Dsl4FigureResource} from './figure-viewer.js';
 import {
   normalizeBubbleReveal,
   splitBubbleContent,
@@ -5,6 +6,7 @@ import {
 } from '@kubohiroya/turbowarp-bubble/reveal';
 import {
   dsl4ContentRunsNeedRichText,
+  dsl4RunsForRenderer,
   dsl4PlainTextFromContentRuns,
   normalizeDsl4ContentRuns,
   type Dsl4ContentRun,
@@ -99,6 +101,7 @@ function validateSpeechSpec(value: unknown, operation: string, extended: boolean
     'bubbleReveal',
     'bubbleMotions',
     'subtitleHidden',
+    'figure',
     'waitFor',
   ]);
   const unknown = Object.keys(value).filter((key) => !allowed.has(key));
@@ -272,6 +275,7 @@ function durationMilliseconds(seconds: number, operation: string) {
 interface Dsl4BubbleHandle {
   animate(...parameters: unknown[]): unknown;
   close(...parameters: unknown[]): unknown;
+  setFigure?(figure: {url: string; alt: string; onOpen(): void} | undefined): boolean;
   finish(...parameters: unknown[]): unknown;
   revealAll(...parameters: unknown[]): unknown;
   revealNext(...parameters: unknown[]): unknown;
@@ -291,6 +295,16 @@ export function createDsl4TurboWarpActorPlatform(options: {
   segmentText?: (text: string) => string[];
   /** Speech renderer owned by `@kubohiroya/turbowarp-bubble`. */
   bubbleComposition: unknown;
+  inlineStyles?: unknown;
+  resolveFigure?: (asset: string) => Promise<Dsl4FigureResource>;
+  openFigure?: (figure: Dsl4SpeechFigure, resource: Dsl4FigureResource) => boolean;
+  closeFigure?: () => void;
+  onChatSpeech?: (speech: {
+    actor: string;
+    context: unknown;
+    text: string | readonly Dsl4ContentRun[];
+    figure: unknown;
+  }) => void;
 }) {
   if (!isRecord(options)) throw new TypeError('TurboWarp actor platform options must be an object');
   const speechAdvanceTypewriterEnabled = options.speechAdvanceTypewriterEnabled ?? false;
@@ -527,7 +541,11 @@ export function createDsl4TurboWarpActorPlatform(options: {
         if (run.type === 'ruby') units.push(run);
         else if (run.text.length > 0) {
           for (const segment of segmentGraphemes(run.text, 'text')) {
-            units.push({type: 'text', text: segment});
+            units.push({
+              type: 'text',
+              text: segment,
+              ...(run.style === undefined ? {} : {style: run.style}),
+            });
           }
         }
       }
@@ -538,8 +556,8 @@ export function createDsl4TurboWarpActorPlatform(options: {
       const runs: Dsl4ContentRun[] = [];
       for (const unit of units.slice(0, count)) {
         const last = runs.at(-1);
-        if (unit.type === 'text' && last?.type === 'text') {
-          runs[runs.length - 1] = {type: 'text', text: last.text + unit.text};
+        if (unit.type === 'text' && last?.type === 'text' && unit.style === last.style) {
+          runs[runs.length - 1] = {...last, text: last.text + unit.text};
         } else runs.push(unit);
       }
       return Object.freeze(runs);
@@ -547,7 +565,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
     const bubbleRevealChunks = bubbleReveal
       ? content === null
         ? splitBubbleText(text, bubbleReveal)
-        : splitBubbleContent(content, bubbleReveal)
+        : splitBubbleContent(dsl4RunsForRenderer(content, options.inlineStyles), bubbleReveal)
       : [];
     const noSoundSegments = new Set(
       Object.hasOwn(value, 'noSoundCharacters')
@@ -569,6 +587,52 @@ export function createDsl4TurboWarpActorPlatform(options: {
     let rejectOperation: ((error: unknown) => void) | undefined;
     const playedSounds = new Set<string>();
     let bubbleHandle: Dsl4BubbleHandle | null = null;
+    let figureResource: Dsl4FigureResource | undefined;
+    let nativeViewerOpened = false;
+    const releaseFigure = () => {
+      if (nativeViewerOpened) options.closeFigure?.();
+      nativeViewerOpened = false;
+      figureResource?.release();
+      figureResource = undefined;
+    };
+    const installFigure = async (handle: Dsl4BubbleHandle) => {
+      const descriptor = value.figure;
+      if (
+        !isRecord(descriptor) ||
+        typeof descriptor.asset !== 'string' ||
+        typeof descriptor.alt !== 'string' ||
+        !options.resolveFigure ||
+        !handle.setFigure
+      )
+        return;
+      const figure: Dsl4SpeechFigure = {
+        asset: descriptor.asset,
+        alt: descriptor.alt,
+        ...(typeof descriptor.caption === 'string' ? {caption: descriptor.caption} : {}),
+      };
+      let acquired: Dsl4FigureResource | undefined;
+      try {
+        const resource = (acquired = await options.resolveFigure(figure.asset));
+        if (state !== 'running' || bubbleHandle !== handle) return;
+        if (
+          handle.setFigure({
+            url: resource.url,
+            alt: figure.alt,
+            onOpen: () => {
+              if (figureResource === resource)
+                nativeViewerOpened = options.openFigure?.(figure, resource) === true;
+            },
+          })
+        ) {
+          figureResource = resource;
+          acquired = undefined;
+        }
+      } catch {
+        /* A missing or unsupported figure must not interrupt speech. */
+      } finally {
+        acquired?.release();
+      }
+    };
     let presentationTail = Promise.resolve();
 
     const cancelTimers = () => {
@@ -620,7 +684,10 @@ export function createDsl4TurboWarpActorPlatform(options: {
             actor,
             actorKey: actor.id,
             kind: kind === 'narration' ? 'say' : kind,
-            text: visibleText,
+            text:
+              typeof visibleText === 'string'
+                ? visibleText
+                : dsl4RunsForRenderer(visibleText, options.inlineStyles),
             styleName:
               bubbleStyle === '__dsl4_default__' && kind === 'think'
                 ? '__dsl4_default_think__'
@@ -633,14 +700,34 @@ export function createDsl4TurboWarpActorPlatform(options: {
             ...(bubbleReveal === null ? {} : {reveal: {...bubbleReveal, intervalSeconds: 0}}),
           });
           bubbleHandle = createdHandle;
+          void installFigure(createdHandle);
           if (!bubbleMotionsStarted && bubbleMotions.length > 0) {
             bubbleMotionsStarted = true;
             for (const motion of bubbleMotions) await createdHandle.animate(motion);
           }
         } else {
-          await bubbleHandle.setText(visibleText);
+          await bubbleHandle.setText(
+            typeof visibleText === 'string'
+              ? visibleText
+              : dsl4RunsForRenderer(visibleText, options.inlineStyles),
+          );
           if (fullyRevealed && waitForAdvance) {
             await bubbleHandle.setAnimationMode(continueAnimationMode);
+          }
+        }
+        if (
+          kind === 'say' &&
+          !(isRecord(context) && isRecord(context.signal) && context.signal.aborted)
+        ) {
+          try {
+            options.onChatSpeech?.({
+              actor: String(actor.id),
+              context,
+              text: visibleText,
+              figure: value.figure,
+            });
+          } catch {
+            /* Presentation observers must not break the story. */
           }
         }
       });
@@ -719,6 +806,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
             await bubbleHandle.finish();
           }
           await bubbleHandle?.close();
+          releaseFigure();
           bubbleHandle = null;
         });
         void presentationTail.then(
@@ -737,6 +825,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
       cancelTimers();
       stopSounds();
       state = 'failed';
+      releaseFigure();
       void Promise.resolve(bubbleHandle?.close()).then(
         () => rejectOperation?.(error),
         (cleanupError) =>

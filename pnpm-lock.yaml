@@ -23,8 +23,8 @@ importers:
         specifier: ^0.16.0
         version: 0.16.0
       '@kubohiroya/turbowarp-bubble':
-        specifier: ^0.25.1
-        version: 0.25.1(@kubohiroya/turbowarp-asset-cache@0.10.3(@kubohiroya/turbowarp-named-data@0.9.1))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)
+        specifier: ^0.26.0
+        version: 0.26.0(@kubohiroya/turbowarp-asset-cache@0.10.3(@kubohiroya/turbowarp-named-data@0.9.1))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)
       '@kubohiroya/turbowarp-camera-source':
         specifier: ^0.26.2
         version: 0.26.2
@@ -62,8 +62,8 @@ importers:
         specifier: 0.8.6
         version: 0.8.6
       '@kubohiroya/turbowarp-svg-text':
-        specifier: ^0.17.3
-        version: 0.17.3
+        specifier: ^0.18.0
+        version: 0.18.0
       '@kubohiroya/turbowarp-teachable-machine':
         specifier: ^4.6.1
         version: 4.6.1
@@ -493,8 +493,8 @@ packages:
       '@kubohiroya/turbowarp-zxing':
         optional: true
 
-  '@kubohiroya/turbowarp-bubble@0.25.1':
-    resolution: {integrity: sha512-aUPEmHEJTxq38t0qtC3r/N1efy9u8j6j/+lgCIF/JwNMoOr7ovqKgJLXGE8A1la2JuDmZ+z6Pu8OxJaueVWpiw==}
+  '@kubohiroya/turbowarp-bubble@0.26.0':
+    resolution: {integrity: sha512-b8Fvvzp24R0yQKbwlNipKeBH3mcfHJDuMEv9nzqXMrgG9yShlWk7Czyj8jSiUtOW8Haf8G//l/abcQZ1RyeIvQ==}
     engines: {node: ^22.18.0 || >=24}
     peerDependencies:
       '@kubohiroya/turbowarp-asset-cache': ^0.10.3
@@ -570,8 +570,8 @@ packages:
       react:
         optional: true
 
-  '@kubohiroya/turbowarp-svg-text@0.17.3':
-    resolution: {integrity: sha512-762++zDrWJgLBXByQqIM3gB6SMahnkV77i1SoyM7Tv28MYzfQMTLSeESHugiKd+qVKhuh/3fSXEpYpY692HAtQ==}
+  '@kubohiroya/turbowarp-svg-text@0.18.0':
+    resolution: {integrity: sha512-GQdgyS0PLzazE2MwqQaRy12JiPziUg9JTI3Lr/rXJaRLgcUhQ1xAhta/GRA2uujDrytNaeyDeolRF35fjlmFag==}
     engines: {node: ^22.18.0 || >=24}
 
   '@kubohiroya/turbowarp-teachable-machine@4.4.0':
@@ -4052,10 +4052,10 @@ snapshots:
 
   '@kubohiroya/turbowarp-async-input@0.16.0': {}
 
-  '@kubohiroya/turbowarp-bubble@0.25.1(@kubohiroya/turbowarp-asset-cache@0.10.3(@kubohiroya/turbowarp-named-data@0.9.1))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)':
+  '@kubohiroya/turbowarp-bubble@0.26.0(@kubohiroya/turbowarp-asset-cache@0.10.3(@kubohiroya/turbowarp-named-data@0.9.1))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)':
     dependencies:
       '@cto.af/linebreak': 4.0.3
-      '@kubohiroya/turbowarp-svg-text': 0.17.3
+      '@kubohiroya/turbowarp-svg-text': 0.18.0
     optionalDependencies:
       '@kubohiroya/turbowarp-asset-cache': 0.10.3(@kubohiroya/turbowarp-named-data@0.9.1)
       '@kubohiroya/turbowarp-async-input': 0.16.0
@@ -4101,7 +4101,7 @@ snapshots:
       '@kubohiroya/turbowarp-extension-loader': 0.19.2
       '@turbowarp/jszip': 3.12.0
 
-  '@kubohiroya/turbowarp-svg-text@0.17.3': {}
+  '@kubohiroya/turbowarp-svg-text@0.18.0': {}
 
   '@kubohiroya/turbowarp-teachable-machine@4.4.0': {}
 

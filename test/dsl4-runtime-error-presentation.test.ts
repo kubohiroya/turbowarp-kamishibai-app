@@ -247,6 +247,7 @@ test('script mistakes name the correction instead of reporting an undetermined c
     ['K4-VIDEO-AUTOPLAY', /タップ/u],
     ['K4-VIDEO-LIMIT', /止める/u],
     ['K4-SPEECH-STYLE-002', /一方/u],
+    ['K4-SPEECH-FIGURE-001', /SVG/u],
     ['K4-BUBBLE-STYLE-CYCLE-001', /styles/u],
     ['K4-BUBBLE-PLAYBACK-STATE', /読み込み直して/u],
     ['K4-POSE-MODEL-001', /recognitionModel/u],

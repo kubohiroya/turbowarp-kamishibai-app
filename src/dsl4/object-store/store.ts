@@ -10,6 +10,8 @@ import {deepFreezeStoreValue as deepFreeze} from './freeze.js';
 const handlePattern = /^@os1\.([A-Za-z0-9_-]{22,86})\.([A-Za-z0-9_-]{22,86})$/;
 const forbiddenKeys = new Set(['__proto__', 'prototype', 'constructor']);
 const handleKinds = new Set(['scope', 'owner', 'lease']);
+// Avoid copying a full playback history into every immutable backend snapshot.
+const tombstoneBatchSize = 64;
 const terminalHandleStates = new Set(['released', 'freed']);
 const base64UrlAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const scopeBundleKeys = new Set(['label', 'ownerScopeRef', 'references', 'typeTag', 'value']);
@@ -91,6 +93,7 @@ interface StoreCommittedNodeRecord extends Omit<StoreNodeRecord, 'members'> {
 }
 
 interface StoreWorkingRoot {
+  handleEpoch: number;
   nextSlot: number;
   freeSlots: number[];
   generations: Map<number, number>;
@@ -102,6 +105,7 @@ interface StoreWorkingRoot {
 }
 
 interface Dsl4StoreCommittedRoot extends Readonly<Record<string, unknown>> {
+  handleEpoch: number;
   nextSlot: number;
   freeSlots: number[];
   generations: StoreSlotRecord[];
@@ -193,7 +197,8 @@ function createNonce(nonceSource: (byteLength: number) => Uint8Array, constructo
     if (!(bytes instanceof Uint8Array) || bytes.length < 16 || bytes.length > 64) {
       throw new TypeError('nonceSource must return between 16 and 64 bytes');
     }
-    return encodeBase64Url(bytes);
+    // Keep the requested 128-bit nonce at a fixed width, even for oversized test sources.
+    return encodeBase64Url(bytes.subarray(0, 16));
   } catch (error) {
     if (constructorPhase) {
       throw error instanceof TypeError ? error : new TypeError('nonceSource failed');
@@ -274,6 +279,7 @@ function freezeRoot(working: StoreWorkingRoot): Dsl4StoreCommittedRoot {
         }),
   }));
   return deepFreeze({
+    handleEpoch: working.handleEpoch,
     nextSlot: working.nextSlot,
     freeSlots: [...working.freeSlots].sort((left, right) => left - right),
     generations: [...working.generations.entries()]
@@ -297,6 +303,7 @@ function cloneRoot(root: Dsl4StoreCommittedRoot): StoreWorkingRoot {
   const leases = root.leases;
   const nodes = root.nodes;
   return {
+    handleEpoch: root.handleEpoch,
     nextSlot: root.nextSlot,
     freeSlots: [...root.freeSlots],
     generations: new Map(generations.map((record) => [record.slot, record.generation])),
@@ -339,6 +346,26 @@ function releaseSlot(working: StoreWorkingRoot, slot: number) {
   working.freeSlots.sort((left: number, right: number) => left - right);
 }
 
+// Each live scope, entry and lease owns exactly one handle (checked by verifyWorking).
+function activeHandleCount(working: StoreWorkingRoot) {
+  return working.scopes.size + working.entries.size + working.leases.size;
+}
+
+function reclaimHandles(working: StoreWorkingRoot, maxHandles: number) {
+  const retired = working.handles.size - activeHandleCount(working);
+  if (!retired || (retired < tombstoneBatchSize && working.handles.size < maxHandles)) return;
+
+  // Rotate the token namespace in the same transaction as eviction. Even a repeated
+  // random nonce can never revive an evicted token. Live handles keep their old tokens.
+  if (working.handleEpoch === Number.MAX_SAFE_INTEGER) {
+    throw new StoreFailure('STORE-LIMIT-EXCEEDED', 'The handle epoch limit was exceeded');
+  }
+  working.handleEpoch++;
+  for (const [token, handle] of working.handles) {
+    if (handle.state !== 'active') working.handles.delete(token);
+  }
+}
+
 function issueHandle(
   working: StoreWorkingRoot,
   context: StoreRealmContext,
@@ -347,11 +374,13 @@ function issueHandle(
   generation: number,
   ownerScopeSlot: number | null,
 ) {
+  reclaimHandles(working, context.limits.maxHandles);
   if (working.handles.size >= context.limits.maxHandles) {
     throw new StoreFailure('STORE-LIMIT-EXCEEDED', 'The handle limit was exceeded');
   }
+  const suffix = working.handleEpoch ? '_' + working.handleEpoch.toString(36) : '';
   for (let attempt = 0; attempt < context.limits.maxNonceAttempts; attempt += 1) {
-    const token = `@os1.${context.realmNonce}.${createNonce(context.nonceSource, false)}`;
+    const token = `@os1.${context.realmNonce}.${createNonce(context.nonceSource, false)}${suffix}`;
     if (working.handles.has(token)) continue;
     working.handles.set(token, {
       token,
@@ -1217,6 +1246,7 @@ export function createDsl4ObjectStore({
   const storeKey = Object.freeze({});
   const rootScopeSlot = 1;
   const initialRoot = freezeRoot({
+    handleEpoch: 0,
     nextSlot: 2,
     freeSlots: [],
     generations: new Map([[rootScopeSlot, 1]]),
@@ -1403,7 +1433,7 @@ export function createDsl4ObjectStore({
       }
       const references = normalizeOptionsArray(
         bundle.references === undefined ? [] : bundle.references,
-        Math.min(limits.maxOperationSteps, limits.maxHandles - working.handles.size - 2),
+        Math.min(limits.maxOperationSteps, limits.maxHandles - activeHandleCount(working) - 2),
       );
       const targets = references.map((reference) => {
         const spec = normalizeOptionsRecord(
@@ -1764,6 +1794,7 @@ export function createDsl4ObjectStore({
     try {
       const {revision} = readDsl4MapBackend(backend);
       const emptyRoot = freezeRoot({
+        handleEpoch: 0,
         nextSlot: 1,
         freeSlots: [],
         generations: new Map(),

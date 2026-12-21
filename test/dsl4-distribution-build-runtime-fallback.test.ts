@@ -78,7 +78,7 @@ function runtime() {
   const failures: {failure: unknown; phase: string | undefined}[] = [];
   const prepared = {integrity: 'files', projectRoot: '/', sourceResult: {storyDocument: {}}};
   const instance = Object.assign(Object.create(FakeRuntime.prototype), {
-    status: 'menu',
+    status: 'title',
     titleLocale: 'ja',
     frontend: {},
     previewGenerationComponents: new Map(),
@@ -87,9 +87,7 @@ function runtime() {
       prepareDistributionBuild: async () => prepared,
     },
     Scratch: {vm: {saveProjectSb3DontZip: async () => ({})}},
-    ensureApplicationMenu: () => ({setBuildState: () => undefined}),
     setStageCursor: (cursor: string) => events.push(`cursor:${cursor}`),
-    showScratchMenu: () => events.push('menu'),
     showFailure(failure: unknown, options: {phase?: string} = {}) {
       events.push('dialog');
       failures.push({failure, phase: options.phase});
@@ -119,7 +117,7 @@ test('a distribution build without the playback runtime is saved, then shown in 
 
   assert.deepEqual(calls.built, [{runtimeExtensionSource: undefined}]);
   assert.equal(calls.saved, 1);
-  assert.deepEqual(events, ['cursor:wait', 'menu', 'cursor:pointer', 'dialog']);
+  assert.deepEqual(events, ['cursor:wait', 'cursor:pointer', 'dialog']);
   assert.equal(failures.length, 1);
   assert.equal(failures[0]!.failure, calls.fetchFailure);
   assert.equal((failures[0]!.failure as unknown as {code: string}).code, 'K4-PLAYBACK-RUNTIME-001');
@@ -135,6 +133,6 @@ test('a distribution build with the playback runtime shows no dialog', async () 
 
   assert.deepEqual(calls.built, [{runtimeExtensionSource: '// playback runtime'}]);
   assert.deepEqual(failures, []);
-  assert.deepEqual(events, ['cursor:wait', 'menu', 'cursor:pointer']);
-  assert.equal(instance.status, 'menu');
+  assert.deepEqual(events, ['cursor:wait', 'cursor:pointer']);
+  assert.equal(instance.status, 'title');
 });

@@ -133,7 +133,7 @@ export async function fetchPublishedRecord(
   return published;
 }
 
-/** Only the tag job's prepublication check may ignore incomplete remote release assets. */
+/** Only the resolved release job's prepublication check may ignore incomplete remote release assets. */
 export async function prepareSiteRecord(
   source: unknown,
   {
@@ -152,10 +152,11 @@ export async function prepareSiteRecord(
       'true',
       'Release-check mode is restricted to Actions.',
     );
-    assert.equal(
-      environment.GITHUB_REF,
-      `refs/tags/v${metadata.version}`,
-      'Release-check tag advanced.',
+    assert(
+      environment.GITHUB_REF === `refs/tags/v${metadata.version}` ||
+        (environment.GITHUB_REF === 'refs/heads/main' &&
+          environment.KAMISHIBAI_RELEASE_CHECK_TAG === `v${metadata.version}`),
+      'Release-check tag advanced or explicit main release request not resolved.',
     );
     return null;
   }

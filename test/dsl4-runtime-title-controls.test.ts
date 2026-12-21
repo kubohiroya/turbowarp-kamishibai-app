@@ -113,6 +113,7 @@ test('splits the title into a prominent start action and a quieter website actio
   });
 
   const root = controlsRoot(controls);
+  assert.equal(root.style.zIndex, '0', 'title controls must stay below the host startup overlay');
   const start = requireByAttribute(root, 'data-dsl4-title-action', 'start');
   const website = requireByAttribute(root, 'data-dsl4-title-action', 'website');
   const startCss = requireString(start.style.cssText, 'the start button cssText');

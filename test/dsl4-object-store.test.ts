@@ -468,3 +468,59 @@ test('matches a lease-count reference model across deterministic randomized oper
   assert.equal(store.debugSnapshot().counts.entries, 0);
   assert.equal(store.debugSnapshot().counts.leases, 0);
 });
+
+test('reuses capacity without reviving a scope, owner or lease when nonces repeat', () => {
+  let next = 0;
+  const {store} = createStore({
+    nonceSource: (length) => new Uint8Array(length).fill(next++),
+    limits: {maxHandles: 5},
+  });
+  const retained = ok(store.newEntry('kept'));
+  const create = () =>
+    okRecord(
+      store.createScopeBundle({
+        value: 'temporary',
+        references: [{source: retained}],
+      }),
+      'the scope bundle',
+    );
+  const first = create();
+  const [oldLease] = requireArray(first.referenceLeases, 'the leases');
+  const issued = new Set([first.scopeRef, first.ownerRef, oldLease]);
+  errorCode(store.createScope(), 'STORE-LIMIT-EXCEEDED');
+  ok(store.releaseScope(first.scopeRef));
+  for (let i = 0; i < 20; i++) {
+    next = 3;
+    const bundle = create();
+    const [lease] = requireArray(bundle.referenceLeases, 'leases');
+    for (const token of [bundle.scopeRef, bundle.ownerRef, lease]) {
+      assert.ok(!issued.has(token));
+      issued.add(token);
+    }
+    errorCode(store.releaseScope(first.scopeRef), 'STORE-REFERENCE-INVALID');
+    errorCode(store.free(first.ownerRef), 'STORE-REFERENCE-INVALID');
+    errorCode(store.releaseReference(oldLease), 'STORE-REFERENCE-INVALID');
+    assert.equal(okRecord(store.readValue(bundle.ownerRef), 'owner').value, 'temporary');
+    assert.equal(okRecord(store.readValue(lease), 'lease').value, 'kept');
+    assert.equal(store.debugSnapshot().counts.handles, 5);
+    ok(store.releaseScope(bundle.scopeRef));
+  }
+  ok(store.free(retained));
+});
+
+test('rolls back reclamation with a failed allocation commit', () => {
+  let fail = false;
+  const backend = createDsl4MapBackend({beforeCommit: () => (fail ? 'failure' : undefined)});
+  const {store} = createStore({backend, limits: {maxHandles: 2}});
+  const old = ok(store.newEntry(1));
+  ok(store.free(old));
+  const before = backend.debugStatus();
+  fail = true;
+  errorCode(store.newEntry(2), 'STORE-BACKEND-FAILURE');
+  assert.strictEqual(backend.debugStatus().rootIdentity, before.rootIdentity);
+  errorCode(store.readValue(old), 'STORE-REFERENCE-STALE');
+  fail = false;
+  const current = ok(store.newEntry(2));
+  errorCode(store.readValue(old), 'STORE-REFERENCE-INVALID');
+  assert.equal(okRecord(store.readValue(current), 'current').value, 2);
+});

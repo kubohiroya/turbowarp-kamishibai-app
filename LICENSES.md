@@ -27,7 +27,7 @@ license表示とsource repositoryを正本とします。
 | @kubohiroya/turbowarp-asset-cache            | 0.10.3            | MPL-2.0      | `kubohiroya/turbowarp-asset-cache`             |
 | @kubohiroya/turbowarp-kvs                    | 0.7.3             | MPL-2.0      | `kubohiroya/turbowarp-kvs`                     |
 | @kubohiroya/turbowarp-async-input            | 0.16.0            | MPL-2.0      | `kubohiroya/turbowarp-async-input`             |
-| @kubohiroya/turbowarp-bubble                 | 0.25.1            | MPL-2.0      | `kubohiroya/turbowarp-bubble`                  |
+| @kubohiroya/turbowarp-bubble                 | 0.26.0            | MPL-2.0      | `kubohiroya/turbowarp-bubble`                  |
 | @kubohiroya/turbowarp-camera-source          | 0.26.2            | MPL-2.0      | `kubohiroya/turbowarp-camera-source`           |
 | @kubohiroya/turbowarp-extension-manifest     | 0.10.2            | MPL-2.0      | `kubohiroya/turbowarp-extension-manifest`      |
 | @kubohiroya/turbowarp-extension-loader       | 0.19.2            | MPL-2.0      | `kubohiroya/turbowarp-extension-loader`        |
@@ -36,7 +36,7 @@ license表示とsource repositoryを正本とします。
 | @kubohiroya/turbowarp-live-reload-controller | 0.4.2             | MPL-2.0      | `kubohiroya/turbowarp-live-reload-controller`  |
 | @kubohiroya/turbowarp-runtime-expression     | 0.13.2            | MPL-2.0      | `kubohiroya/turbowarp-runtime-expression`      |
 | @kubohiroya/turbowarp-runtime-adapter        | 0.6.1             | MPL-2.0      | `kubohiroya/turbowarp-runtime-adapter`         |
-| @kubohiroya/turbowarp-svg-text               | 0.17.3            | MPL-2.0      | `kubohiroya/turbowarp-svg-text`                |
+| @kubohiroya/turbowarp-svg-text               | 0.18.0            | MPL-2.0      | `kubohiroya/turbowarp-svg-text`                |
 | @kubohiroya/turbowarp-teachable-machine      | 4.6.1             | MPL-2.0      | `kubohiroya/turbowarp-teachable-machine`       |
 | @kubohiroya/turbowarp-document-data          | 0.9.0             | MPL-2.0      | `kubohiroya/turbowarp-document-data`           |
 | @kubohiroya/turbowarp-named-data             | 0.9.1             | MPL-2.0      | `kubohiroya/turbowarp-named-data`              |

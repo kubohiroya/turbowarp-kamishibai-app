@@ -24,6 +24,7 @@ const namedDeclarationNamespaces = Object.freeze([
   'assets',
   'actors',
   'textStyles',
+  'inlineStyles',
   'bubbleStyles',
   'variables',
   'constants',
