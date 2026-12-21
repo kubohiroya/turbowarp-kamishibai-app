@@ -447,7 +447,7 @@ function renameDeprecatedStableIds(
           repeated ||
           key === 'repeat' ||
           key === 'forEach' ||
-          (key === 'macros' && (root as YamlNodeView).items?.includes(node)),
+          (key === 'macros' && ((root as YamlNodeView).items?.includes(node) ?? false)),
       });
       continue;
     }
