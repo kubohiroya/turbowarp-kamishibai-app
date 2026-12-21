@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
-import {createDsl4ChatPresentation} from '../src/dsl4/platform/chat-presentation.js';
+import {
+  createDsl4ChatPresentation,
+  isDsl4EmbeddedPngHref,
+} from '../src/dsl4/platform/chat-presentation.js';
 import {dsl4TestProductionSourceFrontend as frontend} from './helpers/dsl4-test-frontend.ts';
 
 const source = `kamishibai: '4.0'
@@ -83,4 +86,29 @@ test('runtime surface resolves named styles and is scoped to the current owner',
   assert.equal(surface.getSnapshot(), null);
   assert.equal(runtime.kamishibaiChatPresentation, undefined);
   assert.equal(events.length, 2);
+});
+
+test('static SVG image href permits only a bounded embedded PNG screenshot', () => {
+  const ns = 'http://www.w3.org/2000/svg';
+  const prefix = 'data:image/png;base64,';
+  const png =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aB1cAAAAASUVORK5CYII=';
+  const href = prefix + png;
+  assert.equal(isDsl4EmbeddedPngHref('image', ns, href), true);
+  for (const denied of [
+    'https://example.invalid/figure.png',
+    'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+    'data:text/html;base64,' + btoa('<script>alert(1)</script>'),
+    prefix + btoa('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+    prefix + 'A'.repeat(1024 * 1024),
+    prefix + png + ' ',
+    prefix + png.slice(0, -1),
+  ]) {
+    assert.equal(isDsl4EmbeddedPngHref('image', ns, denied), false, denied.slice(0, 40));
+  }
+  assert.equal(isDsl4EmbeddedPngHref('a', ns, href), false);
+  assert.equal(isDsl4EmbeddedPngHref('image', 'http://www.w3.org/1999/xhtml', href), false);
+  const oversized = Buffer.from(png, 'base64');
+  oversized.writeUInt32BE(8193, 16);
+  assert.equal(isDsl4EmbeddedPngHref('image', ns, prefix + oversized.toString('base64')), false);
 });
