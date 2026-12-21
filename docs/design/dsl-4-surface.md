@@ -1065,6 +1065,14 @@ iconへ反映します。
 
 ### 7.1 Global action
 
+処理の`anchor`は、直リンクの行き先になる名前です。4.0.114までの名前`stableId`は非推奨の別名として、
+`anchor`と同じに読み込みます。その場合は使用数を示す警告`K4-ANCHOR-003`を1件出します。1つの処理に
+`anchor`と`stableId`の両方を書くと`K4-ANCHOR-002`のエラーです。今後の版で旧名を読まなくなるため、
+台本は`anchor`へ書き換えてください。
+macro本体・`repeat`・`forEach`の中の`stableId`は、展開ごとに複製されて`anchor`にできないため、読み飛ばして
+警告`K4-ANCHOR-004`を1件出します。Block Scriptの`setTextLabel`・`customAction`の旧入力名`STABLEID`も
+`ANCHOR`として読みます。
+
 | action                    | 引数                                                                                                                                                                                              |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `stage`                   | backdrop ID、または`{backdrop, transition?, anchor?}`                                                                                                                                             |
@@ -1688,31 +1696,25 @@ JSON Schemaは型、必須項目、未知key、actionの引数形を検証しま
 
 初期実装で固定する診断codeは次です。Source Mapによる行・列・関連位置はparser実装時に加えます。
 
-| code                     | 意味                                                              |
-| ------------------------ | ----------------------------------------------------------------- |
-| `K4-YAML-*`              | YAML構文または禁止機能                                            |
-| `K4-VERSION-001`         | versionが文字列`4.0`ではない                                      |
-| `K4-SCHEMA-001`          | 引数型、必須field、構造がschemaと一致しない                       |
-| `K4-SCHEMA-UNKNOWN-KEY`  | schemaにないkey                                                   |
-| `K4-ID-INVALID`          | 構文識別子の文字規則違反、または空のliteral ID                    |
-| `K4-KEY-UNSUPPORTED`     | 未対応keyまたはmodifier combination                               |
-| `K4-REF-001`             | 参照先が未定義                                                    |
-| `K4-REF-002`             | asset kindが利用箇所と一致しない                                  |
-| `K4-REF-003`             | costume targetがactorと一致しない                                 |
-| `K4-ASSET-001`           | `file`が安全なローカル相対pathではない                            |
-| `K4-BRANCH-001`          | branchの末尾が`else`ではない                                      |
-| `K4-ANCHOR-001`          | `anchor`が文書内で重複                                            |
-| `K4-STABLE-ID-*`         | 旧名`stableId`の読み替え（警告）、または`anchor`との併記（error） |
-| `K4-KEY-001`             | navigation keymapと作品内key inputが衝突                          |
-| `K4-CHOICE-001`          | `choice`の複数optionが同じ入力を使う                              |
-| `K4-CHOICE-002`          | `choice`の`timeout.option`がoptionsにない                         |
-| `K4-CHOICE-003`          | `choice`のoptionの`label`を描く登場人物がない                     |
-| `K4-COMMAND-UNSUPPORTED` | Action Registryにないcustom action                                |
-
-`stableId`は4.0.114までの`anchor`の名前です。読込時に`anchor`として読み、`K4-STABLE-ID-DEPRECATED-001`の警告を返します。
-macro本体・`repeat`・`forEach`の中の`stableId`は展開ごとに複製されるため`anchor`にできず、読み飛ばして
-`K4-STABLE-ID-DROPPED-001`の警告を返します。同じactionに`stableId`と`anchor`を併記すると`K4-STABLE-ID-CONFLICT-001`です。
-Block Scriptの`STABLEID`入力も、`ANCHOR`として読みます。
+| code                     | 意味                                           |
+| ------------------------ | ---------------------------------------------- |
+| `K4-YAML-*`              | YAML構文または禁止機能                         |
+| `K4-VERSION-001`         | versionが文字列`4.0`ではない                   |
+| `K4-SCHEMA-001`          | 引数型、必須field、構造がschemaと一致しない    |
+| `K4-SCHEMA-UNKNOWN-KEY`  | schemaにないkey                                |
+| `K4-ID-INVALID`          | 構文識別子の文字規則違反、または空のliteral ID |
+| `K4-KEY-UNSUPPORTED`     | 未対応keyまたはmodifier combination            |
+| `K4-REF-001`             | 参照先が未定義                                 |
+| `K4-REF-002`             | asset kindが利用箇所と一致しない               |
+| `K4-REF-003`             | costume targetがactorと一致しない              |
+| `K4-ASSET-001`           | `file`が安全なローカル相対pathではない         |
+| `K4-BRANCH-001`          | branchの末尾が`else`ではない                   |
+| `K4-ANCHOR-001`          | `anchor`が文書内で重複                         |
+| `K4-KEY-001`             | navigation keymapと作品内key inputが衝突       |
+| `K4-CHOICE-001`          | `choice`の複数optionが同じ入力を使う           |
+| `K4-CHOICE-002`          | `choice`の`timeout.option`がoptionsにない      |
+| `K4-CHOICE-003`          | `choice`のoptionの`label`を描く登場人物がない  |
+| `K4-COMMAND-UNSUPPORTED` | Action Registryにないcustom action             |
 
 入力byte数、YAML node数、nesting深度、scalar長、scene数、sceneごとのaction数、asset数、診断数には
 資源上限を設け、超過を`K4-RESOURCE-LIMIT`で停止します。実装済み上限、必須explicit上限、benchmarkに

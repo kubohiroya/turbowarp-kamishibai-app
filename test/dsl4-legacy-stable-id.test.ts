@@ -35,8 +35,7 @@ scenes:
   const [wait] = actions(result);
   assert.equal(wait!.anchor, 'pause');
   assert.equal(Object.hasOwn(wait!.args, 'stableId'), false);
-  assert.deepEqual(codes(result), ['warning:K4-STABLE-ID-DEPRECATED-001']);
-  assert.equal(result.diagnostics[0]!.path, '$["scenes"]["opening"][0]["wait"]["stableId"]');
+  assert.deepEqual(codes(result), ['warning:K4-ANCHOR-003']);
   assert.equal(result.diagnostics[0]!.range.start.line, 5);
 });
 
@@ -65,7 +64,7 @@ scenes:
         seconds: 1
 `);
   assert.equal(result.ok, false);
-  assert.deepEqual(codes(result), ['error:K4-STABLE-ID-CONFLICT-001']);
+  assert.deepEqual(codes(result), ['error:K4-ANCHOR-002']);
 });
 
 test('drops a stableId inside repeat, where an anchor would name every iteration', () => {
@@ -84,7 +83,7 @@ scenes:
     actions(result).some(({anchor}) => anchor !== undefined),
     false,
   );
-  assert.deepEqual(codes(result), ['warning:K4-STABLE-ID-DROPPED-001']);
+  assert.deepEqual(codes(result), ['warning:K4-ANCHOR-004']);
 });
 
 test('drops a stableId inside a macro body, which every call expands', () => {
@@ -108,7 +107,7 @@ scenes:
     actions(result).some(({anchor}) => anchor !== undefined),
     false,
   );
-  assert.deepEqual(codes(result), ['warning:K4-STABLE-ID-DROPPED-001']);
+  assert.deepEqual(codes(result), ['warning:K4-ANCHOR-004']);
 });
 
 test('the schema accepts stableId as a deprecated spelling of anchor', async () => {

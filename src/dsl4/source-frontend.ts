@@ -1,7 +1,6 @@
 import {Dsl4StoryConstantError, resolveDsl4StoryConstants} from './story-constants.js';
 import {Dsl4ActionMacroError, findDsl4ActionMacroPath} from './action-macros.js';
 import {forEachDsl4ActionFragmentInclude} from './action-fragments.js';
-import {rewriteDsl4LegacyStableIds} from './legacy-stable-id.js';
 import Ajv2020 from 'ajv/dist/2020.js';
 import type {ErrorObject} from 'ajv';
 import {dsl4SchemaValidationDetail} from './schema-validation-detail.js';
@@ -412,6 +411,112 @@ function nodeLimitMessage(root: unknown, nodeCount: number, limit: number, verb:
     ? `; largest scenes: ${scenes.map(({id, nodes}) => `${id} (${nodes})`).join(', ')}`
     : '';
   return `YAML ${verb} the ${limit} node limit (${nodeCount} nodes${largest})`;
+}
+
+/**
+ * Read the action key `stableId`, the name used before 4.0.115, as `anchor`. The YAML keys are
+ * renamed in place so every later step, source ranges included, sees only `anchor`. One warning
+ * names how many actions still use the old name; an action that gives both names is an error.
+ *
+ * Inside a macro body, `repeat` or `forEach` the old name is dropped instead, with its own
+ * warning: each expansion copies the action, so an anchor there is refused. Before the rename
+ * those copies got generated suffixes, which only live reload used, and it now falls back to
+ * the story path.
+ */
+function renameDeprecatedStableIds(
+  root: unknown,
+  lineCounter: import('yaml').LineCounter,
+  sourceId: string,
+) {
+  const errors: Dsl4Diagnostic[] = [];
+  let renamed = 0;
+  let first: unknown;
+  let dropped = 0;
+  let firstDropped: unknown;
+  const keyOf = (pair: unknown) =>
+    isPair(pair) && isScalar(pair.key) ? pair.key.value : undefined;
+  // `repeated`: the node is expanded once per macro call or iteration.
+  const stack: {node: unknown; repeated: boolean}[] = [{node: root, repeated: false}];
+  while (stack.length > 0) {
+    const {node, repeated} = stack.pop()!;
+    if (isPair(node)) {
+      const key = keyOf(node);
+      stack.push({
+        node: node.value,
+        repeated:
+          repeated ||
+          key === 'repeat' ||
+          key === 'forEach' ||
+          (key === 'macros' && (root as YamlNodeView).items?.includes(node)),
+      });
+      continue;
+    }
+    if (isMap(node)) {
+      for (const item of (node as YamlNodeView).items ?? []) stack.push({node: item, repeated});
+      continue;
+    }
+    if (!isSeq(node)) continue;
+    for (const item of (node as YamlNodeView).items ?? []) {
+      stack.push({node: item, repeated});
+      // An action is a sequence item that maps one action name to its payload.
+      if (!isMap(item)) continue;
+      for (const actionPair of (item as YamlNodeView).items ?? []) {
+        const payload = isPair(actionPair) ? actionPair.value : null;
+        if (!isMap(payload)) continue;
+        const pairs = (payload as YamlNodeView).items ?? [];
+        const old = pairs.find((pair) => keyOf(pair) === 'stableId');
+        if (!isPair(old) || !isScalar(old.key)) continue;
+        if (pairs.some((pair) => keyOf(pair) === 'anchor')) {
+          errors.push(
+            diagnostic({
+              code: 'K4-ANCHOR-002',
+              message: 'An action gives both anchor and the deprecated stableId; keep only anchor',
+              sourceId,
+              path: '$',
+              node: old.key,
+              lineCounter,
+            }),
+          );
+          continue;
+        }
+        if (repeated) {
+          (pairs as unknown[]).splice(pairs.indexOf(old), 1);
+          dropped += 1;
+          firstDropped ??= old.key;
+          continue;
+        }
+        old.key.value = 'anchor';
+        renamed += 1;
+        first ??= old.key;
+      }
+    }
+  }
+  const warnings = renamed
+    ? [
+        diagnostic({
+          severity: 'warning',
+          code: 'K4-ANCHOR-003',
+          message: `${renamed} action${renamed === 1 ? ' uses' : 's use'} the deprecated stableId; rename it to anchor`,
+          sourceId,
+          path: '$',
+          node: first,
+          lineCounter,
+        }),
+      ]
+    : [];
+  if (dropped)
+    warnings.push(
+      diagnostic({
+        severity: 'warning',
+        code: 'K4-ANCHOR-004',
+        message: `${dropped} deprecated stableId${dropped === 1 ? ' is' : 's are'} ignored inside a macro body, repeat or forEach, where each expansion would copy it; remove ${dropped === 1 ? 'it' : 'them'}`,
+        sourceId,
+        path: '$',
+        node: firstDropped,
+        lineCounter,
+      }),
+    );
+  return {errors, warnings};
 }
 
 function validateStoryResourceLimits(
@@ -953,7 +1058,19 @@ export function createDsl4SourceFrontend(
         });
       }
       const originalDocument = parsed.document;
-      const nearLimitWarnings = [...parsed.warnings];
+      const legacyAnchors = renameDeprecatedStableIds(
+        originalDocument.contents,
+        parsed.lineCounter,
+        sourceId,
+      );
+      if (legacyAnchors.errors.length > 0) {
+        return deepFreeze({
+          ok: false,
+          canonicalSource,
+          diagnostics: finalizeDiagnostics(legacyAnchors.errors, limits),
+        });
+      }
+      const nearLimitWarnings = [...parsed.warnings, ...legacyAnchors.warnings];
       if (sourceBytes >= limits.maxCanonicalSourceBytes * dsl4SourceFrontendWarningRatio) {
         nearLimitWarnings.push(
           diagnostic({
@@ -967,38 +1084,6 @@ export function createDsl4SourceFrontend(
           }),
         );
       }
-      const legacyStableIds = rewriteDsl4LegacyStableIds(originalDocument);
-      const legacyStableIdDiagnostic = (finding: (typeof legacyStableIds)[number]) =>
-        diagnostic({
-          severity: finding.kind === 'conflict' ? 'error' : 'warning',
-          code:
-            finding.kind === 'conflict'
-              ? 'K4-STABLE-ID-CONFLICT-001'
-              : finding.kind === 'dropped'
-                ? 'K4-STABLE-ID-DROPPED-001'
-                : 'K4-STABLE-ID-DEPRECATED-001',
-          message:
-            finding.kind === 'conflict'
-              ? 'stableId and anchor cannot both be set; stableId is the old spelling of anchor'
-              : finding.kind === 'dropped'
-                ? 'stableId inside a macro body, repeat or forEach is ignored, because each expansion would carry it'
-                : 'stableId is the old spelling of anchor and is read as anchor; rename it to anchor',
-          sourceId,
-          path: escapedJsonPath([...finding.path]),
-          node: finding.node,
-          lineCounter: parsed.lineCounter,
-        });
-      const legacyStableIdConflicts = legacyStableIds.filter(({kind}) => kind === 'conflict');
-      if (legacyStableIdConflicts.length > 0)
-        return deepFreeze({
-          ok: false,
-          canonicalSource,
-          diagnostics: finalizeDiagnostics(
-            legacyStableIdConflicts.map(legacyStableIdDiagnostic),
-            limits,
-          ),
-        });
-      nearLimitWarnings.push(...legacyStableIds.map(legacyStableIdDiagnostic));
       let yamlDocument = originalDocument;
       const originalStory = applyDsl4StoryVariableDefaults(yamlDocument.toJS({maxAliasCount: 0}));
       const declaresLocalization =
