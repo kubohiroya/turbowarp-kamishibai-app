@@ -753,7 +753,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
         TARGET: target,
         LABEL: value.labelId,
         STYLE: typeof value.style === 'string' ? value.style : '',
-        ANCHOR: value.anchor ?? '',
+        ANCHOR: value.anchor ?? value.stableId ?? '',
       });
       if (isRecord(value.style)) attachNode(id, 'STYLE', value.style);
       return id;
@@ -788,7 +788,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
         TARGET: target,
         COMMAND: command,
         ARGUMENTS: json(value.arguments ?? {}),
-        ANCHOR: value.anchor ?? '',
+        ANCHOR: value.anchor ?? value.stableId ?? '',
       });
     }
     const primary = scalarFields[command];
@@ -1226,6 +1226,16 @@ export function readDsl4StructuredBlockSource(
     // Record definitions by path, including scalar values that cannot be WeakMap keys.
     onSourceLocation?.(path, blockId);
   }
+  /** ANCHOR, or STABLEID in a project saved before the input was renamed. */
+  function anchorInput(block: Block): string {
+    const current = Object.hasOwn(block.inputs, 'ANCHOR') ? String(input(block, 'ANCHOR')) : '';
+    const legacy = Object.hasOwn(block.inputs, 'STABLEID') ? String(input(block, 'STABLEID')) : '';
+    if (current && legacy)
+      fail('Set the anchor in ANCHOR only; STABLEID is its old name', ids.get(block));
+    if (!Object.hasOwn(block.inputs, 'ANCHOR') && !Object.hasOwn(block.inputs, 'STABLEID'))
+      input(block, 'ANCHOR');
+    return current || legacy;
+  }
   function input(block: Block, name: string): unknown {
     if (!Object.hasOwn(block.inputs, name))
       fail(`Missing source block input ${name}`, ids.get(block));
@@ -1566,8 +1576,9 @@ export function readDsl4StructuredBlockSource(
       [`${prefix}sayLine`]: ['TARGET', 'LINE', 'WAIT', 'OPTIONS'],
       [`${prefix}localizedSceneLabels`]: ['SCENE', 'SUBSTACK'],
       [`${prefix}localizedLabel`]: ['LABEL', 'TEXT'],
-      [`${prefix}setTextLabel`]: ['TARGET', 'LABEL', 'STYLE', 'ANCHOR'],
-      [`${prefix}customAction`]: ['TARGET', 'COMMAND', 'ARGUMENTS', 'ANCHOR'],
+      // STABLEID is the input's name in projects saved before it was renamed to ANCHOR.
+      [`${prefix}setTextLabel`]: ['TARGET', 'LABEL', 'STYLE', 'ANCHOR', 'STABLEID'],
+      [`${prefix}customAction`]: ['TARGET', 'COMMAND', 'ARGUMENTS', 'ANCHOR', 'STABLEID'],
       [`${prefix}includeMacro`]: ['MACRO', 'ARGS'],
       [`${prefix}includeActions`]: ['LABEL'],
       [`${prefix}actionFragment`]: ['SUBSTACK'],
@@ -1644,7 +1655,7 @@ export function readDsl4StructuredBlockSource(
       };
     }
     if (block.opcode === `${prefix}setTextLabel`) {
-      const anchor = String(input(block, 'ANCHOR'));
+      const anchor = anchorInput(block);
       return {
         [`${String(input(block, 'TARGET'))}.setText`]: {
           labelId: String(input(block, 'LABEL')),
@@ -1661,7 +1672,7 @@ export function readDsl4StructuredBlockSource(
       )
         fail('Core actions must use their own runtime blocks');
       const args = recordJson(block, 'ARGUMENTS');
-      const anchor = String(input(block, 'ANCHOR'));
+      const anchor = anchorInput(block);
       return {
         [`${String(input(block, 'TARGET'))}.${command}`]: {
           arguments: args,

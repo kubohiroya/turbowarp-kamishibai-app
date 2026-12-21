@@ -711,6 +711,21 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'Remove the anchor. If the action needs a direct link, write it in the scene itself instead of in a macro.',
     ],
   },
+  {
+    when: /^K4-ANCHOR-004$/u,
+    title: [
+      '繰り返しやマクロの中の stableId は使われません',
+      'A stableId inside a repeat or macro is ignored',
+    ],
+    explanation: [
+      'stableId は anchor の古い書き方です。繰り返しやマクロの中では処理が複製されるため、anchor として使えず、読み飛ばしています。',
+      'stableId is the old spelling of anchor. Inside a repeat or macro the action is copied, so it cannot be an anchor and is skipped.',
+    ],
+    recovery: [
+      'stableId を消してください。直リンクの対象にしたい処理は、繰り返しやマクロの外に書き、anchor を付けてください。',
+      'Remove the stableId. Write an action that needs a direct link outside the repeat or macro and give it an anchor.',
+    ],
+  },
 
   // Identifiers, keys and controls.
   {

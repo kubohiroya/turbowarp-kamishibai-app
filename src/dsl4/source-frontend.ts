@@ -417,6 +417,11 @@ function nodeLimitMessage(root: unknown, nodeCount: number, limit: number, verb:
  * Read the action key `stableId`, the name used before 4.0.115, as `anchor`. The YAML keys are
  * renamed in place so every later step, source ranges included, sees only `anchor`. One warning
  * names how many actions still use the old name; an action that gives both names is an error.
+ *
+ * Inside a macro body, `repeat` or `forEach` the old name is dropped instead, with its own
+ * warning: each expansion copies the action, so an anchor there is refused. Before the rename
+ * those copies got generated suffixes, which only live reload used, and it now falls back to
+ * the story path.
  */
 function renameDeprecatedStableIds(
   root: unknown,
@@ -426,28 +431,39 @@ function renameDeprecatedStableIds(
   const errors: Dsl4Diagnostic[] = [];
   let renamed = 0;
   let first: unknown;
-  const stack = [root];
+  let dropped = 0;
+  let firstDropped: unknown;
+  const keyOf = (pair: unknown) =>
+    isPair(pair) && isScalar(pair.key) ? pair.key.value : undefined;
+  // `repeated`: the node is expanded once per macro call or iteration.
+  const stack: {node: unknown; repeated: boolean}[] = [{node: root, repeated: false}];
   while (stack.length > 0) {
-    const node = stack.pop();
+    const {node, repeated} = stack.pop()!;
     if (isPair(node)) {
-      stack.push(node.value);
+      const key = keyOf(node);
+      stack.push({
+        node: node.value,
+        repeated:
+          repeated ||
+          key === 'repeat' ||
+          key === 'forEach' ||
+          (key === 'macros' && ((root as YamlNodeView).items?.includes(node) ?? false)),
+      });
       continue;
     }
     if (isMap(node)) {
-      for (const item of (node as YamlNodeView).items ?? []) stack.push(item);
+      for (const item of (node as YamlNodeView).items ?? []) stack.push({node: item, repeated});
       continue;
     }
     if (!isSeq(node)) continue;
     for (const item of (node as YamlNodeView).items ?? []) {
-      stack.push(item);
+      stack.push({node: item, repeated});
       // An action is a sequence item that maps one action name to its payload.
       if (!isMap(item)) continue;
       for (const actionPair of (item as YamlNodeView).items ?? []) {
         const payload = isPair(actionPair) ? actionPair.value : null;
         if (!isMap(payload)) continue;
         const pairs = (payload as YamlNodeView).items ?? [];
-        const keyOf = (pair: unknown) =>
-          isPair(pair) && isScalar(pair.key) ? pair.key.value : undefined;
         const old = pairs.find((pair) => keyOf(pair) === 'stableId');
         if (!isPair(old) || !isScalar(old.key)) continue;
         if (pairs.some((pair) => keyOf(pair) === 'anchor')) {
@@ -461,6 +477,12 @@ function renameDeprecatedStableIds(
               lineCounter,
             }),
           );
+          continue;
+        }
+        if (repeated) {
+          (pairs as unknown[]).splice(pairs.indexOf(old), 1);
+          dropped += 1;
+          firstDropped ??= old.key;
           continue;
         }
         old.key.value = 'anchor';
@@ -482,6 +504,18 @@ function renameDeprecatedStableIds(
         }),
       ]
     : [];
+  if (dropped)
+    warnings.push(
+      diagnostic({
+        severity: 'warning',
+        code: 'K4-ANCHOR-004',
+        message: `${dropped} deprecated stableId${dropped === 1 ? ' is' : 's are'} ignored inside a macro body, repeat or forEach, where each expansion would copy it; remove ${dropped === 1 ? 'it' : 'them'}`,
+        sourceId,
+        path: '$',
+        node: firstDropped,
+        lineCounter,
+      }),
+    );
   return {errors, warnings};
 }
 
