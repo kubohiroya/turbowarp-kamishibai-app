@@ -29,6 +29,7 @@ freezeは一方向です。凍結した版は再ビルドして一致を検証�
 - `test/fixtures/dsl4/capability-bundle-release-contract.json`
 - `README.md`、`README.ja.md`（版の表、npm URL、`[rcNN]`リンク）
 - `scripts/sb3/dsl4-release-policy.ts`の`dsl4NextReleaseVersion`を次の次へ
+- `.github/release-request.json`の`version`（このPRのmergeで公開が始まる。2.を参照）
 
 artifactを作って凍結します。
 
@@ -54,9 +55,19 @@ PRを出し、CIが通ったらmergeします。CIは`sb3:check`でSB3をsource�
 
 > `pnpm typecheck`だけを単独で走らせると`dist/`が無いworktreeでは`test/e2e`が落ちます。`verify:full`は先にビルドするので、こちらを使ってください。
 
-## 2. 承認済みのtag pushで公開する
+## 2. cutのmergeで公開する
 
-公開操作の明示承認後、検証したPRをmainへmergeし、main CIの成功を確認します。公開対象は`package.json`と同じ版の凍結SB3を含む、現在のremote mainです。次のコマンドは公開操作であり、検証だけの作業では実行しません。
+公開操作の明示承認を得てから、検証したcutのPRをmainへmergeします。cutのPRは`.github/release-request.json`の`version`を`package.json`と同じ版にしているので、このmergeが公開操作です。mainへのpushで`.github/release-request.json`が変わると[Release workflow](../../.github/workflows/release.yml)が起動し、全検証のあと、次を自分で行います。
+
+- release commit（いまのmainの先頭）に`v<version>`のtagを作ってpushする。同じ版がすでにnpmにあれば止まる。既存のtagが別のcommitを指していれば止まる。
+- GitHub Releaseを作成し、tarballとSB3を添付する。
+- npmへtrusted publishing（OIDC）で公開する。npm tokenは使わない。
+
+手元でtagを作る必要はありません。mergeの直後に別のPRがmainへ入ると、workflowはそのcommitを公開対象にしないので止まります。公開が終わるまで、mainへの他のmergeを待ってください。
+
+### 手元のtag pushで公開する
+
+`.github/release-request.json`を変えずにmergeした版は、承認を得てから手元でtagをpushして公開します。
 
 ```sh
 git fetch origin main --tags
