@@ -185,9 +185,88 @@
   installAllStorageAliases();
 
 
+  /** What the members registered with the host, taken back by the bundle's dispose(). */
+  const bundleLifecycle = (() => {
+    const removers = new Set();
+    const listeners = new Set();
+    let disposed = false;
+    const attempt = (run) => {
+      try {
+        run();
+      } catch (error) {
+        console.error('[' + BUNDLE_ID + '] A bundle member could not be cleaned up.', error);
+      }
+    };
+    /** The block editor API, keeping the disposer of each registration. */
+    const blockEditors = (api) => api && new Proxy({}, {
+      get(_target, property) {
+        const value = Reflect.get(api, property, api);
+        if (typeof value !== 'function') return value;
+        if (!String(property).startsWith('register')) return value.bind(api);
+        return (...args) => {
+          if (disposed) return () => {};
+          const remove = value.apply(api, args);
+          if (typeof remove !== 'function') return remove;
+          const removeOnce = (...removeArgs) => {
+            if (!removers.delete(removeOnce)) return undefined;
+            return remove(...removeArgs);
+          };
+          removers.add(removeOnce);
+          return removeOnce;
+        };
+      },
+    });
+    /** A method of the VM or its runtime, keeping the event listeners added through it. */
+    const hostMethod = (emitter, property, method) => {
+      if (['on', 'once', 'addListener', 'prependListener', 'prependOnceListener'].includes(property)) {
+        return (event, listener) => {
+          if (disposed) return emitter;
+          const result = method.call(emitter, event, listener);
+          listeners.add({emitter, event, listener});
+          return result;
+        };
+      }
+      if (['off', 'removeListener'].includes(property)) {
+        return (event, listener) => {
+          for (const entry of [...listeners].reverse()) {
+            if (entry.emitter !== emitter || entry.event !== event || entry.listener !== listener) continue;
+            listeners.delete(entry);
+            break;
+          }
+          return method.call(emitter, event, listener);
+        };
+      }
+      return method.bind(emitter);
+    };
+    const dispose = async (members) => {
+      if (disposed) return;
+      disposed = true;
+      const ended = members.map((member) => {
+        try {
+          return Promise.resolve(member.dispose?.());
+        } catch (error) {
+          return Promise.reject(error);
+        }
+      });
+      // A member without a dispose() of its own cleans up when its runtime ends, and for the
+      // members that is now: they will not hear the runtime's own event.
+      for (const entry of [...listeners]) {
+        if (entry.event === 'RUNTIME_DISPOSED' && listeners.has(entry)) attempt(() => entry.listener());
+      }
+      for (const {emitter, event, listener} of listeners) attempt(() => emitter.removeListener(event, listener));
+      listeners.clear();
+      for (const remove of [...removers].reverse()) attempt(remove);
+      // The project that is about to load does not depend on how the old members ended.
+      for (const result of await Promise.allSettled(ended)) {
+        if (result.status === 'rejected') attempt(() => { throw result.reason; });
+      }
+    };
+    return {blockEditors, hostMethod, dispose};
+  })();
+
   const createComponentGui = (componentId) => {
     const baseGui = Scratch.gui;
-    const api = baseGui && baseGui.blockEditors;
+    const api = bundleLifecycle.blockEditors(baseGui && baseGui.blockEditors);
     if (!api || api.apiVersion !== 1) return baseGui;
     const registrations = new Set(['registerSchema', 'registerSchemaBundle', 'registerSourceEditor', 'registerFixedInputEditor']);
     const editors = new Proxy({}, {
@@ -232,7 +311,7 @@
           return (opcode, ...args) => target.getOpcodeFunction(rewriteBundleOpcode(opcode), ...args);
         }
         const value = Reflect.get(target, property, target);
-        return typeof value === 'function' ? value.bind(target) : value;
+        return typeof value === 'function' ? bundleLifecycle.hostMethod(target, property, value) : value;
       },
     });
     const baseVm = Scratch.vm;
@@ -240,7 +319,7 @@
       get(target, property) {
         if (property === 'runtime') return runtime;
         const value = Reflect.get(target, property, target);
-        return typeof value === 'function' ? value.bind(target) : value;
+        return typeof value === 'function' ? bundleLifecycle.hostMethod(target, property, value) : value;
       },
     });
     const extensions = Object.create(Scratch.extensions);
@@ -31063,6 +31142,10 @@ Scratch.extensions.register(teachableMachineExtension);
   class StaticExtensionBundle {
     constructor() {
       this.delegates = new Map();
+    }
+
+    dispose() {
+      return bundleLifecycle.dispose([...components.values()].reverse());
     }
 
 
