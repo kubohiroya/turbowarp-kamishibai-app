@@ -1,4 +1,5 @@
 import {dsl4AuthoringBlockName, isDsl4LabeledBlockSourceHat} from './block-source-shared.js';
+import {mergeKamishibaiConfigurationDeclarations} from './embedded-yaml-include-views.js';
 import {mapDsl4IncludeEntries, readDsl4IncludeEntries} from './source-include-entries.js';
 import {isSeq, parse, parseDocument} from 'yaml';
 import {extractDsl4BlockSourcesFromProject} from './turbowarp-yaml-json-block-source.js';
@@ -299,7 +300,6 @@ export async function projectDsl4NamedBlockIconPreview(
             includeLabels,
             simpleSpeech: false,
             textSafeLiterals: true,
-            actorsInSettings: false,
           }),
         );
         rootPaths.set(hatId, path);
@@ -321,7 +321,9 @@ export async function projectDsl4NamedBlockIconPreview(
           b.fields = {};
           b.inputs = {LABEL: [1, [10, label(path)]]};
         }
-    const extracted = extractDsl4BlockSourcesFromProject(candidate);
+    const extracted = extractDsl4BlockSourcesFromProject(
+      mergeKamishibaiConfigurationDeclarations(candidate),
+    );
     const originalPath = (path: string) => rootPaths.get(extracted.sourceLocations[path]!.blockId)!;
     return {
       project: prepared,
