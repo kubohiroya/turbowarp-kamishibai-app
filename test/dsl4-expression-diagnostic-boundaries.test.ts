@@ -240,6 +240,37 @@ test('warns, without failing, when a story uses 90% of a source limit', () => {
   assert.deepEqual(frontend().parse(source).diagnostics, []);
 });
 
+test('reads the deprecated stableId as anchor with one warning, and refuses both on one action', () => {
+  const legacy =
+    "kamishibai: '4.0'\nscenes:\n  opening:\n    - broadcastMessageAndWait: {message: Hi, stableId: hello}\n    - broadcastMessageAndWait: {message: Bye, stableId: bye}\n";
+  const result = frontend().parse(legacy);
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  assert.deepEqual(
+    result.diagnostics.map(({code, severity, message}) => [code, severity, message]),
+    [['K4-ANCHOR-003', 'warning', '2 actions use the deprecated stableId; rename it to anchor']],
+  );
+  assert.equal(result.diagnostics[0]!.range.start.line, 4);
+  const renamed = frontend().parse(legacy.replaceAll('stableId', 'anchor'));
+  assert.equal(renamed.ok, true);
+  assert.deepEqual(renamed.diagnostics, []);
+  // Only the source offsets differ: the old key is longer.
+  const actions = (parsed: typeof result) =>
+    JSON.stringify(
+      requireRecord(parsed.ok && parsed.storyDocument, 'the story').scenes,
+      (key, value) => (key === 'sourceRange' ? undefined : value),
+    );
+  assert.equal(actions(result), actions(renamed));
+
+  const both = frontend().parse(
+    "kamishibai: '4.0'\nscenes:\n  opening:\n    - broadcastMessageAndWait: {message: Hi, anchor: a, stableId: b}\n",
+  );
+  assert.equal(both.ok, false);
+  assert.deepEqual(
+    both.diagnostics.map(({code}) => code),
+    ['K4-ANCHOR-002'],
+  );
+});
+
 test('bounds author UI, SVG, clipboard, export, and telemetry without retaining source input', () => {
   const source = "first line\n<script>秘密 & token='private'</script>\n";
   const diagnostic = canonicalDiagnostic({

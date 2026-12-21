@@ -413,6 +413,78 @@ function nodeLimitMessage(root: unknown, nodeCount: number, limit: number, verb:
   return `YAML ${verb} the ${limit} node limit (${nodeCount} nodes${largest})`;
 }
 
+/**
+ * Read the action key `stableId`, the name used before 4.0.115, as `anchor`. The YAML keys are
+ * renamed in place so every later step, source ranges included, sees only `anchor`. One warning
+ * names how many actions still use the old name; an action that gives both names is an error.
+ */
+function renameDeprecatedStableIds(
+  root: unknown,
+  lineCounter: import('yaml').LineCounter,
+  sourceId: string,
+) {
+  const errors: Dsl4Diagnostic[] = [];
+  let renamed = 0;
+  let first: unknown;
+  const stack = [root];
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (isPair(node)) {
+      stack.push(node.value);
+      continue;
+    }
+    if (isMap(node)) {
+      for (const item of (node as YamlNodeView).items ?? []) stack.push(item);
+      continue;
+    }
+    if (!isSeq(node)) continue;
+    for (const item of (node as YamlNodeView).items ?? []) {
+      stack.push(item);
+      // An action is a sequence item that maps one action name to its payload.
+      if (!isMap(item)) continue;
+      for (const actionPair of (item as YamlNodeView).items ?? []) {
+        const payload = isPair(actionPair) ? actionPair.value : null;
+        if (!isMap(payload)) continue;
+        const pairs = (payload as YamlNodeView).items ?? [];
+        const keyOf = (pair: unknown) =>
+          isPair(pair) && isScalar(pair.key) ? pair.key.value : undefined;
+        const old = pairs.find((pair) => keyOf(pair) === 'stableId');
+        if (!isPair(old) || !isScalar(old.key)) continue;
+        if (pairs.some((pair) => keyOf(pair) === 'anchor')) {
+          errors.push(
+            diagnostic({
+              code: 'K4-ANCHOR-002',
+              message: 'An action gives both anchor and the deprecated stableId; keep only anchor',
+              sourceId,
+              path: '$',
+              node: old.key,
+              lineCounter,
+            }),
+          );
+          continue;
+        }
+        old.key.value = 'anchor';
+        renamed += 1;
+        first ??= old.key;
+      }
+    }
+  }
+  const warnings = renamed
+    ? [
+        diagnostic({
+          severity: 'warning',
+          code: 'K4-ANCHOR-003',
+          message: `${renamed} action${renamed === 1 ? ' uses' : 's use'} the deprecated stableId; rename it to anchor`,
+          sourceId,
+          path: '$',
+          node: first,
+          lineCounter,
+        }),
+      ]
+    : [];
+  return {errors, warnings};
+}
+
 function validateStoryResourceLimits(
   story: Record<string, unknown>,
   document: YamlDocumentView,
@@ -952,7 +1024,19 @@ export function createDsl4SourceFrontend(
         });
       }
       const originalDocument = parsed.document;
-      const nearLimitWarnings = [...parsed.warnings];
+      const legacyAnchors = renameDeprecatedStableIds(
+        originalDocument.contents,
+        parsed.lineCounter,
+        sourceId,
+      );
+      if (legacyAnchors.errors.length > 0) {
+        return deepFreeze({
+          ok: false,
+          canonicalSource,
+          diagnostics: finalizeDiagnostics(legacyAnchors.errors, limits),
+        });
+      }
+      const nearLimitWarnings = [...parsed.warnings, ...legacyAnchors.warnings];
       if (sourceBytes >= limits.maxCanonicalSourceBytes * dsl4SourceFrontendWarningRatio) {
         nearLimitWarnings.push(
           diagnostic({

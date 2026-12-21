@@ -664,6 +664,30 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-ANCHOR-002$/u,
+    title: ['anchor と stableId が両方あります', 'An action has both anchor and stableId'],
+    explanation: [
+      '1つの処理に、anchor と、旧名の stableId の両方が書かれています。',
+      'One action gives both anchor and its old name, stableId.',
+    ],
+    recovery: [
+      'stableId の行を消し、anchor だけを残してください。',
+      'Delete the stableId line and keep only anchor.',
+    ],
+  },
+  {
+    when: /^K4-ANCHOR-003$/u,
+    title: ['stableId は anchor に改名されました', 'stableId is now called anchor'],
+    explanation: [
+      '処理の stableId は、4.0.115 から anchor という名前になりました。今は anchor として読み込みますが、旧名は今後の版で使えなくなります。',
+      'From 4.0.115 an action’s stableId is called anchor. It is still read as anchor, but a later version will stop accepting the old name.',
+    ],
+    recovery: [
+      '台本の stableId: を、すべて anchor: に書き換えてください。値はそのままで構いません。',
+      'Replace every stableId: in the script with anchor:. The values stay the same.',
+    ],
+  },
+  {
     when: /^K4-ANCHOR-REPEAT-001$/u,
     title: ['繰り返しの中に anchor は付けられません', 'An anchor cannot be set inside a repeat'],
     explanation: [
