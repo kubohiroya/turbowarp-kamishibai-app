@@ -776,6 +776,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-(?:SOURCE-LIMIT-BYTES|YAML-LIMIT-NODES|ACTION-LIMIT-TOTAL)-002$/u,
+    title: ['台本が上限に近づいています', 'The script is close to a limit'],
+    explanation: [
+      '台本の大きさ、YAMLの項目数、または処理の総数が、読み込める上限の9割を超えました。今は読み込めますが、書き足すと止まります。',
+      'The script’s size, YAML node count or total action count is above 90% of its limit. It still loads, but adding more will stop it.',
+    ],
+    recovery: [
+      'メッセージに挙がった項目の多い場面から、繰り返している処理を様式や定義にまとめて減らしてください。それでも足りないときは、作品を複数に分けてください。',
+      'Starting with the largest scenes named in the message, fold repeated actions into shared styles or definitions. If that is not enough, split the work into several works.',
+    ],
+  },
+  {
     when: /^K4-DIAGNOSTICS-TRUNCATED$/u,
     title: ['エラーが多いため一部だけ表示しています', 'Only some of the errors are shown'],
     explanation: [
