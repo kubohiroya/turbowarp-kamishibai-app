@@ -12,7 +12,17 @@ const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 interface NpmPackResult {
   readonly filename: string;
   readonly files: readonly {readonly path: string}[];
+  readonly size: number;
+  readonly unpackedSize: number;
 }
+
+/**
+ * What `@kubohiroya/sb3-toolchain` reads of a published npm tarball before it gives up resolving
+ * the extension package (`TARBALL_BYTES` and `TAR_BYTES` in its web distribution). Past either, an
+ * Editor can no longer upgrade a project to this release.
+ */
+const toolchainTarballLimit = 16 * 1024 * 1024;
+const toolchainExpandedLimit = 48 * 1024 * 1024;
 
 function run(
   command: string,
@@ -78,9 +88,18 @@ try {
     'dist/dsl4/platform/standard-app-shell.js',
     'dist/dsl4/platform/turbowarp-preview-session.js',
     'dist/dsl4/platform/turbowarp-runtime-host.js',
+    // The extension package an Editor resolves to upgrade a project's embedded runtime.
+    'dist/extension-package.json',
+    'dist/extension-manifest.json',
+    'dist/kubohiroyakamishibai4.js',
   ]) {
     assert(packedPaths.has(requiredPath), `npm package is missing ${requiredPath}`);
   }
+  assert(
+    packResult.size < toolchainTarballLimit && packResult.unpackedSize < toolchainExpandedLimit,
+    `npm package is too large for an Editor to resolve its extension: ${packResult.size} bytes ` +
+      `packed (limit ${toolchainTarballLimit}), ${packResult.unpackedSize} unpacked (limit ${toolchainExpandedLimit})`,
+  );
 
   const archivePath = path.join(temporaryDirectory, packResult.filename);
   const consumerDirectory = path.join(temporaryDirectory, 'consumer');
