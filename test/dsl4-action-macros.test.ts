@@ -78,7 +78,7 @@ test('compiles the same-file and imported forms to the same ordered values as ha
   assert.equal(disabled.parse(source).diagnostics[0]?.code, 'K4-MACRO-FLAG-001');
 });
 
-test('binds a caller row before entering a macro, forwards params, and assigns unique stable IDs', () => {
+test('binds a caller row before entering a macro and forwards params', () => {
   const input = stringify({
     kamishibai: '4.0',
     macros: {
@@ -88,7 +88,7 @@ test('binds a caller row before entering a macro, forwards params, and assigns u
           {
             if: {
               condition: {param: 'enabled'},
-              then: [{wait: {seconds: {param: 'time'}, stableId: 'pause'}}],
+              then: [{wait: {seconds: {param: 'time'}}}],
             },
           },
         ],
@@ -146,18 +146,17 @@ test('binds a caller row before entering a macro, forwards params, and assigns u
   const actions = (
     result.storyDocument.scenes as {
       actions: {
-        stableId?: string;
+        anchor?: string;
         args: {seconds?: number};
         narrative?: {decision?: {condition: boolean}};
       }[];
     }[]
   )[0]!.actions;
-  const waits = actions.filter(({stableId}) => stableId);
+  const waits = actions.filter(({args}) => typeof args.seconds === 'number' && args.seconds > 0);
   assert.deepEqual(
     waits.map(({args}) => args.seconds),
     [0.25, 0.25, 0.75, 0.75],
   );
-  assert.equal(new Set(waits.map(({stableId}) => stableId)).size, 4);
   assert.deepEqual(
     actions.flatMap(({narrative}) => (narrative?.decision ? [narrative.decision.condition] : [])),
     [true, true, false, false],
@@ -399,4 +398,23 @@ test('CLI validates, builds compiled playback, and round-trips both YAML layouts
   } finally {
     await rm(directory, {recursive: true, force: true});
   }
+});
+
+test('rejects an anchor inside a macro body, because each call would expand it separately', () => {
+  const result = frontend.parse(
+    stringify({
+      kamishibai: '4.0',
+      macros: {
+        pause: {
+          params: {time: 'number'},
+          actions: [{wait: {seconds: {param: 'time'}, anchor: 'pause'}}],
+        },
+      },
+      scenes: {
+        opening: [{include: {macro: 'pause', args: {time: 0.25}}}],
+      },
+    }),
+  );
+  assert.equal(result.ok, false);
+  assert.ok(result.diagnostics.some(({code}) => code === 'K4-ANCHOR-MACRO-001'));
 });

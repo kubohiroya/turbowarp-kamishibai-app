@@ -266,7 +266,7 @@
       "pattern": "^(?!\\s)(?!.*\\s$)[^\\p{Cc}\\p{Cs}\\p{Zl}\\p{Zp}]+$"
     },
     "bubbleClosePolicyName": {"$ref": "#/$defs/bubbleStyleName"},
-    "stableId": {"$ref": "#/$defs/id"},
+    "anchor": {"$ref": "#/$defs/id"},
     "visualTransition": {
       "oneOf": [
         {"type": "number", "minimum": 0, "maximum": 60},
@@ -929,7 +929,7 @@
             "muted": {
               "type": "boolean"
             },
-            "stableId": {
+            "anchor": {
               "$ref": "#/$defs/assetId"
             },
             "volume": {
@@ -985,8 +985,8 @@
                 "operation": {
                   "const": "playUntilDone"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1013,8 +1013,8 @@
                 "operation": {
                   "const": "play"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1041,8 +1041,8 @@
                 "operation": {
                   "const": "resume"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1069,8 +1069,8 @@
                 "operation": {
                   "const": "pause"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1085,8 +1085,8 @@
                 "operation": {
                   "const": "stop"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "fadeOut": {
                   "type": "number",
@@ -1105,8 +1105,8 @@
                 "operation": {
                   "const": "loop"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1133,8 +1133,8 @@
                 "operation": {
                   "const": "seek"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "seconds": {
                   "type": "number",
@@ -1153,8 +1153,8 @@
                 "operation": {
                   "const": "setVolume"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "volume": {
                   "type": "number",
@@ -1173,8 +1173,8 @@
                 "operation": {
                   "const": "setMuted"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "muted": {
                   "type": "boolean"
@@ -1192,8 +1192,8 @@
                 "operation": {
                   "const": "setPlaybackRate"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "rate": {
                   "type": "number",
@@ -1243,7 +1243,7 @@
             "muted": {
               "type": "boolean"
             },
-            "stableId": {
+            "anchor": {
               "$ref": "#/$defs/assetId"
             },
             "plane": {
@@ -1303,8 +1303,8 @@
                 "operation": {
                   "const": "playUntilDone"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1319,8 +1319,8 @@
                 "operation": {
                   "const": "play"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1335,8 +1335,8 @@
                 "operation": {
                   "const": "resume"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1351,8 +1351,8 @@
                 "operation": {
                   "const": "pause"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1367,8 +1367,8 @@
                 "operation": {
                   "const": "stop"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1383,8 +1383,8 @@
                 "operation": {
                   "const": "loop"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 }
               }
             },
@@ -1399,8 +1399,8 @@
                 "operation": {
                   "const": "seek"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "seconds": {
                   "type": "number",
@@ -1419,8 +1419,8 @@
                 "operation": {
                   "const": "setVolume"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "volume": {
                   "type": "number",
@@ -1440,8 +1440,8 @@
                 "operation": {
                   "const": "setMuted"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "muted": {
                   "type": "boolean"
@@ -1459,8 +1459,8 @@
                 "operation": {
                   "const": "setPlaybackRate"
                 },
-                "stableId": {
-                  "$ref": "#/$defs/stableId"
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
                 },
                 "rate": {
                   "type": "number",
@@ -2376,7 +2376,7 @@
           "additionalProperties": false,
           "required": ["backdrop"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
             "backdrop": {"$ref": "#/$defs/assetId"},
             "transition": {"$ref": "#/$defs/visualTransition"}
           }
@@ -2393,7 +2393,7 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
             "seconds": {"$ref": "#/$defs/bgmFadeSeconds"}
           }
         }
@@ -2407,7 +2407,7 @@
           "additionalProperties": false,
           "required": ["volume"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
             "volume": {"$ref": "#/$defs/bgmVolume"},
             "seconds": {"$ref": "#/$defs/bgmFadeSeconds"}
           }
@@ -2422,7 +2422,7 @@
           "additionalProperties": false,
           "required": ["sound"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
             "sound": {"$ref": "#/$defs/assetId"},
             "transition": {"$ref": "#/$defs/audioTransition"},
             "restart": {"type": "boolean"},
@@ -2443,7 +2443,7 @@
           "additionalProperties": false,
           "required": ["sound"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
             "sound": {"$ref": "#/$defs/assetId"}
           }
         }
@@ -2457,7 +2457,7 @@
           "additionalProperties": false,
           "required": ["seconds"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
             "seconds": {"type": "number", "minimum": 0}
           }
         }
@@ -2471,7 +2471,7 @@
           "additionalProperties": false,
           "required": ["message"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
             "message": {"type": "string", "minLength": 1},
             "saveSafe": {
               "type": "boolean",
@@ -2496,8 +2496,8 @@
           "minimum": 0,
           "description": "Optional time to wait at the overlay opacity endpoint before the next action."
         },
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "effect": {
           "$ref": "#/$defs/id"
@@ -2518,8 +2518,8 @@
           "additionalProperties": false,
           "required": ["scene"],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "scene": {
               "$ref": "#/$defs/sceneId"
@@ -2538,8 +2538,8 @@
           "additionalProperties": false,
           "required": ["branch"],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "branch": {
               "$ref": "#/$defs/id"
@@ -2568,8 +2568,8 @@
           "additionalProperties": false,
           "required": ["routes"],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "routes": {
               "$ref": "#/$defs/keyRoutes"
@@ -2598,8 +2598,8 @@
           "additionalProperties": false,
           "required": ["routes"],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "routes": {
               "$ref": "#/$defs/touchRoutes"
@@ -2628,8 +2628,8 @@
           "additionalProperties": false,
           "required": ["routes"],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "routes": {
               "$ref": "#/$defs/poseRoutes"
@@ -2757,8 +2757,8 @@
       "additionalProperties": false,
       "required": ["options"],
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "options": {
           "type": "object",
@@ -2800,7 +2800,7 @@
       "additionalProperties": false,
       "required": ["skin", "x", "y", "scale"],
       "properties": {
-        "stableId": {"$ref": "#/$defs/stableId"},
+        "anchor": {"$ref": "#/$defs/anchor"},
         "skin": {"$ref": "#/$defs/assetId"},
         "x": {"type": "number"},
         "y": {"type": "number"},
@@ -2818,7 +2818,7 @@
           "additionalProperties": false,
           "required": ["transparency"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
             "transparency": {"type": "number", "minimum": 0, "maximum": 100}
           }
         },
@@ -2827,8 +2827,8 @@
           "additionalProperties": false,
           "required": ["from", "to", "seconds"],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "from": {
               "type": "number",
@@ -2856,8 +2856,8 @@
       "additionalProperties": false,
       "required": ["x", "y", "seconds"],
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "x": {
           "type": "number"
@@ -2882,8 +2882,8 @@
         "seconds"
       ],
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "to": {
           "type": "object",
@@ -2953,8 +2953,8 @@
             "params"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "scope": {
               "enum": [
@@ -3008,8 +3008,8 @@
             "params"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "scope": {
               "enum": [
@@ -3051,8 +3051,8 @@
             "params"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "scope": {
               "enum": [
@@ -3098,8 +3098,8 @@
             "params"
           ],
           "properties": {
-            "stableId": {
-              "$ref": "#/$defs/stableId"
+            "anchor": {
+              "$ref": "#/$defs/anchor"
             },
             "scope": {
               "enum": [
@@ -3170,7 +3170,7 @@
         {"not": {"required": ["closePolicy", "waitFor"]}}
       ],
       "properties": {
-        "stableId": {"$ref": "#/$defs/stableId"},
+        "anchor": {"$ref": "#/$defs/anchor"},
         "text": {
           "$ref": "#/$defs/bodyText"
         },
@@ -3213,7 +3213,7 @@
         {"not": {"required": ["closePolicy", "waitFor"]}}
       ],
       "properties": {
-        "stableId": {"$ref": "#/$defs/stableId"},
+        "anchor": {"$ref": "#/$defs/anchor"},
         "lineId": {"$ref": "#/$defs/localizedLineId"},
         "point": {"$ref": "#/$defs/guidePoint"},
         "figure": {"$ref": "#/$defs/speechFigure"},
@@ -3242,7 +3242,7 @@
           "additionalProperties": false,
           "required": ["skin"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
             "skin": {"$ref": "#/$defs/assetId"},
             "scale": {"type": "number", "exclusiveMinimum": 0},
             "transition": {"$ref": "#/$defs/visualTransition"}
@@ -3254,7 +3254,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "stableId": {"$ref": "#/$defs/stableId"},
+        "anchor": {"$ref": "#/$defs/anchor"},
         "transition": {"$ref": "#/$defs/visualTransition"}
       }
     },
@@ -3267,7 +3267,7 @@
           "additionalProperties": false,
           "required": ["layer"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
             "layer": {"oneOf": [{"enum": ["front", "back"]}, {"type": "number"}]}
           }
         }
@@ -3292,8 +3292,8 @@
       "additionalProperties": false,
       "required": ["steps"],
       "properties": {
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "steps": {
           "type": "array",
@@ -3460,8 +3460,8 @@
       ],
       "properties": {
         "labelId": {"$ref": "#/$defs/localizedLineId"},
-        "stableId": {
-          "$ref": "#/$defs/stableId"
+        "anchor": {
+          "$ref": "#/$defs/anchor"
         },
         "text": {
           "$ref": "#/$defs/bodyText"
@@ -3495,7 +3495,7 @@
         {"required": ["cycle"], "properties": {"cycle": true}}
       ],
       "properties": {
-        "stableId": {"$ref": "#/$defs/stableId"},
+        "anchor": {"$ref": "#/$defs/anchor"},
         "steps": {
           "type": "array",
           "minItems": 1,
@@ -3529,7 +3529,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "stableId": {"$ref": "#/$defs/stableId"},
+        "anchor": {"$ref": "#/$defs/anchor"},
         "arguments": {"$ref": "#/$defs/customArguments"}
       }
     },

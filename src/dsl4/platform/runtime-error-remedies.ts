@@ -652,15 +652,39 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
-    when: /^K4-STABLE-ID-001$/u,
-    title: ['stableId が重複しています', 'A stableId is used twice'],
+    when: /^K4-ANCHOR-001$/u,
+    title: ['anchor が重複しています', 'A anchor is used twice'],
     explanation: [
-      '同じ stableId が、複数の処理に付けられています。',
-      'The same stableId is attached to more than one action.',
+      '同じ anchor が、複数の処理に付けられています。',
+      'The same anchor is attached to more than one action.',
     ],
     recovery: [
-      '技術的な詳細に出ているもう一方の場所を確認し、どちらかの stableId を別の名前に変えてください。処理を複製したときに起こりやすい誤りです。',
+      '技術的な詳細に出ているもう一方の場所を確認し、どちらかの anchor を別の名前に変えてください。処理を複製したときに起こりやすい誤りです。',
       'Look at the other location in the technical details and rename one of them. This usually happens after copying an action.',
+    ],
+  },
+  {
+    when: /^K4-ANCHOR-REPEAT-001$/u,
+    title: ['繰り返しの中に anchor は付けられません', 'An anchor cannot be set inside a repeat'],
+    explanation: [
+      '繰り返しの各回で処理が複製されるため、一つの anchor が複数の処理を指してしまいます。',
+      'Each iteration of a repeat expands its actions separately, so one anchor would name several actions.',
+    ],
+    recovery: [
+      'anchor を外してください。直リンクの対象にしたい処理は、繰り返しの外に書いてください。',
+      'Remove the anchor. Write an action that needs a direct link outside the repeat.',
+    ],
+  },
+  {
+    when: /^K4-ANCHOR-MACRO-001$/u,
+    title: ['マクロの中に anchor は付けられません', 'An anchor cannot be set inside a macro'],
+    explanation: [
+      'マクロ本体は呼び出しごとに展開されるため、一つの anchor が複数の処理を指してしまいます。',
+      'A macro body is expanded separately for each call, so one anchor would name several actions.',
+    ],
+    recovery: [
+      'anchor を外してください。直リンクの対象にしたいアクションは、マクロを使わずに、その場所へ直接書いてください。',
+      'Remove the anchor. If the action needs a direct link, write it in the scene itself instead of in a macro.',
     ],
   },
 

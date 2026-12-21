@@ -13,7 +13,7 @@ localization:
 scenes:
   opening:
     - Narrator.say: {text: Ready?, seconds: 1}
-    - Narrator.say: {lineId: arrival, stableId: storyStart, waitFor: advance}
+    - Narrator.say: {lineId: arrival, anchor: storyStart, waitFor: advance}
     - repeat:
         times: 2
         do:

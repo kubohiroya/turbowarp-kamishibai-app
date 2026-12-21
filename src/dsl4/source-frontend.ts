@@ -208,7 +208,7 @@ function storyPathFromSourceSegments(segments: (string | number)[]): string | un
   const commandOffset = actionOffset + 1;
   const argumentSegments = segments.slice(commandOffset + 1);
   if (argumentSegments.length === 0) return actionPath;
-  if (argumentSegments[0] === 'stableId') return `${actionPath}/stableId`;
+  if (argumentSegments[0] === 'anchor') return `${actionPath}/anchor`;
   const normalizedArguments =
     argumentSegments[0] === 'arguments' ? argumentSegments.slice(1) : argumentSegments;
   return normalizedArguments.length === 0

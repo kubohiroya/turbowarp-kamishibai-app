@@ -1,5 +1,6 @@
 import {packageVersion as extensionVersion} from '../../dist/builder/constants.js';
 import {dsl4PoseCycleRuntimeCapability} from '../../dist/dsl4/pose-cycle.js';
+import {resolveDsl4DeepLink} from '../../dist/dsl4/deep-link.js';
 import {
   dsl4AppScreenRuntimeCapability,
   dsl4RuntimeEventReleasesAppScreen,
@@ -341,7 +342,14 @@ interface RuntimeEntryRuntimeHost extends RuntimeEntryRuntimeInvoker {
   /** With `save`, the story starts at that save point instead of its first scene. */
   start(options?: {
     save?: unknown;
+    sceneId?: string;
+    actionIndex?: number;
+    replayFromSceneStart?: boolean;
   }): Promise<{status: string; diagnostic?: unknown; failureContext?: unknown}>;
+  getDeepLinkTargets?(): {
+    readonly targets: ReadonlyMap<string, {readonly sceneId: string; readonly actionIndex: number}>;
+  };
+  getControlProfile?(): string;
   stop?(reason?: string): unknown;
   prepareMenu(): unknown | Promise<unknown>;
   getStoryEnding(): Dsl4StoryEnding | null;
@@ -595,6 +603,39 @@ function teachableMachineRuntime() {
 
 function resolveBundledTMRuntime() {
   return teachableMachineRuntime().poseRuntime as unknown as RuntimeEntryBundledTMRuntime;
+}
+
+/** The `label` of the page's URL, read once: only the first start of the page may follow it. */
+let initialDeepLinkLabel: string | null | undefined;
+function takeInitialDeepLinkLabel(): string | null {
+  if (initialDeepLinkLabel === undefined) {
+    const label = new URLSearchParams(globalThis.location?.search ?? '').get('label');
+    initialDeepLinkLabel = label && label.length <= 200 ? label : null;
+  }
+  const taken = initialDeepLinkLabel;
+  initialDeepLinkLabel = null;
+  return taken;
+}
+
+/** The refusal shown when a direct link points at a scene the viewer has not unlocked. */
+function showDsl4DeepLinkRefusal(locale: RuntimeEntryLocale) {
+  const doc = globalThis.document;
+  if (!doc?.body) return;
+  const dialog = doc.createElement('dialog');
+  dialog.setAttribute('role', 'alertdialog');
+  dialog.dataset.dsl4DeepLinkRefusal = '';
+  const message = doc.createElement('p');
+  message.textContent =
+    locale === 'ja' ? 'まだ解放されていません' : 'This part has not been unlocked yet.';
+  const ok = doc.createElement('button');
+  ok.type = 'button';
+  ok.textContent = 'OK';
+  ok.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => dialog.remove());
+  dialog.append(message, ok);
+  doc.body.append(dialog);
+  if (typeof dialog.showModal === 'function') dialog.showModal();
+  else dialog.setAttribute('open', '');
 }
 
 function applicationLocale(Scratch: RuntimeEntryScratch): RuntimeEntryLocale {
@@ -2273,6 +2314,14 @@ class KamishibaiDsl4RuntimeExtension {
     if (!identity || !store) throw new Error('Saving is unavailable for this story.');
     const save = await store.get(identity.storyId, slot);
     if (!save) throw new Error('The save no longer exists.');
+    // Loading a save returns the clear state to what it was when the save was written.
+    if (productionFeatureFlags.dsl4CompletedSceneNavigation) {
+      const progress = await store.getSaveSceneProgress(identity.storyId, slot);
+      if (progress) {
+        await store.restoreSceneProgress(identity.storyId, slot, progress);
+        if (this.activeSceneProgress?.slot === slot) this.activeSceneProgress = null;
+      }
+    }
     return save;
   }
 
@@ -3072,7 +3121,11 @@ class KamishibaiDsl4RuntimeExtension {
     let shell: RuntimeEntryAppShell;
     let naturallyFinished = false;
     let storyBackdropHold: object | null = null;
-    const runStory = async (save?: unknown, slot = dsl4DefaultSaveSlot) => {
+    const runStory = async (
+      save?: unknown,
+      slot = dsl4DefaultSaveSlot,
+      position?: {sceneId: string; actionIndex: number},
+    ) => {
       this.ensureStageCameraRotation();
       this.playbackShake?.requestPermission();
       this.pendingStart = null;
@@ -3088,7 +3141,17 @@ class KamishibaiDsl4RuntimeExtension {
         this.activeSceneProgress = progress;
         this.status = 'running';
         this.playbackShake?.setPlaying(true);
-        const result = await shell.runtimeHost.start(save === undefined ? undefined : {save});
+        const result = await shell.runtimeHost.start(
+          save !== undefined
+            ? {save}
+            : position === undefined
+              ? undefined
+              : {
+                  sceneId: position.sceneId,
+                  actionIndex: position.actionIndex,
+                  replayFromSceneStart: true,
+                },
+        );
         if (this.shell !== shell) return;
         if (result.status === 'failed') {
           if (this.status !== 'error') {
@@ -3159,10 +3222,14 @@ class KamishibaiDsl4RuntimeExtension {
       }
     };
     let started = false;
-    const startRuntime = (save?: unknown, slot?: string) => {
+    const startRuntime = (
+      save?: unknown,
+      slot?: string,
+      position?: {sceneId: string; actionIndex: number},
+    ) => {
       if (started || this.shell !== shell) return;
       started = true;
-      const completion = runStory(save, slot).finally(() => {
+      const completion = runStory(save, slot, position).finally(() => {
         if (this.storyRun === completion) this.storyRun = null;
       });
       this.storyRun = completion;
@@ -3341,6 +3408,24 @@ class KamishibaiDsl4RuntimeExtension {
     this.shell = shell;
     this.applyKeyBindings();
     this.binaryRuntimeSurface = binaryRuntime?.surface ?? null;
+    // A direct link from the page's URL starts the story at its target, or refuses it on the title.
+    const deepLinkLabel = takeInitialDeepLinkLabel();
+    let deepLinkRefused = false;
+    if (deepLinkLabel !== null && applicationMode === 'story') {
+      const decision = await this.decideDeepLink(shell, deepLinkLabel);
+      if (this.shell !== shell) return;
+      if (decision.ok) {
+        this.pendingStart = null;
+        this.startStoryOutsideOperations(() =>
+          startRuntime(undefined, dsl4DefaultSaveSlot, {
+            sceneId: decision.sceneId,
+            actionIndex: decision.actionIndex,
+          }),
+        );
+        return;
+      }
+      deepLinkRefused = true;
+    }
     const startAfterTitle = () => startRuntime(resume?.save, resume?.slot);
     if (showTitle) {
       this.pendingStart = {
@@ -3353,6 +3438,29 @@ class KamishibaiDsl4RuntimeExtension {
     } else {
       this.startStoryOutsideOperations(startAfterTitle);
     }
+    if (deepLinkRefused) showDsl4DeepLinkRefusal(this.titleLocale);
+  }
+
+  /** Decide a direct link from the viewer's clear state on this slot and the story's stable ids. */
+  async decideDeepLink(shell: RuntimeEntryAppShell, label: string) {
+    const host = shell.runtimeHost;
+    const targets = host.getDeepLinkTargets?.().targets ?? new Map();
+    const progress = await this.readSceneProgress(shell, dsl4DefaultSaveSlot);
+    const completed = progress?.completedSceneIds ?? new Set<string>();
+    const visited = new Set<string>([
+      ...(progress?.lastVisits ?? []),
+      ...(progress?.sceneOrder ?? []),
+      ...completed,
+    ]);
+    return resolveDsl4DeepLink({
+      label,
+      targets,
+      unrestricted: host.getControlProfile?.() === 'tutorial',
+      progress: {
+        hasCompleted: (sceneId) => completed.has(sceneId),
+        hasStarted: (sceneId) => visited.has(sceneId),
+      },
+    });
   }
 }
 

@@ -612,6 +612,8 @@ export function createDsl4RuntimeController({
     sceneIndex: number;
     destination?: {sceneId: string | null; paused: boolean};
     toNextText?: {canSkipScene: (sceneId: string) => boolean};
+    /** Replay forward to this action in this scene, then pause before running it. */
+    stopAt?: {sceneId: string; actionIndex: number};
     committed: boolean;
     completion: ReturnType<typeof deferred>;
   };
@@ -2341,9 +2343,26 @@ export function createDsl4RuntimeController({
             break;
           }
         }
+        if (pendingSkip?.stopAt) {
+          // Pause before the target action; leaving the target scene ends the replay at that point.
+          if (
+            String(scene.id) !== pendingSkip.stopAt.sceneId ||
+            currentActionIndex === pendingSkip.stopAt.actionIndex
+          ) {
+            reposition(String(scene.id), {
+              actionIndex: currentActionIndex,
+              reason: pendingSkip.reason,
+              transient: true,
+            });
+            emit('navigation.pause', {reason: pendingSkip.reason});
+            settleNavigationSkip(pendingSkip);
+            break;
+          }
+        }
         if (
           pendingSkip?.paused &&
           !pendingSkip.destination &&
+          !pendingSkip.stopAt &&
           (pendingSkip.toNextText
             ? isPlaybackChoiceAction(currentAction() ?? undefined) ||
               (pendingSkip.committed && isPlaybackTextAction(currentAction() ?? undefined))
@@ -2519,12 +2538,15 @@ export function createDsl4RuntimeController({
     actionIndex = 0,
     variables: startVariables,
     preservePresentation = false,
+    replayTo,
   }: {
     sceneId?: string;
     actionIndex?: number;
     variables?: Readonly<Record<string, string | number | boolean>>;
     /** Keep the stage presentation in place instead of hiding the story actors at entry. */
     preservePresentation?: boolean;
+    /** Run from the opening of the start scene, skipping forward as navigation does, until this action. */
+    replayTo?: {sceneId: string; actionIndex: number};
   } = {}): Promise<Readonly<Record<string, unknown>>> {
     if (controllerDisposed) return Promise.resolve(snapshot());
     const entrySceneId = sceneId ?? String(scenes[0]?.id ?? '');
@@ -2547,6 +2569,16 @@ export function createDsl4RuntimeController({
     generation += 1;
     sequence = 0;
     trace.length = 0;
+    if (replayTo) {
+      navigationSkip = {
+        reason: 'navigation.deepLink',
+        paused: true,
+        sceneIndex: scenes.findIndex(({id}) => id === replayTo.sceneId),
+        committed: false,
+        stopAt: replayTo,
+        completion: deferred(),
+      };
+    }
     emit('runtime.start');
     if (structuredDataIntegration) {
       try {
@@ -2882,6 +2914,7 @@ export function createDsl4RuntimeController({
     destination?: {sceneId: string | null; paused: boolean},
     toNextText?: {canSkipScene: (sceneId: string) => boolean},
     paused = false,
+    stopAt?: {sceneId: string; actionIndex: number},
   ) {
     const scene = currentScene();
     if (
@@ -2914,6 +2947,7 @@ export function createDsl4RuntimeController({
       sceneIndex: currentSceneIndex,
       ...(destination ? {destination} : {}),
       ...(toNextText ? {toNextText} : {}),
+      ...(stopAt ? {stopAt} : {}),
       committed: Boolean(toNextText && movedPastCompletedAction),
       completion: deferred(),
     };

@@ -28,7 +28,7 @@ scenes:
     - wait: 1
 ```
 
-`debugger: true`、`debugger: {}`、scalar、actor prefix、`stableId`はschema errorです。frontendは
+`debugger: true`、`debugger: {}`、scalar、actor prefix、`anchor`はschema errorです。frontendは
 `{command: "debugger", target: null, args: {}}`へ正規化します。debug executionが接続されていない
 production runtimeではruntime portを呼ばず、副作用なしでcommitして次へ進みます。
 

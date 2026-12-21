@@ -229,7 +229,7 @@ export function createDsl4VideoActionPort(options: {
         'plane',
         'zIndex',
         'fit',
-        'stableId',
+        'anchor',
       ]);
       if (Object.keys(args).some((key) => !displayKeys.has(key)))
         throw videoError('K4-VIDEO-ARGUMENT', 'Unknown video display option');
@@ -314,7 +314,7 @@ export function createDsl4VideoActionPort(options: {
       });
       const entry: VideoEntry = {
         display: deepFreeze(
-          Object.fromEntries(Object.entries(args).filter(([name]) => name !== 'stableId')),
+          Object.fromEntries(Object.entries(args).filter(([name]) => name !== 'anchor')),
         ),
         assetId: typeof args.asset === 'string' ? args.asset : null,
         element,

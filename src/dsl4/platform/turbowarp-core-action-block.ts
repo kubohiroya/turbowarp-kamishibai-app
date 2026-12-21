@@ -59,7 +59,7 @@ function normalizeBlockArguments(command: string, sourceValue: unknown) {
     return {[argumentNames[command] ?? command]: cloneValue(sourceValue)};
   }
   const normalized = cloneValue(sourceValue) as Record<string, unknown>;
-  delete normalized.stableId;
+  delete normalized.anchor;
   return normalized;
 }
 

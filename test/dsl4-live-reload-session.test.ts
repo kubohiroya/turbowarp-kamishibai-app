@@ -185,7 +185,7 @@ scenes:
   opening:
     - wait:
         seconds: 1
-        stableId: active-wait
+        anchor: active-wait
     - wait: 2
 `;
 
@@ -459,7 +459,7 @@ scenes:
   moved:
     - wait:
         seconds: 2
-        stableId: active-wait
+        anchor: active-wait
 `);
 
     const pending = await liveReload.stage(candidate);

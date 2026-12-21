@@ -67,7 +67,7 @@ test('audio and audioControl round-trip through runtime and bundle block forms',
         playbackRate: 0.5,
         fadeIn: 0.5,
         fadeOut: 1.5,
-        stableId: 'prepare-music',
+        anchor: 'prepare-music',
       },
     },
     ...['playUntilDone', 'play', 'loop', 'stop', 'pause', 'resume'].map((operation) => ({

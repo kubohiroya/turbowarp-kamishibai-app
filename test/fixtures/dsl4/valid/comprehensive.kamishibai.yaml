@@ -93,7 +93,7 @@ scenes:
     - stage: Beach
     - bgm: OpeningSound
     - Caption.setText:
-        stableId: openingTitle
+        anchor: openingTitle
         text: |-
           海へ出発！
           1か2を押してください

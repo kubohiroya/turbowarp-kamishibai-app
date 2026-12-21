@@ -1582,13 +1582,24 @@ export function createDsl4NavigationSession({
         actionIndex?: number;
         variables?: Readonly<Record<string, string | number | boolean>>;
         preservePresentation?: boolean;
+        replayFromSceneStart?: boolean;
       } = {},
     ) {
       if (disposed) return Promise.resolve(snapshot());
       if (persistence.isBusy()) return Promise.reject(new TypeError('A checkpoint is pending'));
       sessionDiagnostic = null;
       resetHistory();
-      return controller.start(options);
+      const {replayFromSceneStart = false, ...startOptions} = options;
+      // A direct link reaches a later action by replaying its scene from the opening, as the
+      // navigation commands do, instead of starting there with the earlier actions skipped.
+      if (
+        !replayFromSceneStart ||
+        startOptions.sceneId === undefined ||
+        (startOptions.actionIndex ?? 0) <= 0
+      )
+        return controller.start(startOptions);
+      const replayTo = {sceneId: startOptions.sceneId, actionIndex: startOptions.actionIndex!};
+      return controller.start({...startOptions, actionIndex: 0, replayTo});
     },
     stop(reason = 'stop') {
       if (persistence.isBusy() && !disposed) throw new TypeError('A checkpoint is pending');

@@ -8,13 +8,13 @@
 
 ```yaml
 - Pura.say:
-    stableId: open-search
+    anchor: open-search
     text: エディター上部の検索欄をクリックしよう。
     point: project.search
     waitFor: advance
 - broadcastMessageAndWait: 検索欄のクリックを待つ
 - Moko.say:
-    stableId: enter-keyword
+    anchor: enter-keyword
     text: 検索欄に「点数」と入力してみるね。
     point: project.search
     waitFor: advance
@@ -28,7 +28,7 @@
 
 ```yaml
 - Pura.say:
-    stableId: entry
+    anchor: entry
     text: 「星を並べる」の最初の5を6にしよう。隣の60は星の間隔だよ。
     point: {block: call, input: count}
     waitFor: advance
