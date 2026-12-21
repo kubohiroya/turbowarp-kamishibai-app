@@ -12,6 +12,8 @@ on:
   push:
     tags:
       - 'v*'
+    branches: [main]
+    paths: ['.github/release-request.json']
 
 permissions: {}
 
@@ -22,6 +24,8 @@ concurrency:
 
 jobs:
   release:
+    outputs:
+      tag: ${{ steps.target.outputs.tag }}
     permissions:
       actions: read
       contents: write
@@ -67,18 +71,52 @@ jobs:
             echo "No full validation of tree $tree was found; running it here."
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
+      - name: Resolve explicit release request
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          tag="v$version"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            test "$GITHUB_REF_NAME" = "$tag"
+          else
+            test "$GITHUB_REF" = refs/heads/main
+            test "$(node -p "require('./.github/release-request.json').version")" = "$version"
+            main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+            test "$main" = "$GITHUB_SHA"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Run the full release validation
         if: ${{ steps.verified.outputs.run == '' }}
         run: pnpm run check
         env:
           KAMISHIBAI_RELEASE_CHECK: '1'
-      - name: Check the tag names the package version
+          KAMISHIBAI_RELEASE_CHECK_TAG: ${{ steps.target.outputs.tag }}
+      - name: Create or verify the immutable release tag
+        if: github.ref_type == 'branch'
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ steps.target.outputs.tag }}
         run: |
-          version="$(node -p "require('./package.json').version")"
-          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not name package.json version $version."
-            exit 1
+          set -euo pipefail
+          main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          test "$main" = "$GITHUB_SHA"
+          git fetch --tags origin
+          if git rev-parse --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
+          else
+            name="$(node -p "require('./package.json').name")"
+            version="$(node -p "require('./package.json').version")"
+            npm view "$name" versions --json --prefer-online > "$RUNNER_TEMP/versions.json"
+            node -e 'const v=require(process.argv[1]); if ((Array.isArray(v)?v:[v]).includes(process.argv[2])) process.exit(1)' "$RUNNER_TEMP/versions.json" "$version"
+            git tag "$RELEASE_TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$RELEASE_TAG"
           fi
+      - name: Set the resolved release tag
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
+        run: echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
       - name: Require the release commit to remain the published main
         # One guard for every job: the tag must still name the release commit, and main may only
         # have advanced by commits that no publication step reads (docs/).
@@ -111,7 +149,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/assert-current-release.ts
-          tag="$GITHUB_REF_NAME"
+          tag="$RELEASE_TAG"
           name="$(node -p "require('./package.json').name")"
           version="$(node -p "require('./package.json').version")"
           if ! gh release view "$tag" > /dev/null 2>&1; then
@@ -138,6 +176,8 @@ jobs:
   # side by side, the site build found no record and failed (v4.0.4).
   npm:
     needs: release
+    env:
+      RELEASE_TAG: ${{ needs.release.outputs.tag }}
     permissions:
       contents: write
       id-token: write
@@ -161,8 +201,8 @@ jobs:
           version="$(node -p "require('./package.json').version")"
           file="$(node -p "'$name'.replace(/^@/, '').replace('/', '-')")-$version.tgz"
           mkdir -p "$RUNNER_TEMP/npm"
-          gh release download "$GITHUB_REF_NAME" --pattern "$file" --dir "$RUNNER_TEMP/npm"
-          want="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq ".assets[] | select(.name == \"$file\") | .digest")"
+          gh release download "$RELEASE_TAG" --pattern "$file" --dir "$RUNNER_TEMP/npm"
+          want="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq ".assets[] | select(.name == \"$file\") | .digest")"
           test "sha256:$(sha256sum "$RUNNER_TEMP/npm/$file" | cut -d' ' -f1)" = "$want"
           echo "file=$RUNNER_TEMP/npm/$file" >> "$GITHUB_OUTPUT"
       - name: Stage the frozen Standard SB3 for the publication record
@@ -239,10 +279,10 @@ jobs:
           node scripts/sb3/dsl4-published-assets.ts record "$RUNNER_TEMP/dsl4-release"
           file="$RUNNER_TEMP/dsl4-release/kamishibai-$version.release-metadata.json"
           want="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
-          existing="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq '.assets[] | "\(.name)\t\(.digest)"')"
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" --jq '.assets[] | "\(.name)\t\(.digest)"')"
           have="$(printf '%s\n' "$existing" | awk -F'\t' -v n="$(basename "$file")" '$1 == n { print $2 }')"
           if [ -z "$have" ]; then
-            gh release upload "$GITHUB_REF_NAME" "$file"
+            gh release upload "$RELEASE_TAG" "$file"
           elif [ "$have" != "$want" ]; then
             echo "::error::The publication record already exists with different bytes."
             exit 1
@@ -251,6 +291,8 @@ jobs:
 
   site:
     needs: [release, npm]
+    env:
+      RELEASE_TAG: ${{ needs.release.outputs.tag }}
     permissions:
       contents: write
       pages: write

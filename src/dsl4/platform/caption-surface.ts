@@ -62,7 +62,14 @@ export function createDsl4CaptionComposition(options: {
         const doc = entry.text.ownerDocument;
         entry.text.replaceChildren(
           ...runs.map((run) => {
-            if (run.type === 'text') return doc.createTextNode(run.text);
+            if (run.type === 'text') {
+              if (!run.appearance) return doc.createTextNode(run.text);
+              const span = doc.createElement('span');
+              span.textContent = run.text;
+              if (run.appearance.color) span.style.color = run.appearance.color;
+              if (run.appearance.fontWeight) span.style.fontWeight = run.appearance.fontWeight;
+              return span;
+            }
             const ruby = doc.createElement('ruby');
             const reading = doc.createElement('rt');
             reading.textContent = run.reading;

@@ -29,6 +29,7 @@ function addActionDependencies(
   if (command === 'bgm' || command === 'sound') addDependency(args.sound, dependencies);
   if (command === 'say' || command === 'think' || command === 'narration') {
     addDependency(args.startSound, dependencies);
+    addDependency((args.figure as {asset?: unknown} | undefined)?.asset, dependencies);
     const styleIds = Array.isArray(args.styles)
       ? (args.styles.filter((styleId) => typeof styleId === 'string') as string[])
       : [];

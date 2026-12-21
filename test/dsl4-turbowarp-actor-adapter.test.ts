@@ -838,6 +838,61 @@ test('reveals a ruby run as one typewriter unit and hands the Bubble content run
   assert.equal(clock.pendingCount(), 0);
 });
 
+test('resolves named inline style while revealing ordinary speech', async () => {
+  const hero = fakeActor();
+  const clock = manualScheduler();
+  const calls: RecordedCall[] = [];
+  const appearance = {color: '#1d4ed8', fontWeight: 'bold'};
+  const platform = createDsl4TurboWarpActorPlatform({
+    runtimeHost: createTestTurboWarpRuntimeHost({targets: [hero.target]}),
+    scheduler: clock.scheduler,
+    speechAdvanceTypewriterEnabled: true,
+    inlineStyles: {keyword: appearance},
+    bubbleComposition: {
+      async show(input: unknown) {
+        calls.push(['show', input]);
+        return {
+          async setText(text: unknown) {
+            calls.push(['setText', text]);
+          },
+          async setAnimationMode() {},
+          async close() {},
+        };
+      },
+      async releaseAll() {},
+    },
+  });
+  const operation = platform.host.createSay(hero.target, {
+    text: [
+      {span: {text: '保存', style: 'keyword'}},
+      'と',
+      {ruby: {base: '履歴', reading: 'りれき'}},
+    ],
+    waitFor: 'advance',
+    bubbleStyle: 'dialogue',
+    characterIntervalSeconds: 0.1,
+  });
+  const pending = operation.start();
+  const flush = async () => {
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+  };
+  await flush();
+  assert.deepEqual(requireRecord(calls[0]?.[1], 'show input').text, [
+    {type: 'text', text: '保', appearance},
+  ]);
+  for (let i = 0; i < 3; i++) {
+    clock.advance(100);
+    await flush();
+  }
+  assert.deepEqual(calls.filter(([name]) => name === 'setText').at(-1)?.[1], [
+    {type: 'text', text: '保存', appearance},
+    {type: 'text', text: 'と'},
+    {type: 'ruby', base: '履歴', reading: 'りれき'},
+  ]);
+  operation.finish('advance');
+  await pending;
+});
+
 test('keeps plain text on the string path when content runs carry no ruby', async () => {
   const hero = fakeActor();
   const calls: RecordedCall[] = [];
@@ -1614,3 +1669,65 @@ for (const command of ['say', 'think', 'narration'] as const) {
     platform.dispose();
   });
 }
+
+test('ordinary speech installs the validated figure and releases its lease on advance', async () => {
+  const hero = fakeActor();
+  const clock = manualScheduler();
+  let attachment: {url: string; alt: string; onOpen(): void} | undefined;
+  let released = 0,
+    opened = 0,
+    closed = 0;
+  const platform = createDsl4TurboWarpActorPlatform({
+    runtimeHost: createTestTurboWarpRuntimeHost({targets: [hero.target]}),
+    scheduler: clock.scheduler,
+    inlineStyles: {},
+    speechAdvanceTypewriterEnabled: true,
+    async resolveFigure(asset) {
+      assert.equal(asset, 'diagram');
+      return {
+        url: 'blob:diagram',
+        mimeType: 'image/svg+xml',
+        release() {
+          released++;
+        },
+      };
+    },
+    openFigure(figure, resource) {
+      assert.equal(figure.alt, '図版');
+      assert.equal(resource.url, 'blob:diagram');
+      opened++;
+      return true;
+    },
+    closeFigure() {
+      closed++;
+    },
+    bubbleComposition: {
+      async show() {
+        return {
+          setFigure(figure: typeof attachment) {
+            attachment = figure;
+            return true;
+          },
+          async setAnimationMode() {},
+          async close() {},
+        };
+      },
+      async releaseAll() {},
+    },
+  });
+  const operation = platform.host.createSay(hero.target, {
+    text: '図を見てね',
+    waitFor: 'advance',
+    figure: {asset: 'diagram', alt: '図版'},
+  });
+  const pending = operation.start();
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+  assert.ok(attachment);
+  attachment.onOpen();
+  assert.equal(opened, 1);
+  assert.equal(released, 0);
+  operation.finish('advance');
+  await pending;
+  assert.equal(closed, 1);
+  assert.equal(released, 1);
+});

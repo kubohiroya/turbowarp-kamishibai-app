@@ -746,6 +746,7 @@ export function createStoryDocument(
     actors: cloneValue(story.actors ?? {}),
     cover: cloneValue(story.cover ?? null),
     textStyles: cloneValue(story.textStyles ?? {}),
+    ...(story.inlineStyles === undefined ? {} : {inlineStyles: cloneValue(story.inlineStyles)}),
     bubbleStyles,
     bubbleClosePolicies,
     variables: cloneValue(story.variables ?? {}),

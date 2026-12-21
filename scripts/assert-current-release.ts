@@ -83,7 +83,7 @@ export function assertReleaseCommitOnMain({sha, git}: {sha: string; git: Run}) {
  */
 export function assertCurrentRelease({
   sha = process.env.GITHUB_SHA,
-  tag = process.env.GITHUB_REF_NAME,
+  tag = process.env.RELEASE_TAG ?? process.env.GITHUB_REF_NAME,
   git = (args: string[]) => execFileSync('git', args, {encoding: 'utf8'}),
 }: {sha?: string; tag?: string; git?: Run} = {}) {
   assert(sha && /^[a-f0-9]{40}$/u.test(sha), 'A release commit is required.');

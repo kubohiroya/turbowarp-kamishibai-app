@@ -71,6 +71,7 @@ function validateSpeechPayload(value: unknown, command: string, extended: boolea
     'bubbleReveal',
     'bubbleMotions',
     'subtitleHidden',
+    'figure',
   ]);
   const unknown = Object.keys(value).filter((key) => !allowed.has(key));
   const missing = required.filter((key) => !Object.hasOwn(value, key));
@@ -576,12 +577,14 @@ export function createDsl4ActorActionPort(options: {
       previewNavigationText
         ? {
             text,
+            ...(value.figure === undefined ? {} : {figure: value.figure}),
             waitFor: 'advance',
             ...(value.subtitleHidden === true ? {subtitleHidden: true} : {}),
             ...(bubbleStyle === undefined ? {} : {bubbleStyle}),
           }
         : {
             text,
+            ...(value.figure === undefined ? {} : {figure: value.figure}),
             ...(value.subtitleHidden === true ? {subtitleHidden: true} : {}),
             ...(seconds === undefined ? {} : {seconds}),
             ...(characterIntervalSeconds === undefined ? {} : {characterIntervalSeconds}),

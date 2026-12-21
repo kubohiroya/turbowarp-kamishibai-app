@@ -15,6 +15,7 @@
     "actors": {"$ref": "#/$defs/actors"},
     "cover": {"$ref": "#/$defs/cover"},
     "textStyles": {"$ref": "#/$defs/textStyles"},
+    "inlineStyles": {"$ref": "#/$defs/inlineStyles"},
     "bubbleStyles": {"$ref": "#/$defs/bubbleStyles"},
     "bubbleClosePolicies": {"$ref": "#/$defs/bubbleClosePolicies"},
     "variables": {"$ref": "#/$defs/variables"},
@@ -3151,7 +3152,8 @@
     "narrationArgs": {
       "allOf": [
         {"$ref": "#/$defs/speechArgs"},
-        {"not": {"type": "object", "required": ["point"], "properties": {"point": true}}}
+        {"not": {"type": "object", "required": ["point"], "properties": {"point": true}}},
+        {"not": {"type": "object", "required": ["figure"], "properties": {"figure": true}}}
       ]
     },
     "speechArgs": {
@@ -3173,6 +3175,7 @@
           "$ref": "#/$defs/bodyText"
         },
         "point": {"$ref": "#/$defs/guidePoint"},
+        "figure": {"$ref": "#/$defs/speechFigure"},
         "closePolicy": {"$ref": "#/$defs/bubbleClosePolicyName"},
         "seconds": {"type": "number", "minimum": 0},
         "waitFor": {"const": "advance"},
@@ -3213,6 +3216,7 @@
         "stableId": {"$ref": "#/$defs/stableId"},
         "lineId": {"$ref": "#/$defs/localizedLineId"},
         "point": {"$ref": "#/$defs/guidePoint"},
+        "figure": {"$ref": "#/$defs/speechFigure"},
         "closePolicy": {"$ref": "#/$defs/bubbleClosePolicyName"},
         "seconds": {"type": "number", "minimum": 0},
         "waitFor": {"const": "advance"},
@@ -3326,8 +3330,39 @@
         }
       }
     },
+    "inlineStyles": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "minProperties": 1,
+        "properties": {
+          "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
+          "fontWeight": {"enum": ["normal", "bold"]}
+        }
+      }
+    },
+    "spanContentRun": {
+      "type": "object", "additionalProperties": false, "required": ["span"],
+      "properties": {
+        "span": {
+          "type": "object", "additionalProperties": false, "required": ["text", "style"],
+          "properties": {
+            "text": {"type": "string", "minLength": 1},
+            "style": {"$ref": "#/$defs/id"}
+          }
+        }
+      }
+    },
+    "speechFigure": {
+      "type": "object", "additionalProperties": false, "required": ["asset", "alt"],
+      "properties": {
+        "asset": {"$ref": "#/$defs/assetId"},
+        "alt": {"type": "string", "minLength": 1, "maxLength": 1024},
+        "caption": {"type": "string", "minLength": 1, "maxLength": 256}
+      }
+    },
     "contentRun": {
-      "oneOf": [{"type": "string"}, {"$ref": "#/$defs/rubyContentRun"}]
+      "oneOf": [{"type": "string"}, {"$ref": "#/$defs/rubyContentRun"}, {"$ref": "#/$defs/spanContentRun"}]
     },
     "contentRuns": {
       "type": "array",

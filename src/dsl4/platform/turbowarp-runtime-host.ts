@@ -66,6 +66,7 @@ import {
 } from './stage-pose-feedback-presenter.js';
 import {createDsl4ScratchPoseFeedbackAdapter} from './scratch-pose-feedback-adapter.js';
 import {createDsl4SvgTextPlatform} from './svg-text-action-port.js';
+import {createDsl4ChatPresentation} from './chat-presentation.js';
 import {createDsl4TurboWarpActorPlatform} from './turbowarp-actor-adapter.js';
 import {createDsl4TurboWarpCrossfadePlatform} from './turbowarp-crossfade-platform.js';
 import {readDsl4StoryEnding} from './story-ending.js';
@@ -688,6 +689,26 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
   }>;
   const viewportOwner = createDsl4ViewportOwner(options.runtime, component.storyDocument.viewport);
   let assetSession: ReturnType<typeof createDsl4PlatformAssetSession> | null = null;
+  const chatPresentation = createDsl4ChatPresentation(
+    options.runtime as Record<string, unknown>,
+    component.storyDocument,
+    async (asset) => {
+      const manager = assetSession?.assetManagerComposition as unknown as
+        | {
+            resolveDOMImageResource?: (
+              asset: string,
+            ) => Promise<{url: string; mimeType: string; release(): void}>;
+          }
+        | undefined;
+      if (!manager || typeof manager.resolveDOMImageResource !== 'function')
+        throw new Error('Figure unavailable');
+      return (await manager.resolveDOMImageResource(asset)) as {
+        url: string;
+        mimeType: string;
+        release(): void;
+      };
+    },
+  );
   let actorPlatform: ReturnType<typeof createDsl4TurboWarpActorPlatform> | null = null;
   let mediaPort: ReturnType<typeof createDsl4MediaActionPort> | null = null;
   let audioPort: ReturnType<typeof createDsl4AudioActionPort> | null = null;
@@ -801,6 +822,11 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         ? component.storyDocument.metadata.implicitProjectActors
         : []) as string[],
       bubbleComposition: bubbleCompositionProxy,
+      onChatSpeech: chatPresentation.show,
+      inlineStyles: component.storyDocument.inlineStyles,
+      resolveFigure: chatPresentation.resolveFigure,
+      openFigure: chatPresentation.openFigure,
+      closeFigure: chatPresentation.closeFigure,
       ...(speechAdvanceTypewriterEnabled
         ? {
             speechAdvanceTypewriterEnabled: true,
@@ -1851,6 +1877,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     publishRuntimeLifecycleObserver((event) => {
       bubbleCompositionProxy.onRuntimeEvent(event);
       if (event.type === 'runtime.start') {
+        chatPresentation.clear();
         activeStageOverlay.clear();
         presentationSave.discardNavigationMedia();
         latestPoseState = null;
@@ -1864,6 +1891,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         event.type === 'runtime.fail' ||
         event.type === 'runtime.stop'
       ) {
+        chatPresentation.clear();
         activeStageOverlay.clear();
         presentationSave.discardNavigationMedia();
         crossfadePlatform?.stopLoopingBgm();
@@ -1898,6 +1926,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       steps: [
         () => {
           publishRuntimeLifecycleObserver(null);
+          chatPresentation.dispose();
           bubbleCompositionProxy.dispose();
           latestPoseState = null;
         },
@@ -1941,6 +1970,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       },
     };
     viewportOwner.activate();
+    chatPresentation.attach();
     publishVerifiedRemoteCache(assetSession.verifiedRemoteCache);
     return Object.freeze(environment);
   } catch (error) {
@@ -1949,6 +1979,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         ...dsl4FailedCreationCleanupSteps(error),
         () => {
           publishRuntimeLifecycleObserver(null);
+          chatPresentation.dispose();
           bubbleCompositionProxy.dispose();
           latestPoseState = null;
         },
