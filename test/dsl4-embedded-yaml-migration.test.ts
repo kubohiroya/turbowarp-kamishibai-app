@@ -674,3 +674,68 @@ test('moves includes behind "use this part" with their documents', async () => {
   assert.deepEqual(root.invalidate, [{condition: false, then: {include: ['shared.k4.yml']}}]);
   assert(files['shared.k4.yml']);
 });
+
+test('migrates actors under the settings hat to the same YAML and blocks as under the story hat', async () => {
+  const migrated = [];
+  for (const actorsInSettings of [true, false]) {
+    const project = await fixture([]);
+    const blocks = project.targets[0].blocks;
+    for (const id of Object.keys(blocks)) if (id !== 'unrelated') delete blocks[id];
+    Object.assign(
+      blocks,
+      createDsl4StructuredBlockSourceDeclaration({
+        source: {
+          kamishibai: '4.0',
+          controls,
+          assets: {HeroIdle: 'costume:Hero'},
+          variables: {message: 'こんにちは'},
+          actors: {Hero: 'HeroIdle'},
+          scenes: {opening: [{wait: 1}]},
+        },
+        hatId: 'main',
+        idPrefix: 'main-',
+        form: 'bundle',
+        simpleSpeech: false,
+        textSafeLiterals: true,
+        actorsInSettings,
+      }),
+    );
+    const declared = frontend.parse(
+      "kamishibai: '4.0'\ncontrols: {keymaps: {production: {Space: navigation.nextAction}}}\nassets: {HeroIdle: costume:Hero}\nscenes:\n  stub: []\n",
+    );
+    assert(declared.ok);
+    component(project).assets = await createDsl4EmbeddedAssetBundle(
+      declared.storyDocument,
+      {
+        manifest: {
+          formatVersion: 1,
+          assets: [
+            {
+              id: 'HeroIdle',
+              kind: 'costume',
+              target: 'Hero',
+              loading: 'eager',
+              source: {type: 'project', name: 'HeroIdle'},
+            },
+          ],
+        },
+        getFile() {
+          throw Error('No file');
+        },
+      },
+      {maxFiles: 8, maxTotalBytes: 1024},
+    );
+    const result = await migrateDsl4LegacyBlockProject(project, {sourceFrontend: frontend});
+    const output = result.project as Obj;
+    const chain: string[] = [];
+    for (let id: string | null = 'main'; id; id = output.targets[0].blocks[id]!.next)
+      chain.push(output.targets[0].blocks[id]!.opcode);
+    const files = component(output).sourceDocuments.files as Record<string, {source: string}>;
+    migrated.push({
+      chain,
+      files: Object.entries(files).map(([path, file]) => [path, file.source]),
+    });
+  }
+  assert.match(JSON.stringify(migrated[0]!.files), /Hero/u);
+  assert.deepEqual(migrated[0], migrated[1]);
+});
