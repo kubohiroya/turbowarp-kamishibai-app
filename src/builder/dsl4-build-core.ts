@@ -517,6 +517,8 @@ export async function buildDsl4RuntimeComponent(options: {
     }) as unknown as Dsl4BuildParseResult;
   }
   if (!parsed.ok) failDiagnostics(parsed.diagnostics, 'dsl4-parse');
+  // A story that parses can still be close to a source limit: hand those warnings to the caller.
+  const warnings = deepFreeze(structuredClone([...parsed.diagnostics]));
   let storyDocument = parsed.storyDocument;
   const needsPoseCycles = dsl4StoryUsesPoseCycles(storyDocument);
   if (needsPoseCycles && !featureFlags.dsl4PoseCycles) {
@@ -994,6 +996,7 @@ export async function buildDsl4RuntimeComponent(options: {
       bytes: embedded.bytes,
       project: deepFreeze(embedded.project),
       runtimeComponent: verified,
+      warnings,
     });
   }
   // Compile only what the source build already verified, then verify the compiled form again.
@@ -1024,5 +1027,6 @@ export async function buildDsl4RuntimeComponent(options: {
     bytes: serializeSb3(archive, compiledProject),
     project: deepFreeze(compiledProject),
     runtimeComponent: compiledComponent,
+    warnings,
   });
 }

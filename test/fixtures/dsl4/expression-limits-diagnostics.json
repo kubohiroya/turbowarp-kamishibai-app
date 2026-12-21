@@ -99,7 +99,7 @@
       "source": "src/dsl4/source-frontend.js",
       "values": {
         "maxCanonicalSourceBytes": 1048576,
-        "maxYamlNodes": 20000,
+        "maxYamlNodes": 65536,
         "maxYamlDepth": 64,
         "maxScalarScalars": 16384,
         "maxScenes": 512,
@@ -134,7 +134,7 @@
     "status": "implemented-default",
     "values": {
       "maxCanonicalSourceBytes": 1048576,
-      "maxYamlNodes": 20000,
+      "maxYamlNodes": 65536,
       "maxYamlDepth": 64,
       "maxScalarScalars": 16384,
       "maxScenes": 512,

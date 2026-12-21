@@ -125,7 +125,7 @@ scenes:
 test('enforces adopted source, YAML, scene, action, and asset limits with stable diagnostics', () => {
   assert.deepEqual(dsl4SourceFrontendDefaultLimits, {
     maxCanonicalSourceBytes: 1_048_576,
-    maxYamlNodes: 20_000,
+    maxYamlNodes: 65_536,
     maxYamlDepth: 64,
     maxScalarScalars: 16_384,
     maxScenes: 512,
@@ -189,6 +189,55 @@ test('enforces adopted source, YAML, scene, action, and asset limits with stable
     () => frontend({maxTotalActions: dsl4SourceFrontendDefaultLimits.maxTotalActions + 1}),
     /maxTotalActions/u,
   );
+});
+
+test('names the largest scenes when a story exceeds the YAML node limit', () => {
+  const source =
+    "kamishibai: '4.0'\nscenes:\n  opening:\n    - wait: 0\n  long:\n    - wait: 0\n    - wait: 0\n    - wait: 0\n";
+  const result = frontend({maxYamlNodes: 20}).parse(source);
+  assert.equal(result.ok, false);
+  assert.deepEqual(
+    result.diagnostics.map(({code, message}) => [code, message]),
+    [
+      [
+        'K4-YAML-LIMIT-NODES-001',
+        'YAML exceeds the 20 node limit (21 nodes; largest scenes: long (11), opening (5))',
+      ],
+    ],
+  );
+});
+
+test('warns, without failing, when a story uses 90% of a source limit', () => {
+  const source =
+    "kamishibai: '4.0'\nscenes:\n  opening:\n    - wait: 0\n  long:\n    - wait: 0\n    - wait: 0\n    - wait: 0\n";
+  const bytes = new TextEncoder().encode(source).byteLength;
+  const result = frontend({
+    maxYamlNodes: 23,
+    maxTotalActions: 4,
+    maxCanonicalSourceBytes: bytes + 1,
+  }).parse(source);
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  assert.deepEqual(
+    result.diagnostics.map(({code, severity, message}) => [code, severity, message]).sort(),
+    [
+      [
+        'K4-ACTION-LIMIT-TOTAL-002',
+        'warning',
+        'Story is close to the 4 total action limit (4 actions)',
+      ],
+      [
+        'K4-SOURCE-LIMIT-BYTES-002',
+        'warning',
+        `Canonical source is close to the ${bytes + 1} byte limit (${bytes} bytes)`,
+      ],
+      [
+        'K4-YAML-LIMIT-NODES-002',
+        'warning',
+        'YAML is close to the 23 node limit (21 nodes; largest scenes: long (11), opening (5))',
+      ],
+    ],
+  );
+  assert.deepEqual(frontend().parse(source).diagnostics, []);
 });
 
 test('bounds author UI, SVG, clipboard, export, and telemetry without retaining source input', () => {

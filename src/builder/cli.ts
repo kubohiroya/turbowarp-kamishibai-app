@@ -2115,6 +2115,9 @@ export async function runCli(
         }
       }
     } else if (result.ok) {
+      for (const warning of result.diagnostics) {
+        stderr.write(`${formatDsl4Diagnostic(warning, diagnosticSource(warning))}\n`);
+      }
       stdout.write(`${displaySource}: valid\n`);
     } else {
       for (const diagnostic of result.diagnostics) {
@@ -2261,6 +2264,10 @@ export async function runCli(
   });
   for (const line of formatDsl4ImageTargetReport(result.imageTargets)) {
     stdout.write(`${line}\n`);
+  }
+  for (const warning of result.warnings ?? []) {
+    const diagnostic = warning as Record<string, unknown>;
+    stderr.write(`${formatDsl4Diagnostic(diagnostic, String(diagnostic.sourceId ?? 'main'))}\n`);
   }
   stdout.write(`Built ${path.basename(result.outputPath)}\n`);
   return result;
