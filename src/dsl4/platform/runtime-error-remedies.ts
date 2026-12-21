@@ -701,28 +701,31 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   },
   {
     when: /^K4-ANCHOR-MACRO-001$/u,
-    title: ['マクロの中に anchor は付けられません', 'An anchor cannot be set inside a macro'],
+    title: [
+      '命令のまとまりの中に anchor は付けられません',
+      'An anchor cannot be set inside a macro',
+    ],
     explanation: [
-      'マクロ本体は呼び出しごとに展開されるため、一つの anchor が複数の処理を指してしまいます。',
+      '命令のまとまりは使うたびに展開されるため、一つの anchor が複数の処理を指してしまいます。',
       'A macro body is expanded separately for each call, so one anchor would name several actions.',
     ],
     recovery: [
-      'anchor を外してください。直リンクの対象にしたいアクションは、マクロを使わずに、その場所へ直接書いてください。',
+      'anchor を外してください。直リンクの対象にしたいアクションは、命令のまとまりを使わずに、その場所へ直接書いてください。',
       'Remove the anchor. If the action needs a direct link, write it in the scene itself instead of in a macro.',
     ],
   },
   {
     when: /^K4-ANCHOR-004$/u,
     title: [
-      '繰り返しやマクロの中の stableId は使われません',
+      '繰り返しや命令のまとまりの中の stableId は使われません',
       'A stableId inside a repeat or macro is ignored',
     ],
     explanation: [
-      'stableId は anchor の古い書き方です。繰り返しやマクロの中では処理が複製されるため、anchor として使えず、読み飛ばしています。',
+      'stableId は anchor の古い書き方です。繰り返しや命令のまとまりの中では処理が複製されるため、anchor として使えず、読み飛ばしています。',
       'stableId is the old spelling of anchor. Inside a repeat or macro the action is copied, so it cannot be an anchor and is skipped.',
     ],
     recovery: [
-      'stableId を消してください。直リンクの対象にしたい処理は、繰り返しやマクロの外に書き、anchor を付けてください。',
+      'stableId を消してください。直リンクの対象にしたい処理は、繰り返しや命令のまとまりの外に書き、anchor を付けてください。',
       'Remove the stableId. Write an action that needs a direct link outside the repeat or macro and give it an anchor.',
     ],
   },
@@ -922,7 +925,7 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'This runtime does not support shared story presentation',
     ],
     explanation: [
-      'この台本では、BGMループ、舞台ボタン、暗転・明転レイヤー、字幕形式、終演表示のいずれかを使っています。',
+      'この台本では、BGMループ、舞台ボタン、暗転・明転レイヤー、字幕形式、台本の終わりに到達したときのカードのいずれかを使っています。',
       'The script uses looped music, stage buttons, overlay transitions, caption layouts, or an ending card.',
     ],
     recovery: [
@@ -933,7 +936,7 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   {
     when: /^K4-TITLE-SCREEN-RUNTIME-001$/u,
     title: [
-      '起動画面の作品情報に未対応です',
+      '表紙に題名と作者を出せない実行環境です',
       'This runtime does not support story title information',
     ],
     explanation: [
@@ -941,7 +944,7 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'The selected runtime cannot read the work title, subtitle, or author for the startup screen.',
     ],
     recovery: [
-      '対応する紙芝居ランタイムを含む SB3 を使うか、台本から titleScreen（起動画面の作品情報）を外して書き出してください。',
+      '対応する紙芝居ランタイムを含む SB3 を使うか、台本から titleScreen（表紙に出す題名と作者）を外して書き出してください。',
       'Use an SB3 with a compatible Kamishibai runtime, or remove titleScreen from the script and export again.',
     ],
   },
@@ -971,9 +974,9 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   },
   {
     when: /^K4-MACRO-(?:FLAG|RUNTIME)-001$/u,
-    title: ['命令マクロを読み込めません', 'Action macros are unavailable'],
+    title: ['命令のまとまりを読み込めません', 'Action macros are unavailable'],
     explanation: [
-      'この台本の命令マクロを読み込むには、マクロを有効にした実行環境が必要です。',
+      'この台本の命令のまとまりを読み込むには、それに対応した実行環境が必要です。',
       'This script needs a runtime with action macros enabled.',
     ],
     recovery: [
@@ -983,21 +986,21 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   },
   {
     when: /^K4-MACRO-CYCLE-001$/u,
-    title: ['命令マクロが循環しています', 'Action macro calls form a cycle'],
+    title: ['命令のまとまりが循環しています', 'Action macro calls form a cycle'],
     explanation: [
-      'あるマクロが、直接または別のマクロを経由して自分を呼び出しています。',
+      'ある命令のまとまりが、直接または別の命令のまとまりを経由して自分を使っています。',
       'A macro calls itself directly or through other macros.',
     ],
     recovery: [
-      '診断に示された呼び出しをたどり、同じマクロに戻る include を外してください。',
+      '診断に示された呼び出しをたどり、同じ命令のまとまりに戻る include を外してください。',
       'Follow the calls shown in the diagnostic and remove the include that leads back to the same macro.',
     ],
   },
   {
     when: /^K4-MACRO-(?:CALL|UNDEFINED)-001$/u,
-    title: ['呼び出す命令マクロが見つかりません', 'The action macro call has no valid target'],
+    title: ['使う命令のまとまりが見つかりません', 'The action macro call has no valid target'],
     explanation: [
-      '命令位置の include には、作品内で定義したマクロの名前が必要です。',
+      '命令位置の include には、作品内で定義した命令のまとまりの名前が必要です。',
       'An include at an action position needs the name of a macro defined in this story.',
     ],
     recovery: [
@@ -1007,36 +1010,51 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   },
   {
     when: /^K4-FRAGMENT-(?:INCLUDE-00[123]|SOURCE-001)$/u,
-    title: ['命令の断片を取り込めません', 'The action fragment cannot be included'],
+    title: ['命令の部品を取り込めません', 'The action fragment cannot be included'],
     explanation: [
-      '命令の断片は actions だけを持つ文書で、場面の命令の位置に include: {actions: 文書} と書いて取り込みます。',
+      '命令の部品は actions だけを持つ文書で、場面の命令の位置に include: {actions: 文書} と書いて取り込みます。',
       'An action fragment is a document with only actions. A scene includes it where an action goes with include: {actions: document}.',
     ],
     recovery: [
-      '断片の文書には actions だけを書き、トップレベルの include ではなく命令の位置の include: {actions: …} で取り込んでください。断片を使う台本は、取り込む文書と一緒に読み込んでください。',
+      '部品の文書には actions だけを書き、トップレベルの include ではなく命令の位置の include: {actions: …} で取り込んでください。命令の部品を使う台本は、取り込む文書と一緒に読み込んでください。',
       'Keep only actions in the fragment and include it with include: {actions: …} where an action goes, not in the top-level include. Read the story together with the documents it includes.',
     ],
   },
   {
     when: /^K4-FRAGMENT-RUNTIME-001$/u,
-    title: ['命令の断片を読める実行環境が必要です', 'Action fragments need a newer runtime'],
+    title: ['命令の部品を読める実行環境が必要です', 'Action fragments need a newer runtime'],
     explanation: [
-      'ブロック台本の命令の断片を読むには、それに対応した紙芝居ランタイムが必要です。',
+      'ブロック台本の命令の部品を読むには、それに対応した紙芝居ランタイムが必要です。',
       'A block script with action fragments needs a Kamishibai runtime that reads them.',
     ],
     recovery: [
-      '命令の断片に対応した版の紙芝居Appで作ったベースSB3を使ってください。',
+      '命令の部品に対応した版の紙芝居Appで作ったベースSB3を使ってください。',
       'Use a base SB3 made with a Kamishibai App version that supports action fragments.',
+    ],
+  },
+  {
+    when: /^K4-SETTINGS-ACTORS-RUNTIME-001$/u,
+    title: [
+      '「紙芝居の設定」の登場人物を読める実行環境が必要です',
+      'Actors in the story settings need a newer runtime',
+    ],
+    explanation: [
+      '「紙芝居の設定」の下に置いた登場人物を読むには、それに対応した紙芝居ランタイムが必要です。',
+      'Actors placed under the settings hat need a Kamishibai runtime that reads them.',
+    ],
+    recovery: [
+      '対応した版の紙芝居Appで作ったベースSB3を使うか、登場人物を「紙芝居」の下へ移してください。',
+      'Use a base SB3 made with a Kamishibai App version that supports them, or move the actors under the story hat.',
     ],
   },
   {
     when: /^K4-MACRO-(?:ARGUMENT|DECLARATION|PARAMETER)-001$/u,
     title: [
-      '命令マクロの定義や引数を確認してください',
+      '命令のまとまりの定義や引数を確認してください',
       'Check the action macro definition and arguments',
     ],
     explanation: [
-      'マクロには引数の型を記す params と命令列の actions があり、呼び出しの args は定義に従います。',
+      '命令のまとまりには引数の型を記す params と命令列の actions があり、呼び出しの args は定義に従います。',
       'A macro declares parameter types in params and its steps in actions. The call supplies args that match the declaration.',
     ],
     recovery: [

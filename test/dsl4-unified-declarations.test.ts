@@ -138,7 +138,7 @@ test('the runtime palette puts every declaration and action in exactly one group
 test('the runtime palette is named for what it holds and translates the declarations', () => {
   const ja = dsl4RuntimeTranslations.ja!;
   assert.equal(ja.name, '紙芝居');
-  assert.equal(ja.blocks!.scene, 'シーン [SCENE] 属性 JSON [PROPERTIES]');
+  assert.equal(ja.blocks!.scene, 'シーン [SCENE] 追加の設定 JSON [PROPERTIES]');
   assert.equal(ja.blocks!.goto, 'シーン [SCENE] へ移る');
   assert.deepEqual(ja.menus!.sectionEnabled, {on: '✅ オン', off: '🚫 オフ'});
 });

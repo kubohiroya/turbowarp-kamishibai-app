@@ -160,9 +160,10 @@ VERSIONは文字列`4.0`、LABELの既定は空文字。`includeBlocks [LABEL]`�
 ### 設定ハット（Issue #916）
 
 YAMLからブロック台本を生成するとき、`control`、`asset`、`cover`、`textStyle`、
-`variable`、`loading`、`recognition`の定義列は`kamishibaiConfig [LABEL]`へ接続する。
-`actor`と`scene`は従来の`kamishibai [VERSION] [LABEL]`側に残す。明示的な空マッピングも
-設定ハット内の`property`で保持する。設定がないソースには設定ハットを生成しない。
+`variable`、`loading`、`recognition`、`viewport`、`titleScreen`、`ending`、`actor`の定義列は
+`kamishibaiConfig [LABEL]`へ接続する。`actor`は設定の列の最後に置く。
+`scene`、`includeBlocks`、`macro`、`constant`などは`kamishibai [VERSION] [LABEL]`側に置く。
+明示的な空マッピングも設定ハット内の`property`で保持する。設定がないソースには設定ハットを生成しない。
 入口の設定ハットは空名、include先の設定ハットは元の相対ソースパスを名前にする。
 
 実行時には、Stage上の空名`kamishibai`から、プロジェクト全体の設定ハットを暗黙に取り込む。
@@ -172,10 +173,30 @@ targetの配列順、ハットの配置、ブロックIDには依存しない。
 `K4-BLOCK-SOURCE-DUPLICATE-001`で停止する。設定ハットと通常の台本ハットは別の名前空間を持つ。
 同じ設定項目の重複は既存の定義衝突として診断し、読み込み順で上書きはしない。
 
-設定ハットは上記7種の設定と、それらの`property`・定義用セクションだけを受け付ける。
+設定ハットは上記の設定と登場人物、それらの`property`・定義用セクションだけを受け付ける。
 セクションOFFの内容と設定ハット自体もYAML書戻し・再生成で保持する。
 Sprite上の設定でエラーが生じた場合も、元のtargetとblock IDを診断に表示する。
 従来の通常ハット直下の設定定義も引き続き読み込める。
+
+#### 設定ハットの登場人物
+
+`actor`は設定ハットと通常ハットのどちらに置いても、同じYAMLになる。同じ登場人物を両方に
+定義した場合は、ほかの設定の重複と同じく定義衝突として、後から読んだブロックを示して停止する。
+
+生成時に`actor`を設定ハットへ置くのは、次の両方を満たす場合に限る。それ以外は通常ハット側に置く。
+
+- ベースSB3のランタイムが`// Kamishibai capabilities: settings-actors-v1`を持つ。
+  この印のない版は設定ハットの`actor`をエラーにするので、`actor`を設定ハットに持つSB3には、
+  印を持つ版以降の紙芝居Appが必要になる。
+- 入口の台本、または「この部分を使う」の外にある`includeBlocks`だけをたどって届くモジュールである。
+  設定ハットはモジュールの取り込みの有無によらず読み込まれるため、OFFにできるモジュールの
+  登場人物を設定ハットへ移すと、OFFにしても残ってしまう。
+
+「この部分を使う」を含む台本は、書き戻したYAMLが元のブロック配置を持つ。設定ハットに`actor`を
+置いた配置を、印のないランタイムのベースSB3へ生成しようとすると
+`K4-SETTINGS-ACTORS-RUNTIME-001`で停止する。
+
+組込YAMLのスキーマブロック表示とその移行は、従来の配置（`actor`は台本側）のまま変えない。
 
 ロールバックは変更をrevertし、旧CLIで通常ハット直下の定義列を再生成する。
 samplesの配布更新は[samples #184](https://github.com/kubohiroya/turbowarp-kamishibai-samples/issues/184)で追跡し、authoring pin・SB3・lockを一組で更新・切り戻す。
@@ -260,7 +281,7 @@ SB3保存では囲んだブロックと選択値をそのまま保持します�
 
 rc.44の通常author-block-dsl／export-block-dsl／validate-dsl4で4.0 RCを扱います。実験flagは不要です。
 通常の4.0台本と区別してcapabilityを有効化します。対応する編集用拡張は、2囲みの「もし〜ならば／でなければ」、
-「〜回くりかえす」、「一覧を順番に、それぞれについて」と、回次／列参照・台本変数・比較・論理入力を表示します。
+「〜回くりかえす」、「一覧を順番に、それぞれについて」と、何回目か・列の参照・台本変数・比較・論理入力を表示します。
 条件は専用reporterまたはブロックの固定JSON入力で編集します。各回の一覧は表形式で編集できます。ブロックの接続を読んでYAMLへ戻すため、
 元YAMLのcacheには戻しません。標準Scratch制御ブロックの混入は引き続き対象ブロックで診断します。
 

@@ -160,6 +160,7 @@ export function buildKamishibaiSchemaBlockView(
     version: '4.0',
     simpleSpeech: false,
     textSafeLiterals: true,
+    actorsInSettings: false,
   });
   declarations = mergeKamishibaiConfigurationDeclarations({
     targets: [{name: 'Stage', isStage: true, blocks: declarations}],

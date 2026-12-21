@@ -21,6 +21,12 @@ export const dsl4ConfigBlockSourceHatOpcode = `${dsl4BlockAuthoringExtensionId}_
 export const dsl4UnifiedDeclarationsRuntimeCapability =
   '// Kamishibai capabilities: unified-declarations-v1';
 
+/**
+ * The marker a runtime carries when it reads `actor` definitions under the settings hat. A writer
+ * whose base runtime lacks it keeps them under the story hat, so older bases still load the story.
+ */
+export const dsl4SettingsActorsRuntimeCapability = '// Kamishibai capabilities: settings-actors-v1';
+
 /** Which extension a writer gives the declarations: the runtime, or the retired Block Script. */
 export type Dsl4DeclarationSpelling = 'unified' | 'legacy';
 
