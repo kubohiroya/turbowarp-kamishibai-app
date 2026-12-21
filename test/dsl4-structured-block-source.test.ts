@@ -469,6 +469,32 @@ test('keeps legacy animate and presentationEffect on the custom actor block', ()
   ]);
 });
 
+test('reads the STABLEID input of blocks saved before it was renamed to ANCHOR', () => {
+  const blocks = createDsl4StructuredBlockSourceDeclaration({
+    source: {
+      kamishibai: '4.0',
+      scenes: {opening: {actions: [{'Hero.animate': {stableId: 'oldMotion'}}]}},
+    },
+    form: 'runtime',
+    hatId: 'hat',
+  });
+  const custom = Object.values(blocks).find(({opcode}) => opcode.endsWith('_customAction'))!;
+  // Written from the old key, the block already carries the new input.
+  assert.equal(Object.hasOwn(custom.inputs, 'ANCHOR'), true);
+  const read = (saved: typeof blocks) =>
+    parse(
+      extracted({
+        targets: [{name: 'Stage', isStage: true, blocks: saved}],
+        extensions: [],
+        extensionURLs: {},
+      }),
+    ).scenes.opening;
+  // A project saved before the rename names the same input STABLEID.
+  const {ANCHOR, ...rest} = custom.inputs;
+  custom.inputs = {...rest, STABLEID: ANCHOR};
+  assert.deepEqual(read(blocks), [{'Hero.animate': {arguments: {}, anchor: 'oldMotion'}}]);
+});
+
 test('retains meaning for the comprehensive production fixture', async () => {
   const fixture = await readFile(
     new URL('fixtures/dsl4/valid/comprehensive.kamishibai.yaml', import.meta.url),

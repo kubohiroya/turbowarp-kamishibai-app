@@ -1,6 +1,7 @@
 import {Dsl4StoryConstantError, resolveDsl4StoryConstants} from './story-constants.js';
 import {Dsl4ActionMacroError, findDsl4ActionMacroPath} from './action-macros.js';
 import {forEachDsl4ActionFragmentInclude} from './action-fragments.js';
+import {rewriteDsl4LegacyStableIds} from './legacy-stable-id.js';
 import Ajv2020 from 'ajv/dist/2020.js';
 import type {ErrorObject} from 'ajv';
 import {dsl4SchemaValidationDetail} from './schema-validation-detail.js';
@@ -966,6 +967,38 @@ export function createDsl4SourceFrontend(
           }),
         );
       }
+      const legacyStableIds = rewriteDsl4LegacyStableIds(originalDocument);
+      const legacyStableIdDiagnostic = (finding: (typeof legacyStableIds)[number]) =>
+        diagnostic({
+          severity: finding.kind === 'conflict' ? 'error' : 'warning',
+          code:
+            finding.kind === 'conflict'
+              ? 'K4-STABLE-ID-CONFLICT-001'
+              : finding.kind === 'dropped'
+                ? 'K4-STABLE-ID-DROPPED-001'
+                : 'K4-STABLE-ID-DEPRECATED-001',
+          message:
+            finding.kind === 'conflict'
+              ? 'stableId and anchor cannot both be set; stableId is the old spelling of anchor'
+              : finding.kind === 'dropped'
+                ? 'stableId inside a macro body, repeat or forEach is ignored, because each expansion would carry it'
+                : 'stableId is the old spelling of anchor and is read as anchor; rename it to anchor',
+          sourceId,
+          path: escapedJsonPath([...finding.path]),
+          node: finding.node,
+          lineCounter: parsed.lineCounter,
+        });
+      const legacyStableIdConflicts = legacyStableIds.filter(({kind}) => kind === 'conflict');
+      if (legacyStableIdConflicts.length > 0)
+        return deepFreeze({
+          ok: false,
+          canonicalSource,
+          diagnostics: finalizeDiagnostics(
+            legacyStableIdConflicts.map(legacyStableIdDiagnostic),
+            limits,
+          ),
+        });
+      nearLimitWarnings.push(...legacyStableIds.map(legacyStableIdDiagnostic));
       let yamlDocument = originalDocument;
       const originalStory = applyDsl4StoryVariableDefaults(yamlDocument.toJS({maxAliasCount: 0}));
       const declaresLocalization =

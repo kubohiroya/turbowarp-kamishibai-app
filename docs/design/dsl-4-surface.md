@@ -1065,25 +1065,25 @@ iconへ反映します。
 
 ### 7.1 Global action
 
-| action                    | 引数                                                                                                                                                                                                |
-| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| action                    | 引数                                                                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `stage`                   | backdrop ID、または`{backdrop, transition?, anchor?}`                                                                                                                                             |
 | `bgm`                     | sound ID、または`{sound, transition?, restart?, loop?, volume?, anchor?}`                                                                                                                         |
 | `stopBgm`                 | 引数なし（`stopBgm:`）、fade-out 秒数、または`{seconds?, anchor?}`                                                                                                                                |
 | `setBgmVolume`            | 0〜100、または`{volume, seconds?, anchor?}`                                                                                                                                                       |
 | `sound`                   | sound ID、または`{sound, anchor?}`                                                                                                                                                                |
 | `wait`                    | 秒数、または`{seconds, anchor?}`                                                                                                                                                                  |
-| `debugger`                | 引数なし（`debugger:`）                                                                                                                                                                             |
+| `debugger`                | 引数なし（`debugger:`）                                                                                                                                                                           |
 | `broadcastMessageAndWait` | message名、または`{message, saveSafe?, anchor?}`                                                                                                                                                  |
 | `transition`              | `{effect, seconds, layer?, holdSeconds?, anchor?}`                                                                                                                                                |
 | `goto`                    | scene ID、または`{scene, anchor?}`                                                                                                                                                                |
 | `branch`                  | branch ID、または`{branch, anchor?}`                                                                                                                                                              |
-| `setVariable`             | `{name, value}`または`{name, expression}`                                                                                                                                                           |
-| `changeVariable`          | `{name, by}`                                                                                                                                                                                        |
-| `toggleVariable`          | variable ID、または`{name}`                                                                                                                                                                         |
-| `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                                                                                                                                                         |
-| `touchInputToChangeScene` | actor IDからscene IDへのmapping                                                                                                                                                                     |
-| `poseInputToChangeScene`  | pose IDからscene IDへのmapping                                                                                                                                                                      |
+| `setVariable`             | `{name, value}`または`{name, expression}`                                                                                                                                                         |
+| `changeVariable`          | `{name, by}`                                                                                                                                                                                      |
+| `toggleVariable`          | variable ID、または`{name}`                                                                                                                                                                       |
+| `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                                                                                                                                                       |
+| `touchInputToChangeScene` | actor IDからscene IDへのmapping                                                                                                                                                                   |
+| `poseInputToChangeScene`  | pose IDからscene IDへのmapping                                                                                                                                                                    |
 | `choice`                  | `{options, presentation?, timeout?, anchor?}`。optionごとに`{scene, key?, touch?, pose?, label?, button?, variables?}`。`label`は`{text\|labelId, style, actor?}`。`timeout`は`{seconds, option}` |
 
 `transition`は見た目の効果だけを実行し、scene遷移を暗黙に行いません。scene移動には別の`goto`、
@@ -1230,11 +1230,11 @@ scene切替・終了・素材解放では即時停止と回収を行い、フェ
 
 ### 7.2 Actor action
 
-| action                     | 引数                                                                                                                                                                                                                               |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| action                     | 引数                                                                                                                                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Actor.show`               | `{skin, x, y, scale, transition?, anchor?}`                                                                                                                                                                                      |
 | `Actor.hide`               | `{transition?, anchor?}`                                                                                                                                                                                                         |
-| `Actor.setTransparency`    | 0〜100、`{transparency, anchor?}`、または`{from, to, seconds, background?, anchor?}`                                                                                                                                           |
+| `Actor.setTransparency`    | 0〜100、`{transparency, anchor?}`、または`{from, to, seconds, background?, anchor?}`                                                                                                                                             |
 | `Actor.moveTo`             | `{x, y, seconds, easing?, anchor?}`                                                                                                                                                                                              |
 | `Actor.say`／`Actor.think` | `{text, closePolicy?, seconds?, waitFor?, styles?, characterIntervalSeconds?, startSound?, characterSound?, noSoundCharacters?, restCharacters?, restCharacterIntervalSeconds?, anchor?}`。`text`は文字列またはcontent runの並び |
 | `Actor.setSkin`            | skin ID、または`{skin, scale?, transition?, anchor?}`                                                                                                                                                                            |
@@ -1688,25 +1688,31 @@ JSON Schemaは型、必須項目、未知key、actionの引数形を検証しま
 
 初期実装で固定する診断codeは次です。Source Mapによる行・列・関連位置はparser実装時に加えます。
 
-| code                     | 意味                                           |
-| ------------------------ | ---------------------------------------------- |
-| `K4-YAML-*`              | YAML構文または禁止機能                         |
-| `K4-VERSION-001`         | versionが文字列`4.0`ではない                   |
-| `K4-SCHEMA-001`          | 引数型、必須field、構造がschemaと一致しない    |
-| `K4-SCHEMA-UNKNOWN-KEY`  | schemaにないkey                                |
-| `K4-ID-INVALID`          | 構文識別子の文字規則違反、または空のliteral ID |
-| `K4-KEY-UNSUPPORTED`     | 未対応keyまたはmodifier combination            |
-| `K4-REF-001`             | 参照先が未定義                                 |
-| `K4-REF-002`             | asset kindが利用箇所と一致しない               |
-| `K4-REF-003`             | costume targetがactorと一致しない              |
-| `K4-ASSET-001`           | `file`が安全なローカル相対pathではない         |
-| `K4-BRANCH-001`          | branchの末尾が`else`ではない                   |
-| `K4-ANCHOR-001`       | `anchor`が文書内で重複                       |
-| `K4-KEY-001`             | navigation keymapと作品内key inputが衝突       |
-| `K4-CHOICE-001`          | `choice`の複数optionが同じ入力を使う           |
-| `K4-CHOICE-002`          | `choice`の`timeout.option`がoptionsにない      |
-| `K4-CHOICE-003`          | `choice`のoptionの`label`を描く登場人物がない  |
-| `K4-COMMAND-UNSUPPORTED` | Action Registryにないcustom action             |
+| code                     | 意味                                                              |
+| ------------------------ | ----------------------------------------------------------------- |
+| `K4-YAML-*`              | YAML構文または禁止機能                                            |
+| `K4-VERSION-001`         | versionが文字列`4.0`ではない                                      |
+| `K4-SCHEMA-001`          | 引数型、必須field、構造がschemaと一致しない                       |
+| `K4-SCHEMA-UNKNOWN-KEY`  | schemaにないkey                                                   |
+| `K4-ID-INVALID`          | 構文識別子の文字規則違反、または空のliteral ID                    |
+| `K4-KEY-UNSUPPORTED`     | 未対応keyまたはmodifier combination                               |
+| `K4-REF-001`             | 参照先が未定義                                                    |
+| `K4-REF-002`             | asset kindが利用箇所と一致しない                                  |
+| `K4-REF-003`             | costume targetがactorと一致しない                                 |
+| `K4-ASSET-001`           | `file`が安全なローカル相対pathではない                            |
+| `K4-BRANCH-001`          | branchの末尾が`else`ではない                                      |
+| `K4-ANCHOR-001`          | `anchor`が文書内で重複                                            |
+| `K4-STABLE-ID-*`         | 旧名`stableId`の読み替え（警告）、または`anchor`との併記（error） |
+| `K4-KEY-001`             | navigation keymapと作品内key inputが衝突                          |
+| `K4-CHOICE-001`          | `choice`の複数optionが同じ入力を使う                              |
+| `K4-CHOICE-002`          | `choice`の`timeout.option`がoptionsにない                         |
+| `K4-CHOICE-003`          | `choice`のoptionの`label`を描く登場人物がない                     |
+| `K4-COMMAND-UNSUPPORTED` | Action Registryにないcustom action                                |
+
+`stableId`は4.0.114までの`anchor`の名前です。読込時に`anchor`として読み、`K4-STABLE-ID-DEPRECATED-001`の警告を返します。
+macro本体・`repeat`・`forEach`の中の`stableId`は展開ごとに複製されるため`anchor`にできず、読み飛ばして
+`K4-STABLE-ID-DROPPED-001`の警告を返します。同じactionに`stableId`と`anchor`を併記すると`K4-STABLE-ID-CONFLICT-001`です。
+Block Scriptの`STABLEID`入力も、`ANCHOR`として読みます。
 
 入力byte数、YAML node数、nesting深度、scalar長、scene数、sceneごとのaction数、asset数、診断数には
 資源上限を設け、超過を`K4-RESOURCE-LIMIT`で停止します。実装済み上限、必須explicit上限、benchmarkに

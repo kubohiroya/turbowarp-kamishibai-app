@@ -687,6 +687,45 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'Remove the anchor. If the action needs a direct link, write it in the scene itself instead of in a macro.',
     ],
   },
+  {
+    when: /^K4-STABLE-ID-DEPRECATED-001$/u,
+    title: ['stableId は anchor に名前が変わりました', 'stableId is now called anchor'],
+    explanation: [
+      'stableId は anchor の古い書き方です。今は anchor として読んでいます。',
+      'stableId is the old spelling of anchor. It is read as anchor for now.',
+    ],
+    recovery: [
+      'stableId を anchor に書き換えてください。値はそのままで構いません。',
+      'Rename stableId to anchor. Keep the value as it is.',
+    ],
+  },
+  {
+    when: /^K4-STABLE-ID-DROPPED-001$/u,
+    title: [
+      '繰り返しやマクロの中の stableId は使われません',
+      'A stableId inside a repeat or macro is ignored',
+    ],
+    explanation: [
+      'stableId は anchor の古い書き方です。繰り返しやマクロの中では処理が複製されるため、anchor として使えず、読み飛ばしています。',
+      'stableId is the old spelling of anchor. Inside a repeat or macro the action is copied, so it cannot be an anchor and is skipped.',
+    ],
+    recovery: [
+      'stableId を消してください。直リンクの対象にしたい処理は、繰り返しやマクロの外に書き、anchor を付けてください。',
+      'Remove the stableId. Write an action that needs a direct link outside the repeat or macro and give it an anchor.',
+    ],
+  },
+  {
+    when: /^K4-STABLE-ID-CONFLICT-001$/u,
+    title: ['stableId と anchor が両方あります', 'Both stableId and anchor are set'],
+    explanation: [
+      'stableId は anchor の古い書き方なので、一つの処理に両方は書けません。',
+      'stableId is the old spelling of anchor, so one action cannot have both.',
+    ],
+    recovery: [
+      'stableId を消し、anchor だけを残してください。',
+      'Remove the stableId and keep only the anchor.',
+    ],
+  },
 
   // Identifiers, keys and controls.
   {
