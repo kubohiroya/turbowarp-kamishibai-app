@@ -1,0 +1,83 @@
+# One-off immutable patch release cut for PR #1438. No automatic downstream updates.
+name: PR 1438 one-off App 4.0.115 release cut
+on:
+  push:
+    branches: [fix/dsl4-static-png-figures]
+    paths: [.github/workflows/one-off-static-png-release-cut.yml]
+permissions:
+  contents: write
+jobs:
+  cut:
+    if: github.event.before == 'f328c7be0a815aa2cb8f5f2cbea6e16e17d407b4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Set new release identity without touching any frozen release
+        run: |
+          test "$(git rev-parse HEAD^)" = 'f328c7be0a815aa2cb8f5f2cbea6e16e17d407b4'
+          test "$(npm view @kubohiroya/turbowarp-kamishibai-app version --prefer-online)" = '4.0.114'
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync,existsSync} from 'node:fs';
+          const old='4.0.114', next='4.0.115';
+          assert.ok(!existsSync('release-metadata/4.0.115.json'));
+          for(const file of ['package.json','src/builder/constants.ts','src/dsl4/runtime-provenance.ts','test/fixtures/dsl4/release-pins.json','test/fixtures/dsl4/artifact-fingerprint-matrix.json','test/fixtures/dsl4/capability-bundle-release-contract.json','README.md','README.ja.md','.github/release-request.json']){
+            const before=readFileSync(file,'utf8'); assert.ok(before.includes(old),file);
+            writeFileSync(file,before.replaceAll(old,next));
+          }
+          const file='scripts/sb3/dsl4-release-policy.ts';
+          const before=readFileSync(file,'utf8'); assert.ok(before.includes("dsl4NextReleaseVersion = '4.0.115'"));
+          writeFileSync(file,before.replace("dsl4NextReleaseVersion = '4.0.115'","dsl4NextReleaseVersion = '4.0.116'"));
+          JS
+          cat > docs/releases/v4.0.115.md <<'MD'
+          # 4.0.115 紙芝居 App
+
+          4.0.114で導入した対話と通常吹き出しのSVG図版に、画面キャプチャーなどの限定された埋め込みPNG画像が含まれる場合の描画を修正します。
+
+          - SVGの `image` 要素内の正規base64 PNGに限定し、PNG形式とサイズ・寸法を検証します。
+          - 外部URL、任意のdata URI、スクリプトや埋め込みSVGは引き続き拒否します。
+          - 依存ライブラリーの更新はありません。
+          - [台本記述ガイド](../dsl4-inline-styles-figures.ja.md)
+          - [配布物・公開記録](https://github.com/kubohiroya/turbowarp-kamishibai-app/releases/tag/v4.0.115)
+
+          既存作品は現在の固定版のまま利用できます。新版への依存変更は個別作品の明示的なリリース作業でのみ行います。
+          MD
+          pnpm build:lib
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {webcrypto} from 'node:crypto';
+          import {createDsl4ArtifactFingerprint} from './dist/builder/index.js';
+          const file='test/fixtures/dsl4/release-pins.json';
+          const pins=JSON.parse(readFileSync(file,'utf8'));
+          const fixture=JSON.parse(readFileSync('test/fixtures/dsl4/artifact-fingerprint-matrix.json','utf8'));
+          pins.artifactFingerprint.expected=(await createDsl4ArtifactFingerprint(fixture.input,{subtleCrypto:webcrypto.subtle})).integrity;
+          writeFileSync(file,JSON.stringify(pins,null,2)+'\n');
+          console.log('Pinned new release fingerprint',pins.artifactFingerprint.expected);
+          JS
+      - name: Regenerate runtime variants and freeze the release snapshot
+        run: |
+          pnpm dsl4:playback-runtime:generate
+          pnpm sb3:build
+          pnpm vitest run test/dsl4-chat-presentation.test.ts test/dsl4-artifact-fingerprint.test.ts
+          pnpm typecheck
+          git diff --exit-code -- release-metadata/4.0.114.json
+          test "$(node -p "require('./release-metadata/4.0.115.json').state")" = 'frozen'
+          cat release-metadata/4.0.115.json
+      - name: Commit frozen candidate only to the fix PR
+        run: |
+          git add package.json src/builder/constants.ts src/dsl4/runtime-provenance.ts test/fixtures/dsl4/release-pins.json test/fixtures/dsl4/artifact-fingerprint-matrix.json test/fixtures/dsl4/capability-bundle-release-contract.json README.md README.ja.md .github/release-request.json scripts/sb3/dsl4-release-policy.ts docs/releases/v4.0.115.md src/builder/generated/dsl4-playback-runtime-extension.js src/builder/generated/dsl4-narrative-playback-runtime-extension.js src/builder/generated/dsl4-narrative-authoring-runtime-extension.js release-metadata/4.0.115.json
+          git diff --cached --check
+          git diff --cached --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Cut and freeze App 4.0.115 patch release"
+          git push origin HEAD:refs/heads/fix/dsl4-static-png-figures
