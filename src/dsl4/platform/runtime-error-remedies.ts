@@ -664,6 +664,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-ANCHOR-REPEAT-001$/u,
+    title: ['繰り返しの中に anchor は付けられません', 'An anchor cannot be set inside a repeat'],
+    explanation: [
+      '繰り返しの各回で処理が複製されるため、一つの anchor が複数の処理を指してしまいます。',
+      'Each iteration of a repeat expands its actions separately, so one anchor would name several actions.',
+    ],
+    recovery: [
+      'anchor を外してください。直リンクの対象にしたい処理は、繰り返しの外に書いてください。',
+      'Remove the anchor. Write an action that needs a direct link outside the repeat.',
+    ],
+  },
+  {
     when: /^K4-ANCHOR-MACRO-001$/u,
     title: ['マクロの中に anchor は付けられません', 'An anchor cannot be set inside a macro'],
     explanation: [

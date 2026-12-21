@@ -609,8 +609,15 @@ export function compileDsl4NarrativeSource(
             );
           }
         } else {
-          // Each macro call expands the body separately, so one anchor would name several actions.
-          if (invocation && record(value) && typeof value.anchor === 'string')
+          // Each repeat iteration and each macro call expands the body separately, so one anchor
+          // would name several actions.
+          if (parent.frames.length && record(value) && Object.hasOwn(value, 'anchor'))
+            throw new Dsl4NarrativeControlError(
+              'K4-ANCHOR-REPEAT-001',
+              'anchor cannot be set inside repeat or forEach, because each iteration expands it separately',
+              path,
+            );
+          if (invocation && record(value) && Object.hasOwn(value, 'anchor'))
             throw new Dsl4NarrativeControlError(
               'K4-ANCHOR-MACRO-001',
               'anchor cannot be set inside a macro body, because each call expands it separately',
@@ -621,12 +628,6 @@ export function compileDsl4NarrativeSource(
             return;
           }
           const resolved = resolve(action, scopes, path, params) as RecordValue;
-          const args = resolved[command!];
-          if (record(args) && typeof args.anchor === 'string') {
-            if (invocation) args.anchor += `__macro_${invocation.id}`;
-            if (parent.frames.length)
-              args.anchor += `__iteration_${parent.frames.map((frame) => frame.index).join('_')}`;
-          }
           emit(resolved, origin, active);
         }
       });
