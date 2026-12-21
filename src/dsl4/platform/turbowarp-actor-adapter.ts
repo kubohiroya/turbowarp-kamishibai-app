@@ -299,7 +299,12 @@ export function createDsl4TurboWarpActorPlatform(options: {
   resolveFigure?: (asset: string) => Promise<Dsl4FigureResource>;
   openFigure?: (figure: Dsl4SpeechFigure, resource: Dsl4FigureResource) => boolean;
   closeFigure?: () => void;
-  onChatSpeech?: (speech: {actor: string; context: unknown; text: string | readonly Dsl4ContentRun[]; figure: unknown}) => void;
+  onChatSpeech?: (speech: {
+    actor: string;
+    context: unknown;
+    text: string | readonly Dsl4ContentRun[];
+    figure: unknown;
+  }) => void;
 }) {
   if (!isRecord(options)) throw new TypeError('TurboWarp actor platform options must be an object');
   const speechAdvanceTypewriterEnabled = options.speechAdvanceTypewriterEnabled ?? false;
@@ -536,7 +541,11 @@ export function createDsl4TurboWarpActorPlatform(options: {
         if (run.type === 'ruby') units.push(run);
         else if (run.text.length > 0) {
           for (const segment of segmentGraphemes(run.text, 'text')) {
-            units.push({type: 'text', text: segment, ...(run.style === undefined ? {} : {style: run.style})});
+            units.push({
+              type: 'text',
+              text: segment,
+              ...(run.style === undefined ? {} : {style: run.style}),
+            });
           }
         }
       }
@@ -588,19 +597,41 @@ export function createDsl4TurboWarpActorPlatform(options: {
     };
     const installFigure = async (handle: Dsl4BubbleHandle) => {
       const descriptor = value.figure;
-      if (!isRecord(descriptor) || typeof descriptor.asset !== 'string' || typeof descriptor.alt !== 'string' ||
-          !options.resolveFigure || !handle.setFigure) return;
-      const figure: Dsl4SpeechFigure = {asset: descriptor.asset, alt: descriptor.alt,
-        ...(typeof descriptor.caption === 'string' ? {caption: descriptor.caption} : {})};
+      if (
+        !isRecord(descriptor) ||
+        typeof descriptor.asset !== 'string' ||
+        typeof descriptor.alt !== 'string' ||
+        !options.resolveFigure ||
+        !handle.setFigure
+      )
+        return;
+      const figure: Dsl4SpeechFigure = {
+        asset: descriptor.asset,
+        alt: descriptor.alt,
+        ...(typeof descriptor.caption === 'string' ? {caption: descriptor.caption} : {}),
+      };
       let acquired: Dsl4FigureResource | undefined;
       try {
-        const resource = acquired = await options.resolveFigure(figure.asset);
+        const resource = (acquired = await options.resolveFigure(figure.asset));
         if (state !== 'running' || bubbleHandle !== handle) return;
-        if (handle.setFigure({url: resource.url, alt: figure.alt, onOpen: () => {
-          if (figureResource === resource) nativeViewerOpened = options.openFigure?.(figure, resource) === true;
-        }})) {figureResource = resource; acquired = undefined;}
-      } catch { /* A missing or unsupported figure must not interrupt speech. */ }
-      finally {acquired?.release();}
+        if (
+          handle.setFigure({
+            url: resource.url,
+            alt: figure.alt,
+            onOpen: () => {
+              if (figureResource === resource)
+                nativeViewerOpened = options.openFigure?.(figure, resource) === true;
+            },
+          })
+        ) {
+          figureResource = resource;
+          acquired = undefined;
+        }
+      } catch {
+        /* A missing or unsupported figure must not interrupt speech. */
+      } finally {
+        acquired?.release();
+      }
     };
     let presentationTail = Promise.resolve();
 
@@ -653,7 +684,10 @@ export function createDsl4TurboWarpActorPlatform(options: {
             actor,
             actorKey: actor.id,
             kind: kind === 'narration' ? 'say' : kind,
-            text: typeof visibleText === 'string' ? visibleText : dsl4RunsForRenderer(visibleText, options.inlineStyles),
+            text:
+              typeof visibleText === 'string'
+                ? visibleText
+                : dsl4RunsForRenderer(visibleText, options.inlineStyles),
             styleName:
               bubbleStyle === '__dsl4_default__' && kind === 'think'
                 ? '__dsl4_default_think__'
@@ -672,14 +706,29 @@ export function createDsl4TurboWarpActorPlatform(options: {
             for (const motion of bubbleMotions) await createdHandle.animate(motion);
           }
         } else {
-          await bubbleHandle.setText(typeof visibleText === 'string' ? visibleText : dsl4RunsForRenderer(visibleText, options.inlineStyles));
+          await bubbleHandle.setText(
+            typeof visibleText === 'string'
+              ? visibleText
+              : dsl4RunsForRenderer(visibleText, options.inlineStyles),
+          );
           if (fullyRevealed && waitForAdvance) {
             await bubbleHandle.setAnimationMode(continueAnimationMode);
           }
         }
-        if (kind === 'say' && !(isRecord(context) && isRecord(context.signal) && context.signal.aborted)) {
-          try { options.onChatSpeech?.({actor: String(actor.id), context, text: visibleText, figure: value.figure}); }
-          catch { /* Presentation observers must not break the story. */ }
+        if (
+          kind === 'say' &&
+          !(isRecord(context) && isRecord(context.signal) && context.signal.aborted)
+        ) {
+          try {
+            options.onChatSpeech?.({
+              actor: String(actor.id),
+              context,
+              text: visibleText,
+              figure: value.figure,
+            });
+          } catch {
+            /* Presentation observers must not break the story. */
+          }
         }
       });
       void presentationTail.catch((error) => fail(error));

@@ -106,6 +106,30 @@ describe('published DSL 4 release overlay', () => {
     await assert.rejects(prepareSiteRecord(source, {environment: {}, fetchImpl}), /no verified/u);
   });
 
+  it('allows only the resolved version during explicit main prepublication verification', async () => {
+    const environment = {
+      KAMISHIBAI_RELEASE_CHECK: '1',
+      GITHUB_ACTIONS: 'true',
+      GITHUB_REF: 'refs/heads/main',
+      KAMISHIBAI_RELEASE_CHECK_TAG: `v${version}`,
+    };
+    const {fetchImpl, calls} = fixture({missingRecord: true});
+    assert.equal(await prepareSiteRecord(source, {environment, fetchImpl}), null);
+    assert.equal(calls.length, 0);
+    await assert.rejects(
+      prepareSiteRecord(source, {
+        environment: {...environment, KAMISHIBAI_RELEASE_CHECK_TAG: 'v0.0.0'},
+        fetchImpl,
+      }),
+    );
+    await assert.rejects(
+      prepareSiteRecord(source, {
+        environment: {...environment, GITHUB_REF: 'refs/heads/other'},
+        fetchImpl,
+      }),
+    );
+  });
+
   it('restores strict overlay verification after the publication record is attached', async () => {
     assert.deepEqual(await prepareSiteRecord(source, {environment: {}, ...fixture()}), published);
   });

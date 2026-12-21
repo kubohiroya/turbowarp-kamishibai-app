@@ -852,7 +852,9 @@ test('resolves named inline style while revealing ordinary speech', async () => 
       async show(input: unknown) {
         calls.push(['show', input]);
         return {
-          async setText(text: unknown) {calls.push(['setText', text]);},
+          async setText(text: unknown) {
+            calls.push(['setText', text]);
+          },
           async setAnimationMode() {},
           async close() {},
         };
@@ -861,16 +863,31 @@ test('resolves named inline style while revealing ordinary speech', async () => 
     },
   });
   const operation = platform.host.createSay(hero.target, {
-    text: [{span: {text: '保存', style: 'keyword'}}, 'と', {ruby: {base: '履歴', reading: 'りれき'}}],
-    waitFor: 'advance', bubbleStyle: 'dialogue', characterIntervalSeconds: 0.1,
+    text: [
+      {span: {text: '保存', style: 'keyword'}},
+      'と',
+      {ruby: {base: '履歴', reading: 'りれき'}},
+    ],
+    waitFor: 'advance',
+    bubbleStyle: 'dialogue',
+    characterIntervalSeconds: 0.1,
   });
   const pending = operation.start();
-  const flush = async () => {for (let i = 0; i < 8; i++) await Promise.resolve();};
+  const flush = async () => {
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+  };
   await flush();
-  assert.deepEqual(requireRecord(calls[0]?.[1], 'show input').text, [{type: 'text', text: '保', appearance}]);
-  for (let i = 0; i < 3; i++) {clock.advance(100); await flush();}
+  assert.deepEqual(requireRecord(calls[0]?.[1], 'show input').text, [
+    {type: 'text', text: '保', appearance},
+  ]);
+  for (let i = 0; i < 3; i++) {
+    clock.advance(100);
+    await flush();
+  }
   assert.deepEqual(calls.filter(([name]) => name === 'setText').at(-1)?.[1], [
-    {type: 'text', text: '保存', appearance}, {type: 'text', text: 'と'}, {type: 'ruby', base: '履歴', reading: 'りれき'},
+    {type: 'text', text: '保存', appearance},
+    {type: 'text', text: 'と'},
+    {type: 'ruby', base: '履歴', reading: 'りれき'},
   ]);
   operation.finish('advance');
   await pending;
@@ -1657,7 +1674,9 @@ test('ordinary speech installs the validated figure and releases its lease on ad
   const hero = fakeActor();
   const clock = manualScheduler();
   let attachment: {url: string; alt: string; onOpen(): void} | undefined;
-  let released = 0, opened = 0, closed = 0;
+  let released = 0,
+    opened = 0,
+    closed = 0;
   const platform = createDsl4TurboWarpActorPlatform({
     runtimeHost: createTestTurboWarpRuntimeHost({targets: [hero.target]}),
     scheduler: clock.scheduler,
@@ -1665,7 +1684,13 @@ test('ordinary speech installs the validated figure and releases its lease on ad
     speechAdvanceTypewriterEnabled: true,
     async resolveFigure(asset) {
       assert.equal(asset, 'diagram');
-      return {url: 'blob:diagram', mimeType: 'image/svg+xml', release() {released++;}};
+      return {
+        url: 'blob:diagram',
+        mimeType: 'image/svg+xml',
+        release() {
+          released++;
+        },
+      };
     },
     openFigure(figure, resource) {
       assert.equal(figure.alt, '図版');
@@ -1673,11 +1698,16 @@ test('ordinary speech installs the validated figure and releases its lease on ad
       opened++;
       return true;
     },
-    closeFigure() {closed++;},
+    closeFigure() {
+      closed++;
+    },
     bubbleComposition: {
       async show() {
         return {
-          setFigure(figure: typeof attachment) {attachment = figure; return true;},
+          setFigure(figure: typeof attachment) {
+            attachment = figure;
+            return true;
+          },
           async setAnimationMode() {},
           async close() {},
         };
@@ -1686,7 +1716,9 @@ test('ordinary speech installs the validated figure and releases its lease on ad
     },
   });
   const operation = platform.host.createSay(hero.target, {
-    text: '図を見てね', waitFor: 'advance', figure: {asset: 'diagram', alt: '図版'},
+    text: '図を見てね',
+    waitFor: 'advance',
+    figure: {asset: 'diagram', alt: '図版'},
   });
   const pending = operation.start();
   for (let i = 0; i < 12; i++) await Promise.resolve();

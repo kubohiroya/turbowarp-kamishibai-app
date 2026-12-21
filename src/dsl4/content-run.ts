@@ -38,9 +38,14 @@ function textRun(text: string, style?: string): Dsl4TextContentRun {
 }
 
 function spanRun(value: unknown): Dsl4TextContentRun {
-  if (!isRecord(value) || Object.keys(value).length !== 2 ||
-      typeof value.text !== 'string' || !value.text ||
-      typeof value.style !== 'string' || !value.style) {
+  if (
+    !isRecord(value) ||
+    Object.keys(value).length !== 2 ||
+    typeof value.text !== 'string' ||
+    !value.text ||
+    typeof value.style !== 'string' ||
+    !value.style
+  ) {
     throw contentRunError('A span must provide text and a named style');
   }
   return textRun(value.text, value.style);
@@ -48,20 +53,31 @@ function spanRun(value: unknown): Dsl4TextContentRun {
 
 /** Resolve names once at the host boundary. Renderer packages know only appearance. */
 export type Dsl4InlineAppearance = Readonly<{color?: string; fontWeight?: 'normal' | 'bold'}>;
-export function resolveDsl4InlineAppearance(style: string | undefined, definitions: unknown): Dsl4InlineAppearance | undefined {
+export function resolveDsl4InlineAppearance(
+  style: string | undefined,
+  definitions: unknown,
+): Dsl4InlineAppearance | undefined {
   if (!style || !isRecord(definitions) || !Object.hasOwn(definitions, style)) return undefined;
   const spec = definitions[style];
   if (!isRecord(spec)) return undefined;
   return Object.freeze({
-    ...(typeof spec.color === 'string' && /^#[0-9a-f]{6}$/i.test(spec.color) ? {color: spec.color} : {}),
-    ...(spec.fontWeight === 'normal' || spec.fontWeight === 'bold' ? {fontWeight: spec.fontWeight} : {}),
+    ...(typeof spec.color === 'string' && /^#[0-9a-f]{6}$/i.test(spec.color)
+      ? {color: spec.color}
+      : {}),
+    ...(spec.fontWeight === 'normal' || spec.fontWeight === 'bold'
+      ? {fontWeight: spec.fontWeight}
+      : {}),
   });
 }
 export function dsl4RunsForRenderer(runs: readonly Dsl4ContentRun[], definitions: unknown) {
-  return runs.map(run => {
+  return runs.map((run) => {
     if (run.type === 'ruby') return run;
     const appearance = resolveDsl4InlineAppearance(run.style, definitions);
-    return Object.freeze({type: 'text' as const, text: run.text, ...(appearance === undefined ? {} : {appearance})});
+    return Object.freeze({
+      type: 'text' as const,
+      text: run.text,
+      ...(appearance === undefined ? {} : {appearance}),
+    });
   });
 }
 
@@ -104,7 +120,9 @@ export function normalizeDsl4ContentRuns(value: unknown): readonly Dsl4ContentRu
         if (typeof item.text !== 'string') {
           throw contentRunError('A text content run text must be a string');
         }
-        return Object.hasOwn(item, 'style') ? spanRun({text: item.text, style: item.style}) : textRun(item.text);
+        return Object.hasOwn(item, 'style')
+          ? spanRun({text: item.text, style: item.style})
+          : textRun(item.text);
       }
       if (Object.hasOwn(item, 'span') && Object.keys(item).length === 1) return spanRun(item.span);
       if (item.type === 'ruby') {

@@ -9,7 +9,7 @@ export const dsl4RuntimeProvenance = Object.freeze([
   {
     title: 'Kamishibai DSL 4.0 Runtime',
     source: 'turbowarp-kamishibai-app',
-    version: '4.0.113',
+    version: '4.0.114',
     copyright: 'Hiroya Kubo',
     license: 'MPL-2.0',
   },
@@ -58,7 +58,7 @@ export const dsl4RuntimeProvenance = Object.freeze([
   {
     title: 'Bubble',
     source: '@kubohiroya/turbowarp-bubble',
-    version: '0.25.1',
+    version: '0.26.0',
     copyright: 'Hiroya Kubo',
     license: 'MPL-2.0',
   },
@@ -72,7 +72,7 @@ export const dsl4RuntimeProvenance = Object.freeze([
   {
     title: 'SVG Text',
     source: '@kubohiroya/turbowarp-svg-text',
-    version: '0.17.3',
+    version: '0.18.0',
     copyright: 'Hiroya Kubo',
     license: 'MPL-2.0',
   },

@@ -4,7 +4,7 @@
 
 ```yaml
 inlineStyles:
-  keyword: {color: "#1d4ed8", fontWeight: bold}
+  keyword: {color: '#1d4ed8', fontWeight: bold}
   important: {fontWeight: bold}
 assets:
   git_snapshot:

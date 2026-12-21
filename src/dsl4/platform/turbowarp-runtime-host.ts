@@ -689,12 +689,26 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
   }>;
   const viewportOwner = createDsl4ViewportOwner(options.runtime, component.storyDocument.viewport);
   let assetSession: ReturnType<typeof createDsl4PlatformAssetSession> | null = null;
-  const chatPresentation = createDsl4ChatPresentation(options.runtime as Record<string, unknown>, component.storyDocument,
-    async asset => {
-      const manager = assetSession?.assetManagerComposition as unknown as {resolveDOMImageResource?: (asset: string) => Promise<{url: string; mimeType: string; release(): void}>} | undefined;
-      if (!manager || typeof manager.resolveDOMImageResource !== 'function') throw new Error('Figure unavailable');
-      return await manager.resolveDOMImageResource(asset) as {url: string; mimeType: string; release(): void};
-    });
+  const chatPresentation = createDsl4ChatPresentation(
+    options.runtime as Record<string, unknown>,
+    component.storyDocument,
+    async (asset) => {
+      const manager = assetSession?.assetManagerComposition as unknown as
+        | {
+            resolveDOMImageResource?: (
+              asset: string,
+            ) => Promise<{url: string; mimeType: string; release(): void}>;
+          }
+        | undefined;
+      if (!manager || typeof manager.resolveDOMImageResource !== 'function')
+        throw new Error('Figure unavailable');
+      return (await manager.resolveDOMImageResource(asset)) as {
+        url: string;
+        mimeType: string;
+        release(): void;
+      };
+    },
+  );
   let actorPlatform: ReturnType<typeof createDsl4TurboWarpActorPlatform> | null = null;
   let mediaPort: ReturnType<typeof createDsl4MediaActionPort> | null = null;
   let audioPort: ReturnType<typeof createDsl4AudioActionPort> | null = null;

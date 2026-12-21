@@ -253,7 +253,11 @@ export function createDsl4SvgTextPlatform(
         ensureActive();
         // Ruby needs the rich renderer; plain text keeps the simpler path and its existing layout.
         if (dsl4ContentRunsNeedRichText(runs)) {
-          composition.setRichText({styleName, target, runs: dsl4RunsForRenderer(runs, storyDocument.inlineStyles)});
+          composition.setRichText({
+            styleName,
+            target,
+            runs: dsl4RunsForRenderer(runs, storyDocument.inlineStyles),
+          });
         } else {
           composition.setText({styleName, target, text: dsl4PlainTextFromContentRuns(runs)});
         }

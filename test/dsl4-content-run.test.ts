@@ -92,10 +92,17 @@ test('rejects malformed body text with the content run diagnostic', () => {
 });
 
 test('named span styles survive normalization, but plain-text consumers see only text', () => {
-  const authored = ['保存と', {span: {text: 'コミット', style: 'keyword'}}, {ruby: {base: '履歴', reading: 'りれき'}}];
+  const authored = [
+    '保存と',
+    {span: {text: 'コミット', style: 'keyword'}},
+    {ruby: {base: '履歴', reading: 'りれき'}},
+  ];
   const runs = normalizeDsl4ContentRuns(authored);
-  assert.deepEqual(runs[1], {type:'text', text:'コミット', style:'keyword'});
+  assert.deepEqual(runs[1], {type: 'text', text: 'コミット', style: 'keyword'});
   assert.deepEqual(normalizeDsl4ContentRuns(runs), runs);
   assert.equal(dsl4PlainTextFromContentRuns(runs), '保存とコミット履歴');
-  assert.throws(() => normalizeDsl4ContentRuns([{span:{text:'保存', style:{color:'#123456'}}}]), /named style/);
+  assert.throws(
+    () => normalizeDsl4ContentRuns([{span: {text: '保存', style: {color: '#123456'}}}]),
+    /named style/,
+  );
 });

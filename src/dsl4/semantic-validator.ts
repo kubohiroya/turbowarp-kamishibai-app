@@ -535,21 +535,37 @@ export function validateDsl4Semantics(
         if (Array.isArray(speech.text)) {
           speech.text.forEach((run, i) => {
             if (run && typeof run === 'object' && 'span' in run) {
-              addReferenceIssue(issues, inlineStyles, run.span?.style, undefined,
-                `${actionPath}.text[${i}].span.style`);
+              addReferenceIssue(
+                issues,
+                inlineStyles,
+                run.span?.style,
+                undefined,
+                `${actionPath}.text[${i}].span.style`,
+              );
             }
           });
         }
         if (speech.figure) {
           const id = speech.figure.asset;
           addReferenceIssue(issues, assets, id, 'image', `${actionPath}.figure.asset`);
-          const spec = typeof id === 'string' && Object.hasOwn(assets, id)
-            ? assets[id] as Record<string, unknown> : undefined;
-          if (spec && (spec.delivery === 'remote' || spec.loading === 'lazy' ||
-            spec.retention === 'scene' || typeof spec.file !== 'string' ||
-            !spec.file.toLowerCase().endsWith('.svg'))) {
-            issues.push({code: 'K4-SPEECH-FIGURE-001', path: `${actionPath}.figure.asset`,
-              message: 'A speech figure must be a local SVG image, eager and retained for the story'});
+          const spec =
+            typeof id === 'string' && Object.hasOwn(assets, id)
+              ? (assets[id] as Record<string, unknown>)
+              : undefined;
+          if (
+            spec &&
+            (spec.delivery === 'remote' ||
+              spec.loading === 'lazy' ||
+              spec.retention === 'scene' ||
+              typeof spec.file !== 'string' ||
+              !spec.file.toLowerCase().endsWith('.svg'))
+          ) {
+            issues.push({
+              code: 'K4-SPEECH-FIGURE-001',
+              path: `${actionPath}.figure.asset`,
+              message:
+                'A speech figure must be a local SVG image, eager and retained for the story',
+            });
           }
         }
       }
