@@ -922,7 +922,7 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'This runtime does not support shared story presentation',
     ],
     explanation: [
-      'この台本では、BGMループ、舞台ボタン、暗転・明転レイヤー、字幕形式、終演表示のいずれかを使っています。',
+      'この台本では、BGMループ、舞台ボタン、暗転・明転レイヤー、字幕形式、台本の終わりに到達したときのカードのいずれかを使っています。',
       'The script uses looped music, stage buttons, overlay transitions, caption layouts, or an ending card.',
     ],
     recovery: [

@@ -242,7 +242,7 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       macro: '命令マクロ [NAME] = JSON [VALUE]',
       includeMacro: '命令マクロ [MACRO] を呼ぶ 引数 JSON [ARGS]',
       titleScreen: '起動画面の作品情報 = JSON [VALUE]',
-      ending: '自然終演の設定 = JSON [VALUE]',
+      ending: '台本の終わりに到達したときの設定 = JSON [VALUE]',
       cover: '表紙 = JSON [VALUE]',
       loading: '読み込み画面 = JSON [VALUE]',
       recognition: '認識 = JSON [VALUE]',

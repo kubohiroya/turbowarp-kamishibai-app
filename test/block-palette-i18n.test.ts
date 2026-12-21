@@ -213,6 +213,14 @@ describe('Japanese texts', () => {
       'else',
     ]);
   });
+
+  test('the ending block says when it applies in plain words, with its opcode and argument unchanged', () => {
+    for (const translations of [dsl4AuthoringTranslations, dsl4RuntimeTranslations]) {
+      const texts = translations.ja!.blocks!;
+      expect(texts.ending).toBe('台本の終わりに到達したときの設定 = JSON [VALUE]');
+      expect(JSON.stringify(texts)).not.toContain('終演');
+    }
+  });
 });
 
 describe('script relation declarations', () => {
