@@ -479,8 +479,7 @@ function normalizeAction(
     args = {[argumentName]: sourceArguments};
   }
 
-  const anchor =
-    typeof argumentRecord?.anchor === 'string' ? argumentRecord.anchor : undefined;
+  const anchor = typeof argumentRecord?.anchor === 'string' ? argumentRecord.anchor : undefined;
   delete args.anchor;
   if (
     !customAction &&

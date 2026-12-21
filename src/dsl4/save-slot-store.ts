@@ -412,8 +412,7 @@ export function createDsl4SaveSlotStore({
           const request = store.get(key);
           request.onsuccess = () => {
             const progress = (request.result as {progress?: unknown} | undefined)?.progress as
-              | {completedSceneIds?: unknown; sceneOrder?: unknown}
-              | undefined;
+              {completedSceneIds?: unknown; sceneOrder?: unknown} | undefined;
             if (!progress || !Array.isArray(progress.completedSceneIds)) {
               result(null);
               return;

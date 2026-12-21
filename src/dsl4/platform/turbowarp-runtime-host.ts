@@ -2453,7 +2453,9 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
       return collectDsl4DeepLinkTargets(scenes as Parameters<typeof collectDsl4DeepLinkTargets>[0]);
     },
     getControlProfile() {
-      const artifact = successfulStartup.runtimeComponent.runtimeArtifact as {controlProfile?: unknown};
+      const artifact = successfulStartup.runtimeComponent.runtimeArtifact as {
+        controlProfile?: unknown;
+      };
       return String(artifact.controlProfile);
     },
     getState() {
