@@ -194,7 +194,7 @@ export function createDsl4AudioActionPort(options: {
         'volume',
         'muted',
         'playbackRate',
-        'stableId',
+        'anchor',
         'fadeIn',
         'fadeOut',
       ];
@@ -301,7 +301,7 @@ export function createDsl4AudioActionPort(options: {
         !dsl4VideoOperations.includes(operation) ||
         Object.keys(args).some(
           (key) =>
-            !['id', 'operation', 'stableId', ...fades, ...(field ? [field] : [])].includes(key),
+            !['id', 'operation', 'anchor', ...fades, ...(field ? [field] : [])].includes(key),
         )
       ) {
         throw failure('ARGUMENT', 'Invalid audio operation or value');

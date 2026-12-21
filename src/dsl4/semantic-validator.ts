@@ -206,7 +206,7 @@ export function validateDsl4Semantics(
     string,
     Record<string, unknown>
   >;
-  const stableIds = new Map();
+  const anchors = new Map();
   const storyInputCodes = new Map();
 
   for (const section of identifierSections) {
@@ -515,17 +515,17 @@ export function validateDsl4Semantics(
       const value = action[key];
       const actionPath = `${actionBasePath}[${actionIndex}][${JSON.stringify(key)}]`;
       if (value && typeof value === 'object' && !Array.isArray(value)) {
-        const stableId = (value as Record<string, unknown>).stableId;
-        if (typeof stableId === 'string') {
-          const previousPath = stableIds.get(stableId);
+        const anchor = (value as Record<string, unknown>).anchor;
+        if (typeof anchor === 'string') {
+          const previousPath = anchors.get(anchor);
           if (previousPath) {
             issues.push({
-              code: 'K4-STABLE-ID-001',
-              path: `${actionPath}.stableId`,
-              message: `stableId ${stableId} is already used at ${previousPath}`,
+              code: 'K4-ANCHOR-001',
+              path: `${actionPath}.anchor`,
+              message: `anchor ${anchor} is already used at ${previousPath}`,
             });
           } else {
-            stableIds.set(stableId, `${actionPath}.stableId`);
+            anchors.set(anchor, `${actionPath}.anchor`);
           }
         }
       }

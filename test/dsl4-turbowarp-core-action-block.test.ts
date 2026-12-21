@@ -327,7 +327,7 @@ test('normalizes block inputs through their manifest Schema definitions', () => 
       'say',
       {
         TARGET: 'Hero',
-        SPEC: '{"text":"hello","seconds":1,"styles":["novel"],"stableId":"speech-1"}',
+        SPEC: '{"text":"hello","seconds":1,"styles":["novel"],"anchor":"speech-1"}',
       },
       'Hero',
       {text: 'hello', seconds: 1, styles: ['novel']},

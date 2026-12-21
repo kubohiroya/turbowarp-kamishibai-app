@@ -1067,24 +1067,24 @@ iconへ反映します。
 
 | action                    | 引数                                                                                                                                                                                                |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stage`                   | backdrop ID、または`{backdrop, transition?, stableId?}`                                                                                                                                             |
-| `bgm`                     | sound ID、または`{sound, transition?, restart?, loop?, volume?, stableId?}`                                                                                                                         |
-| `stopBgm`                 | 引数なし（`stopBgm:`）、fade-out 秒数、または`{seconds?, stableId?}`                                                                                                                                |
-| `setBgmVolume`            | 0〜100、または`{volume, seconds?, stableId?}`                                                                                                                                                       |
-| `sound`                   | sound ID、または`{sound, stableId?}`                                                                                                                                                                |
-| `wait`                    | 秒数、または`{seconds, stableId?}`                                                                                                                                                                  |
+| `stage`                   | backdrop ID、または`{backdrop, transition?, anchor?}`                                                                                                                                             |
+| `bgm`                     | sound ID、または`{sound, transition?, restart?, loop?, volume?, anchor?}`                                                                                                                         |
+| `stopBgm`                 | 引数なし（`stopBgm:`）、fade-out 秒数、または`{seconds?, anchor?}`                                                                                                                                |
+| `setBgmVolume`            | 0〜100、または`{volume, seconds?, anchor?}`                                                                                                                                                       |
+| `sound`                   | sound ID、または`{sound, anchor?}`                                                                                                                                                                |
+| `wait`                    | 秒数、または`{seconds, anchor?}`                                                                                                                                                                  |
 | `debugger`                | 引数なし（`debugger:`）                                                                                                                                                                             |
-| `broadcastMessageAndWait` | message名、または`{message, saveSafe?, stableId?}`                                                                                                                                                  |
-| `transition`              | `{effect, seconds, layer?, holdSeconds?, stableId?}`                                                                                                                                                |
-| `goto`                    | scene ID、または`{scene, stableId?}`                                                                                                                                                                |
-| `branch`                  | branch ID、または`{branch, stableId?}`                                                                                                                                                              |
+| `broadcastMessageAndWait` | message名、または`{message, saveSafe?, anchor?}`                                                                                                                                                  |
+| `transition`              | `{effect, seconds, layer?, holdSeconds?, anchor?}`                                                                                                                                                |
+| `goto`                    | scene ID、または`{scene, anchor?}`                                                                                                                                                                |
+| `branch`                  | branch ID、または`{branch, anchor?}`                                                                                                                                                              |
 | `setVariable`             | `{name, value}`または`{name, expression}`                                                                                                                                                           |
 | `changeVariable`          | `{name, by}`                                                                                                                                                                                        |
 | `toggleVariable`          | variable ID、または`{name}`                                                                                                                                                                         |
 | `keyInputToChangeScene`   | `KeyboardEvent.code`からscene IDへのmapping                                                                                                                                                         |
 | `touchInputToChangeScene` | actor IDからscene IDへのmapping                                                                                                                                                                     |
 | `poseInputToChangeScene`  | pose IDからscene IDへのmapping                                                                                                                                                                      |
-| `choice`                  | `{options, presentation?, timeout?, stableId?}`。optionごとに`{scene, key?, touch?, pose?, label?, button?, variables?}`。`label`は`{text\|labelId, style, actor?}`。`timeout`は`{seconds, option}` |
+| `choice`                  | `{options, presentation?, timeout?, anchor?}`。optionごとに`{scene, key?, touch?, pose?, label?, button?, variables?}`。`label`は`{text\|labelId, style, actor?}`。`timeout`は`{seconds, option}` |
 
 `transition`は見た目の効果だけを実行し、scene遷移を暗黙に行いません。scene移動には別の`goto`、
 `branch`または入力actionを使います。
@@ -1096,7 +1096,7 @@ iconへ反映します。
 `debugger`はdevelopment debug executionの停止境界です。`dsl4Debugger`が有効な非埋め込み
 Standard SB3と、`dsl4EditorDebugger`が有効なエディタ上の埋め込み作品（authoring runtime）では
 action実行直前に停止し、配布用のplayback runtime・packager・Web Playerでは副作用なしのno-opとして
-直ちに完了します。引数、`stableId`、actor prefixは受理しません。実行modeとUI契約は
+直ちに完了します。引数、`anchor`、actor prefixは受理しません。実行modeとUI契約は
 [`DSL 4.0 debug execution`](dsl-4-debug-execution.md)を正本とします。
 Standard TurboWarp surfaceは3.2互換の`fadeOut`、`fadeUp`、`fadeToWhite`、`fadeFromWhite`、`reset`を
 Stageのbrightness効果として描画します。actionのskip／cancel時は効果の終端値を同期的に確定してから次へ進みます。
@@ -1195,7 +1195,7 @@ Scratch側では`playMiniGame`や`playCostumeAnimation`の「メッセージを�
 - broadcastMessageAndWait: showEndingEffects
 - broadcastMessageAndWait:
     message: showEndingEffects
-    stableId: endingEffects
+    anchor: endingEffects
 ```
 
 receiverはScratchの変数・リスト・spriteなど、セーブポイントが保持しない状態を変えられるため、このactionを
@@ -1232,16 +1232,16 @@ scene切替・終了・素材解放では即時停止と回収を行い、フェ
 
 | action                     | 引数                                                                                                                                                                                                                               |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Actor.show`               | `{skin, x, y, scale, transition?, stableId?}`                                                                                                                                                                                      |
-| `Actor.hide`               | `{transition?, stableId?}`                                                                                                                                                                                                         |
-| `Actor.setTransparency`    | 0〜100、`{transparency, stableId?}`、または`{from, to, seconds, background?, stableId?}`                                                                                                                                           |
-| `Actor.moveTo`             | `{x, y, seconds, easing?, stableId?}`                                                                                                                                                                                              |
-| `Actor.say`／`Actor.think` | `{text, closePolicy?, seconds?, waitFor?, styles?, characterIntervalSeconds?, startSound?, characterSound?, noSoundCharacters?, restCharacters?, restCharacterIntervalSeconds?, stableId?}`。`text`は文字列またはcontent runの並び |
-| `Actor.setSkin`            | skin ID、または`{skin, scale?, transition?, stableId?}`                                                                                                                                                                            |
-| `Actor.setLayer`           | `front`／`back`／相対layer数、または`{layer, stableId?}`                                                                                                                                                                           |
-| `Actor.loop`               | `{steps: [{skin, seconds}, ...], stableId?}`                                                                                                                                                                                       |
-| `Actor.setText`            | `{text, style, stableId?}`。`text`は文字列またはcontent runの並び                                                                                                                                                                  |
-| `Actor.pose`               | `{steps, stableId?}`                                                                                                                                                                                                               |
+| `Actor.show`               | `{skin, x, y, scale, transition?, anchor?}`                                                                                                                                                                                      |
+| `Actor.hide`               | `{transition?, anchor?}`                                                                                                                                                                                                         |
+| `Actor.setTransparency`    | 0〜100、`{transparency, anchor?}`、または`{from, to, seconds, background?, anchor?}`                                                                                                                                           |
+| `Actor.moveTo`             | `{x, y, seconds, easing?, anchor?}`                                                                                                                                                                                              |
+| `Actor.say`／`Actor.think` | `{text, closePolicy?, seconds?, waitFor?, styles?, characterIntervalSeconds?, startSound?, characterSound?, noSoundCharacters?, restCharacters?, restCharacterIntervalSeconds?, anchor?}`。`text`は文字列またはcontent runの並び |
+| `Actor.setSkin`            | skin ID、または`{skin, scale?, transition?, anchor?}`                                                                                                                                                                            |
+| `Actor.setLayer`           | `front`／`back`／相対layer数、または`{layer, anchor?}`                                                                                                                                                                           |
+| `Actor.loop`               | `{steps: [{skin, seconds}, ...], anchor?}`                                                                                                                                                                                       |
+| `Actor.setText`            | `{text, style, anchor?}`。`text`は文字列またはcontent runの並び                                                                                                                                                                  |
+| `Actor.pose`               | `{steps, anchor?}`                                                                                                                                                                                                               |
 
 ### content runとruby
 
@@ -1449,10 +1449,10 @@ duration数を同じ構造に固定し、少なくとも一つのdurationを正�
 sceneへ移動します。どちらもsceneの`recognitionModel`を使い、画像認識では`recognitionMode: image`を
 明示します。
 
-一つのaction mappingに複数のaction keyを置けません。`stableId`は任意ですが、指定した場合は
+一つのaction mappingに複数のaction keyを置けません。`anchor`は任意ですが、指定した場合は
 文書全体で一意にします。
 
-入力actionへ`stableId`を付ける場合は、遷移mappingを`routes`の下へ移します。
+入力actionへ`anchor`を付ける場合は、遷移mappingを`routes`の下へ移します。
 
 `choice`はステージ上のボタン・キー・登場人物へのタッチ・ポーズを同時に待ち、最初に入力が
 届いたoptionの`scene`へ移動します。各optionには`scene`と、`button`、`key`、`touch`のいずれかが
@@ -1577,7 +1577,7 @@ optionに`button`を書くと、待機中に作品上へクリック・タップ
 
 ```yaml
 - keyInputToChangeScene:
-    stableId: routeSelection
+    anchor: routeSelection
     routes:
       Digit1: rescue
       Digit2: ending
@@ -1631,7 +1631,7 @@ Custom actionは作品固有の工夫をScratch blockで加える任意機能で
 
 ```yaml
 - Hero.wave:
-    stableId: firstWave
+    anchor: firstWave
     arguments:
       speed: fast
       count: 3
@@ -1639,7 +1639,7 @@ Custom actionは作品固有の工夫をScratch blockで加える任意機能で
 
 target actorとaction名を`Actor.action`で表し、異なる役割を持つ引数は`arguments`内のnamed mappingで
 表します。位置listは許可しません。引数がないactionは`Hero.wave: {}`と書きます。外側で許可するkeyは
-`arguments`と`stableId`だけです。
+`arguments`と`anchor`だけです。
 
 台本をparseする前にTurboWarp adapterがcustom action用hatを検出し、一つの不変な
 `ActionRegistrySnapshot`を生成します。各登録は次を持ちます。
@@ -1676,7 +1676,7 @@ JSON Schemaは型、必須項目、未知key、actionの引数形を検証しま
 - 参照するscene、branch、actor、style、assetが定義済みであること
 - 参照assetの`kind`とcostumeの`target`が利用箇所に合うこと
 - branchの`else`が一件だけ存在して末尾にあること
-- `stableId`が文書全体で一意であること
+- `anchor`が文書全体で一意であること
 - `file`が安全なローカル相対pathであること
 - 構文識別子がUnicode NFCであり、asset／scene IDが空でないこと
 - keymapと作品内入力に衝突がないこと
@@ -1701,7 +1701,7 @@ JSON Schemaは型、必須項目、未知key、actionの引数形を検証しま
 | `K4-REF-003`             | costume targetがactorと一致しない              |
 | `K4-ASSET-001`           | `file`が安全なローカル相対pathではない         |
 | `K4-BRANCH-001`          | branchの末尾が`else`ではない                   |
-| `K4-STABLE-ID-001`       | `stableId`が文書内で重複                       |
+| `K4-ANCHOR-001`       | `anchor`が文書内で重複                       |
 | `K4-KEY-001`             | navigation keymapと作品内key inputが衝突       |
 | `K4-CHOICE-001`          | `choice`の複数optionが同じ入力を使う           |
 | `K4-CHOICE-002`          | `choice`の`timeout.option`がoptionsにない      |

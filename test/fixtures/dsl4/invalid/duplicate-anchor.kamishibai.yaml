@@ -2,8 +2,8 @@ kamishibai: '4.0'
 scenes:
   opening:
     - wait:
-        stableId: duplicated
+        anchor: duplicated
         seconds: 1
     - wait:
-        stableId: duplicated
+        anchor: duplicated
         seconds: 2

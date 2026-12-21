@@ -71,7 +71,7 @@ test('empty items allow no-op bodies and reject unknowable column references', (
   );
 });
 
-test('nested repeat resolves lexical scopes and gives repeated stable IDs distinct values', () => {
+test('nested repeat resolves lexical scopes', () => {
   const result = compile([
     {
       repeat: {
@@ -82,7 +82,7 @@ test('nested repeat resolves lexical scopes and gives repeated stable IDs distin
             repeat: {
               times: 2,
               as: 'inner',
-              do: [{wait: {seconds: {ref: 'outer.number'}, stableId: 'pause'}}],
+              do: [{wait: {seconds: {ref: 'outer.number'}}}],
             },
           },
         ],
@@ -91,13 +91,12 @@ test('nested repeat resolves lexical scopes and gives repeated stable IDs distin
   ]);
   const sequence = (result.story.scenes as Record<string, Record<string, unknown>[]>).opening!;
   const waits = sequence.flatMap((action) =>
-    typeof action.wait === 'object' ? [action.wait as {seconds: number; stableId: string}] : [],
+    typeof action.wait === 'object' ? [action.wait as {seconds: number}] : [],
   );
   assert.deepEqual(
     waits.map((args) => args.seconds),
     [1, 1, 2, 2],
   );
-  assert.equal(new Set(waits.map((args) => args.stableId)).size, 4);
 });
 
 test('all rows and unselected arms are checked rather than silently discarded', () => {
@@ -157,4 +156,21 @@ test('host policy may lower but never raise narrative iteration limits', () => {
     /Iteration count/,
   );
   assert.throws(() => compileDsl4NarrativeSource(story([]), {maxIterations: 1025}), /only lower/);
+});
+
+test('rejects an anchor inside repeat, because each iteration would expand it separately', () => {
+  assert.throws(
+    () =>
+      compile([
+        {
+          repeat: {
+            times: 2,
+            as: 'row',
+            do: [{wait: {seconds: 1, anchor: 'pause'}}],
+          },
+        },
+      ]),
+    (error: unknown) =>
+      error instanceof Error && (error as {code?: unknown}).code === 'K4-ANCHOR-REPEAT-001',
+  );
 });
