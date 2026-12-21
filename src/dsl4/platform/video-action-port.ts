@@ -373,6 +373,27 @@ export function createDsl4VideoActionPort(options: {
             container.style.visibility = visible ? '' : 'hidden';
           };
         }
+        // Until its first frame decodes, a video would show only its black box. A work that starts
+        // with a video then flashed black between the title and the opening, so keep the video
+        // hidden over whatever the stage shows until a frame is ready.
+        const presentVisible = entry.setVisible;
+        let requestedVisible = true;
+        let frameReady = element.readyState >= 2;
+        entry.setVisible = (visible) => {
+          requestedVisible = visible;
+          presentVisible(visible && frameReady);
+        };
+        if (!frameReady) {
+          presentVisible(false);
+          element.addEventListener(
+            'loadeddata',
+            () => {
+              frameReady = true;
+              if (!entry.releaseSteps) presentVisible(requestedVisible);
+            },
+            {once: true},
+          );
+        }
         release(id);
       } catch (error) {
         element.removeEventListener('error', entry.onError);
