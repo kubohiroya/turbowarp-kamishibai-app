@@ -1,0 +1,37 @@
+# One-off generation of the new runtime variant bytes for PR #1438 only.
+name: PR 1438 one-off runtime generation
+on:
+  push:
+    branches: [fix/dsl4-static-png-figures]
+    paths: [.github/workflows/one-off-static-png-runtime.yml]
+permissions:
+  contents: write
+jobs:
+  generate:
+    if: github.event.before == '3aa7659bd8b94b15b62cdf29b3d05742a1f00224'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generate runtime variants and test restricted PNG support
+        run: |
+          test "$(git rev-parse HEAD^)" = '3aa7659bd8b94b15b62cdf29b3d05742a1f00224'
+          pnpm dsl4:playback-runtime:generate
+          pnpm build:lib
+          pnpm exec vitest run test/dsl4-chat-presentation.test.ts test/dsl4-turbowarp-actor-adapter.test.ts
+          pnpm typecheck
+          git add src/builder/generated/dsl4-playback-runtime-extension.js src/builder/generated/dsl4-narrative-playback-runtime-extension.js src/builder/generated/dsl4-narrative-authoring-runtime-extension.js
+          git diff --cached --check
+          git diff --cached --stat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Regenerate runtime variants with bounded PNG figure handling"
+          git push origin HEAD:refs/heads/fix/dsl4-static-png-figures
