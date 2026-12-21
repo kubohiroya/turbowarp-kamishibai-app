@@ -1380,6 +1380,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-SPEECH-FIGURE-001$/u,
+    title: ['せりふの図版を確認してください', 'Check the speech figure'],
+    explanation: [
+      'せりふの図版は作品に含まれるSVG画像で、先に読み込み、作品の終了まで保持する必要があります。',
+      'A speech figure must be a local SVG image loaded eagerly and retained for the story.',
+    ],
+    recovery: [
+      'figure.asset が指す assets の kind を image、file をローカルSVG、delivery を embedded、loading を eager、retention を story にしてください。',
+      'Set the referenced assets entry to kind: image, a local SVG file, delivery: embedded, loading: eager, and retention: story.',
+    ],
+  },
+  {
     when: /^K4-SPEECH-STYLE-001$/u,
     title: ['せりふの設定に足りない項目があります', 'A speech setting needs another field'],
     explanation: [
