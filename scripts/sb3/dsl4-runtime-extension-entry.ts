@@ -2804,6 +2804,37 @@ class KamishibaiDsl4RuntimeExtension {
     }
   }
 
+  /**
+   * Offer `ending.next` to the host through the VM runtime event `KAMISHIBAI_NEXT_WORK`. A host
+   * that can start another work calls `accept()` while handling the event, and later calls the
+   * returned function only if the next work did not start. Resolves true while the host owns the
+   * hand-off (this work is about to close) and false when this work should return to its title.
+   */
+  handOffToNextWork(next: string): Promise<boolean> {
+    const runtime = this.Scratch.vm?.runtime as
+      {emit?(name: string, payload: unknown): void} | undefined;
+    if (typeof runtime?.emit !== 'function') return Promise.resolve(false);
+    let failed: (() => void) | undefined;
+    const failure = new Promise<void>((resolve) => {
+      failed = resolve;
+    });
+    let accepted = false;
+    try {
+      runtime.emit('KAMISHIBAI_NEXT_WORK', {
+        next,
+        accept: () => {
+          accepted = true;
+          return () => failed?.();
+        },
+      });
+    } catch {
+      return Promise.resolve(false);
+    }
+    if (!accepted) return Promise.resolve(false);
+    this.status = 'handoff';
+    return failure.then(() => false);
+  }
+
   reportFailure(failure: unknown, phase: string) {
     this.showFailure(failure, {phase});
     kamishibaiLog.error(`${phase} failed.`, loggedError(failure));
@@ -3116,6 +3147,10 @@ class KamishibaiDsl4RuntimeExtension {
               ? shell.runtimeHost.getStoryEnding()
               : null;
           if (ending && !(await shell.showStoryEnding(ending, this.titleLocale))) return;
+          if (this.shell !== shell) return;
+          // A host that can start the next work takes over here and closes this one once the
+          // next work has started. Without such a host, or if that start fails, go to the title.
+          if (ending?.next && (await this.handOffToNextWork(ending.next))) return;
           if (this.shell !== shell) return;
           // Clear the stage but retain the finished session for saving and title settings.
           await shell.runtimeHost.prepareMenu();
