@@ -1,0 +1,225 @@
+{
+ "targets": [
+  {
+   "isStage": true,
+   "name": "Stage",
+   "variables": {
+    "dsl4-pose-confidence": [
+     "ポーズ認識",
+     0
+    ],
+    "dsl4-pose-progress": [
+     "チャージ",
+     0
+    ]
+   },
+   "lists": {},
+   "broadcasts": {},
+   "blocks": {
+    "titleFlag": {
+     "opcode": "event_whenflagclicked",
+     "next": "titleFlagShow",
+     "parent": null,
+     "inputs": {},
+     "fields": {},
+     "shadow": false,
+     "topLevel": true,
+     "x": 0,
+     "y": 0
+    },
+    "titleFlagShow": {
+     "opcode": "kubohiroyakamishibai4_kubohiroyakamishibairuntime4__showTitle",
+     "next": null,
+     "parent": "titleFlag",
+     "inputs": {},
+     "fields": {},
+     "shadow": false,
+     "topLevel": false
+    },
+    "titleStageClick": {
+     "opcode": "event_whenstageclicked",
+     "next": "titleStageClickClose",
+     "parent": null,
+     "inputs": {},
+     "fields": {},
+     "shadow": false,
+     "topLevel": true,
+     "x": 0,
+     "y": 120
+    },
+    "titleStageClickClose": {
+     "opcode": "kubohiroyakamishibai4_kubohiroyakamishibairuntime4__closeTitle",
+     "next": null,
+     "parent": "titleStageClick",
+     "inputs": {},
+     "fields": {},
+     "shadow": false,
+     "topLevel": false
+    }
+   },
+   "comments": {},
+   "currentCostume": 0,
+   "costumes": [
+    {
+     "assetId": "70917aaffc6a9c92accfe91bad0bcdf2",
+     "name": "Title",
+     "bitmapResolution": 1,
+     "dataFormat": "svg",
+     "md5ext": "70917aaffc6a9c92accfe91bad0bcdf2.svg",
+     "rotationCenterX": 240,
+     "rotationCenterY": 180
+    },
+    {
+     "assetId": "12e39bcc5bd163113d4d0849af8f16da",
+     "name": "TitleRuntime",
+     "bitmapResolution": 1,
+     "dataFormat": "svg",
+     "md5ext": "12e39bcc5bd163113d4d0849af8f16da.svg",
+     "rotationCenterX": 240,
+     "rotationCenterY": 180
+    },
+    {
+     "assetId": "15cd0b0d0e85b21f015869a5c7b6b8b8",
+     "name": "Menu",
+     "bitmapResolution": 1,
+     "dataFormat": "svg",
+     "md5ext": "15cd0b0d0e85b21f015869a5c7b6b8b8.svg",
+     "rotationCenterX": 240,
+     "rotationCenterY": 180
+    },
+    {
+     "assetId": "8d83ab693559c8b51c31fcda9d56b4f5",
+     "name": "MenuRuntime",
+     "bitmapResolution": 1,
+     "dataFormat": "svg",
+     "md5ext": "8d83ab693559c8b51c31fcda9d56b4f5.svg",
+     "rotationCenterX": 240,
+     "rotationCenterY": 180
+    }
+   ],
+   "sounds": [],
+   "volume": 100,
+   "layerOrder": 0,
+   "tempo": 60,
+   "videoTransparency": 50,
+   "videoState": "on",
+   "textToSpeechLanguage": null
+  }
+ ],
+ "monitors": [
+  {
+   "id": "dsl4-pose-confidence",
+   "mode": "slider",
+   "opcode": "data_variable",
+   "params": {
+    "VARIABLE": "ポーズ認識"
+   },
+   "spriteName": null,
+   "value": 0,
+   "width": 0,
+   "height": 0,
+   "x": 0,
+   "y": 0,
+   "visible": false,
+   "sliderMin": 0,
+   "sliderMax": 100,
+   "isDiscrete": true
+  },
+  {
+   "id": "dsl4-pose-progress",
+   "mode": "slider",
+   "opcode": "data_variable",
+   "params": {
+    "VARIABLE": "チャージ"
+   },
+   "spriteName": null,
+   "value": 0,
+   "width": 0,
+   "height": 0,
+   "x": 343,
+   "y": 0,
+   "visible": false,
+   "sliderMin": 0,
+   "sliderMax": 100,
+   "isDiscrete": true
+  }
+ ],
+ "extensions": [
+  "kubohiroyakamishibai4"
+ ],
+ "extensionURLs": {
+  "kubohiroyakamishibai4": "data:text/javascript;base64,Ly8gTmFtZTogS2FtaXNoaWJhaSBEU0wgNC4wIFJ1bnRpbWUKLy8gSUQ6IGt1Ym9oaXJveWFrYW1pc2hpYmFpNAovLyBEZXNjcmlwdGlvbjogUnVuIGEgc2VsZi1jb250YWluZWQgVHVyYm9XYXJwIEthbWlzaGliYWkgRFNMIDQuMCBzdG9yeS4KLy8gRGVzY3JpcHRpb25bamFdOiBUdXJib1dhcnDntJnoip3lsYUgRFNMIDQuMOOBruS9nOWTgeOCkuWun+ihjOOBmeOCi+OAgeiHquW3seWujOe1kOOBl+OBn+apn+iDveaLoeW8teOBp+OBmeOAggovLyBCeTogSGlyb3lhIEt1Ym8KLy8gQXV0aG9yIFVSTDogaHR0cHM6Ly9naXRodWIuY29tL2t1Ym9oaXJveWEKLy8gVmVyc2lvbjogNC4wLjM1Ci8vIFJlcG9zaXRvcnk6IGh0dHBzOi8vZ2l0aHViLmNvbS9rdWJvaGlyb3lhL3R1cmJvd2FycC1rYW1pc2hpYmFpLWFwcAovLyBEb2NzIFVSTDogaHR0cHM6Ly9rdWJvaGlyb3lhLmdpdGh1Yi5pby90dXJib3dhcnAta2FtaXNoaWJhaS1hcHAvCi8vIEJhbm5lcjogZGF0YTppbWFnZS9zdmcreG1sLCUzQ3N2ZyUyMHhtbG5zJTNEJTIyaHR0cCUzQSUyRiUyRnd3dy53My5vcmclMkYyMDAwJTJGc3ZnJTIyJTIwdmlld0JveCUzRCUyMjAlMjAwJTIwNjQlMjA2NCUyMiUzRSUzQ2clMjBmaWxsJTNEJTIybm9uZSUyMiUyMHN0cm9rZSUzRCUyMiUyM2ZmZiUyMiUyMHN0cm9rZS13aWR0aCUzRCUyMjUlMjIlMjBzdHJva2UtbGluZWNhcCUzRCUyMnJvdW5kJTIyJTIwc3Ryb2tlLWxpbmVqb2luJTNEJTIycm91bmQlMjIlM0UlM0NyZWN0JTIweCUzRCUyMjglMjIlMjB5JTNEJTIyMTAlMjIlMjB3aWR0aCUzRCUyMjQ4JTIyJTIwaGVpZ2h0JTNEJTIyNDQlMjIlMjByeCUzRCUyMjQlMjIlMkYlM0UlM0NwYXRoJTIwZCUzRCUyMk04JTIwMjFoNDglMjIlMkYlM0UlM0MlMkZnJTNFJTNDcGF0aCUyMGZpbGwlM0QlMjIlMjNmZmYlMjIlMjBkJTNEJTIybTI3JTIwMjklMjAxNSUyMDgtMTUlMjA4WiUyMiUyRiUzRSUzQyUyRnN2ZyUzRQovLyBQYWNrYWdlOiBAa3Vib2hpcm95YS90dXJib3dhcnAta2FtaXNoaWJhaS1hcHAKLy8gTGljZW5zZTogU2VlIHRoZSBidW5kbGVkIGV4dGVuc2lvbiBub3RpY2VzIGJlbG93LgovLyBVbnNhbmRib3hlZDogcmVxdWlyZWQKLy8gKHJ1bnRpbWUgYm9keSBvbWl0dGVkIGZyb20gdGhpcyBmaXh0dXJlKQo="
+ },
+ "extensionStorage": {
+  "kubohiroyakamishibai4": {
+   "formatVersion": 1,
+   "components": {
+    "kubohiroyakamishibairuntime4": {
+     "source": {
+      "formatVersion": 1,
+      "mode": "embedded",
+      "sourceId": "main",
+      "displayName": "story.kamishibai.yaml",
+      "mediaType": "application/yaml",
+      "encoding": "utf-8",
+      "byteLength": 123,
+      "integrity": "sha256-TUwSgPWh/Wq30vIpSRCbXhKSyEPqntB/oqhnNTb7DsQ=",
+      "text": "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\nscenes:\n  opening:\n    - wait: 0\n"
+     },
+     "artifact": {
+      "formatVersion": 1,
+      "sourceIntegrity": "sha256-TUwSgPWh/Wq30vIpSRCbXhKSyEPqntB/oqhnNTb7DsQ=",
+      "controlProfile": "production",
+      "resolvedKeymap": {
+       "Space": "navigation.nextAction"
+      },
+      "resolvedKeymapIntegrity": "sha256-gAucwg58IYU8GVvUd1hV5XTOk50dlNMtn4FIf/GS6/Y=",
+      "historyNavigationEnabled": false
+     },
+     "application": {
+      "mode": "menu"
+     },
+     "assets": {
+      "formatVersion": 1,
+      "manifest": {
+       "formatVersion": 1,
+       "assets": []
+      },
+      "files": [],
+      "integrity": "sha256-R3aRODkmOs97zX1b31v33yudY+C5gYxKiryx/XRGmic="
+     },
+     "poseNet": {
+      "formatVersion": 1,
+      "encoding": "remote",
+      "baseUrl": "https://kubohiroya.github.io/turbowarp-kamishibai-app/posenet/",
+      "files": [
+       {
+        "path": "model-stride16.json",
+        "mediaType": "application/json",
+        "size": 49720,
+        "sha256": "dd63bf2d3b983e8c80020749f135164beda00a33374c8a7be230b9598f24f798"
+       },
+       {
+        "path": "group1-shard1of2.bin",
+        "mediaType": "application/octet-stream",
+        "size": 4194304,
+        "sha256": "ce6afc62f89782d43139fab76c641b281a82dee2cd2759aa036c4b28aea16439"
+       },
+       {
+        "path": "group1-shard2of2.bin",
+        "mediaType": "application/octet-stream",
+        "size": 838476,
+        "sha256": "2a35b8cfb86eb50928931e03dc30c0972fdd375f148b177ee40676b81a17692d"
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "meta": {
+  "semver": "3.0.0",
+  "vm": "0.2.0-turbowarp-c4823421cb7c17d8d8a89878851ce1668c26a21f",
+  "agent": "turbowarp-kamishibai-app DSL 4.0 release generator"
+ }
+}
