@@ -1,5 +1,6 @@
-import {isDsl4ConfigBlockSourceHat, isDsl4LabeledBlockSourceHat} from '../block-source-shared.js';
+import {isDsl4BlockStoryProject} from '../settings-hats.js';
 import {rebindDsl4AssetBundleReferences} from '../asset-bundle-references.js';
+import {Dsl4BlockSourceError} from '../block-source-shared.js';
 import {locateDsl4BlockDiagnostic} from '../block-source-diagnostic-location.js';
 import {createDsl4EmbeddedAssetBundle} from '../asset-bundle-descriptor.js';
 import {createDsl4BlockSourceGraph} from '../block-source-export.js';
@@ -8,9 +9,11 @@ import {createDsl4EmbeddedSourceDescriptor} from '../source-descriptor.js';
 import type {Dsl4SourceFrontend} from '../source-frontend.js';
 import {createDsl4SourceGraphFrontend} from '../source-graph-frontend.js';
 import {dsl4StandardProductionFeatureFlags} from '../feature-flags.js';
-import {} from '../structured-block-source.js';
 import type {Dsl4SubtleCrypto} from '../subtle-crypto.js';
-import {extractDsl4BlockSourcesFromProject} from '../turbowarp-yaml-json-block-source.js';
+import {
+  extractDsl4BlockSourcesFromProject,
+  sourcePathForTargetName,
+} from '../turbowarp-yaml-json-block-source.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -18,20 +21,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Detect declarations before parsing so invalid scripts cannot fall through to the file menu. */
 export function hasDsl4EmbeddedBlockStory(project: unknown): boolean {
-  if (!isRecord(project) || !Array.isArray(project.targets)) return false;
-  return project.targets.some(
-    (target) =>
-      isRecord(target) &&
-      isRecord(target.blocks) &&
-      Object.values(target.blocks).some(
-        (block) =>
-          isRecord(block) &&
-          typeof block.opcode === 'string' &&
-          (isDsl4LabeledBlockSourceHat(block.opcode) ||
-            isDsl4ConfigBlockSourceHat(block.opcode) ||
-            block.opcode.endsWith('whenDsl4Source')),
-      ),
-  );
+  return isDsl4BlockStoryProject(project);
 }
 
 function throwDiagnostic(
@@ -82,12 +72,35 @@ async function updateFileBundleReferences(
   ).descriptor;
 }
 
+/**
+ * An unnamed hat of a sprite can only be included by its file name. Without that, playback would
+ * leave its scenes out of the story without a word.
+ */
+function assertUnnamedHatsUsed({
+  sources,
+  sourceLocations,
+  entryPath,
+}: ReturnType<typeof extractDsl4BlockSourcesFromProject>) {
+  for (const [path, location] of Object.entries(sourceLocations))
+    if (
+      path !== entryPath &&
+      path === sourcePathForTargetName(location.targetName) &&
+      !Object.values(sources).some((text) => text.includes(path))
+    )
+      throw new Dsl4BlockSourceError(
+        'K4-BLOCK-SOURCE-LABEL-001',
+        'An unlabeled DSL source hat is not used by the story',
+        {...location, cause: {code: 'K4-STORY-HAT-UNNAMED-001'}},
+      );
+}
+
 async function parseEmbeddedBlockStory(
   project: Record<string, unknown>,
   sourceFrontend: Dsl4SourceFrontend,
   maxSourceBytes: number,
 ) {
   const blockSources = extractDsl4BlockSourcesFromProject(project);
+  assertUnnamedHatsUsed(blockSources);
   const graph = await createDsl4BlockSourceGraph(blockSources, {
     maxSourceBytes,
     maxTotalSourceBytes: maxSourceBytes,

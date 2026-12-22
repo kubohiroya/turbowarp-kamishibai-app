@@ -134,22 +134,46 @@ export function withDsl4PaletteGroups<T extends {blocks: readonly unknown[]}>(
   const groupOf = new Map(
     groups.flatMap((group) => group.opcodes.map((opcode) => [opcode, group.id])),
   );
+  // The first group holds the hats of both kinds of story, so its listed order is the palette's.
+  const first = groups[0]?.opcodes ?? [];
+  const position = (block: unknown) => {
+    const opcode =
+      block && typeof block === 'object' ? (block as {opcode?: unknown}).opcode : undefined;
+    const index = first.indexOf(String(opcode));
+    return index < 0 ? first.length : index;
+  };
   return {
     ...info,
     groups: groups.map(({opcodes: _opcodes, badge, ...group}) => ({
       ...group,
       ...(badge && iconSvg ? {menuIconURI: dsl4BadgedIconURI(iconSvg, badge)} : {}),
     })),
-    blocks: info.blocks.map((block) => {
-      const opcode =
-        block && typeof block === 'object' ? (block as {opcode?: unknown}).opcode : undefined;
-      const group = typeof opcode === 'string' ? groupOf.get(opcode) : undefined;
-      return group ? {...(block as object), paletteGroup: group} : block;
-    }),
+    blocks: [...info.blocks]
+      .sort((left, right) => position(left) - position(right))
+      .map((block) => {
+        const opcode =
+          block && typeof block === 'object' ? (block as {opcode?: unknown}).opcode : undefined;
+        const group = typeof opcode === 'string' ? groupOf.get(opcode) : undefined;
+        return group ? {...(block as object), paletteGroup: group} : block;
+      }),
   };
 }
 
 const narrativeColors = {color1: '#98683d', color2: '#805731', color3: '#684629'} as const;
+
+/**
+ * The declarations as the runtime's palette offers them. With its one settings hat,
+ * `embeddedYamlConfig`, the story hat and the include block make a whole block script by dragging.
+ */
+export function dsl4RuntimePaletteDeclarations(blocks: readonly object[]) {
+  return blocks.map((block) => {
+    const definition = {...(block as Record<string, unknown>)};
+    delete definition.paletteGroup;
+    if (definition.opcode === 'kamishibai' || definition.opcode === 'includeBlocks')
+      delete definition.hideFromPalette;
+    return definition;
+  });
+}
 
 /** The groups of the retired Block Script extension, still written for bases that predate the merge. */
 export const dsl4AuthoringPaletteGroups: readonly Dsl4PaletteGroup[] = Object.freeze([
@@ -315,17 +339,18 @@ export const dsl4RuntimePaletteGroups: readonly Dsl4PaletteGroup[] = Object.free
     color2: '#683f8f',
     color3: '#563375',
     opcodes: [
+      // A block script from its hat down, then the blocks of an embedded YAML story.
       'kamishibai',
       'kamishibaiConfig',
+      'embeddedYamlConfig',
+      'scene',
       'includeBlocks',
       'property',
-      'scene',
       'actionFragment',
       'includeActions',
       'useSection',
       'embeddedYamlRoot',
       'embeddedYaml',
-      'embeddedYamlConfig',
       'embeddedYamlInclude',
       'localizationSettings',
       'localizationTrack',

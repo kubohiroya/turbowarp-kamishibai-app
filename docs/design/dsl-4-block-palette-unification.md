@@ -247,3 +247,19 @@ turbowarp-kamishibai migrate-block-palette --input NEW.sb3 --output OLD.sb3 --re
   なくなったグループだけを表示していた作品では、そのブロックが入ったグループを表示し直す必要がある。
 - 同梱の拡張（Asset Cache〜Teachable Machine）を「ライブラリ」の下に入れ子にするには、拡張の `groups` で親を宣言する仕組みが
   TurboWarp Plus Editor（code-views）と sb3-toolchain の bundle に要る。両方が公開されてから取り込む。
+
+## 17. 「紙芝居」と「ブロックを取り込む」をパレットへ戻す（4.0.120）
+
+- **隠していた理由**: 4.0.0-rc.75 で、台本を名前付きの組込 YAML 文書として書く形を正式とし、空欄の名前を開始点とする
+  規則と `kamishibaiConfig` を新しい制作から外した。`kamishibai`・`kamishibaiConfig`・`includeBlocks` は読取互換のために
+  定義だけを残し、`referenceViews` が真のときパレットに出さないようにした。§5 の案では3つとも「骨組み」に並べていたが、
+  この非表示が残っていた。
+- **戻す理由**: 講座とサンプルは組込 YAML を使わないブロック台本で作る。2つ目の台本と取り込みを、
+  コピーや CLI なしに作れるようにする。
+- **残っていた問題への対応**: 名前が空の「紙芝居」が2つある、名前が重なる、取り込む名前が空か見つからない、
+  2種類の台本が混ざる、のそれぞれに、原因と直し方を示すエラーを出す。組込 YAML の作品に置いただけの空の「紙芝居」は、
+  元の台本を止めない。
+- **並び**: 「台本の骨組み」の先頭に「紙芝居」「紙芝居の設定」「シーン」「ブロックを取り込む」を置き、組込 YAML の
+  ブロックはその後にまとめる。設定ハットは `embeddedYamlConfig` の1つだけを出す。`withDsl4PaletteGroups` が
+  最初のグループの opcode の順にブロックを並べる。
+- 旧台本拡張（`kubohiroyakamishibaiauthoring4`）のパレットは変えない。

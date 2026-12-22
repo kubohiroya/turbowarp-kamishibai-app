@@ -7,6 +7,7 @@ import {
   sourceGraphDocumentId,
   sourceGraphDocumentPath,
 } from './embedded-yaml-source-graph.js';
+import {assertKamishibaiSettingsHatsUsed, assertKamishibaiStoryHatsUsed} from './settings-hats.js';
 import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
 import type {Dsl4SourceFrontend} from './source-frontend.js';
 export {
@@ -20,8 +21,10 @@ export function assertKamishibaiDocumentSourceReady(
   project: Record<string, unknown>,
   options: {sourceFrontend?: Dsl4SourceFrontend} = {},
 ): void {
+  assertKamishibaiStoryHatsUsed(project);
   const selected = kamishibaiDocumentOwner(project);
   if (!selected) return;
+  assertKamishibaiSettingsHatsUsed(project);
   const metadata = record(selected.owner.editorViews) ? selected.owner.editorViews : {};
   const views = record(metadata.views) ? metadata.views : {};
   const active = Object.entries(views).filter(

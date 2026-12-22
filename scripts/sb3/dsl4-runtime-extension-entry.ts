@@ -10,6 +10,7 @@ import {
 import {createDsl4AppScreenBackdropSurface} from '../../dist/dsl4/platform/app-screen-backdrop-surface.js';
 import {readDsl4LoadedProject, readDsl4ProjectStartup} from '../../dist/dsl4/project-startup.js';
 import {
+  dsl4RuntimePaletteDeclarations,
   dsl4RuntimePaletteGroups,
   dsl4RuntimeTranslations,
   localizeDsl4ExtensionInfo,
@@ -23,6 +24,7 @@ import {
   getProviderRegistry,
   type EmbeddedYamlRootShapeHost,
 } from '@kubohiroya/turbowarp-document-data/document-source';
+import {encodeSourceDocumentReference} from '@kubohiroya/turbowarp-document-data/composition';
 import {
   registerKamishibaiEmbeddedYamlProvider,
   buildKamishibaiDocumentSourceProject,
@@ -175,6 +177,7 @@ import {
   dsl4EmbeddedYamlDocumentRelationReference,
   dsl4EmbeddedYamlDocumentRelationTarget,
   kamishibaiEmbeddedYamlProviderId,
+  kamishibaiEmbeddedYamlReference,
 } from '../../dist/dsl4/embedded-yaml-identity.js';
 import {
   appShellCameraPermissionLabels,
@@ -223,6 +226,9 @@ const sourceDiagnosticPrefixes = Object.freeze([
   'K4-ASSET-UNSTABLE',
   'K4-BRANCH',
   'K4-BLOCK-SOURCE',
+  'K4-SETTINGS-HAT',
+  'K4-STORY-HAT',
+  'K4-STORY-INCLUDE',
   'K4-COMMAND',
   'K4-EXPRESSION',
   'K4-ID',
@@ -1137,8 +1143,8 @@ class KamishibaiDsl4RuntimeExtension {
           scriptRelations: dsl4EmbeddedYamlDocumentRelationTarget,
         },
         {
+          // The one settings hat of the palette; a block script work needs it without the views.
           ...createDsl4EmbeddedYamlConfigHatDefinition(BlockType),
-          hideFromPalette: !documentViewsEnabledAtStartup,
         },
         {
           ...createDsl4EmbeddedYamlIncludeDefinition({
@@ -1151,11 +1157,7 @@ class KamishibaiDsl4RuntimeExtension {
           ...definition,
           hideFromPalette: definition.hideFromPalette || !documentViewsEnabledAtStartup,
         })),
-        ...declarations.blocks.map((block) => {
-          const definition = {...(block as Record<string, unknown>)};
-          delete definition.paletteGroup;
-          return definition;
-        }),
+        ...dsl4RuntimePaletteDeclarations(declarations.blocks),
         ...coreActionSurface.blocks,
         ...runtimeVariableSurface.blocks,
         {
@@ -1250,6 +1252,10 @@ class KamishibaiDsl4RuntimeExtension {
         sectionEnabled: {acceptReporters: false, items: 'sectionEnabledMenu'},
         embeddedYamlVersions: createEmbeddedYamlRootVersionMenu(['4.0']),
         embeddedYamlDocuments: {acceptReporters: false, items: 'embeddedYamlDocumentsMenu'},
+        embeddedYamlSettingsDocuments: {
+          acceptReporters: false,
+          items: 'embeddedYamlSettingsDocumentsMenu',
+        },
         embeddedYamlIncludeDocuments: {
           acceptReporters: false,
           items: 'embeddedYamlIncludeDocumentsMenu',
@@ -1331,12 +1337,32 @@ class KamishibaiDsl4RuntimeExtension {
     ];
   }
 
+  /** The documents of this project, then the palette's default when it is not one of them. */
+  private documentMenu(defaultText: string, list = true) {
+    const {items} = createEmbeddedYamlDocumentMenu(
+      list
+        ? getProviderRegistry(this.Scratch.vm)
+            .list()
+            .filter((item) => item.reference.providerId === kamishibaiEmbeddedYamlProviderId)
+        : [],
+    );
+    const value = encodeSourceDocumentReference(kamishibaiEmbeddedYamlReference);
+    const documents = items.filter((item) => item.value !== '');
+    return documents.some((item) => item.value === value)
+      ? documents
+      : [...documents, {text: defaultText, value}];
+  }
+
   embeddedYamlDocumentsMenu() {
-    return createEmbeddedYamlDocumentMenu(
-      getProviderRegistry(this.Scratch.vm)
-        .list()
-        .filter((item) => item.reference.providerId === kamishibaiEmbeddedYamlProviderId),
-    ).items;
+    return this.documentMenu(this.titleLocale === 'ja' ? '台本を選ぶ' : 'choose a story');
+  }
+
+  /** The settings of a block script belong to its story, so no document is offered there. */
+  embeddedYamlSettingsDocumentsMenu() {
+    return this.documentMenu(
+      this.titleLocale === 'ja' ? '最初の台本' : 'first story',
+      !this.hasAuthoringBlock('kamishibai'),
+    );
   }
 
   embeddedYamlIncludeDocumentsMenu() {

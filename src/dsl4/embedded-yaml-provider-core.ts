@@ -1,4 +1,4 @@
-import {isDsl4ConfigBlockSourceHat, isDsl4LabeledBlockSourceHat} from './block-source-shared.js';
+import {isDsl4BlockStoryProject} from './settings-hats.js';
 import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
 import {createKamishibaiGraphDocumentProvider} from './embedded-yaml-graph-provider.js';
 import {canPatchProjectRepresentations} from '@kubohiroya/turbowarp-document-data/project-views';
@@ -114,20 +114,7 @@ function locate(project: JsonObject, frontend: Dsl4SourceFrontend) {
   validateKamishibaiEmbeddedYamlRoot(project);
   if (!Array.isArray(project.targets))
     throw error('PROJECT_INVALID', 'The project is unavailable.');
-  const blockStory = project.targets.some(
-    (target) =>
-      record(target) &&
-      record(target.blocks) &&
-      Object.values(target.blocks).some(
-        (block) =>
-          record(block) &&
-          typeof block.opcode === 'string' &&
-          (isDsl4LabeledBlockSourceHat(block.opcode) ||
-            isDsl4ConfigBlockSourceHat(block.opcode) ||
-            block.opcode.endsWith('whenDsl4Source')),
-      ),
-  );
-  if (blockStory)
+  if (isDsl4BlockStoryProject(project))
     throw error(
       'BLOCK_SOURCE',
       'This story is authored with blocks. Edit its story blocks instead.',

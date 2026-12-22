@@ -18,6 +18,7 @@ import {
   kamishibaiEmbeddedYamlProviderId,
   kamishibaiEmbeddedYamlDocumentId,
 } from './embedded-yaml-identity.js';
+import {isKamishibaiDocumentSettingsHat, isKamishibaiSettingsHatUnnamed} from './settings-hats.js';
 type RecordValue = Record<string, unknown>;
 const record = (value: unknown): value is RecordValue =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -165,6 +166,9 @@ export function validateKamishibaiEmbeddedYamlRoot(
     if (!record(target) || !record(target.blocks)) continue;
     for (const block of Object.values(target.blocks)) {
       if (!record(block) || typeof block.opcode !== 'string' || !fileOpcodes.has(block.opcode))
+        continue;
+      // A settings hat that names no document stands for the entry document.
+      if (isKamishibaiDocumentSettingsHat(block.opcode) && isKamishibaiSettingsHatUnnamed(block))
         continue;
       const reference = readReference(block, {blocks: target.blocks});
       if (reference.providerId !== kamishibaiEmbeddedYamlProviderId) continue;
