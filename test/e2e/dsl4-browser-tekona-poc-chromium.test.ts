@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import type {IncomingMessage, ServerResponse} from 'node:http';
 import {createRequire} from 'node:module';
@@ -18,8 +18,7 @@ import {
 } from '../../dist/dsl4/platform/posenet-remote.js';
 import {excludeEmbeddedProjectExtensionsFromPackagerPreload} from '../../dist/builder/index.js';
 import {createBuildWorkSb3} from '../../examples/browser-tekona-poc/build-work-sb3.ts';
-import {createKamishibaiSb3} from '../../scripts/sb3/build.ts';
-import {createDsl4ReleaseSourceFiles} from '../../scripts/sb3/dsl4-downloadable-release.ts';
+import {buildReleaseBase} from '../helpers/release-fixture.ts';
 import {
   dsl4TeachableMachineSiteBaseUrl,
   dsl4TeachableMachineSiteFiles,
@@ -40,20 +39,6 @@ function chromeExecutable() {
     if (found) return found;
   }
   throw new Error('Set CHROME_BIN to run the browser Tekona PoC');
-}
-
-async function releaseBase() {
-  const directory = await mkdtemp(path.join(tmpdir(), 'dsl4-tekona-poc-release-'));
-  try {
-    for (const [relativePath, bytes] of await createDsl4ReleaseSourceFiles()) {
-      const filename = path.join(directory, relativePath);
-      await mkdir(path.dirname(filename), {recursive: true});
-      await writeFile(filename, bytes);
-    }
-    return new Uint8Array((await createKamishibaiSb3({sourceDirectory: directory})).archive);
-  } finally {
-    await rm(directory, {recursive: true, force: true});
-  }
 }
 
 /** Bundle the example page and its worker as an application would ship them. */
@@ -217,7 +202,7 @@ test(
   {timeout: 300_000},
   async () => {
     const directory = await mkdtemp(path.join(tmpdir(), 'dsl4-tekona-poc-chromium-'));
-    const materials = await loadTekonaPocMaterials({baseSb3Bytes: await releaseBase()});
+    const materials = await loadTekonaPocMaterials({baseSb3Bytes: await buildReleaseBase()});
     // The player page the workshop already hosts: Packager output of a default work.
     const defaultWork = await createBuildWorkSb3(materials)({suitorId: 'sato', mode: 'full'});
     const packager = new TurboWarpPackager.Packager();

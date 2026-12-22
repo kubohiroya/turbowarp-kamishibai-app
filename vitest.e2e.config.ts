@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     fileParallelism: false,
-    globalSetup: ['test/e2e/global-setup.ts'],
+    globalSetup: ['test/e2e/global-setup.ts', 'test/helpers/release-fixture-setup.ts'],
     globals: false,
     include: ['test/e2e/*.test.ts'],
     pool: 'forks',

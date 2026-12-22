@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash, webcrypto} from 'node:crypto';
-import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -16,11 +16,8 @@ import {createKamishibaiSb3} from '../scripts/sb3/build.ts';
 import {dsl4RuntimeUrl} from '../scripts/sb3/playback-runtime-site.ts';
 import {readDsl4TeachableMachineRuntimeSite} from '../scripts/sb3/teachable-machine-runtime.ts';
 import {authorDsl4BlockSourceSb3} from '../src/builder/dsl4-block-source-author.js';
-import {
-  createDsl4ReleaseSourceFiles,
-  createDsl4RuntimeBundleSource,
-  createDsl4RuntimeExtensionSource,
-} from '../scripts/sb3/dsl4-downloadable-release.ts';
+import {createDsl4RuntimeExtensionSource} from '../scripts/sb3/dsl4-downloadable-release.ts';
+import {releaseSourceDirectory, releaseFixtureFile} from './helpers/release-fixture.ts';
 import {
   buildDsl4RuntimeComponent,
   createDsl4ProductionSourceFrontend,
@@ -290,25 +287,15 @@ let pendingCurrentRuntimeRelease: Promise<{archive: Buffer}> | undefined;
 function buildCurrentRuntimeRelease() {
   if (pendingCurrentRuntimeRelease) return pendingCurrentRuntimeRelease;
   const built = (async () => {
-    const temporaryRoot = await mkdtemp(path.join(tmpdir(), 'dsl4-current-release-'));
-    const sourceDirectory = path.join(temporaryRoot, 'app');
-    try {
-      for (const [relativePath, contents] of await createDsl4ReleaseSourceFiles()) {
-        const outputPath = path.join(sourceDirectory, relativePath);
-        await mkdir(path.dirname(outputPath), {recursive: true});
-        await writeFile(outputPath, contents);
-      }
-      const result = await createKamishibaiSb3({
-        buildDate: '2026-08-16',
-        faviconPath: fileURLToPath(new URL('../site/favicon.png', import.meta.url)),
-        packageJsonPath: fileURLToPath(new URL('../package.json', import.meta.url)),
-        sourceDirectory,
-        version: releasePins.release.version,
-      });
-      return {archive: Buffer.from(result.archive)};
-    } finally {
-      await rm(temporaryRoot, {recursive: true, force: true});
-    }
+    const sourceDirectory = await releaseSourceDirectory();
+    const result = await createKamishibaiSb3({
+      buildDate: '2026-08-16',
+      faviconPath: fileURLToPath(new URL('../site/favicon.png', import.meta.url)),
+      packageJsonPath: fileURLToPath(new URL('../package.json', import.meta.url)),
+      sourceDirectory,
+      version: releasePins.release.version,
+    });
+    return {archive: Buffer.from(result.archive)};
   })();
   pendingCurrentRuntimeRelease = built;
   return built;
@@ -750,8 +737,10 @@ async function assertFreshBrowserBuiltStoryRuns(archive: unknown) {
 }
 
 test('builds the current DSL 4.0 runtime and leaves TensorFlow.js to the site runtime', async () => {
-  const extensionSource = (await createDsl4RuntimeExtensionSource()).toString('utf8');
-  const bundleSource = (await createDsl4RuntimeBundleSource()).toString('utf8');
+  const extensionSource = (
+    await releaseFixtureFile(`source/extensions/${runtimeExtensionId}.js`)
+  ).toString('utf8');
+  const bundleSource = (await releaseFixtureFile('authoring.bundle.js')).toString('utf8');
   for (const [flag, enabled] of Object.entries(dsl4StandardProductionFeatureFlags)) {
     assert.equal(enabled, true);
     assert.equal(extensionSource.includes(`${flag}:!0`), true, flag);
@@ -769,7 +758,7 @@ test('builds the current DSL 4.0 runtime and leaves TensorFlow.js to the site ru
 });
 
 test('keeps the Bubble reveal entry and provenance aligned through sb3-toolchain', async () => {
-  const [bubblePackageSource, toolchainPackageSource, reveal, sourceFiles, built] =
+  const [bubblePackageSource, toolchainPackageSource, reveal, extensionManifest, built] =
     await Promise.all([
       readFile(
         new URL('../node_modules/@kubohiroya/turbowarp-bubble/package.json', import.meta.url),
@@ -780,16 +769,12 @@ test('keeps the Bubble reveal entry and provenance aligned through sb3-toolchain
         'utf8',
       ),
       import('@kubohiroya/turbowarp-bubble/reveal'),
-      createDsl4ReleaseSourceFiles(),
+      releaseFixtureFile('source/embedded-extensions.json'),
       buildCurrentRuntimeRelease(),
     ]);
   const bubblePackage = JSON.parse(bubblePackageSource);
   const toolchainPackage = JSON.parse(toolchainPackageSource);
-  const manifest = JSON.parse(
-    requireDefined(sourceFiles.get('embedded-extensions.json'), 'the extension manifest').toString(
-      'utf8',
-    ),
-  );
+  const manifest = JSON.parse(extensionManifest.toString('utf8'));
   const archive = unzipSync(built.archive);
   const project = projectOf(JSON.parse(strFromU8(entryOf(archive, 'project.json'))));
   const extensionUrl = extensionUrlOf(project);
@@ -877,10 +862,9 @@ test('keeps the Bubble reveal entry and provenance aligned through sb3-toolchain
 });
 
 test('builds separate authoring and playback runtime profiles', async () => {
-  // Build sequentially to keep the peak module-graph memory bounded.
-  const authoring = await createDsl4RuntimeExtensionSource({profile: 'authoring'});
-  const playback = await createDsl4RuntimeExtensionSource({profile: 'playback'});
-  const playbackBundle = await createDsl4RuntimeBundleSource({profile: 'playback'});
+  const authoring = await releaseFixtureFile('authoring.js');
+  const playback = await releaseFixtureFile('playback.js');
+  const playbackBundle = await releaseFixtureFile('playback.bundle.js');
   const poseShardPrefix = (
     await readFile(
       require.resolve('@kubohiroya/turbowarp-teachable-machine/posenet-assets/group1-shard1of2.bin'),
@@ -3600,7 +3584,7 @@ test('logs and renders a pre-title Standard initialization failure', async () =>
 
 test('keeps both explicit narrative runtime bundles deterministic and capability marked', async () => {
   for (const profile of ['authoring', 'playback'] as const) {
-    const generated = await createDsl4RuntimeBundleSource({profile, narrativeControlEnabled: true});
+    const generated = await releaseFixtureFile(profile + '.narrative.js');
     const checkedIn = await readFile(
       new URL(
         `../src/builder/generated/dsl4-narrative-${profile}-runtime-extension.js`,
@@ -3614,7 +3598,7 @@ test('keeps both explicit narrative runtime bundles deterministic and capability
 });
 
 test('Standard runtime enables narrative controls while an explicit disabled build omits its capability', async () => {
-  const enabled = await createDsl4RuntimeExtensionSource({profile: 'playback'});
+  const enabled = await releaseFixtureFile('playback.js');
   const disabled = await createDsl4RuntimeExtensionSource({
     profile: 'playback',
     narrativeControlEnabled: false,
@@ -3622,7 +3606,7 @@ test('Standard runtime enables narrative controls while an explicit disabled bui
   const marker = '// Kamishibai capabilities: narrative-control-v1';
   assert(enabled.includes(marker));
   assert(!disabled.includes(marker));
-  const standard = await createDsl4RuntimeBundleSource({profile: 'playback'});
+  const standard = await releaseFixtureFile('playback.bundle.js');
   const checkedIn = await readFile(
     new URL('../src/builder/generated/dsl4-playback-runtime-extension.js', import.meta.url),
   );

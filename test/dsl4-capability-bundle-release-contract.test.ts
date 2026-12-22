@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {parse} from 'yaml';
 
 import {downloadCatalog} from '../scripts/download-catalog.ts';
-import {createDsl4ReleaseSourceFiles} from '../scripts/sb3/dsl4-downloadable-release.ts';
+import {releaseFixtureFile} from './helpers/release-fixture.ts';
 import {dsl4CoreActionManifest} from '../src/dsl4/core-action-manifest.js';
 import {createDsl4RuntimeBannerURI} from '../src/dsl4/runtime-icon.js';
 import {dsl4TurboWarpCoreActionBlockSpecs} from '../src/dsl4/platform/turbowarp-core-action-block.js';
@@ -132,18 +132,13 @@ test('keeps every external capability on its reviewed composition boundary', asy
 });
 
 test('ships the Standard artifact as one compact static extension bundle', async () => {
-  const generatedFiles = await createDsl4ReleaseSourceFiles();
   const [entrypoint, authoringProfile] = await Promise.all([
     readRepositoryFile(contract.standardArtifact.entrypoint),
     readRepositoryFile('scripts/sb3/dsl4-runtime-authoring-profile.js'),
   ]);
-  const projectSource = requireDefined(
-    generatedFiles.get('project.source.json'),
-    'the generated project source',
-  ).toString('utf8');
-  const bundleManifestSource = requireDefined(
-    generatedFiles.get('embedded-extensions.json'),
-    'the generated bundle manifest',
+  const projectSource = (await releaseFixtureFile('source/project.source.json')).toString('utf8');
+  const bundleManifestSource = (
+    await releaseFixtureFile('source/embedded-extensions.json')
   ).toString('utf8');
   const project = JSON.parse(projectSource);
   const bundleManifest = JSON.parse(bundleManifestSource);

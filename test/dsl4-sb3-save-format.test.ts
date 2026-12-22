@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -9,7 +9,7 @@ import {test} from 'vitest';
 import {discoverManifest} from '@kubohiroya/turbowarp-extension-loader';
 
 import {createKamishibaiSb3} from '../scripts/sb3/build.ts';
-import {createDsl4ReleaseSourceFiles} from '../scripts/sb3/dsl4-downloadable-release.ts';
+import {releaseSourceDirectory} from './helpers/release-fixture.ts';
 import {runCli} from '../src/builder/cli.js';
 import {readSb3, serializeSb3} from '../src/builder/sb3.js';
 import {
@@ -359,25 +359,15 @@ test('a project with no extension is left alone', async () => {
  * release source instead: same single data: URL extension, no network, same result everywhere.
  */
 async function buildCurrentReleaseSb3() {
-  const temporaryRoot = await mkdtemp(path.join(tmpdir(), 'save-sb3-format-release-'));
-  const sourceDirectory = path.join(temporaryRoot, 'app');
-  try {
-    for (const [relativePath, contents] of await createDsl4ReleaseSourceFiles()) {
-      const outputPath = path.join(sourceDirectory, relativePath);
-      await mkdir(path.dirname(outputPath), {recursive: true});
-      await writeFile(outputPath, contents);
-    }
-    const {archive} = await createKamishibaiSb3({
-      buildDate: '2026-08-16',
-      faviconPath: path.join(repositoryRoot, 'site/favicon.png'),
-      packageJsonPath: path.join(repositoryRoot, 'package.json'),
-      sourceDirectory,
-      version: releasePins.release.version,
-    });
-    return Buffer.from(archive);
-  } finally {
-    await rm(temporaryRoot, {recursive: true, force: true});
-  }
+  const sourceDirectory = await releaseSourceDirectory();
+  const {archive} = await createKamishibaiSb3({
+    buildDate: '2026-08-16',
+    faviconPath: path.join(repositoryRoot, 'site/favicon.png'),
+    packageJsonPath: path.join(repositoryRoot, 'package.json'),
+    sourceDirectory,
+    version: releasePins.release.version,
+  });
+  return Buffer.from(archive);
 }
 
 test('a release SB3 converts to the Plus form and back to its exact bytes', async () => {

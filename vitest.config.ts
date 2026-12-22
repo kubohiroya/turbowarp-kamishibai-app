@@ -8,6 +8,7 @@ import {defineConfig} from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
+    globalSetup: ['test/helpers/release-fixture-setup.ts'],
     globals: false,
     include: ['test/*.test.ts'],
     pool: 'forks',

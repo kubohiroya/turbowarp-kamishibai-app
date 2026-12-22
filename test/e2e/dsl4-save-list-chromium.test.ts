@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {webcrypto} from 'node:crypto';
-import {access, mkdir, mkdtemp, readFile, rm, stat, writeFile} from 'node:fs/promises';
+import {access, mkdtemp, readFile, rm, stat, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
@@ -12,8 +12,7 @@ import {chromium} from 'playwright-core';
 
 import {buildDsl4RuntimeComponent} from '../../dist/builder/dsl4-build.js';
 import {excludeEmbeddedProjectExtensionsFromPackagerPreload} from '../../dist/builder/index.js';
-import {createKamishibaiSb3} from '../../scripts/sb3/build.ts';
-import {createDsl4ReleaseSourceFiles} from '../../scripts/sb3/dsl4-downloadable-release.ts';
+import {buildReleaseBase} from '../helpers/release-fixture.ts';
 import {dsl4TestProductionSourceFrontend as sourceFrontend} from '../helpers/dsl4-test-frontend.ts';
 
 const require = createRequire(import.meta.url);
@@ -40,23 +39,6 @@ async function chromeExecutable() {
       }
   }
   throw new Error('Set CHROME_BIN to run the saved games regression');
-}
-
-async function buildReleaseBase() {
-  const sourceDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-save-release-source-'));
-  try {
-    const sourceFiles = await createDsl4ReleaseSourceFiles();
-    await Promise.all(
-      [...sourceFiles].map(async ([relativePath, bytes]) => {
-        const filename = path.join(sourceDirectory, relativePath);
-        await mkdir(path.dirname(filename), {recursive: true});
-        await writeFile(filename, bytes);
-      }),
-    );
-    return (await createKamishibaiSb3({sourceDirectory})).archive;
-  } finally {
-    await rm(sourceDirectory, {recursive: true, force: true});
-  }
 }
 
 async function startFixtureServer(root: string) {

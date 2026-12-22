@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
-import os from 'node:os';
+import {readFile} from 'node:fs/promises';
 import path from 'node:path';
 import {test} from 'vitest';
 import {fileURLToPath} from 'node:url';
@@ -8,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {strToU8, zipSync} from 'fflate';
 
 import {createKamishibaiSb3} from '../scripts/sb3/build.ts';
-import {createDsl4ReleaseSourceFiles} from '../scripts/sb3/dsl4-downloadable-release.ts';
+import {releaseSourceDirectory} from './helpers/release-fixture.ts';
 import {
   readTitleBuildMetadataFromSb3,
   resolveTitleBuildMetadata,
@@ -52,29 +51,19 @@ test('resolves the Title build date in Asia/Tokyo and accepts a reproducible ove
 });
 
 test('stamps the transient current DSL 4 release source without a tracked app directory', async () => {
-  const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), 'tmpose-title-metadata-'));
-  const sourceDirectory = path.join(temporaryRoot, 'source');
-  try {
-    for (const [relativePath, contents] of await createDsl4ReleaseSourceFiles()) {
-      const outputPath = path.join(sourceDirectory, relativePath);
-      await mkdir(path.dirname(outputPath), {recursive: true});
-      await writeFile(outputPath, contents);
-    }
-    const built = await createKamishibaiSb3({
-      buildDate: '2026-08-15',
-      faviconPath: path.join(projectRoot, 'site/favicon.png'),
-      packageJsonPath: path.join(projectRoot, 'package.json'),
-      sourceDirectory,
-      version: releasePins.release.version,
-    });
-    assert.deepEqual(readTitleBuildMetadataFromSb3(built.archive), {
-      buildDate: '2026-08-15',
-      label: `Version ${releasePins.release.version} (2026/08/15)`,
-      version: releasePins.release.version,
-    });
-  } finally {
-    await rm(temporaryRoot, {recursive: true, force: true});
-  }
+  const sourceDirectory = await releaseSourceDirectory();
+  const built = await createKamishibaiSb3({
+    buildDate: '2026-08-15',
+    faviconPath: path.join(projectRoot, 'site/favicon.png'),
+    packageJsonPath: path.join(projectRoot, 'package.json'),
+    sourceDirectory,
+    version: releasePins.release.version,
+  });
+  assert.deepEqual(readTitleBuildMetadataFromSb3(built.archive), {
+    buildDate: '2026-08-15',
+    label: `Version ${releasePins.release.version} (2026/08/15)`,
+    version: releasePins.release.version,
+  });
 });
 
 test('reads the version from published SB3s built with the Asset Manager opcodes', () => {

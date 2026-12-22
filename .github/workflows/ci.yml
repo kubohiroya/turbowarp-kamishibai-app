@@ -23,22 +23,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
+  scope:
     runs-on: ubuntu-latest
-    # Bound both normal checks and explicitly requested full release validation.
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # The frozen snapshot can predate the base. Fetch history without downloading old blobs.
-          fetch-depth: 0
-          filter: blob:none
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          # The PR merge commit and both of its parents are enough to compare versions.
+          fetch-depth: 2
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
       # A pull request that changes the package version is a release: it gets the full release
       # validation here, before the merge, and Release reuses that result for the same tree
       # instead of finding a failure only after main is tagged.
@@ -59,13 +55,48 @@ jobs:
             echo "package version: $base -> $head"
           fi
           echo "full=$full" >> "$GITHUB_OUTPUT"
+
+  # Keep the normal Node 26 suite off the critical path of frozen-SB3 and static checks.
+  # The full release job already runs every unit test, including the quick suite.
+  quick:
+    needs: scope
+    if: needs.scope.outputs.full == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:quick
+
+  verify:
+    needs: scope
+    runs-on: ubuntu-latest
+    # Bound both normal checks and explicitly requested full release validation.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The frozen snapshot can predate the base. Fetch history without downloading old blobs.
+          fetch-depth: 0
+          filter: blob:none
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       # Normal CI checks the PR contract; release pull requests and explicit requests run the full validation.
       - name: Run PR checks
         id: pr_checks
-        if: ${{ steps.scope.outputs.full != 'true' }}
+        if: ${{ needs.scope.outputs.full == 'false' }}
         env:
           DSL4_RELEASE_REFERENCE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-        run: pnpm verify:pr
+        run: pnpm verify:pr:checks
       - name: Collect failed release source diagnostics
         if: ${{ failure() && steps.pr_checks.outcome == 'failure' }}
         continue-on-error: true
@@ -152,20 +183,20 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Run full release checks
-        if: ${{ steps.scope.outputs.full == 'true' }}
+        if: ${{ needs.scope.outputs.full == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: pnpm verify:full
       # Record the exact tree the full validation passed. Release compares it with the tag's tree
       # and skips repeating the same checks; any difference makes Release run them itself.
       - name: Record the fully verified tree
-        if: ${{ steps.scope.outputs.full == 'true' }}
+        if: ${{ needs.scope.outputs.full == 'true' }}
         run: |
           mkdir -p "$RUNNER_TEMP/verified"
           git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/verified/tree.txt"
           cat "$RUNNER_TEMP/verified/tree.txt"
       - name: Upload the fully verified tree
-        if: ${{ steps.scope.outputs.full == 'true' }}
+        if: ${{ needs.scope.outputs.full == 'true' }}
         uses: actions/upload-artifact@v7
         with:
           name: verified-full-tree
@@ -220,14 +251,21 @@ jobs:
       - run: node scripts/test/run-suite.mjs quick
 
   # Keep branch protection's required `test` status independent of the verification job.
-  # Fail this gate unless both verification jobs succeeded, including when either was cancelled or skipped.
+  # Only full validation can replace the quick job. Unknown scope and cancelled checks fail closed.
   test:
     if: always()
-    needs: [verify, node22]
+    needs: [scope, verify, quick, node22]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - run: |
-          printf 'verify: %s\nnode22: %s\n' '${{ needs.verify.result }}' '${{ needs.node22.result }}'
+          printf 'scope=%s full=%s verify=%s quick=%s node22=%s\n' \
+            '${{ needs.scope.result }}' '${{ needs.scope.outputs.full }}' \
+            '${{ needs.verify.result }}' '${{ needs.quick.result }}' '${{ needs.node22.result }}'
+          test '${{ needs.scope.result }}' = success
           test '${{ needs.verify.result }}' = success
           test '${{ needs.node22.result }}' = success
+          case '${{ needs.scope.outputs.full }}:${{ needs.quick.result }}' in
+            false:success|true:skipped) ;;
+            *) exit 1 ;;
+          esac
