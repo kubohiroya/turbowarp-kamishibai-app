@@ -95,8 +95,8 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
       fflate:
-        specifier: 0.8.3
-        version: 0.8.3
+        specifier: 0.8.4
+        version: 0.8.4
       scratch-audio:
         specifier: github:kubohiroya/scratch-audio#aba00cd02e36d95407effafa03f3678e4c669b30
         version: https://codeload.github.com/kubohiroya/scratch-audio/tar.gz/aba00cd02e36d95407effafa03f3678e4c669b30
@@ -2004,6 +2004,9 @@ packages:
   fflate@0.8.3:
     resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
 
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
+
   figgy-pudding@3.5.2:
     resolution: {integrity: sha512-0btnI/H8f2pavGMN8w40mlSKOfTK2SVJmBfBeVIj3kNw0swwgzyRq0d5TJVOwodFmtvpPeWPN/MCcfuWF0Ezbw==}
     deprecated: This module is no longer supported.
@@ -3832,7 +3835,7 @@ snapshots:
 
   '@cto.af/unicode-trie-runtime@3.2.9':
     dependencies:
-      fflate: 0.8.3
+      fflate: 0.8.4
 
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
@@ -5629,6 +5632,8 @@ snapshots:
       picomatch: 4.0.7
 
   fflate@0.8.3: {}
+
+  fflate@0.8.4: {}
 
   figgy-pudding@3.5.2: {}
 
