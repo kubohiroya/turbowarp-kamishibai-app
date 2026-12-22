@@ -65,7 +65,7 @@ npm runtime packageへ直接組み込みません。Packagerが成果物へ含�
 
 | package                                     | version | license      | source repository                            |
 | ------------------------------------------- | ------- | ------------ | -------------------------------------------- |
-| @kubohiroya/sb3-toolchain                   | 0.35.3  | MPL-2.0      | `kubohiroya/sb3-toolchain`                   |
+| @kubohiroya/sb3-toolchain                   | 0.38.0  | MPL-2.0      | `kubohiroya/sb3-toolchain`                   |
 | @kubohiroya/vite-plugin-turbowarp-extension | 1.0.2   | MPL-2.0      | `kubohiroya/vite-plugin-turbowarp-extension` |
 | @turbowarp/packager                         | 3.14.0  | MPL-2.0      | `TurboWarp/packager`                         |
 | @turbowarp/sbdl                             | 7.0.0   | MIT          | `forkphorus/sb-downloader`                   |

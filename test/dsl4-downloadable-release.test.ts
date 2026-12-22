@@ -839,6 +839,7 @@ test('keeps the Bubble reveal entry and provenance aligned through sb3-toolchain
       ],
       recoveryCapsule: false,
       blockEditorRegistrations: true,
+      memberCleanup: true,
       paletteGroups: 'members',
       memberColors: 'member',
       metadata: expectedMetadata,
@@ -1176,6 +1177,8 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   assert.match(extensionSource, /data-dsl4-close-icon/u);
   assert.doesNotMatch(extensionSource, /kubohiroyaweblink/u);
   assert.doesNotMatch(extensionSource, /SB3-Toolchain-Reversible-Bundle-v1/u);
+  // Unloading the base SB3 ends every member, as it does for the published runtimes.
+  assert.match(extensionSource, /return memberCleanup\.dispose\(/u);
   assert.ok(
     entryOf(archive, 'project.json').byteLength < 16 * 1024 * 1024,
     'The compact bundle must stay within the default browser distribution build limit.',

@@ -117,8 +117,8 @@ importers:
         version: 2.9.1
     devDependencies:
       '@kubohiroya/sb3-toolchain':
-        specifier: ^0.35.3
-        version: 0.35.3(supports-color@7.2.0)
+        specifier: ^0.38.0
+        version: 0.38.0(supports-color@7.2.0)
       '@kubohiroya/turbowarp-kamishibai-site-navigation':
         specifier: ^0.4.1
         version: 0.4.1
@@ -466,8 +466,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@kubohiroya/sb3-toolchain@0.35.3':
-    resolution: {integrity: sha512-ezf75597QJsVBM1Z/p91WXkepZLaqmQIe7pCUnbfn3UqjlYDtOT9A4JImwW4P/e5jTvF1Rh6XssdhqvKSVSkVQ==}
+  '@kubohiroya/sb3-toolchain@0.38.0':
+    resolution: {integrity: sha512-uaY61FFuf/ODd/1UheExCciKjIzLAlK0jQ85WabtrfYHBenBYqdTUdFA32X8yiJgyj54xYhGBVgQ6uUuanWcBw==}
     engines: {node: ^22.18.0 || >=24}
     hasBin: true
 
@@ -4026,7 +4026,7 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@kubohiroya/sb3-toolchain@0.35.3(supports-color@7.2.0)':
+  '@kubohiroya/sb3-toolchain@0.38.0(supports-color@7.2.0)':
     dependencies:
       '@kubohiroya/turbowarp-extension-loader': 0.19.2
       '@kubohiroya/turbowarp-extension-manifest': 0.10.2

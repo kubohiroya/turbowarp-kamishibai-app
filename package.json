@@ -301,7 +301,7 @@
     "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@kubohiroya/sb3-toolchain": "^0.35.3",
+    "@kubohiroya/sb3-toolchain": "^0.38.0",
     "@kubohiroya/turbowarp-kamishibai-site-navigation": "^0.4.1",
     "@kubohiroya/vite-plugin-turbowarp-extension": "^1.0.2",
     "@turbowarp/packager": "3.14.0",

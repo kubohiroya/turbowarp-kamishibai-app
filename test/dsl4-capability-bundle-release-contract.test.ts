@@ -174,6 +174,7 @@ test('ships the Standard artifact as one compact static extension bundle', async
       members: memberExtensionIds,
       recoveryCapsule: contract.standardArtifact.recoveryCapsule,
       blockEditorRegistrations: true,
+      memberCleanup: true,
       paletteGroups: 'members',
       memberColors: 'member',
       metadata: {
