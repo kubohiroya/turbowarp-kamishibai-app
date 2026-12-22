@@ -3,6 +3,7 @@ import {
   isDsl4IncludeBlocks,
   isDsl4LabeledBlockSourceHat,
 } from './block-source-shared.js';
+import {separateKamishibaiConfigurationDeclarations} from './embedded-yaml-settings-hat.js';
 import {dsl4IncludePaths, readDsl4IncludeEntries} from './source-include-entries.js';
 import {parse} from 'yaml';
 import {yamlBlockIconURI} from '@kubohiroya/turbowarp-yaml-json/yaml-blocks';
@@ -77,8 +78,15 @@ const roles = (form: 'bundled' | 'unbundled') =>
         config: dsl4EmbeddedYamlConfigHatOpcode,
         include: dsl4EmbeddedYamlIncludeOpcode,
       };
-/** New document views have one body hat. Configuration hats are decoded only in this temporary clone. */
-export function mergeKamishibaiConfigurationDeclarations<T extends ObjectRecord>(project: T): T {
+/**
+ * Join every settings hat to the story hat of its own document in a clone. Readers use it so that
+ * the settings of a module stay in that module. It is the stored form only for an older runtime
+ * that cannot read the settings hat; that form keeps the notes of the joined hats.
+ */
+export function mergeKamishibaiConfigurationDeclarations<T extends ObjectRecord>(
+  project: T,
+  {stored = false}: {stored?: boolean} = {},
+): T {
   const candidate = clone(project);
   const stories = new Map<string, {target: ObjectRecord; id: string; block: ObjectRecord}>();
   const configs: {
@@ -174,12 +182,12 @@ export function mergeKamishibaiConfigurationDeclarations<T extends ObjectRecord>
       story.block.next = first;
       (blocks[first] as ObjectRecord).parent = story.id;
     }
-    if (config.block.comment !== undefined) {
+    if (stored && config.block.comment !== undefined) {
       if (story.block.comment !== undefined)
         fail('VIEW_CONFIG_DOCUMENT', 'Two document-root comments cannot be merged implicitly.');
       story.block.comment = config.block.comment;
     }
-    if (record(story.target.comments))
+    if (stored && record(story.target.comments))
       for (const comment of Object.values(story.target.comments))
         if (record(comment) && comment.blockId === config.id) comment.blockId = story.id;
     delete blocks[config.id];
@@ -312,8 +320,11 @@ export function createKamishibaiIncludeReferenceView<T extends ObjectRecord>(
     documents,
     form,
     maxIncludeDepth = 32,
+    settingsHat = true,
   }: Omit<KamishibaiIncludeReferenceDescriptor, 'version' | 'kind' | 'maxIncludeDepth'> & {
     maxIncludeDepth?: number;
+    /** False writes the settings under the story hat, for a runtime without the settings hat. */
+    settingsHat?: boolean;
   },
 ) {
   const descriptor: KamishibaiIncludeReferenceDescriptor = clone({
@@ -325,8 +336,16 @@ export function createKamishibaiIncludeReferenceView<T extends ObjectRecord>(
     maxIncludeDepth,
   });
   const {byLabel} = bindings(descriptor),
-    documentProject = mergeKamishibaiConfigurationDeclarations(project),
-    original = extractDsl4BlockSourcesFromProject(documentProject);
+    documentProject = settingsHat
+      ? clone(project)
+      : mergeKamishibaiConfigurationDeclarations(project, {stored: true});
+  if (settingsHat) {
+    targets(documentProject);
+    separateKamishibaiConfigurationDeclarations(documentProject, text);
+  }
+  const original = extractDsl4BlockSourcesFromProject(
+    mergeKamishibaiConfigurationDeclarations(documentProject),
+  );
   checkDepth(original, maxIncludeDepth);
   const candidate = clone(documentProject),
     known = roles(form);
@@ -450,7 +469,9 @@ export function readKamishibaiIncludeReferenceView(
   for (const encoded of byReference.keys())
     if (!seen.has(`story:${encoded}`) && !seen.has(`config:${encoded}`))
       fail('VIEW_INCLUDE_DOCUMENT_MISSING', 'A mapped document declaration is missing.');
-  const extracted = extractDsl4BlockSourcesFromProject(candidate);
+  const extracted = extractDsl4BlockSourcesFromProject(
+    mergeKamishibaiConfigurationDeclarations(candidate),
+  );
   checkDepth(extracted, descriptor.maxIncludeDepth);
   return extracted;
 }
