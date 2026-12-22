@@ -4932,25 +4932,47 @@ scenes:
         await waitForEvaluation(client, settingsVisible, 'playback settings opened from the title');
         assert.deepEqual(
           await client.evaluate(`(() => {
+            const group = document.querySelector('[data-dsl4-settings-language="subtitle"]');
+            const selected = group.querySelector('input:checked');
+            const option = selected.closest('label');
+            selected.focus();
+            return [group.tagName, selected.value, parseFloat(getComputedStyle(option).fontSize),
+              option.getBoundingClientRect().height >= 44];
+          })()`),
+          ['FIELDSET', 'en', 16, true],
+        );
+        await pressKey(client, {key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37});
+        assert.equal(
+          await client.evaluate(
+            `document.querySelector('[data-dsl4-settings-language="subtitle"] input:checked')?.value`,
+          ),
+          'ja',
+        );
+        await pressKey(client, {key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39});
+        assert.equal(
+          await client.evaluate(
+            `document.querySelector('[data-dsl4-settings-language="subtitle"] input:checked')?.value`,
+          ),
+          'en',
+        );
+        assert.deepEqual(
+          await client.evaluate(`(() => {
             const settings = document.querySelector('[data-dsl4-playback-settings]');
             const subtitle = settings.querySelector('[data-dsl4-settings-language="subtitle"]');
             const audio = settings.querySelector('[data-dsl4-settings-language="voiceAsset"]');
             return {
-              subtitle: subtitle.value,
-              audio: audio.value,
-              audioChoices: Array.from(audio.options, (option) => option.value)
+              subtitle: subtitle.querySelector('input:checked')?.value,
+              audio: audio.querySelector('input:checked')?.value,
+              audioChoices: Array.from(audio.querySelectorAll('input'), (option) => option.value)
             };
           })()`),
-          {subtitle: 'en', audio: 'ja', audioChoices: ['', 'ja']},
+          {subtitle: 'en', audio: 'ja', audioChoices: ['ja', '']},
         );
+        await click(client, '[data-dsl4-settings-language="subtitle"] input[value="ja"]');
         assert.equal(
-          await client.evaluate(`(() => {
-            const subtitle = document.querySelector('[data-dsl4-settings-language="subtitle"]');
-            const audio = document.querySelector('[data-dsl4-settings-language="voiceAsset"]');
-            subtitle.value = 'ja';
-            subtitle.dispatchEvent(new Event('change', {bubbles: true}));
-            return audio.value;
-          })()`),
+          await client.evaluate(
+            `document.querySelector('[data-dsl4-settings-language="voiceAsset"] input:checked').value`,
+          ),
           'ja',
         );
         await click(client, '[data-dsl4-settings-done]');

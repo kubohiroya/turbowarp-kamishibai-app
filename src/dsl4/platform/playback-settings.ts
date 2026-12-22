@@ -155,6 +155,7 @@ const labels = {
 } as const;
 
 const root = '[data-dsl4-playback-settings][data-dsl4-playback-settings]';
+let nextLanguageGroupId = 0;
 /** Theme rules keyed to the TurboWarp Editor theme variables, like the compute settings panel. */
 export const dsl4PlaybackSettingsThemeCss = [
   `${root}{--dsl4-ps-bg:#fff;--dsl4-ps-fg:#25354a;--dsl4-ps-muted:#4b5b6e;--dsl4-ps-border:#9aa8b8;--dsl4-ps-button:#f5f8fc;--dsl4-ps-accent:#007d66;--dsl4-ps-on-accent:#fff;--dsl4-ps-scheme:light}`,
@@ -176,6 +177,17 @@ export const dsl4PlaybackSettingsThemeCss = [
   `${root} [data-dsl4-settings-close]{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:0;padding:0;border:0;background:transparent}`,
   `${root} [data-dsl4-settings-done]{margin-inline-start:auto;background:var(--dsl4-ps-accent);border-color:transparent;color:var(--dsl4-ps-on-accent);font-weight:600}`,
   `${root} :is(button,input,select):focus-visible{outline:2px solid var(--looks-secondary,var(--dsl4-ps-accent));outline-offset:2px}`,
+  `${root} [data-dsl4-settings-section="languages"]{margin-block:14px;padding-block:10px;border-block:1px solid var(--ui-black-transparent,var(--dsl4-ps-border))}`,
+  `${root} [data-dsl4-settings-section="languages"] h3{font-size:16px;margin:0 0 8px}`,
+  `${root} [data-dsl4-settings-language]{min-inline-size:0;border:0;margin:0 0 12px;padding:0}`,
+  `${root} [data-dsl4-settings-language] legend{font-size:16px;font-weight:600;padding:0;margin-bottom:6px}`,
+  `${root} [data-dsl4-settings-language-options]{display:flex;flex-wrap:wrap;gap:8px}`,
+  `${root} label[data-dsl4-settings-language-option]{box-sizing:border-box;min-height:44px;max-inline-size:100%;padding:8px 12px;border:1px solid var(--ui-black-transparent,var(--dsl4-ps-border));border-radius:6px;background:var(--ui-secondary,var(--dsl4-ps-button));font-size:16px;line-height:1.3;overflow-wrap:anywhere;cursor:pointer}`,
+  `${root} [data-dsl4-settings-language-option] input{flex:none;inline-size:18px;block-size:18px;margin:0;accent-color:var(--looks-secondary,var(--dsl4-ps-accent))}`,
+  `${root} label[data-dsl4-settings-language-option]:is(:hover,:has(input:checked)){border-color:var(--looks-secondary,var(--dsl4-ps-accent))}`,
+  `${root} label[data-dsl4-settings-language-option]:has(input:checked){font-weight:600}`,
+  `${root} label[data-dsl4-settings-language-option]:has(input:focus-visible){outline:2px solid var(--looks-secondary,var(--dsl4-ps-accent));outline-offset:2px}`,
+  `${root} [data-dsl4-settings-section="languages"] p{margin-top:8px;font-size:14px}`,
   `${root} [hidden]{display:none!important}`,
 ].join('\n');
 
@@ -418,13 +430,21 @@ export function createDsl4PlaybackSettings(options: {
   languageSection.setAttribute('data-dsl4-settings-section', 'languages');
   const languageHeading = create('h3');
   const languageNote = create('p');
+  const languageGroupId = ++nextLanguageGroupId;
   const languageControls = (['subtitle', 'voiceAsset'] as const).map((channel) => {
-    const row = create('label');
-    const label = create('span');
-    const select = create('select');
-    select.setAttribute('data-dsl4-settings-language', channel);
-    row.append(label, select);
-    return {channel, row, label, select};
+    const row = create('fieldset');
+    const legend = create('legend');
+    const choices = create('div');
+    row.setAttribute('data-dsl4-settings-language', channel);
+    choices.setAttribute('data-dsl4-settings-language-options', 'true');
+    row.append(legend, choices);
+    return {
+      channel,
+      row,
+      legend,
+      choices,
+      radios: [] as {input: HTMLInputElement; name: HTMLElement; option: HTMLLabelElement}[],
+    };
   });
   const captionLabel = create('label');
   const captionName = create('span');
@@ -628,20 +648,45 @@ export function createDsl4PlaybackSettings(options: {
     languageNote.textContent = text.nextLine;
     languageNote.hidden = context !== 'playback';
     const displayNames = localization ? new Intl.DisplayNames(locale, {type: 'language'}) : null;
-    for (const {channel, row, label, select} of languageControls) {
+    for (const control of languageControls) {
+      const {channel, row, legend, choices} = control;
       const available = localization?.channels[channel] ?? [];
       row.hidden = available.length === 0;
-      label.textContent = text.language[channel];
-      select.replaceChildren(
-        ...['', ...available].map((language) => {
-          const option = create('option');
-          option.value = language;
-          option.textContent =
-            language === '' ? text.languageOff : (displayNames?.of(language) ?? language);
-          return option;
-        }),
-      );
-      select.value = selection?.[channel] ?? '';
+      legend.textContent = text.language[channel];
+      const values = available.length ? [...available, ''] : [];
+      if (
+        control.radios.length !== values.length ||
+        values.some((value, index) => control.radios[index]?.input.value !== value)
+      ) {
+        control.radios = values.map((value) => {
+          const option = create('label');
+          option.setAttribute('data-dsl4-settings-language-option', 'true');
+          const input = create('input');
+          input.type = 'radio';
+          input.name = `dsl4-settings-language-${languageGroupId}-${channel}`;
+          input.value = value;
+          input.setAttribute('data-dsl4-settings-language-value', value);
+          const name = create('span');
+          option.append(input, name);
+          input.addEventListener('change', () => {
+            if (!open || !input.checked) return;
+            try {
+              features?.localization?.setSelection(channel, value || null);
+            } catch (error) {
+              report(error);
+            }
+            render();
+          });
+          return {input, name, option};
+        });
+        choices.replaceChildren(...control.radios.map(({option}) => option));
+      }
+      for (const {input, name} of control.radios) {
+        const language = input.value;
+        name.textContent =
+          language === '' ? text.languageOff : (displayNames?.of(language) ?? language);
+        input.checked = (selection?.[channel] ?? '') === language;
+      }
     }
     const captions = features.captions;
     captionName.textContent = text.captions;
@@ -773,16 +818,6 @@ export function createDsl4PlaybackSettings(options: {
     listeners.push([target, type, listener, capture]);
   };
 
-  for (const {channel, select} of languageControls) {
-    listen(select, 'change', () => {
-      try {
-        features?.localization?.setSelection(channel, select.value || null);
-      } catch (error) {
-        report(error);
-        render();
-      }
-    });
-  }
   listen(captionSelect, 'change', () => {
     features?.captions?.setMode(captionSelect.value);
   });
