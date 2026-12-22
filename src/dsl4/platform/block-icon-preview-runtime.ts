@@ -169,6 +169,9 @@ const nonVisualCommands = new Set([
   'audioControl',
   'say',
   'think',
+  'narration',
+  // Starts and ends at the neutral picture, so an earlier one leaves nothing to reproduce.
+  'presentationEffect',
   'broadcastMessageAndWait',
   'pose',
 ]);
@@ -179,6 +182,27 @@ const inputCommands = new Set([
   'imageInputToChangeScene',
   'choice',
 ]);
+
+/** Where the preview is among the actions a scene can show; `index` is null before the first one. */
+export interface Dsl4BlockIconPreviewPosition {
+  readonly index: number | null;
+  readonly count: number;
+}
+
+/**
+ * The actions of one scene that a preview can stop at, in running order. A repeat is already
+ * expanded here; the boundaries that narrative control inserts show nothing and are left out.
+ */
+export function listDsl4BlockIconPreviewPositions(
+  storyDocument: Readonly<ValueRecord>,
+  sceneId: string,
+): readonly string[] {
+  const scenes = Array.isArray(storyDocument.scenes) ? storyDocument.scenes.filter(record) : [];
+  const actions = scenes.find(({id}) => id === sceneId)?.actions;
+  return (Array.isArray(actions) ? actions.filter(record) : [])
+    .filter(({narrative}) => !(record(narrative) && narrative.boundary === true))
+    .map(({id}) => String(id));
+}
 
 /** The same bounds as playback; a history keymap is rejected without explicit limits. */
 const previewHistoryLimits = Object.freeze({maxActionEntries: 4096, maxSceneVisits: 1024});
@@ -260,7 +284,7 @@ export function createDsl4BlockIconPreviewSession(options: {
         return operation(payload, context);
       }
       if (fast && nonVisualCommands.has(name)) {
-        if (selected && options.mode === 'still' && (name === 'say' || name === 'think')) {
+        if (selected && options.mode === 'still' && ['say', 'think', 'narration'].includes(name)) {
           const speech: ValueRecord = {...payload, waitFor: 'advance'};
           for (const key of [
             'seconds',
@@ -295,8 +319,16 @@ export function createDsl4BlockIconPreviewSession(options: {
       )
         return operation({id: payload.id, operation: 'pause'}, context);
       let next = payload;
-      if (fast && ['moveTo', 'setTransparency', 'transition'].includes(name))
+      // A still runs with its clock stopped: a duration left here would never end. An action that has
+      // none, such as an immediate transparency, must not gain one either.
+      if (
+        fast &&
+        ['moveTo', 'setTransparency', 'transition', 'animate'].includes(name) &&
+        Object.hasOwn(next, 'seconds')
+      )
         next = {...next, seconds: 0};
+      if (fast && name === 'animate' && Object.hasOwn(next, 'delaySeconds'))
+        next = {...next, delaySeconds: 0};
       if (fast && record(next.transition))
         next = {...next, transition: {...next.transition, seconds: 0}};
       const result = operation(next, context);
@@ -401,7 +433,8 @@ export function createDsl4BlockIconPreviewSession(options: {
       session!.attachStagePointer(element);
     },
     stop,
-    dispose() {
+    /** `retainAssets` keeps them for the next session on the same stage. */
+    dispose({retainAssets = false}: {retainAssets?: boolean} = {}) {
       if (disposePromise) return disposePromise;
       const operation = (async () => {
         options.signal.removeEventListener('abort', abort);
@@ -409,7 +442,8 @@ export function createDsl4BlockIconPreviewSession(options: {
         try {
           await session!.dispose('block-preview-dispose');
         } finally {
-          await options.assetLifecycle?.release({reason: 'block-preview-dispose'});
+          if (!retainAssets)
+            await options.assetLifecycle?.release({reason: 'block-preview-dispose'});
         }
       })();
       disposePromise = operation;
@@ -447,9 +481,13 @@ export function createDsl4BlockIconPreviewRuntime(options: {
       snapshot: Dsl4BlockPreviewReference;
       changes?: Readonly<Record<string, string | number | boolean>>;
       mode: Dsl4BlockIconPreviewMode;
+      /** Show the scene as it is after this action (0-based) instead of playing it. */
+      position?: number | undefined;
+      onPosition?: ((position: Dsl4BlockIconPreviewPosition) => void) | undefined;
       signal: AbortSignal;
     }) {
-      const {signal, mount, snapshot, mode} = request;
+      const {signal, mount, snapshot, position} = request;
+      const mode = position === undefined ? request.mode : 'still';
       check(signal);
       if (typeof options.createVm !== 'function')
         throw failure(
@@ -570,13 +608,26 @@ export function createDsl4BlockIconPreviewRuntime(options: {
             storyDocument: createDsl4BlockIconPreviewPresentation(component.storyDocument, mode),
           };
         }
-        const location = resolveDsl4BlockIconPreviewLocation(
+        const blockLocation = resolveDsl4BlockIconPreviewLocation(
           project,
           snapshot,
           component.storyDocument,
           targetName,
           named?.blockSources,
         );
+        const positions = listDsl4BlockIconPreviewPositions(
+          component.storyDocument,
+          blockLocation.sceneId,
+        );
+        const actionPath = position === undefined ? blockLocation.actionPath : positions[position];
+        if (actionPath === undefined) throw failure('この場面には指定した位置の動作がありません。');
+        const location = {sceneId: blockLocation.sceneId, actionPath};
+        const reportPosition = (path: unknown) => {
+          const index = positions.indexOf(String(path));
+          if (index >= 0) request.onPosition?.({index, count: positions.length});
+        };
+        if (actionPath === null) request.onPosition?.({index: null, count: positions.length});
+        else reportPosition(actionPath);
         const files = await host.saveProjectSb3DontZip();
         check(signal);
         if (binary) {
@@ -660,7 +711,7 @@ export function createDsl4BlockIconPreviewRuntime(options: {
           dsl4IndexedDBAssetSessionStore: false,
         });
         let lifecycleObserver: ((event: Readonly<ValueRecord>) => void) | null = null;
-        const speechRendered = deferred();
+        let speechRendered = deferred();
         const tmPoseRuntime = options.tmPoseRuntime ?? options.resolveTMPoseRuntime?.();
         environment = await createDsl4TurboWarpRuntimeEnvironment(
           {
@@ -758,38 +809,88 @@ export function createDsl4BlockIconPreviewRuntime(options: {
             });
           check(signal);
         };
-        preview = createDsl4BlockIconPreviewSession({
-          storyDocument: component.storyDocument,
-          controlProfile: record(component.runtimeArtifact)
-            ? String(component.runtimeArtifact.controlProfile)
-            : 'production',
-          ...location,
-          mode,
-          signal,
-          presentationEffectsEnabled: flags.dsl4PresentationEffects,
-          localizedStoryEnabled,
-          port: environment.port,
-          assetLifecycle: environment.assetLifecycle,
-          evaluateCondition: environment.evaluateCondition,
-          ...(environment.evaluateValue === undefined
-            ? {}
-            : {evaluateValue: environment.evaluateValue}),
-          afterPaint,
-          ...(mode === 'still' ? {waitForSpeechRendered: () => speechRendered.promise} : {}),
-          onEvent(event) {
-            // The preview owns its last frame until disposal, including DOM video/bubble overlays.
-            if (event.type !== 'runtime.stop') lifecycleObserver?.(event);
-          },
-        });
+        const {port, assetLifecycle, evaluateCondition, evaluateValue} = environment;
+        let withheldStop: Readonly<ValueRecord> | null = null;
+        const createSession = (sessionActionPath: string | null) =>
+          createDsl4BlockIconPreviewSession({
+            // A still takes no input, so the story's key assignments must not limit where it can go.
+            storyDocument:
+              mode === 'still'
+                ? {...component.storyDocument, controls: null}
+                : component.storyDocument,
+            controlProfile:
+              mode !== 'still' && record(component.runtimeArtifact)
+                ? String(component.runtimeArtifact.controlProfile)
+                : 'production',
+            sceneId: location.sceneId,
+            actionPath: sessionActionPath,
+            mode,
+            signal,
+            presentationEffectsEnabled: flags.dsl4PresentationEffects,
+            localizedStoryEnabled,
+            port,
+            assetLifecycle,
+            evaluateCondition,
+            ...(evaluateValue === undefined ? {} : {evaluateValue}),
+            afterPaint,
+            ...(mode === 'still' ? {waitForSpeechRendered: () => speechRendered.promise} : {}),
+            onEvent(event) {
+              if (
+                mode === 'scene' &&
+                event.type === 'action.start' &&
+                event.sceneId === location.sceneId
+              )
+                reportPosition(event.actionPath);
+              // The preview owns its last frame until disposal, including DOM video/bubble overlays.
+              if (event.type === 'runtime.stop') withheldStop = event;
+              else lifecycleObserver?.(event);
+            },
+          });
+        preview = createSession(location.actionPath);
         preview.attach(mount);
         await preview.start();
         check(signal);
         opened = true;
+        let seekId = 0;
+        let seeking: Promise<unknown> = Promise.resolve();
+        /**
+         * Show another position on the stage that is already loaded. A new session starts from the
+         * same clean state as a restart, so the result does not depend on the position before it.
+         */
+        const seek = (next: number) => {
+          const id = ++seekId;
+          preview?.stop();
+          const current = () => {
+            check(signal);
+            if (id !== seekId) throw cancelled();
+          };
+          const run = seeking.then(async () => {
+            current();
+            const path = positions[next];
+            if (path === undefined) throw failure('この場面には指定した位置の動作がありません。');
+            await preview?.dispose({retainAssets: true});
+            current();
+            // The frame held until now, with its speech bubble, ends here.
+            if (withheldStop) lifecycleObserver?.(withheldStop);
+            withheldStop = null;
+            speechRendered = deferred();
+            void speechRendered.promise.catch(() => {});
+            preview = createSession(path);
+            void preview.finished.catch(() => {});
+            preview.attach(mount);
+            await preview.start();
+            current();
+          });
+          seeking = run.catch(() => {});
+          return run;
+        };
         return Object.freeze({
           runtime,
           canvas,
           finished: preview.finished,
+          ...(position === undefined ? {} : {seek}),
           stop() {
+            ++seekId;
             preview?.stop();
           },
           getActor(name: string): Dsl4BlockIconPreviewActor | null {
@@ -805,6 +906,7 @@ export function createDsl4BlockIconPreviewRuntime(options: {
             );
           },
           async dispose() {
+            ++seekId;
             signal.removeEventListener('abort', abort);
             await dispose();
           },
