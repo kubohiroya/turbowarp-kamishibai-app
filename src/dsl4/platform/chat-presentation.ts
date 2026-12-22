@@ -27,6 +27,43 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/**
+ * A self-contained static SVG may contain a raster screenshot. Allow only canonical,
+ * bounded PNG data on an SVG image element; this is not an external URL or an SVG
+ * document. All other non-fragment href values remain rejected.
+ */
+export function isDsl4EmbeddedPngHref(
+  localName: string,
+  namespaceURI: string | null,
+  href: string,
+): boolean {
+  if (localName !== 'image' || namespaceURI !== 'http://www.w3.org/2000/svg') return false;
+  const prefix = 'data:image/png;base64,';
+  if (!href.startsWith(prefix) || href.length > 1024 * 1024) return false;
+  const payload = href.slice(prefix.length);
+  if (!payload || payload.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(payload)) return false;
+  try {
+    const bytes = atob(payload);
+    if (btoa(bytes) !== payload || bytes.length < 33) return false;
+    if (bytes.slice(0, 8) !== '\x89PNG\r\n\x1a\n' || bytes.slice(8, 16) !== '\0\0\0\rIHDR')
+      return false;
+    const uint32 = (offset: number) =>
+      bytes.charCodeAt(offset) * 0x1000000 +
+      bytes.charCodeAt(offset + 1) * 0x10000 +
+      bytes.charCodeAt(offset + 2) * 0x100 +
+      bytes.charCodeAt(offset + 3);
+    const width = uint32(16);
+    const height = uint32(20);
+    // Bound the decoded raster as well as the encoded SVG: a tiny compressed
+    // payload must not request an arbitrarily big image allocation.
+    return (
+      width > 0 && height > 0 && width <= 8192 && height <= 8192 && width * height <= 16_777_216
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** The chat UI reads this explicit surface. Native renderers may project spans to plain text. */
 export function createDsl4ChatPresentation(
   runtime: Record<string, unknown>,
@@ -93,7 +130,9 @@ export function createDsl4ChatPresentation(
             if (
               name.startsWith('on') ||
               name === 'src' ||
-              (name === 'href' && !val.startsWith('#')) ||
+              (name === 'href' &&
+                !val.startsWith('#') &&
+                !isDsl4EmbeddedPngHref(node.localName, node.namespaceURI, val)) ||
               /@import|url\(\s*['"]?(?!#)/i.test(val)
             )
               throw new Error('Unsafe SVG attribute');
