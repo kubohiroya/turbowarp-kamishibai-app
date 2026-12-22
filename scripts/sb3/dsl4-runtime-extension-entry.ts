@@ -806,6 +806,11 @@ class KamishibaiDsl4RuntimeExtension {
   pendingStart: RuntimeEntryPendingStart | null;
   private initialTitleStart: Promise<unknown> | null = null;
   private storyRun: Promise<void> | null = null;
+  /**
+   * The Scratch threads that already existed when a finished story put the title back. The click
+   * that read the last line started one of them; it must not close the title it ran into.
+   */
+  private threadsBeforeTitle: WeakSet<object> | null = null;
   status: string;
   // Keep the capability marker when a static bundle strips its member Gallery headers.
   readonly localizedStoryCapability = DSL4_LOCALIZED_STORY
@@ -1566,10 +1571,15 @@ class KamishibaiDsl4RuntimeExtension {
     return this.enqueue(() => this.restart(), 'initialization');
   }
 
-  closeTitle() {
+  closeTitle(_args?: ScratchBlockArguments, util?: {thread?: unknown}) {
     // A Stage click restarts its Scratch thread. The replacement must wait for the
     // same story so the VM keeps reporting the project as running.
     if (this.storyRun) return this.storyRun;
+    // The VM runs a click's script on its next frame, which can come after the story that click
+    // ended has returned to the title. That click was for the story, not for the title.
+    const thread = util?.thread;
+    if (typeof thread === 'object' && thread !== null && this.threadsBeforeTitle?.has(thread))
+      return undefined;
     if (this.initialTitleStart) return this.initialTitleStart;
     const pendingStart = this.pendingStart;
     if (!pendingStart || pendingStart.shell !== this.shell) {
@@ -3329,6 +3339,12 @@ class KamishibaiDsl4RuntimeExtension {
             start: () => replay(),
             startFromSave: (save, slot) => replay({save, slot}),
           };
+          const {threads} = this.turboWarpHost.runtime as {threads?: unknown};
+          this.threadsBeforeTitle = new WeakSet(
+            Array.isArray(threads)
+              ? threads.filter((item): item is object => typeof item === 'object' && item !== null)
+              : [],
+          );
           this.status = 'title';
           this.showScratchTitle(this.titleLocale);
           return;

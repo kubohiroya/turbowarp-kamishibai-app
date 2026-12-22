@@ -5,6 +5,7 @@ import {test} from 'vitest';
 import {
   createDsl4CameraProjectContext,
   packagedStoryUsesPoseRecognition,
+  readDsl4PackagedTitleScreen,
 } from '../src/dsl4/platform/packaged-story-camera.js';
 import {createDsl4ProductionSourceFrontend} from '../src/dsl4/production-source-frontend.js';
 
@@ -221,5 +222,35 @@ scenes:
       ...packaged(explicitSource),
     }),
     true,
+  );
+});
+
+test('reads the title of a packaged story whose lines are in language documents', () => {
+  // The language documents travel in the Source Graph, which the title cannot wait for. The root
+  // document alone still says what the title shows.
+  const localizedSource = `kamishibai: '4.0'
+titleScreen:
+  title: 灯台に火をともす
+  scriptLicense: MPL-2.0
+localization:
+  default: ja
+  tracks:
+    ja: tracks/ja.k4.yml
+scenes:
+  opening:
+    - wait: 0.1
+`;
+  assert.equal(realFrontend.parse(localizedSource).ok, false, 'tracks need the Source Graph');
+  assert.deepEqual(readDsl4PackagedTitleScreen(realFrontend, packaged(localizedSource)), {
+    title: '灯台に火をともす',
+    scriptLicense: 'MPL-2.0',
+  });
+  // Any other failure still offers no title: playback reports it with its location.
+  assert.equal(
+    readDsl4PackagedTitleScreen(
+      realFrontend,
+      packaged(localizedSource.replace('scriptLicense: MPL-2.0', 'scriptLicense: 42')),
+    ),
+    undefined,
   );
 });

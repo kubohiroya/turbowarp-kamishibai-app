@@ -1,3 +1,5 @@
+import {parse as parseYaml} from 'yaml';
+
 import type {Dsl4SourceFrontend} from '../source-frontend.js';
 import {storyUsesPoseRecognition} from './story-camera-lifecycle.js';
 
@@ -53,11 +55,16 @@ function packagedRuntimeComponent(project: unknown) {
   return isRecord(fromBundle) ? fromBundle : isRecord(direct) ? direct : null;
 }
 
-function parsePackagedStory(frontend: Dsl4SourceFrontend, project: unknown) {
+function packagedSourceText(project: unknown) {
   const component = packagedRuntimeComponent(project);
   const source = component && isRecord(component.source) ? component.source : null;
   const text = source?.text;
-  if (typeof text !== 'string' || text.length === 0) return undefined;
+  return typeof text === 'string' && text.length > 0 ? text : undefined;
+}
+
+function parsePackagedStory(frontend: Dsl4SourceFrontend, project: unknown) {
+  const text = packagedSourceText(project);
+  if (text === undefined) return undefined;
   const parsed = frontend.parse(text, {project});
   return parsed.ok ? parsed.storyDocument : undefined;
 }
@@ -67,8 +74,21 @@ export function readDsl4PackagedTitleScreen(frontend: Dsl4SourceFrontend, projec
   try {
     const compiled = packagedRuntimeComponent(project)?.compiled;
     if (isRecord(compiled) && isRecord(compiled.story)) return compiled.story.titleScreen;
-    const story = parsePackagedStory(frontend, project);
-    return isRecord(story) ? story.titleScreen : undefined;
+    const text = packagedSourceText(project);
+    if (text === undefined) return undefined;
+    const parsed = frontend.parse(text, {project});
+    if (parsed.ok)
+      return isRecord(parsed.storyDocument) ? parsed.storyDocument.titleScreen : undefined;
+    // A story with language documents is parsed only through its Source Graph, which the title
+    // cannot wait for. The frontend says so after the root document has passed the schema, so the
+    // title the root declares is the one playback will show.
+    if (
+      parsed.diagnostics.length !== 1 ||
+      parsed.diagnostics[0]?.code !== 'K4-LOCALIZATION-SOURCE-GRAPH'
+    )
+      return undefined;
+    const root: unknown = parseYaml(text);
+    return isRecord(root) ? root.titleScreen : undefined;
   } catch {
     return undefined;
   }
