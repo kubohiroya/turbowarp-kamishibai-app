@@ -1085,3 +1085,141 @@ test('the shared pane follows the dialog selection and releases the pane it repl
   assert.equal(container.children.length, 0);
   dispose();
 });
+
+test('a scene moves freely between its actions, and only the newest position is opened', async () => {
+  vi.useFakeTimers();
+  try {
+    const f = fixture('scene', {data: {}});
+    const root = f.container.children[0]!;
+    const [previous, slider, next, readout] = root.children[2]!.children as [
+      FakeElement,
+      FakeElement,
+      FakeElement,
+      FakeElement,
+    ];
+    const status = root.children[0]!.children[2]!;
+    assert.equal(root.children[2]!.dataset.dsl4ScenePosition, 'true');
+    assert.equal(slider.disabled, true);
+    assert.equal(next.disabled, true);
+
+    const playing = f.requests[0]!;
+    assert.equal(playing.options.mode, 'scene');
+    assert.equal(playing.options.position, undefined);
+    playing.options.onPosition!({index: null, count: 12});
+    assert.equal(readout.textContent, '0 / 12');
+    assert.equal(previous.disabled, true);
+    playing.result.resolve(f.preview());
+    await settle();
+    playing.options.onPosition!({index: 4, count: 12});
+    assert.equal(slider.value, '5');
+    assert.equal(readout.textContent, '5 / 12');
+
+    // Stepping back needs no history, and quick clicks open only the last position.
+    previous.click();
+    previous.click();
+    assert.equal(readout.textContent, '3 / 12');
+    playing.options.onPosition!({index: 9, count: 12});
+    assert.equal(readout.textContent, '3 / 12');
+    await vi.advanceTimersByTimeAsync(100);
+    assert.equal(f.requests.length, 2);
+    assert.equal(f.requests[1]!.options.position, 2);
+    f.requests[1]!.result.resolve(f.preview());
+    await settle();
+    assert.equal(status.textContent, '3番目の動作の画面です');
+
+    // An action that has not been played yet is reachable as well.
+    slider.value = '12';
+    for (const listener of slider.listeners.get('input') ?? [])
+      (listener as unknown as (event: Event) => void)({type: 'input'} as Event);
+    assert.equal(next.disabled, true);
+    await vi.advanceTimersByTimeAsync(100);
+    assert.equal(f.requests[2]!.options.position, 11);
+
+    // A failed position reports why and does not block the way out.
+    f.requests[2]!.result.reject(new Error('この位置は表示できません'));
+    await settle();
+    assert.equal(status.textContent, 'この位置は表示できません');
+    previous.click();
+    await vi.advanceTimersByTimeAsync(100);
+    assert.equal(f.requests[3]!.options.position, 10);
+
+    // A settings change keeps the position; playing again leaves it.
+    f.context.setDraft({data: {recognitionMode: 'pose'}});
+    await vi.advanceTimersByTimeAsync(100);
+    assert.equal(f.requests[4]!.options.position, 10);
+    root.children[0]!.children[0]!.click();
+    assert.equal(f.requests[5]!.options.position, undefined);
+    f.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('only a scene offers positions, and the closed scale panel stays out of sight', () => {
+  const scene = fixture('scene', {data: {}});
+  const sceneRoot = scene.container.children[0]!;
+  assert.equal(sceneRoot.children[3]!.dataset.dsl4ActorScalePanel, 'true');
+  assert.equal(sceneRoot.children[3]!.style.display, 'none');
+  scene.dispose();
+  const move = fixture('moveTo');
+  assert.equal(move.container.children[0]!.children[2]!.dataset.dsl4ActorScalePanel, 'true');
+  move.dispose();
+});
+
+test('later positions reuse the loaded stage, and moves made while it loads are not lost', async () => {
+  vi.useFakeTimers();
+  try {
+    const f = fixture('scene', {data: {}});
+    const root = f.container.children[0]!;
+    const [previous, , next, readout] = root.children[2]!.children as FakeElement[];
+    const status = root.children[0]!.children[2]!;
+    f.requests[0]!.options.onPosition!({index: 4, count: 12});
+    f.requests[0]!.result.resolve(f.preview());
+    await settle();
+    next!.click();
+    await vi.advanceTimersByTimeAsync(100);
+    assert.equal(f.requests[1]!.options.position, 5);
+
+    // These two clicks must neither restart the load nor be forgotten.
+    next!.click();
+    next!.click();
+    f.requests[1]!.options.onPosition!({index: 5, count: 12});
+    assert.equal(readout!.textContent, '8 / 12');
+    assert.equal(f.requests[1]!.options.signal.aborted, false);
+    const seeks: {position: number; result: ReturnType<typeof deferred<void>>}[] = [];
+    const loaded = {
+      ...f.preview(),
+      seek(position: number) {
+        const result = deferred<void>();
+        seeks.push({position, result});
+        return result.promise;
+      },
+    };
+    f.requests[1]!.result.resolve(loaded);
+    await settle();
+    await vi.advanceTimersByTimeAsync(100);
+    assert.deepEqual(
+      seeks.map(({position}) => position),
+      [7],
+    );
+    previous!.click();
+    await vi.advanceTimersByTimeAsync(100);
+    seeks[0]!.result.reject(new Error('stale'));
+    await settle();
+    assert.equal(status.textContent, 'プレビューを準備しています…');
+    seeks[1]!.result.resolve();
+    await settle();
+    assert.equal(status.textContent, '7番目の動作の画面です');
+    assert.equal(f.requests.length, 2);
+    assert.equal(loaded.dispose.mock.calls.length, 0);
+
+    // A changed setting needs the story again, at the same position.
+    f.context.setDraft({data: {recognitionMode: 'pose'}});
+    await vi.advanceTimersByTimeAsync(100);
+    assert.equal(f.requests[2]!.options.position, 6);
+    assert.equal(loaded.dispose.mock.calls.length, 1);
+    f.dispose();
+  } finally {
+    vi.useRealTimers();
+  }
+});
