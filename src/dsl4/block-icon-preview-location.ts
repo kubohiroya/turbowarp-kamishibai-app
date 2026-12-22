@@ -128,7 +128,12 @@ async function yieldPreviewTurn(signal: AbortSignal | undefined) {
 export async function projectDsl4NamedBlockIconPreview(
   project: RecordValue,
   frontend: Dsl4SourceFrontend,
-  limits: {maxSourceBytes: number; maxAssetFiles: number; maxTotalAssetBytes: number},
+  limits: {
+    maxSourceBytes: number;
+    maxAssetFiles: number;
+    maxTotalAssetBytes: number;
+    historyNavigationAvailable?: boolean;
+  },
   {
     signal,
     localizedStoryEnabled = false,

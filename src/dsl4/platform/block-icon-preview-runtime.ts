@@ -180,6 +180,9 @@ const inputCommands = new Set([
   'choice',
 ]);
 
+/** The same bounds as playback; a history keymap is rejected without explicit limits. */
+const previewHistoryLimits = Object.freeze({maxActionEntries: 4096, maxSceneVisits: 1024});
+
 /** Accelerate only presentation reconstruction; selected move/speech use the real runtime port. */
 export function createDsl4BlockIconPreviewSession(options: {
   storyDocument: Readonly<ValueRecord>;
@@ -304,6 +307,8 @@ export function createDsl4BlockIconPreviewSession(options: {
   const created = createDsl4NavigationSession({
     storyDocument: options.storyDocument,
     controlProfile: options.controlProfile ?? 'production',
+    historyNavigationAvailable: true,
+    historyLimits: previewHistoryLimits,
     port,
     // A controller stop freezes the current frame; the preview lifetime owns its assets.
     ...(retainedLifecycle ? {assetLifecycle: retainedLifecycle} : {}),
@@ -432,6 +437,8 @@ export function createDsl4BlockIconPreviewRuntime(options: {
     maxSourceBytes: options.limits?.maxSourceBytes ?? 1024 * 1024,
     maxAssetFiles: options.limits?.maxAssetFiles ?? 64,
     maxTotalAssetBytes: options.limits?.maxTotalAssetBytes ?? 64 * 1024 * 1024,
+    // Playback allows the back commands, so a story whose keymap uses them must preview too.
+    historyNavigationAvailable: true,
   };
   const localizedStoryEnabled = options.localizedStoryEnabled ?? false;
   return Object.freeze({
