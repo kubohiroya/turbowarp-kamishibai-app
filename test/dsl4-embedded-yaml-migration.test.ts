@@ -1,5 +1,9 @@
 import {parse} from 'yaml';
-import {canonicalDsl4AuthoringOpcode} from '../src/dsl4/block-source-shared.js';
+import {
+  canonicalDsl4AuthoringOpcode,
+  dsl4AuthoringBlockName,
+  dsl4EmbeddedSettingsHatRuntimeCapability,
+} from '../src/dsl4/block-source-shared.js';
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import schema from '../schema/dsl-4.schema.json' with {type: 'json'};
@@ -18,6 +22,7 @@ import {
 } from '../src/dsl4/structured-block-source.js';
 import {migrateDsl4LegacyBlockProject} from '../src/dsl4/embedded-yaml-migration.js';
 import {
+  dsl4BundledEmbeddedYamlConfigHatOpcode,
   dsl4BundledEmbeddedYamlHatOpcode,
   dsl4BundledEmbeddedYamlRootOpcode,
 } from '../src/dsl4/embedded-yaml-identity.js';
@@ -171,7 +176,7 @@ async function fixture(
 }
 const component = (input: Record<string, unknown>) =>
   (input as Obj).extensionStorage.kubohiroyakamishibai4.components.kubohiroyakamishibairuntime4;
-test('migrates a multi-module schema graph with merged configuration, independent versioned root and canonical named files', async () => {
+test('migrates a multi-module schema graph with its settings hat, independent versioned root and canonical named files', async () => {
   const original = await fixture(),
     before = structuredClone(original),
     result = await migrateDsl4LegacyBlockProject(original, {
@@ -198,6 +203,7 @@ test('migrates a multi-module schema graph with merged configuration, independen
   assert.equal(roots[0]!.parent, null);
   assert.equal(roots[0]!.fields.VERSION![0], '4.0');
   assert.equal(blocks.filter((b) => b.opcode === dsl4BundledEmbeddedYamlHatOpcode).length, 3);
+  assert.equal(blocks.filter((b) => b.opcode === dsl4BundledEmbeddedYamlConfigHatOpcode).length, 1);
   assert(
     !blocks.some((b) =>
       [
@@ -229,7 +235,7 @@ test('migrates a multi-module schema graph with merged configuration, independen
   assert.equal(repeated.report.status, 'already-migrated');
   assert.equal(repeated.project, p);
 });
-test('retains standard comments on body blocks and moves one configuration-root note to its matching document', async () => {
+test('retains standard comments on body blocks and the notes of both document hats', async () => {
   const project = await fixture(),
     stage = project.targets[0],
     blocks = stage.blocks;
@@ -255,9 +261,16 @@ test('retains standard comments on body blocks and moves one configuration-root 
   assert.equal(result.report.standardCommentsPreserved, 2);
   assert.equal(after.comments.body!.blockId, bodyId);
   assert.equal(after.comments.body!.text, '本文の注記');
-  assert.equal(after.comments.configuration!.blockId, 'main');
+  assert.equal(after.comments.configuration!.blockId, configId);
   assert.equal(after.comments.configuration!.text, '設定の注記');
-  assert.equal(after.blocks.main.comment, 'configuration');
+  assert.equal(after.blocks[configId]!.comment, 'configuration');
+  assert.equal(after.blocks.main.comment, undefined);
+  // The form for a runtime without the settings hat has one hat to hold the note.
+  const joined = (
+    await migrateDsl4LegacyBlockProject(project, {sourceFrontend: frontend, settingsHat: false})
+  ).project as Obj;
+  assert.equal(joined.targets[0].comments.configuration!.blockId, 'main');
+  assert.equal(joined.targets[0].blocks.main.comment, 'configuration');
   const ambiguous = await fixture(),
     s = ambiguous.targets[0],
     config = Object.keys(s.blocks).find(
@@ -269,9 +282,14 @@ test('retains standard comments on body blocks and moves one configuration-root 
   s.blocks[config]!.comment = 'config-note';
   s.comments = {'main-note': note('main', 'main'), 'config-note': note(config, 'config')};
   await assert.rejects(
-    migrateDsl4LegacyBlockProject(ambiguous, {sourceFrontend: frontend}),
+    migrateDsl4LegacyBlockProject(ambiguous, {sourceFrontend: frontend, settingsHat: false}),
     /comments cannot be merged/,
   );
+  // Two hats keep two notes.
+  const both = (await migrateDsl4LegacyBlockProject(ambiguous, {sourceFrontend: frontend}))
+    .project as Obj;
+  assert.equal(both.targets[0].comments['main-note']!.blockId, 'main');
+  assert.equal(both.targets[0].comments['config-note']!.blockId, config);
 });
 test('rejects missing includes, unsafe/empty filenames, ambiguous mappings and inconsistent owners without mutation', async () => {
   for (const change of [
@@ -727,9 +745,7 @@ test('migrates actors under the settings hat to the same YAML and blocks as unde
     );
     const result = await migrateDsl4LegacyBlockProject(project, {sourceFrontend: frontend});
     const output = result.project as Obj;
-    const chain: string[] = [];
-    for (let id: string | null = 'main'; id; id = output.targets[0].blocks[id]!.next)
-      chain.push(output.targets[0].blocks[id]!.opcode);
+    const chain = chainsOf(output);
     const files = component(output).sourceDocuments.files as Record<string, {source: string}>;
     migrated.push({
       chain,
@@ -738,4 +754,243 @@ test('migrates actors under the settings hat to the same YAML and blocks as unde
   }
   assert.match(JSON.stringify(migrated[0]!.files), /Hero/u);
   assert.deepEqual(migrated[0], migrated[1]);
+  assert.deepEqual(migrated[0]!.chain.config, ['asset', 'control', 'variable', 'actor']);
+  assert.deepEqual(migrated[0]!.chain.story, ['scene']);
+});
+
+/** The definitions under each hat of the entry document. */
+function chainsOf(project: Obj) {
+  const {blocks} = project.targets[0];
+  const configId = Object.keys(blocks).find(
+    (id) => blocks[id]!.opcode === dsl4BundledEmbeddedYamlConfigHatOpcode,
+  );
+  const chain = (start: string | null) => {
+    const names: string[] = [];
+    for (let id = start; id; id = blocks[id]!.next)
+      names.push(String(dsl4AuthoringBlockName(blocks[id]!.opcode)));
+    return names;
+  };
+  return {
+    config: configId ? chain(blocks[configId]!.next).sort(byDefinition) : null,
+    story: chain(blocks.main.next),
+  };
+}
+const byDefinition = (left: string, right: string) =>
+  Number(left === 'actor') - Number(right === 'actor') || left.localeCompare(right);
+
+const position = (block: Block) => {
+  const {x, y} = block as unknown as {x: number; y: number};
+  return {x, y};
+};
+
+test('puts the settings hat above its story, and leaves a position the author chose', async () => {
+  const project = await fixture();
+  const output = (await migrateDsl4LegacyBlockProject(project, {sourceFrontend: frontend}))
+    .project as Obj;
+  const configOf = (value: Obj) =>
+    Object.values(value.targets[0].blocks).find(
+      (block) => block.opcode === dsl4BundledEmbeddedYamlConfigHatOpcode,
+    )!;
+  assert.deepEqual(position(configOf(output)), {x: 40, y: 40});
+  assert.equal(position(output.targets[0].blocks.main).x, 40);
+  // Two settings rows and the hat: the story starts below them.
+  assert(position(output.targets[0].blocks.main).y >= 40 + 3 * 48);
+
+  const arranged = await fixture();
+  const hat = Object.values(arranged.targets[0].blocks).find(
+    (block) =>
+      canonicalDsl4AuthoringOpcode(String(block.opcode)) === dsl4ConfigBlockSourceHatOpcode,
+  )!;
+  Object.assign(hat, {x: 700, y: 300});
+  const kept = (await migrateDsl4LegacyBlockProject(arranged, {sourceFrontend: frontend}))
+    .project as Obj;
+  assert.deepEqual(position(configOf(kept)), {x: 700, y: 300});
+  assert.deepEqual(position(kept.targets[0].blocks.main), {x: 40, y: 40});
+});
+
+test('puts the story beside long settings unless another script is there', async () => {
+  for (const occupied of [false, true]) {
+    const project = await fixture([]);
+    const {blocks} = project.targets[0];
+    for (const id of Object.keys(blocks)) if (id !== 'unrelated') delete blocks[id];
+    if (occupied) Object.assign(blocks.unrelated, {x: 900, y: 200});
+    Object.assign(
+      blocks,
+      createDsl4StructuredBlockSourceDeclaration({
+        source: {
+          kamishibai: '4.0',
+          controls,
+          variables: Object.fromEntries(Array.from({length: 20}, (_, i) => [`count${i}`, i])),
+          scenes: {opening: [{wait: 1}]},
+        },
+        hatId: 'main',
+        idPrefix: 'main-',
+        form: 'bundle',
+        simpleSpeech: false,
+        textSafeLiterals: true,
+      }),
+    );
+    const output = (await migrateDsl4LegacyBlockProject(project, {sourceFrontend: frontend}))
+      .project as Obj;
+    const story = position(output.targets[0].blocks.main);
+    if (occupied) {
+      assert.equal(story.x, 40);
+      assert(story.y > 40 + 21 * 56);
+    } else assert.deepEqual(story, {x: 820, y: 40});
+  }
+});
+
+test('a module keeps its own settings, and an OFF module does not lose or leak them', async () => {
+  for (const include of ['章', {condition: false, paths: ['章']}]) {
+    const project = await fixture([include]);
+    const {blocks} = project.targets[0];
+    for (const id of Object.keys(blocks))
+      if (id.startsWith('chapter') || id.startsWith('shared')) delete blocks[id];
+    const module = createDsl4StructuredBlockSourceDeclaration({
+      source: {variables: {chapterCount: 3}, scenes: {chapter: [{wait: 2}]}},
+      label: '章',
+      hatId: 'chapter',
+      idPrefix: 'chapter-',
+      form: 'bundle',
+      simpleSpeech: false,
+      textSafeLiterals: true,
+    });
+    Object.assign(blocks, module);
+    const migrate = migrateDsl4LegacyBlockProject(project, {sourceFrontend: frontend});
+    if (typeof include !== 'string') {
+      // Block script reads a settings hat even when its module is OFF; a file would not.
+      await assert.rejects(migrate, {code: 'K4-MIGRATION-NOT-EQUIVALENT'});
+      continue;
+    }
+    const output = (await migrate).project as Obj;
+    const files = component(output).sourceDocuments.files;
+    assert.deepEqual(parse(files['章.k4.yml']!.source).variables, {chapterCount: 3});
+    assert.equal(
+      parse(files['story.k4.yml']!.source).variables.chapterCount,
+      undefined,
+      'the entry must not take the settings of a module',
+    );
+    assert.equal(
+      Object.values(output.targets[0].blocks).filter(
+        (block) => block.opcode === dsl4BundledEmbeddedYamlConfigHatOpcode,
+      ).length,
+      2,
+    );
+  }
+});
+
+test('a section moves with its settings and stays OFF; one that mixes in story definitions stays', async () => {
+  const id = (project: Obj, name: string) =>
+    Object.keys(project.targets[0].blocks).find(
+      (key) => dsl4AuthoringBlockName(project.targets[0].blocks[key]!.opcode) === name,
+    )!;
+  for (const mixed of [false, true]) {
+    const project = await fixture([]);
+    const {blocks} = project.targets[0];
+    for (const key of Object.keys(blocks)) if (key !== 'unrelated') delete blocks[key];
+    const prefix = 'kubohiroyakamishibai4_kubohiroyakamishibairuntime4__';
+    const literal = (value: string): [number, [number, string]] => [1, [10, value]];
+    const block = (
+      opcode: string,
+      parent: string | null,
+      next: string | null,
+      inputs: Block['inputs'] = {},
+      fields: Block['fields'] = {},
+    ) =>
+      ({
+        opcode: prefix + opcode,
+        parent,
+        next,
+        inputs,
+        fields,
+        shadow: false,
+        topLevel: parent === null,
+        ...(parent === null ? {x: 10, y: 20} : {}),
+      }) as unknown as Block;
+    Object.assign(blocks, {
+      main: block('kamishibai', null, 'control', {VERSION: literal('4.0'), LABEL: literal('')}),
+      control: block('control', 'main', 'section', {
+        NAME: literal('production'),
+        VALUE: literal(JSON.stringify(controls.keymaps.production)),
+      }),
+      section: block(
+        'useSection',
+        'control',
+        'scene',
+        {SUBSTACK: [2, 'off'] as never},
+        {ENABLED: ['off', null] as never},
+      ),
+      off: block('variable', 'section', mixed ? 'constant' : null, {
+        NAME: literal('hidden'),
+        VALUE: literal('1'),
+      }),
+      ...(mixed
+        ? {
+            constant: block('constant', 'off', null, {
+              NAME: literal('fixed'),
+              VALUE: literal('2'),
+            }),
+          }
+        : {}),
+      scene: block('scene', 'section', null, {
+        SCENE: literal('opening'),
+        PROPERTIES: literal('{}'),
+        SUBSTACK: [2, 'wait'] as never,
+      }),
+      wait: block('wait', 'scene', null, {SECONDS: literal('1')}),
+    });
+    const output = (await migrateDsl4LegacyBlockProject(project, {sourceFrontend: frontend}))
+      .project as Obj;
+    const chains = chainsOf(output);
+    assert.deepEqual(chains.config, mixed ? ['control'] : ['control', 'useSection']);
+    assert.deepEqual(chains.story, mixed ? ['useSection', 'scene'] : ['scene']);
+    assert.equal(output.targets[0].blocks[id(output, 'useSection')]!.fields.ENABLED![0], 'off');
+    const value = parse(component(output).sourceDocuments.files['story.k4.yml']!.source);
+    assert.equal(value.variables, undefined);
+  }
+});
+
+test('file migration keeps the settings hat only for a runtime that declares it', async () => {
+  const {mkdtemp, writeFile, readFile, rm} = await import('node:fs/promises'),
+    {tmpdir} = await import('node:os'),
+    path = await import('node:path');
+  const {serializeSb3, readSb3} = await import('../src/builder/sb3.js'),
+    {migrateDsl4EmbeddedYamlFile} = await import('../src/builder/dsl4-embedded-yaml-migrate.js');
+  const directory = await mkdtemp(path.join(tmpdir(), 'app-yaml-settings-hat-test-'));
+  try {
+    const input = path.join(directory, 'old.sb3');
+    await writeFile(input, serializeSb3({'project.json': new Uint8Array()}, await fixture()));
+    const base = '// ID: kubohiroyakamishibai4\n// current embeddedYamlRoot sourceDocuments\n';
+    const sources = [];
+    for (const current of [false, true]) {
+      const output = path.join(directory, `${current}.sb3`);
+      await migrateDsl4EmbeddedYamlFile({
+        input,
+        output,
+        sourceFrontend: frontend,
+        runtimeExtensionSource:
+          base + (current ? `${dsl4EmbeddedSettingsHatRuntimeCapability}\n` : ''),
+      });
+      const project = readSb3(await readFile(output)).project as Obj;
+      const hats = Object.values(project.targets[0].blocks).filter(
+        (block) => block.opcode === dsl4BundledEmbeddedYamlConfigHatOpcode,
+      );
+      assert.equal(hats.length, current ? 1 : 0);
+      sources.push(component(project).sourceDocuments);
+    }
+    // The canonical YAML, which is what plays, does not depend on the block layout.
+    assert.deepEqual(sources[0], sources[1]);
+  } finally {
+    await rm(directory, {recursive: true, force: true});
+  }
+});
+
+test('the bundled authoring runtime declares and shows the settings hat', async () => {
+  const {readDsl4NarrativeRuntimeExtensionSource} =
+    await import('../src/builder/dsl4-playback-runtime-source.js');
+  assert(
+    (await readDsl4NarrativeRuntimeExtensionSource('authoring')).includes(
+      dsl4EmbeddedSettingsHatRuntimeCapability,
+    ),
+  );
 });

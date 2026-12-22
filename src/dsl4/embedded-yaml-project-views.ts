@@ -1,3 +1,4 @@
+import {removeKamishibaiSettingsHat} from './embedded-yaml-settings-hat.js';
 import {cloneKamishibaiDocumentProject} from './embedded-yaml-project-clone.js';
 import {installDsl4EmbeddedYamlRoot} from './embedded-yaml-hat.js';
 import {readReference} from '@kubohiroya/turbowarp-document-source';
@@ -122,7 +123,7 @@ function removeDerivedBodies(
         fail('VIEW_GRAPH_INVALID', 'Another script shares a derived view block.');
     for (const id of owned) delete blocks[id];
     root.block.next = null;
-    if (root === config) delete blocks[root.id];
+    if (root === config) removeKamishibaiSettingsHat(root.target, story.block, root.id);
     if (record(root.target.comments))
       for (const [id, comment] of Object.entries(root.target.comments))
         if (record(comment) && typeof comment.blockId === 'string' && owned.has(comment.blockId))

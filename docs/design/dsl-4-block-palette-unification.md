@@ -143,7 +143,8 @@ playback の bundle からは tree-shake する。
 - **表示名**: パレット上の runtime の名前を「紙芝居」（英語 `Kamishibai`）にした。拡張ファイル先頭の `// Name:` と
   bundle の名前は、配布物の同一性の検査に使われているため変えていない。
 - **グループ**: §5 の並びで `dsl4RuntimePaletteGroups` を作り直した。組込 YAML の4つの文書ハットは「台本の骨組み」に、
-  低水準の YAML ブロックは最後の「YAMLの部品」に置いた。グループ ID が変わったものは、Plus の表示・非表示の設定が
+  低水準の YAML ブロックは最後の「YAMLの部品」に置いた。`embeddedYamlConfig` は「紙芝居の設定」として
+  4.0.118 より後の版からパレットに出す（[組込YAMLの設定ハット](structured-block-script.md#組込yamlの設定ハット)）。グループ ID が変わったものは、Plus の表示・非表示の設定が
   初期状態に戻る。
 
 ## 11. 段階2の実装記録（移行 CLI）

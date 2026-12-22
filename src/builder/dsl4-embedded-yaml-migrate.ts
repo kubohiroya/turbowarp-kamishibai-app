@@ -6,6 +6,7 @@ import {unifyDsl4BlockPaletteProject} from '../dsl4/block-palette-migration.js';
 import {
   dsl4AuthoringBlockName,
   dsl4BlockAuthoringExtensionId,
+  dsl4EmbeddedSettingsHatRuntimeCapability,
   dsl4UnifiedDeclarationsRuntimeCapability,
 } from '../dsl4/block-source-shared.js';
 import {createDsl4BlockAuthoringProjectExtensionSource} from './dsl4-catalog-extensions.js';
@@ -49,9 +50,17 @@ export async function migrateDsl4EmbeddedYamlFile(options: MigrateEmbeddedYamlFi
   const inputBytes = await readFile(inputPath);
   if (inputBytes.length > maximum) fail('K4-MIGRATION-INPUT', 'Input grew beyond its size limit.');
   const {archive, project: original} = readSb3(inputBytes);
+  // The output is the block source an author edits in the Editor, so it carries the authoring
+  // profile: only that profile registers the asset, scene and action previews and holds the
+  // embedded YAML editing schema. The playback profile is for works that are only played.
+  const runtime =
+    options.runtimeExtensionSource ?? (await readDsl4NarrativeRuntimeExtensionSource('authoring'));
+  // An older runtime keeps the settings under the story hat, the form it writes itself.
   const migrated = await migrateDsl4LegacyBlockProject(original, {
     sourceFrontend: options.sourceFrontend,
     ...(options.entryFile === undefined ? {} : {entryFile: options.entryFile}),
+    settingsHat:
+      typeof runtime === 'string' && runtime.includes(dsl4EmbeddedSettingsHatRuntimeCapability),
     ...(options.documentPaths === undefined ? {} : {documentPaths: options.documentPaths}),
   });
   let project = structuredClone(migrated.project);
@@ -59,11 +68,6 @@ export async function migrateDsl4EmbeddedYamlFile(options: MigrateEmbeddedYamlFi
     migrated.report.channel === 'bundled'
       ? 'kubohiroyakamishibai4'
       : 'kubohiroyakamishibairuntime4';
-  // The output is the block source an author edits in the Editor, so it carries the authoring
-  // profile: only that profile registers the asset, scene and action previews and holds the
-  // embedded YAML editing schema. The playback profile is for works that are only played.
-  const runtime =
-    options.runtimeExtensionSource ?? (await readDsl4NarrativeRuntimeExtensionSource('authoring'));
   if (
     typeof runtime !== 'string' ||
     !runtime.includes(`// ID: ${runtimeId}\n`) ||

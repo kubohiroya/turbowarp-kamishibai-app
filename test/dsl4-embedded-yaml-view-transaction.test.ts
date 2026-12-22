@@ -296,10 +296,12 @@ test('source/common/source/schema/source transactions keep raw text, assets and 
     );
     assert.equal(documents.length, 1);
     assert.ok(typeof documents[0]!.next === 'string');
-    assert.equal(
-      savedBlocks.some((block) => String(block.opcode).includes('embeddedYamlConfig')),
-      false,
+    // Script blocks keep the settings under their own hat; YAML blocks hold one tree.
+    const settings = savedBlocks.filter((block) =>
+      String(block.opcode).endsWith('__embeddedYamlConfig'),
     );
+    assert.equal(settings.length, kind === 'schema-blocks' ? 1 : 0);
+    if (settings[0]) assert.deepEqual(settings[0].fields, documents[0]!.fields);
 
     const cleanProject = f.project;
     const cleanBefore = JSON.stringify(cleanProject);
