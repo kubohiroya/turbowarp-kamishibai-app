@@ -248,7 +248,7 @@ turbowarp-kamishibai migrate-block-palette --input NEW.sb3 --output OLD.sb3 --re
 - 同梱の拡張（Asset Cache〜Teachable Machine）を「ライブラリ」の下に入れ子にするには、拡張の `groups` で親を宣言する仕組みが
   TurboWarp Plus Editor（code-views）と sb3-toolchain の bundle に要る。両方が公開されてから取り込む。
 
-## 17. 「紙芝居」と「ブロックを取り込む」をパレットへ戻す（4.0.120）
+## 17. 「紙芝居」と「ブロックを取り込む」をパレットへ戻す
 
 - **隠していた理由**: 4.0.0-rc.75 で、台本を名前付きの組込 YAML 文書として書く形を正式とし、空欄の名前を開始点とする
   規則と `kamishibaiConfig` を新しい制作から外した。`kamishibai`・`kamishibaiConfig`・`includeBlocks` は読取互換のために
