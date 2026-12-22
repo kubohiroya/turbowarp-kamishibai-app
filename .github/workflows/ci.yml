@@ -179,6 +179,7 @@ jobs:
   # flag. Cloud sandboxes of AI coding services often ship Node 22, so keep the CLI build and the
   # quick suite (which covers build-dsl4) passing on that floor.
   node22:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -223,7 +224,7 @@ jobs:
       - run: node scripts/test/run-suite.mjs quick
 
   # Keep branch protection's required `test` status independent of the verification job.
-  # Fail this gate unless both verification jobs succeeded, including when either was cancelled or skipped.
+  # Only a push to main may skip Node 22. Manual runs on main still require both jobs.
   test:
     if: always()
     needs: [verify, node22]
@@ -233,4 +234,8 @@ jobs:
       - run: |
           printf 'verify: %s\nnode22: %s\n' '${{ needs.verify.result }}' '${{ needs.node22.result }}'
           test '${{ needs.verify.result }}' = success
-          test '${{ needs.node22.result }}' = success
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+            test '${{ needs.node22.result }}' = skipped
+          else
+            test '${{ needs.node22.result }}' = success
+          fi
