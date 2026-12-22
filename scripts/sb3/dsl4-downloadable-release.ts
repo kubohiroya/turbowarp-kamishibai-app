@@ -166,6 +166,9 @@ const extensionBundle = Object.freeze({
   members: [...bundleMemberIds],
   recoveryCapsule: false,
   blockEditorRegistrations: true,
+  // The loader disposes the extension before every project load. Not every member ends itself, and one left behind
+  // would keep its block editors and start the story a second time.
+  memberCleanup: true,
   // TurboWarp Plus shows each member, and each group the runtime declares, as a palette group of its own, drawn in
   // the member's colours. Other editors show one category.
   paletteGroups: 'members',

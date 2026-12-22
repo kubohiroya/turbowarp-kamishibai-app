@@ -346,6 +346,185 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   },
 
   // The script files themselves.
+  // Settings hats. A reflected document reports them as the cause of its own failure.
+  {
+    when: /^K4-SETTINGS-DUPLICATE-001$/u,
+    on: 'all',
+    title: ['同じ設定が2か所にあります', 'The same setting is written twice'],
+    explanation: [
+      '同じ名前の設定（素材・登場人物・表紙など）が、台本か「紙芝居の設定」の中に2つ以上あります。',
+      'The same setting, such as an asset, an actor or the cover, occurs more than once in the script or its settings.',
+    ],
+    recovery: [
+      '使うほうの設定ブロックを1つだけ残し、もう一方を削除してください。両方とも必要なときは、名前を変えてください。',
+      'Keep one of the two setting blocks and delete the other. Rename one of them if you need both.',
+    ],
+  },
+  {
+    when: /^K4-SETTINGS-ROW-001$/u,
+    on: 'all',
+    title: [
+      '「紙芝居の設定」に置けないブロックがあります',
+      'A block does not belong to the settings',
+    ],
+    explanation: [
+      '「紙芝居の設定」には、題名・登場人物・素材・変数などの設定だけをつなげます。',
+      'The settings hat holds only definitions such as the title, actors, assets and variables.',
+    ],
+    recovery: [
+      'シーンや「ブロックを取り込む」は「紙芝居の設定」から外し、「紙芝居 4.0」（組込YAMLの作品では「組込YAML」）の下につないでください。',
+      'Move scenes and includes from the settings hat to the story hat: Kamishibai 4.0, or the embedded YAML hat in such a work.',
+    ],
+  },
+  {
+    when: /^K4-STORY-HAT-UNNAMED-001$/u,
+    on: 'all',
+    title: ['名前のない「紙芝居 4.0」が2つあります', 'Two Kamishibai hats have no name'],
+    explanation: [
+      '名前の欄が空の「紙芝居 4.0」は、台本の始まりの印です。作品に1つだけ置けます。',
+      'A Kamishibai hat with a blank name starts the story, so a project has only one.',
+    ],
+    recovery: [
+      '2つ目の「紙芝居 4.0」に night.k4.yml のような名前を付け、始まりの台本に「ブロックを取り込む」をつないで同じ名前を書いてください。使わないときは削除してください。',
+      'Name the second hat, for example night.k4.yml, then connect an include block with the same name to the first script. Delete the hat if you do not need it.',
+    ],
+  },
+  {
+    when: /^K4-STORY-HAT-NAME-001$/u,
+    on: 'all',
+    title: ['同じ名前の「紙芝居 4.0」が2つあります', 'Two Kamishibai hats have the same name'],
+    explanation: [
+      '「紙芝居 4.0」の名前は、作品の中で1つずつ違う名前にします。',
+      'Every Kamishibai hat of a project needs its own name.',
+    ],
+    recovery: [
+      '片方の名前を変え、「ブロックを取り込む」にも取り込みたいほうの名前を書いてください。',
+      'Rename one of them, and write the name of the one you want on the include block.',
+    ],
+  },
+  {
+    when: /^K4-STORY-HAT-START-001$/u,
+    on: 'all',
+    title: [
+      '台本の始まりの「紙芝居 4.0」がありません',
+      'The project has no hat that starts the story',
+    ],
+    explanation: [
+      '台本は、ステージに置いた、名前の欄が空の「紙芝居 4.0」から始まります。いまはその印がありません。',
+      'A story starts at the Kamishibai hat on the Stage whose name is blank, and there is none.',
+    ],
+    recovery: [
+      'はじめに読む「紙芝居 4.0」をステージに置き、名前の欄を空にしてください。',
+      'Put the first Kamishibai hat on the Stage and clear its name.',
+    ],
+  },
+  {
+    when: /^K4-STORY-INCLUDE-BLANK-001$/u,
+    on: 'all',
+    title: ['「ブロックを取り込む」の名前が空です', 'The include block has no name'],
+    explanation: [
+      '「ブロックを取り込む」は、書かれた名前の「紙芝居 4.0」を台本に加えます。いまは名前がありません。',
+      'The include block adds the Kamishibai hat with the name written on it, and no name is written.',
+    ],
+    recovery: [
+      '取り込みたい「紙芝居 4.0」と同じ名前（例：night.k4.yml）を書いてください。使わないときは、このブロックを外してください。',
+      'Write the same name as on the Kamishibai hat to add, for example night.k4.yml, or remove the block.',
+    ],
+  },
+  {
+    when: /^K4-STORY-INCLUDE-NAME-001$/u,
+    on: 'all',
+    title: ['取り込む「紙芝居 4.0」が見つかりません', 'No Kamishibai hat has the included name'],
+    explanation: [
+      '「ブロックを取り込む」に書かれた名前の「紙芝居 4.0」が、この作品にありません。',
+      'This project has no Kamishibai hat with the name written on the include block.',
+    ],
+    recovery: [
+      '「ブロックを取り込む」と「紙芝居 4.0」の名前を見比べ、1文字も違わないように直してください。',
+      'Compare the names on the include block and on the Kamishibai hat, and make them exactly the same.',
+    ],
+  },
+  {
+    when: /^K4-STORY-INCLUDE-CYCLE-001$/u,
+    on: 'all',
+    title: ['「ブロックを取り込む」が輪になっています', 'The scripts include each other'],
+    explanation: [
+      '取り込んだ台本が、もとの台本をまた取り込んでいます。',
+      'An included script includes the script that it came from.',
+    ],
+    recovery: [
+      'たがいに取り込んでいる「ブロックを取り込む」のうち、片方を外してください。',
+      'Remove one of the include blocks that form the cycle.',
+    ],
+  },
+  {
+    when: /^K4-STORY-HAT-MIXED-001$/u,
+    on: 'all',
+    title: ['台本の始まりが2種類あります', 'The project has two kinds of story'],
+    explanation: [
+      '「組込YAML」のブロックの台本と、「紙芝居 4.0」の台本が、同じ作品に置かれています。上演できるのは片方だけです。',
+      'The project has both a story made of embedded YAML blocks and one below a Kamishibai hat. Only one of them can be played.',
+    ],
+    recovery: [
+      '使うほうを決め、もう一方のシーンをそこへ移してから、使わないハットを削除してください。',
+      'Choose one of them, move the scenes of the other there, then delete the unused hat.',
+    ],
+  },
+  {
+    when: /^K4-STORY-INCLUDE-KIND-001$/u,
+    on: 'all',
+    title: [
+      'この台本では使えない取り込みブロックです',
+      'This include block belongs to the other kind of story',
+    ],
+    explanation: [
+      '「ブロックを取り込む」は「紙芝居 4.0」の台本で、「組込YAMLを取り込む」は「組込YAML」の台本で使います。',
+      'The plain include block is for Kamishibai hats, and the embedded YAML one is for embedded YAML hats.',
+    ],
+    recovery: [
+      'このブロックを外し、台本に合うほうの取り込みブロックをつないでください。',
+      'Remove this block and connect the include block that fits the story.',
+    ],
+  },
+  {
+    when: /^K4-SETTINGS-HAT-STORY-001$/u,
+    on: 'all',
+    title: ['「紙芝居の設定」を使う台本がありません', 'There is no story to use the settings'],
+    explanation: [
+      '「紙芝居の設定」は置かれていますが、台本の始まりのブロック（「紙芝居 4.0」または「組込YAML」）がありません。',
+      'The project has settings, but no block that starts a story: neither the Kamishibai hat nor the embedded YAML hat.',
+    ],
+    recovery: [
+      'ブロックパレットの「台本の骨組み」から「紙芝居 4.0」をステージに置き、シーンをつないでください。台本をまちがえて消したときは、元に戻してください。',
+      'Put a Kamishibai 4.0 hat from the story structure palette on the Stage and connect scenes to it. If you deleted the story by mistake, undo it.',
+    ],
+  },
+  {
+    when: /^K4-SETTINGS-HAT-VIEW-001$/u,
+    on: 'all',
+    title: ['「紙芝居の設定」が台本に入っていません', 'The settings are not part of the story yet'],
+    explanation: [
+      '「紙芝居の設定」が指している台本は、いまYAMLで編集する形になっています。このままでは、つないだ設定が使われません。',
+      'The story these settings belong to is edited as YAML now, so the connected settings are not used.',
+    ],
+    recovery: [
+      '文書エディターでその台本を「台本ブロック」の表示に変え、内容を確かめて台本へ反映してください。YAMLで書き続けるときは、設定をYAMLに書き、「紙芝居の設定」を削除してください。',
+      'In the document editor, show that story as script blocks, check them and apply them to the story. To keep writing YAML, write the settings there and delete this settings hat.',
+    ],
+  },
+  {
+    when: /^K4-SETTINGS-HAT-DOCUMENT-001$/u,
+    on: 'all',
+    title: ['「紙芝居の設定」が指す台本がありません', 'The settings name an unknown story file'],
+    explanation: [
+      '「紙芝居の設定」に書かれた名前の台本が、この作品にありません。',
+      'This project has no story file with the name written on the settings hat.',
+    ],
+    recovery: [
+      '「紙芝居の設定」の欄で、この作品にある台本を選んでください。欄を空にすると、作品の始まりの台本の設定になります。',
+      'Choose a story file of this project on the settings hat. A blank name means the entry story.',
+    ],
+  },
   {
     when: /^K4-SOURCE-MISSING$/u,
     title: ['台本ファイルが見つかりません', 'The script file was not found'],
@@ -652,15 +831,81 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
-    when: /^K4-STABLE-ID-001$/u,
-    title: ['stableId が重複しています', 'A stableId is used twice'],
+    when: /^K4-ANCHOR-001$/u,
+    title: ['anchor が重複しています', 'A anchor is used twice'],
     explanation: [
-      '同じ stableId が、複数の処理に付けられています。',
-      'The same stableId is attached to more than one action.',
+      '同じ anchor が、複数の処理に付けられています。',
+      'The same anchor is attached to more than one action.',
     ],
     recovery: [
-      '技術的な詳細に出ているもう一方の場所を確認し、どちらかの stableId を別の名前に変えてください。処理を複製したときに起こりやすい誤りです。',
+      '技術的な詳細に出ているもう一方の場所を確認し、どちらかの anchor を別の名前に変えてください。処理を複製したときに起こりやすい誤りです。',
       'Look at the other location in the technical details and rename one of them. This usually happens after copying an action.',
+    ],
+  },
+  {
+    when: /^K4-ANCHOR-002$/u,
+    title: ['anchor と stableId が両方あります', 'An action has both anchor and stableId'],
+    explanation: [
+      '1つの処理に、anchor と、旧名の stableId の両方が書かれています。',
+      'One action gives both anchor and its old name, stableId.',
+    ],
+    recovery: [
+      'stableId の行を消し、anchor だけを残してください。',
+      'Delete the stableId line and keep only anchor.',
+    ],
+  },
+  {
+    when: /^K4-ANCHOR-003$/u,
+    title: ['stableId は anchor に改名されました', 'stableId is now called anchor'],
+    explanation: [
+      '処理の stableId は、4.0.115 から anchor という名前になりました。今は anchor として読み込みますが、旧名は今後の版で使えなくなります。',
+      'From 4.0.115 an action’s stableId is called anchor. It is still read as anchor, but a later version will stop accepting the old name.',
+    ],
+    recovery: [
+      '台本の stableId: を、すべて anchor: に書き換えてください。値はそのままで構いません。',
+      'Replace every stableId: in the script with anchor:. The values stay the same.',
+    ],
+  },
+  {
+    when: /^K4-ANCHOR-REPEAT-001$/u,
+    title: ['繰り返しの中に anchor は付けられません', 'An anchor cannot be set inside a repeat'],
+    explanation: [
+      '繰り返しの各回で処理が複製されるため、一つの anchor が複数の処理を指してしまいます。',
+      'Each iteration of a repeat expands its actions separately, so one anchor would name several actions.',
+    ],
+    recovery: [
+      'anchor を外してください。直リンクの対象にしたい処理は、繰り返しの外に書いてください。',
+      'Remove the anchor. Write an action that needs a direct link outside the repeat.',
+    ],
+  },
+  {
+    when: /^K4-ANCHOR-MACRO-001$/u,
+    title: [
+      '命令のまとまりの中に anchor は付けられません',
+      'An anchor cannot be set inside a macro',
+    ],
+    explanation: [
+      '命令のまとまりは使うたびに展開されるため、一つの anchor が複数の処理を指してしまいます。',
+      'A macro body is expanded separately for each call, so one anchor would name several actions.',
+    ],
+    recovery: [
+      'anchor を外してください。直リンクの対象にしたいアクションは、命令のまとまりを使わずに、その場所へ直接書いてください。',
+      'Remove the anchor. If the action needs a direct link, write it in the scene itself instead of in a macro.',
+    ],
+  },
+  {
+    when: /^K4-ANCHOR-004$/u,
+    title: [
+      '繰り返しや命令のまとまりの中の stableId は使われません',
+      'A stableId inside a repeat or macro is ignored',
+    ],
+    explanation: [
+      'stableId は anchor の古い書き方です。繰り返しや命令のまとまりの中では処理が複製されるため、anchor として使えず、読み飛ばしています。',
+      'stableId is the old spelling of anchor. Inside a repeat or macro the action is copied, so it cannot be an anchor and is skipped.',
+    ],
+    recovery: [
+      'stableId を消してください。直リンクの対象にしたい処理は、繰り返しや命令のまとまりの外に書き、anchor を付けてください。',
+      'Remove the stableId. Write an action that needs a direct link outside the repeat or macro and give it an anchor.',
     ],
   },
 
@@ -776,6 +1021,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-(?:SOURCE-LIMIT-BYTES|YAML-LIMIT-NODES|ACTION-LIMIT-TOTAL)-002$/u,
+    title: ['台本が上限に近づいています', 'The script is close to a limit'],
+    explanation: [
+      '台本の大きさ、YAMLの項目数、または処理の総数が、読み込める上限の9割を超えました。今は読み込めますが、書き足すと止まります。',
+      'The script’s size, YAML node count or total action count is above 90% of its limit. It still loads, but adding more will stop it.',
+    ],
+    recovery: [
+      'メッセージに挙がった項目の多い場面から、繰り返している処理を様式や定義にまとめて減らしてください。それでも足りないときは、作品を複数に分けてください。',
+      'Starting with the largest scenes named in the message, fold repeated actions into shared styles or definitions. If that is not enough, split the work into several works.',
+    ],
+  },
+  {
     when: /^K4-DIAGNOSTICS-TRUNCATED$/u,
     title: ['エラーが多いため一部だけ表示しています', 'Only some of the errors are shown'],
     explanation: [
@@ -847,7 +1104,7 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'This runtime does not support shared story presentation',
     ],
     explanation: [
-      'この台本では、BGMループ、舞台ボタン、暗転・明転レイヤー、字幕形式、終演表示のいずれかを使っています。',
+      'この台本では、BGMループ、舞台ボタン、暗転・明転レイヤー、字幕形式、台本の終わりに到達したときのカードのいずれかを使っています。',
       'The script uses looped music, stage buttons, overlay transitions, caption layouts, or an ending card.',
     ],
     recovery: [
@@ -858,7 +1115,7 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   {
     when: /^K4-TITLE-SCREEN-RUNTIME-001$/u,
     title: [
-      '起動画面の作品情報に未対応です',
+      '表紙に題名と作者を出せない実行環境です',
       'This runtime does not support story title information',
     ],
     explanation: [
@@ -866,7 +1123,7 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'The selected runtime cannot read the work title, subtitle, or author for the startup screen.',
     ],
     recovery: [
-      '対応する紙芝居ランタイムを含む SB3 を使うか、台本から titleScreen（起動画面の作品情報）を外して書き出してください。',
+      '対応する紙芝居ランタイムを含む SB3 を使うか、台本から titleScreen（表紙に出す題名と作者）を外して書き出してください。',
       'Use an SB3 with a compatible Kamishibai runtime, or remove titleScreen from the script and export again.',
     ],
   },
@@ -896,9 +1153,9 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   },
   {
     when: /^K4-MACRO-(?:FLAG|RUNTIME)-001$/u,
-    title: ['命令マクロを読み込めません', 'Action macros are unavailable'],
+    title: ['命令のまとまりを読み込めません', 'Action macros are unavailable'],
     explanation: [
-      'この台本の命令マクロを読み込むには、マクロを有効にした実行環境が必要です。',
+      'この台本の命令のまとまりを読み込むには、それに対応した実行環境が必要です。',
       'This script needs a runtime with action macros enabled.',
     ],
     recovery: [
@@ -908,21 +1165,21 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   },
   {
     when: /^K4-MACRO-CYCLE-001$/u,
-    title: ['命令マクロが循環しています', 'Action macro calls form a cycle'],
+    title: ['命令のまとまりが循環しています', 'Action macro calls form a cycle'],
     explanation: [
-      'あるマクロが、直接または別のマクロを経由して自分を呼び出しています。',
+      'ある命令のまとまりが、直接または別の命令のまとまりを経由して自分を使っています。',
       'A macro calls itself directly or through other macros.',
     ],
     recovery: [
-      '診断に示された呼び出しをたどり、同じマクロに戻る include を外してください。',
+      '診断に示された呼び出しをたどり、同じ命令のまとまりに戻る include を外してください。',
       'Follow the calls shown in the diagnostic and remove the include that leads back to the same macro.',
     ],
   },
   {
     when: /^K4-MACRO-(?:CALL|UNDEFINED)-001$/u,
-    title: ['呼び出す命令マクロが見つかりません', 'The action macro call has no valid target'],
+    title: ['使う命令のまとまりが見つかりません', 'The action macro call has no valid target'],
     explanation: [
-      '命令位置の include には、作品内で定義したマクロの名前が必要です。',
+      '命令位置の include には、作品内で定義した命令のまとまりの名前が必要です。',
       'An include at an action position needs the name of a macro defined in this story.',
     ],
     recovery: [
@@ -932,36 +1189,51 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   },
   {
     when: /^K4-FRAGMENT-(?:INCLUDE-00[123]|SOURCE-001)$/u,
-    title: ['命令の断片を取り込めません', 'The action fragment cannot be included'],
+    title: ['命令の部品を取り込めません', 'The action fragment cannot be included'],
     explanation: [
-      '命令の断片は actions だけを持つ文書で、場面の命令の位置に include: {actions: 文書} と書いて取り込みます。',
+      '命令の部品は actions だけを持つ文書で、場面の命令の位置に include: {actions: 文書} と書いて取り込みます。',
       'An action fragment is a document with only actions. A scene includes it where an action goes with include: {actions: document}.',
     ],
     recovery: [
-      '断片の文書には actions だけを書き、トップレベルの include ではなく命令の位置の include: {actions: …} で取り込んでください。断片を使う台本は、取り込む文書と一緒に読み込んでください。',
+      '部品の文書には actions だけを書き、トップレベルの include ではなく命令の位置の include: {actions: …} で取り込んでください。命令の部品を使う台本は、取り込む文書と一緒に読み込んでください。',
       'Keep only actions in the fragment and include it with include: {actions: …} where an action goes, not in the top-level include. Read the story together with the documents it includes.',
     ],
   },
   {
     when: /^K4-FRAGMENT-RUNTIME-001$/u,
-    title: ['命令の断片を読める実行環境が必要です', 'Action fragments need a newer runtime'],
+    title: ['命令の部品を読める実行環境が必要です', 'Action fragments need a newer runtime'],
     explanation: [
-      'ブロック台本の命令の断片を読むには、それに対応した紙芝居ランタイムが必要です。',
+      'ブロック台本の命令の部品を読むには、それに対応した紙芝居ランタイムが必要です。',
       'A block script with action fragments needs a Kamishibai runtime that reads them.',
     ],
     recovery: [
-      '命令の断片に対応した版の紙芝居Appで作ったベースSB3を使ってください。',
+      '命令の部品に対応した版の紙芝居Appで作ったベースSB3を使ってください。',
       'Use a base SB3 made with a Kamishibai App version that supports action fragments.',
+    ],
+  },
+  {
+    when: /^K4-SETTINGS-ACTORS-RUNTIME-001$/u,
+    title: [
+      '「紙芝居の設定」の登場人物を読める実行環境が必要です',
+      'Actors in the story settings need a newer runtime',
+    ],
+    explanation: [
+      '「紙芝居の設定」の下に置いた登場人物を読むには、それに対応した紙芝居ランタイムが必要です。',
+      'Actors placed under the settings hat need a Kamishibai runtime that reads them.',
+    ],
+    recovery: [
+      '対応した版の紙芝居Appで作ったベースSB3を使うか、登場人物を「紙芝居」の下へ移してください。',
+      'Use a base SB3 made with a Kamishibai App version that supports them, or move the actors under the story hat.',
     ],
   },
   {
     when: /^K4-MACRO-(?:ARGUMENT|DECLARATION|PARAMETER)-001$/u,
     title: [
-      '命令マクロの定義や引数を確認してください',
+      '命令のまとまりの定義や引数を確認してください',
       'Check the action macro definition and arguments',
     ],
     explanation: [
-      'マクロには引数の型を記す params と命令列の actions があり、呼び出しの args は定義に従います。',
+      '命令のまとまりには引数の型を記す params と命令列の actions があり、呼び出しの args は定義に従います。',
       'A macro declares parameter types in params and its steps in actions. The call supplies args that match the declaration.',
     ],
     recovery: [
@@ -1477,12 +1749,12 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     on: 'outer',
     title: ['台本ブロックの取り込みを直してください', 'Fix how the script blocks are combined'],
     explanation: [
-      '台本ブロックが互いを取り込んでいるか、同じ台本を二重に取り込んでいます。',
-      'The script blocks include each other, or the same script twice.',
+      '台本ブロックが互いを取り込んでいるか、同じ名前の台本や「紙芝居の設定」が2つあります。',
+      'The script blocks include each other, or two scripts or settings hats have the same name.',
     ],
     recovery: [
-      '取り込みのブロックをたどり、輪になっている箇所か重複している箇所のどちらか一方を外してください。',
-      'Follow the include blocks and remove one side of the cycle or the duplicate.',
+      '取り込みのブロックをたどり、輪になっている箇所を外してください。同じ名前のブロックが2つあるときは、中身を片方へつなぎ直して、もう片方を削除してください。',
+      'Follow the include blocks and remove one side of a cycle. For two blocks with the same name, connect the contents to one of them and delete the other.',
     ],
   },
   {

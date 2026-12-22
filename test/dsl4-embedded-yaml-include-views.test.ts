@@ -66,7 +66,9 @@ describe('pure include reference projection', () => {
       expect(built.project.extensionStorage).toEqual(original.extensionStorage);
       const opcodes = Object.values(built.project.targets[0]!.blocks).map((b) => b.opcode);
       expect(opcodes).not.toContain('kubohiroyakamishibaiauthoring4_includeBlocks');
-      expect(opcodes.some((opcode) => String(opcode).includes('embeddedYamlConfig'))).toBe(false);
+      expect(
+        opcodes.filter((opcode) => String(opcode).endsWith('_embeddedYamlConfig')),
+      ).toHaveLength(1);
       expect(opcodes).toContain(
         form === 'bundled' ? dsl4BundledEmbeddedYamlIncludeOpcode : dsl4EmbeddedYamlIncludeOpcode,
       );

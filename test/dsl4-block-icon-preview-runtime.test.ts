@@ -13,6 +13,7 @@ import {
   createDsl4BlockIconPreviewRuntime,
   createDsl4BlockIconPreviewPresentation,
   createDsl4IsolatedPreviewAssetManager,
+  listDsl4BlockIconPreviewPositions,
 } from '../src/dsl4/platform/block-icon-preview-runtime.js';
 import {createDsl4StructuredBlockSourceDeclaration} from '../src/dsl4/structured-block-source.js';
 import {prepareDsl4EmbeddedBlockStoryProject} from '../src/dsl4/platform/embedded-block-story.js';
@@ -934,4 +935,213 @@ test('styled static speech renders the full text silently with no reveal, motion
     layout: 'custom',
   });
   assert.deepEqual(document, before);
+});
+
+const historySource = {
+  ...source,
+  controls: {
+    keymaps: {
+      production: {
+        Space: 'navigation.nextAction',
+        ArrowLeft: 'history.previousAction',
+        ArrowUp: 'history.previousScene',
+      },
+    },
+  },
+};
+
+test('a story whose keymap goes back passes the preview story validation', async () => {
+  const {project, reference} = fixture(historySource);
+  const marker = new Error('asset capture reached');
+  const runtime = createDsl4BlockIconPreviewRuntime({
+    sourceFrontend: frontend,
+    createVm: () => assert.fail('VM construction must not precede asset capture'),
+    vm: {
+      runtime: {targets: [{id: 'stage', sprite: {name: 'Stage'}}]},
+      toJSON: () => JSON.stringify(project),
+      saveProjectSb3DontZip() {
+        throw marker;
+      },
+    },
+  });
+  await assert.rejects(
+    runtime.open({
+      mount: {} as HTMLElement,
+      snapshot: reference('moveTo'),
+      mode: 'action',
+      signal: new AbortController().signal,
+    }),
+    (error: unknown) => error === marker,
+  );
+});
+
+test('a preview session starts for a story whose keymap goes back', async () => {
+  const document = {
+    ...(await story()),
+    controls: historySource.controls,
+  };
+  const preview = createDsl4BlockIconPreviewSession({
+    storyDocument: document,
+    sceneId: 'opening',
+    actionPath: '/scenes/opening/actions/0',
+    mode: 'still',
+    signal: new AbortController().signal,
+    port: {stage() {}},
+  });
+  try {
+    await withDeadline(preview.start(), 'history keymap preview', 2000);
+  } finally {
+    await preview.dispose();
+  }
+});
+
+test('a scene lists its actions with repeats expanded and without narrative boundaries', () => {
+  const action = (index: number, narrative?: Record<string, unknown>) => ({
+    id: `/scenes/opening/actions/${index}`,
+    ...(narrative ? {narrative} : {}),
+  });
+  const document = {
+    scenes: [
+      {
+        id: 'opening',
+        actions: [action(0), action(1, {boundary: true}), action(2, {guards: []}), action(3)],
+      },
+      {id: 'empty', actions: []},
+    ],
+  };
+  assert.deepEqual(listDsl4BlockIconPreviewPositions(document, 'opening'), [
+    '/scenes/opening/actions/0',
+    '/scenes/opening/actions/2',
+    '/scenes/opening/actions/3',
+  ]);
+  assert.deepEqual(listDsl4BlockIconPreviewPositions(document, 'empty'), []);
+  assert.deepEqual(listDsl4BlockIconPreviewPositions(document, 'missing'), []);
+});
+
+test('every position of a scene can be shown in any order without playing the scene first', async () => {
+  const document = {...(await story()), controls: null};
+  const positions = listDsl4BlockIconPreviewPositions(document, 'opening');
+  assert.equal(positions.length, 6);
+  for (const index of [5, 1, 3, 0]) {
+    const calls: string[] = [];
+    const record = (name: string) => (args: Readonly<Record<string, unknown>>) => {
+      calls.push(name);
+      if (name === 'moveTo') assert.equal(args.seconds, 0);
+    };
+    const preview = createDsl4BlockIconPreviewSession({
+      storyDocument: document,
+      sceneId: 'opening',
+      actionPath: positions[index]!,
+      mode: 'still',
+      signal: new AbortController().signal,
+      port: {
+        stage: record('stage'),
+        show: record('show'),
+        moveTo: record('moveTo'),
+        wait: () => assert.fail('a still must not wait'),
+        say: () => assert.fail('an earlier line must not be spoken'),
+      },
+    });
+    try {
+      await withDeadline(preview.start(), `position ${index}`, 2000);
+      await withDeadline(preview.finished, `position ${index} finished`, 2000);
+      const expected = ['stage', 'show', null, 'moveTo', null, 'stage'];
+      assert.deepEqual(
+        calls,
+        expected.slice(0, index + 1).filter((name) => name !== null),
+      );
+    } finally {
+      await preview.dispose();
+    }
+  }
+});
+
+test('a position outside the scene is refused before any stage is created', async () => {
+  const {project, blocks} = fixture(historySource);
+  const [blockId, scene] = Object.entries(blocks).find(([, block]) =>
+    block.opcode.endsWith('_scene'),
+  )!;
+  const marker = new Error('asset capture reached');
+  const runtime = createDsl4BlockIconPreviewRuntime({
+    sourceFrontend: frontend,
+    createVm: () => assert.fail('VM construction must not precede asset capture'),
+    vm: {
+      runtime: {targets: [{id: 'stage', sprite: {name: 'Stage'}}]},
+      toJSON: () => JSON.stringify(project),
+      saveProjectSb3DontZip() {
+        throw marker;
+      },
+    },
+  });
+  const seen: unknown[] = [];
+  const open = (position?: number) =>
+    runtime.open({
+      mount: {} as HTMLElement,
+      snapshot: {targetId: 'stage', blockId, opcode: scene.opcode},
+      mode: 'scene',
+      position,
+      onPosition: (value) => seen.push(value),
+      signal: new AbortController().signal,
+    });
+  await assert.rejects(open(), (error: unknown) => error === marker);
+  await assert.rejects(open(4), (error: unknown) => error === marker);
+  await assert.rejects(open(6), /指定した位置の動作がありません/u);
+  assert.deepEqual(seen, [
+    {index: null, count: 6},
+    {index: 4, count: 6},
+  ]);
+});
+
+test('a still ends every earlier duration, since its clock never advances', async () => {
+  const document = await story(
+    fixture({
+      ...source,
+      scenes: {
+        opening: [
+          {'Hero.setTransparency': 40},
+          {'Hero.setTransparency': {from: 40, to: 0, seconds: 3}},
+          {'Hero.animate': {to: {x: 12}, seconds: 5, delaySeconds: 2, repeat: 3}},
+          {'Hero.animate': {to: {y: 8}, seconds: 9, background: true}},
+          {narration: {text: 'むかしむかし', waitFor: 'advance'}},
+          {presentationEffect: {scope: 'stage', effect: 'fade', seconds: 2, params: {}}},
+          {stage: 'Beach'},
+        ],
+        ending: [{wait: 0}],
+      },
+    }).project,
+  );
+  const calls: [string, Readonly<Record<string, unknown>>][] = [];
+  const record = (name: string) => (args: Readonly<Record<string, unknown>>) => {
+    calls.push([name, args]);
+  };
+  const preview = createDsl4BlockIconPreviewSession({
+    storyDocument: document,
+    sceneId: 'opening',
+    actionPath: '/scenes/opening/actions/6',
+    mode: 'still',
+    signal: new AbortController().signal,
+    presentationEffectsEnabled: true,
+    port: {
+      setTransparency: record('setTransparency'),
+      animate: record('animate'),
+      stage: record('stage'),
+      narration: () => assert.fail('an earlier narration must not be shown'),
+      presentationEffect: () => assert.fail('an earlier effect leaves nothing to show'),
+    },
+  });
+  try {
+    await withDeadline(preview.start(), 'still with durations', 2000);
+    assert.deepEqual(
+      calls.map(([name, args]) => [name, args.seconds, args.delaySeconds]),
+      [
+        ['setTransparency', undefined, undefined],
+        ['setTransparency', 0, undefined],
+        ['animate', 0, 0],
+        ['animate', 0, undefined],
+        ['stage', undefined, undefined],
+      ],
+    );
+  } finally {
+    await preview.dispose();
+  }
 });

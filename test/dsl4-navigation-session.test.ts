@@ -1911,3 +1911,38 @@ ${textNavigation ? '    - goto: opening' : ''}
     }
   },
 );
+
+test('a start at a later action replays its scene to that action and pauses before running it', async () => {
+  const calls: number[] = [];
+  const story = parseStory(`
+kamishibai: '4.0'
+${controls}
+scenes:
+  opening:
+    - wait: 1
+    - wait: 2
+    - wait: 3
+`);
+  const created = createDsl4NavigationSession({
+    storyDocument: story,
+    controlProfile: 'production',
+    port: {
+      wait: async (payload: {seconds: number}) => {
+        calls.push(payload.seconds);
+      },
+    },
+  });
+  assert.equal(created.ok, true, JSON.stringify(created.diagnostics));
+
+  const state = await requireSession(created).start({
+    sceneId: 'opening',
+    actionIndex: 2,
+    replayFromSceneStart: true,
+  });
+  assert.equal(state.status, 'paused');
+  const runtime = requireRecord(requireSession(created).getState().runtime, 'runtime');
+  assert.equal(runtime.actionIndex, 2);
+  assert.equal(runtime.sceneId, 'opening');
+  // The action before the target ran (the replay does not wait on timed actions), the target did not.
+  assert.equal(calls.includes(3), false);
+});

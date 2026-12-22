@@ -66,7 +66,7 @@ test('validate-dsl4 composes split tracks with scene-scoped IDs and honors expli
     speeches.map((action) => requireRecord(action.args, 'args').lineId),
     [undefined, 'arrival', 'refrain', 'refrain'],
   );
-  assert.equal(speeches[1]?.stableId, 'storyStart');
+  assert.equal(speeches[1]?.anchor, 'storyStart');
 });
 
 test('retains caption presentation when composing a multilingual story', async () => {

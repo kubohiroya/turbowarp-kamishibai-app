@@ -71,6 +71,7 @@ export const dsl4ConfigDefinitionKeys = new Set([
   'variables',
   'loading',
   'recognition',
+  'actors',
 ]);
 export const dsl4IncludeBlocksOpcode = `${dsl4BlockAuthoringExtensionId}_includeBlocks`;
 export const dsl4BlockAuthoringDefaultFeatureFlags = Object.freeze({sourceSections: true});
@@ -128,6 +129,20 @@ const definitionSpecs: readonly DefinitionSpec[] = [
 const definitionByOpcode = new Map(
   definitionSpecs.map((spec) => [`${prefix}${spec.opcode}`, spec]),
 );
+/** The top-level story key a definition block writes, or undefined for any other block. */
+export function dsl4DefinitionKey(
+  canonicalOpcode: string,
+  readPath: () => string,
+): string | undefined {
+  if (canonicalOpcode !== `${prefix}property`)
+    return definitionByOpcode.get(canonicalOpcode)?.path[0];
+  try {
+    const path: unknown = JSON.parse(readPath());
+    return Array.isArray(path) && typeof path[0] === 'string' ? path[0] : undefined;
+  } catch {
+    return undefined;
+  }
+}
 const specs = new Map(dsl4TurboWarpActionBlockSpecs.map((spec) => [spec.command, spec]));
 const scalarFields: Readonly<Record<string, string>> = {
   stage: 'backdrop',
@@ -495,12 +510,12 @@ export function createDsl4BlockAuthoringInfo({
           {
             opcode: 'setTextLabel',
             blockType: 'command',
-            text: 'set text actor [TARGET] to label ID [LABEL] style [STYLE] stable ID [STABLEID]',
+            text: 'set text actor [TARGET] to label ID [LABEL] style [STYLE] anchor [ANCHOR]',
             arguments: {
               TARGET: stringArgument('StairsLabel'),
               LABEL: stringArgument('takeStairs'),
               STYLE: stringArgument('ChoiceLabel'),
-              STABLEID: stringArgument(''),
+              ANCHOR: stringArgument(''),
             },
           },
           {
@@ -524,12 +539,12 @@ export function createDsl4BlockAuthoringInfo({
     {
       opcode: 'customAction',
       blockType: 'command',
-      text: 'actor [TARGET] custom action [COMMAND] arguments JSON [ARGUMENTS] stable id [STABLEID]',
+      text: 'actor [TARGET] custom action [COMMAND] arguments JSON [ARGUMENTS] anchor [ANCHOR]',
       arguments: {
         TARGET: stringArgument('Actor'),
         COMMAND: stringArgument('action'),
         ARGUMENTS: stringArgument('{}'),
-        STABLEID: stringArgument(''),
+        ANCHOR: stringArgument(''),
       },
     },
     ...(actionMacrosEnabled
@@ -592,6 +607,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
   simpleSpeech = true,
   textSafeLiterals = false,
   declarations = 'unified',
+  actorsInSettings = true,
 }: {
   source: Record<string, unknown>;
   form: Dsl4BlockOpcodeForm;
@@ -606,6 +622,8 @@ export function createDsl4StructuredBlockSourceDeclaration({
   textSafeLiterals?: boolean;
   /** `legacy` keeps the retired extension's spelling for a base whose runtime predates the merge. */
   declarations?: Dsl4DeclarationSpelling;
+  /** `false` keeps actors under the story hat, for a runtime or a view that expects them there. */
+  actorsInSettings?: boolean;
 }): Record<string, Block> {
   if (sectionState) {
     const restored = restoreDsl4SectionBlocks(
@@ -753,7 +771,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
         TARGET: target,
         LABEL: value.labelId,
         STYLE: typeof value.style === 'string' ? value.style : '',
-        STABLEID: value.stableId ?? '',
+        ANCHOR: value.anchor ?? value.stableId ?? '',
       });
       if (isRecord(value.style)) attachNode(id, 'STYLE', value.style);
       return id;
@@ -788,7 +806,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
         TARGET: target,
         COMMAND: command,
         ARGUMENTS: json(value.arguments ?? {}),
-        STABLEID: value.stableId ?? '',
+        ANCHOR: value.anchor ?? value.stableId ?? '',
       });
     }
     const primary = scalarFields[command];
@@ -1003,12 +1021,14 @@ export function createDsl4StructuredBlockSourceDeclaration({
   };
   let previous = hatId;
   let configPrevious: string | undefined;
-  if (Object.keys(source).some((key) => dsl4ConfigDefinitionKeys.has(key))) {
+  const belongsToSettings = (key: string) =>
+    dsl4ConfigDefinitionKeys.has(key) && (actorsInSettings || key !== 'actors');
+  if (Object.keys(source).some(belongsToSettings)) {
     configPrevious = add(dsl4ConfigBlockSourceHatOpcode, {LABEL: label});
     Object.assign(blocks[configPrevious]!, {topLevel: true, x: 940, y: 40});
   }
   function appendDeclaration(id: string, key: string) {
-    if (configPrevious && dsl4ConfigDefinitionKeys.has(key)) {
+    if (configPrevious && belongsToSettings(key)) {
       connect(configPrevious, id);
       configPrevious = id;
     } else {
@@ -1036,7 +1056,12 @@ export function createDsl4StructuredBlockSourceDeclaration({
       previousInclude = id;
     }
   }
-  for (const [key, value] of Object.entries(source)) {
+  // Actors close the settings chain, so YAML read back keeps the order it had when they stood at the
+  // head of the story chain.
+  const definitions = Object.entries(source);
+  if (actorsInSettings)
+    definitions.sort(([left], [right]) => Number(left === 'actors') - Number(right === 'actors'));
+  for (const [key, value] of definitions) {
     if (key === 'scenes' || key === 'kamishibai' || key === 'actions') continue;
     if (key === 'include' || key === 'invalidate')
       fail('Includes must be represented by includeBlocks');
@@ -1214,7 +1239,12 @@ export function readDsl4StructuredBlockSource(
           .every((key, index) => key === path[index]),
       )
     )
-      fail('Duplicate or overlapping story property', blockId);
+      throw new Dsl4BlockSourceError(
+        'K4-BLOCK-SOURCE-GRAPH-001',
+        'Duplicate or overlapping story property',
+        // The screen names the correction by this cause; the code stays the public one.
+        {blockId, cause: {code: 'K4-SETTINGS-DUPLICATE-001'}},
+      );
     paths.push([...path]);
     let container = source;
     for (const key of path.slice(0, -1)) {
@@ -1225,6 +1255,16 @@ export function readDsl4StructuredBlockSource(
     container[path[path.length - 1]!] = value;
     // Record definitions by path, including scalar values that cannot be WeakMap keys.
     onSourceLocation?.(path, blockId);
+  }
+  /** ANCHOR, or STABLEID in a project saved before the input was renamed. */
+  function anchorInput(block: Block): string {
+    const current = Object.hasOwn(block.inputs, 'ANCHOR') ? String(input(block, 'ANCHOR')) : '';
+    const legacy = Object.hasOwn(block.inputs, 'STABLEID') ? String(input(block, 'STABLEID')) : '';
+    if (current && legacy)
+      fail('Set the anchor in ANCHOR only; STABLEID is its old name', ids.get(block));
+    if (!Object.hasOwn(block.inputs, 'ANCHOR') && !Object.hasOwn(block.inputs, 'STABLEID'))
+      input(block, 'ANCHOR');
+    return current || legacy;
   }
   function input(block: Block, name: string): unknown {
     if (!Object.hasOwn(block.inputs, name))
@@ -1566,8 +1606,9 @@ export function readDsl4StructuredBlockSource(
       [`${prefix}sayLine`]: ['TARGET', 'LINE', 'WAIT', 'OPTIONS'],
       [`${prefix}localizedSceneLabels`]: ['SCENE', 'SUBSTACK'],
       [`${prefix}localizedLabel`]: ['LABEL', 'TEXT'],
-      [`${prefix}setTextLabel`]: ['TARGET', 'LABEL', 'STYLE', 'STABLEID'],
-      [`${prefix}customAction`]: ['TARGET', 'COMMAND', 'ARGUMENTS', 'STABLEID'],
+      // STABLEID is the input's name in projects saved before it was renamed to ANCHOR.
+      [`${prefix}setTextLabel`]: ['TARGET', 'LABEL', 'STYLE', 'ANCHOR', 'STABLEID'],
+      [`${prefix}customAction`]: ['TARGET', 'COMMAND', 'ARGUMENTS', 'ANCHOR', 'STABLEID'],
       [`${prefix}includeMacro`]: ['MACRO', 'ARGS'],
       [`${prefix}includeActions`]: ['LABEL'],
       [`${prefix}actionFragment`]: ['SUBSTACK'],
@@ -1644,12 +1685,12 @@ export function readDsl4StructuredBlockSource(
       };
     }
     if (block.opcode === `${prefix}setTextLabel`) {
-      const stableId = String(input(block, 'STABLEID'));
+      const anchor = anchorInput(block);
       return {
         [`${String(input(block, 'TARGET'))}.setText`]: {
           labelId: String(input(block, 'LABEL')),
           style: input(block, 'STYLE'),
-          ...(stableId ? {stableId} : {}),
+          ...(anchor ? {anchor} : {}),
         },
       };
     }
@@ -1661,11 +1702,11 @@ export function readDsl4StructuredBlockSource(
       )
         fail('Core actions must use their own runtime blocks');
       const args = recordJson(block, 'ARGUMENTS');
-      const stableId = String(input(block, 'STABLEID'));
+      const anchor = anchorInput(block);
       return {
         [`${String(input(block, 'TARGET'))}.${command}`]: {
           arguments: args,
-          ...(stableId ? {stableId} : {}),
+          ...(anchor ? {anchor} : {}),
         },
       };
     }
@@ -1976,6 +2017,13 @@ export function readDsl4StructuredBlockSource(
     }
     return entries;
   }
+  function failSettingsRow(blockId: string): never {
+    throw new Dsl4BlockSourceError(
+      'K4-BLOCK-SOURCE-GRAPH-001',
+      'kamishibaiConfig accepts configuration definitions only',
+      {blockId, cause: {code: 'K4-SETTINGS-ROW-001'}},
+    );
+  }
   function declarations(
     start: string | null,
     initialParent: string,
@@ -1998,13 +2046,13 @@ export function readDsl4StructuredBlockSource(
           (definition && dsl4ConfigDefinitionKeys.has(definition.path[0]!)) ||
           (Array.isArray(path) && dsl4ConfigDefinitionKeys.has(String(path[0])))
         ))
-          fail('kamishibaiConfig accepts configuration definitions only', id);
+          failSettingsRow(id);
       }
       if (block.opcode === `${prefix}useSection` && sectionHoldsIncludes(block)) {
         // "Use this part" around includeBlocks is kept in the YAML as an invalidate section of
         // include, so turning it off keeps the documents and turning it on composes them again.
         if (depth) fail('includeBlocks must stay outside nested sections', id);
-        if (config) fail('kamishibaiConfig accepts configuration definitions only', id);
+        if (config) failSettingsRow(id);
         const condition = sectionCondition(block);
         const selected = condition !== false;
         startIncludes(id);

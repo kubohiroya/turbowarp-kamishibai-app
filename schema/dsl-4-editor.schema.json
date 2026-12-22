@@ -181,6 +181,13 @@
         },
         "returnToTitle": {
           "type": "boolean"
+        },
+        "next": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1024,
+          "pattern": "^(?:https://[^\\s#?]+|[A-Za-z0-9._~%!$&'()*+,;=@-][A-Za-z0-9._~%!$&'()*+,;=@/-]*)\\.sb3$",
+          "description": "The next work that starts by itself after this story ends naturally: a path relative to this work's URL, or an HTTPS URL, ending in .sb3. Hosts that cannot start another work return to the title."
         }
       }
     },
@@ -524,7 +531,7 @@
     "bubbleClosePolicyName": {
       "$ref": "#/$defs/bubbleStyleName"
     },
-    "stableId": {
+    "anchor": {
       "$ref": "#/$defs/id"
     },
     "visualTransition": {
@@ -1410,8 +1417,13 @@
             "muted": {
               "type": "boolean"
             },
-            "stableId": {
+            "anchor": {
               "$ref": "#/$defs/assetId"
+            },
+            "stableId": {
+              "$ref": "#/$defs/assetId",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "volume": {
               "type": "number",
@@ -1475,8 +1487,13 @@
                 "operation": {
                   "const": "playUntilDone"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1506,8 +1523,13 @@
                 "operation": {
                   "const": "play"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1537,8 +1559,13 @@
                 "operation": {
                   "const": "resume"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1568,8 +1595,13 @@
                 "operation": {
                   "const": "pause"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1587,8 +1619,13 @@
                 "operation": {
                   "const": "stop"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "fadeOut": {
                   "type": "number",
@@ -1610,8 +1647,13 @@
                 "operation": {
                   "const": "loop"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1642,8 +1684,13 @@
                 "operation": {
                   "const": "seek"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "seconds": {
                   "type": "number",
@@ -1666,8 +1713,13 @@
                 "operation": {
                   "const": "setVolume"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "volume": {
                   "type": "number",
@@ -1690,8 +1742,13 @@
                 "operation": {
                   "const": "setMuted"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "muted": {
                   "type": "boolean"
@@ -1713,8 +1770,13 @@
                 "operation": {
                   "const": "setPlaybackRate"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "rate": {
                   "type": "number",
@@ -1772,8 +1834,13 @@
             "muted": {
               "type": "boolean"
             },
-            "stableId": {
+            "anchor": {
               "$ref": "#/$defs/assetId"
+            },
+            "stableId": {
+              "$ref": "#/$defs/assetId",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "plane": {
               "enum": [
@@ -1847,8 +1914,13 @@
                 "operation": {
                   "const": "playUntilDone"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1866,8 +1938,13 @@
                 "operation": {
                   "const": "play"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1885,8 +1962,13 @@
                 "operation": {
                   "const": "resume"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1904,8 +1986,13 @@
                 "operation": {
                   "const": "pause"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1923,8 +2010,13 @@
                 "operation": {
                   "const": "stop"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1942,8 +2034,13 @@
                 "operation": {
                   "const": "loop"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1962,8 +2059,13 @@
                 "operation": {
                   "const": "seek"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "seconds": {
                   "type": "number",
@@ -1986,8 +2088,13 @@
                 "operation": {
                   "const": "setVolume"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "volume": {
                   "type": "number",
@@ -2011,8 +2118,13 @@
                 "operation": {
                   "const": "setMuted"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "muted": {
                   "type": "boolean"
@@ -2034,8 +2146,13 @@
                 "operation": {
                   "const": "setPlaybackRate"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "rate": {
                   "type": "number",
@@ -3305,8 +3422,13 @@
             "backdrop"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "backdrop": {
               "$ref": "#/$defs/assetId"
@@ -3340,8 +3462,13 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "seconds": {
               "$ref": "#/$defs/bgmFadeSeconds"
@@ -3362,8 +3489,13 @@
             "volume"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "volume": {
               "$ref": "#/$defs/bgmVolume"
@@ -3387,8 +3519,13 @@
             "sound"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "sound": {
               "$ref": "#/$defs/assetId"
@@ -3422,8 +3559,13 @@
             "sound"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "sound": {
               "$ref": "#/$defs/assetId"
@@ -3445,8 +3587,13 @@
             "seconds"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "seconds": {
               "type": "number",
@@ -3469,8 +3616,13 @@
             "message"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "message": {
               "type": "string",
@@ -3506,8 +3658,13 @@
           "minimum": 0,
           "description": "Optional time to wait at the overlay opacity endpoint before the next action."
         },
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "effect": {
           "$ref": "#/$defs/id"
@@ -3530,8 +3687,13 @@
             "scene"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "scene": {
               "$ref": "#/$defs/sceneId"
@@ -3552,8 +3714,13 @@
             "branch"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "branch": {
               "$ref": "#/$defs/id"
@@ -3584,8 +3751,13 @@
             "routes"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "routes": {
               "$ref": "#/$defs/keyRoutes"
@@ -3616,8 +3788,13 @@
             "routes"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "routes": {
               "$ref": "#/$defs/touchRoutes"
@@ -3648,8 +3825,13 @@
             "routes"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "routes": {
               "$ref": "#/$defs/poseRoutes"
@@ -3869,8 +4051,13 @@
         "options"
       ],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "options": {
           "type": "object",
@@ -3926,8 +4113,13 @@
         "scale"
       ],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "skin": {
           "$ref": "#/$defs/assetId"
@@ -3967,8 +4159,13 @@
             "transparency"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "transparency": {
               "type": "number",
@@ -3986,8 +4183,13 @@
             "seconds"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "from": {
               "type": "number",
@@ -4019,8 +4221,13 @@
         "seconds"
       ],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "x": {
           "type": "number"
@@ -4050,8 +4257,13 @@
         "seconds"
       ],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "to": {
           "type": "object",
@@ -4121,8 +4333,13 @@
             "params"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "scope": {
               "enum": [
@@ -4176,8 +4393,13 @@
             "params"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "scope": {
               "enum": [
@@ -4219,8 +4441,13 @@
             "params"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "scope": {
               "enum": [
@@ -4266,8 +4493,13 @@
             "params"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "scope": {
               "enum": [
@@ -4410,8 +4642,13 @@
         }
       ],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "text": {
           "$ref": "#/$defs/bodyText"
@@ -4532,8 +4769,13 @@
         }
       ],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "lineId": {
           "$ref": "#/$defs/localizedLineId"
@@ -4598,8 +4840,13 @@
             "skin"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "skin": {
               "$ref": "#/$defs/assetId"
@@ -4619,8 +4866,13 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "transition": {
           "$ref": "#/$defs/visualTransition"
@@ -4645,8 +4897,13 @@
             "layer"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "layer": {
               "oneOf": [
@@ -4689,8 +4946,13 @@
         "steps"
       ],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "steps": {
           "type": "array",
@@ -5003,8 +5265,13 @@
         "labelId": {
           "$ref": "#/$defs/localizedLineId"
         },
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "text": {
           "$ref": "#/$defs/bodyText"
@@ -5054,8 +5321,13 @@
         }
       ],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "steps": {
           "type": "array",
@@ -5112,8 +5384,13 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "arguments": {
           "$ref": "#/$defs/customArguments"
@@ -6016,6 +6293,23 @@
               "$ref": "#/$defs/storyConstantReference"
             }
           ]
+        },
+        "next": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 5,
+              "maxLength": 1024,
+              "pattern": "^(?:https://[^\\s#?]+|[A-Za-z0-9._~%!$&'()*+,;=@-][A-Za-z0-9._~%!$&'()*+,;=@/-]*)\\.sb3$",
+              "description": "The next work that starts by itself after this story ends naturally: a path relative to this work's URL, or an HTTPS URL, ending in .sb3. Hosts that cannot start another work return to the title."
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
         }
       }
     },
@@ -6829,7 +7123,7 @@
         }
       ]
     },
-    "editorAction_stableId": {
+    "editorAction_anchor": {
       "anyOf": [
         {
           "$ref": "#/$defs/editorAction_id"
@@ -8605,10 +8899,25 @@
                 }
               ]
             },
-            "stableId": {
+            "anchor": {
               "anyOf": [
                 {
                   "$ref": "#/$defs/editorAction_assetId"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "stableId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_assetId",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -8740,10 +9049,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -8831,10 +9155,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -8922,10 +9261,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9013,10 +9367,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9062,10 +9431,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9125,10 +9509,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9217,10 +9616,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9281,10 +9695,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9345,10 +9774,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9408,10 +9852,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9567,10 +10026,25 @@
                 }
               ]
             },
-            "stableId": {
+            "anchor": {
               "anyOf": [
                 {
                   "$ref": "#/$defs/editorAction_assetId"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
+            "stableId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_assetId",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9722,10 +10196,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9771,10 +10260,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9820,10 +10324,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9869,10 +10388,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9918,10 +10452,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -9967,10 +10516,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -10017,10 +10581,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -10081,10 +10660,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -10146,10 +10740,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -10209,10 +10818,25 @@
                     }
                   ]
                 },
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13022,10 +13646,25 @@
                 "backdrop"
               ],
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13127,10 +13766,25 @@
               "type": "object",
               "additionalProperties": false,
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13189,10 +13843,25 @@
                 "volume"
               ],
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13264,10 +13933,25 @@
                 "sound"
               ],
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13379,10 +14063,25 @@
                 "sound"
               ],
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13442,10 +14141,25 @@
                 "seconds"
               ],
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13506,10 +14220,25 @@
                 "message"
               ],
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13601,10 +14330,25 @@
             }
           ]
         },
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_anchor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13667,10 +14411,25 @@
                 "scene"
               ],
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13729,10 +14488,25 @@
                 "branch"
               ],
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13809,10 +14583,25 @@
             "routes"
           ],
           "properties": {
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_anchor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
             "stableId": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13871,10 +14660,25 @@
             "routes"
           ],
           "properties": {
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_anchor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
             "stableId": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -13933,10 +14737,25 @@
             "routes"
           ],
           "properties": {
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_anchor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
             "stableId": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14344,10 +15163,25 @@
         "options"
       ],
       "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_anchor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14451,10 +15285,25 @@
         "scale"
       ],
       "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_anchor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14584,10 +15433,25 @@
                 "transparency"
               ],
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14623,10 +15487,25 @@
                 "seconds"
               ],
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14714,10 +15593,25 @@
         "seconds"
       ],
       "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_anchor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14795,10 +15689,25 @@
         "seconds"
       ],
       "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_anchor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -14986,10 +15895,25 @@
             "params"
           ],
           "properties": {
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_anchor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
             "stableId": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15111,10 +16035,25 @@
             "params"
           ],
           "properties": {
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_anchor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
             "stableId": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15204,10 +16143,25 @@
             "params"
           ],
           "properties": {
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_anchor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
             "stableId": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15311,10 +16265,25 @@
             "params"
           ],
           "properties": {
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/editorAction_anchor"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            },
             "stableId": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/editorAction_stableId"
+                  "$ref": "#/$defs/editorAction_anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 {
                   "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15555,10 +16524,25 @@
         }
       ],
       "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_anchor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -15807,10 +16791,25 @@
         }
       ],
       "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_anchor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -16005,10 +17004,25 @@
                 "skin"
               ],
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -16074,10 +17088,25 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_anchor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -16142,10 +17171,25 @@
                 "layer"
               ],
               "properties": {
+                "anchor": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/editorAction_anchor"
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
                 "stableId": {
                   "anyOf": [
                     {
-                      "$ref": "#/$defs/editorAction_stableId"
+                      "$ref": "#/$defs/editorAction_anchor",
+                      "deprecated": true,
+                      "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                     },
                     {
                       "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -16254,10 +17298,25 @@
         "steps"
       ],
       "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_anchor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -16738,10 +17797,25 @@
         "labelId": {
           "$ref": "#/$defs/editorAction_localizedLineId"
         },
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_anchor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -16849,10 +17923,25 @@
         }
       ],
       "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_anchor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"
@@ -16977,10 +18066,25 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_anchor"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "stableId": {
           "anyOf": [
             {
-              "$ref": "#/$defs/editorAction_stableId"
+              "$ref": "#/$defs/editorAction_anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             {
               "$ref": "#/$defs/editorScopedNarrative_reference"

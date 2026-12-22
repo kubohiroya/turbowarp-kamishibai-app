@@ -330,11 +330,17 @@ export function createDsl4TurboWarpCrossfadePlatform(options: {
         duration,
         (progress) => {
           const eased = applyDsl4MoveEasing(transitionEasing(transition.easing), progress);
-          target.setEffect?.('ghost', 100 + (baseline - 100) * eased);
+          // Fading the new skin in while the old one fades out let the backdrop show through
+          // both: halfway, a quarter of it showed even where the two pictures overlapped, and a
+          // dark sprite looked as if it vanished. Keep one of them opaque throughout instead: the
+          // new skin fades in under the old one, then the old one fades out over it.
+          const incoming = Math.min(1, eased * 2);
+          const outgoing = Math.min(1, (1 - eased) * 2);
+          target.setEffect?.('ghost', 100 + (baseline - 100) * incoming);
           renderer.updateDrawableEffect(
             copy.drawableId,
             'ghost',
-            baseline + (100 - baseline) * eased,
+            100 + (baseline - 100) * outgoing,
           );
           runtimeHost.requestRedraw();
         },

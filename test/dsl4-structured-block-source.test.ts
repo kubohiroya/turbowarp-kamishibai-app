@@ -60,7 +60,7 @@ scenes:
     actions:
       - stage:
           backdrop: Beach
-          stableId: backdropAction
+          anchor: backdropAction
           transition: {effect: crossfade, seconds: 0.5}
       - Hero.show: {skin: HeroIdle, x: 0, y: -20, scale: 100}
       - Hero.moveTo: {x: 10, y: 20, seconds: 1}
@@ -174,7 +174,7 @@ kamishibai: '4.0'
 scenes:
   opening:
     - choice:
-        stableId: doorway
+        anchor: doorway
         presentation:
           title: どちらに進みますか？
           layout: row
@@ -208,7 +208,7 @@ scenes:
   assert.equal(changed.options.door.button.text, '庭へ');
   assert.deepEqual(changed.presentation, {layout: 'column', position: 'center'});
   assert.deepEqual(changed.timeout, {seconds: 10, option: 'door'});
-  assert.equal(changed.stableId, 'doorway');
+  assert.equal(changed.anchor, 'doorway');
 });
 
 test('round-trips motion and presentation effects through actual YAML-authored SB3 blocks', () => {
@@ -222,14 +222,14 @@ test('round-trips motion and presentation effects through actual YAML-authored S
           repeat: 0
           alternate: false
           background: false
-          stableId: actorMotion
+          anchor: actorMotion
       - Hero.animate: {to: {y: -12}, seconds: 0}
       - presentationEffect:
           scope: presentation
           effect: shake
           seconds: 1.5
           params: {amplitude: 0, axis: x}
-          stableId: sceneShake
+          anchor: sceneShake
       - presentationEffect: {scope: stage, effect: fade, seconds: 0, params: {}}
       - Hero.say:`,
   );
@@ -440,7 +440,7 @@ test('keeps legacy animate and presentationEffect on the custom actor block', ()
       opening: {
         actions: [
           {'Hero.animate': {arguments: {transition: 1}}},
-          {'Hero.animate': {stableId: 'oldMotion'}},
+          {'Hero.animate': {anchor: 'oldMotion'}},
           {'Hero.presentationEffect': {arguments: {cue: 'old'}}},
         ],
       },
@@ -464,9 +464,35 @@ test('keeps legacy animate and presentationEffect on the custom actor block', ()
   );
   assert.deepEqual(roundtrip.scenes.opening, [
     {'Hero.animate': {arguments: {transition: 1}}},
-    {'Hero.animate': {arguments: {}, stableId: 'oldMotion'}},
+    {'Hero.animate': {arguments: {}, anchor: 'oldMotion'}},
     {'Hero.presentationEffect': {arguments: {cue: 'old'}}},
   ]);
+});
+
+test('reads the STABLEID input of blocks saved before it was renamed to ANCHOR', () => {
+  const blocks = createDsl4StructuredBlockSourceDeclaration({
+    source: {
+      kamishibai: '4.0',
+      scenes: {opening: {actions: [{'Hero.animate': {stableId: 'oldMotion'}}]}},
+    },
+    form: 'runtime',
+    hatId: 'hat',
+  });
+  const custom = Object.values(blocks).find(({opcode}) => opcode.endsWith('_customAction'))!;
+  // Written from the old key, the block already carries the new input.
+  assert.equal(Object.hasOwn(custom.inputs, 'ANCHOR'), true);
+  const read = (saved: typeof blocks) =>
+    parse(
+      extracted({
+        targets: [{name: 'Stage', isStage: true, blocks: saved}],
+        extensions: [],
+        extensionURLs: {},
+      }),
+    ).scenes.opening;
+  // A project saved before the rename names the same input STABLEID.
+  const {ANCHOR, ...rest} = custom.inputs;
+  custom.inputs = {...rest, STABLEID: ANCHOR};
+  assert.deepEqual(read(blocks), [{'Hero.animate': {arguments: {}, anchor: 'oldMotion'}}]);
 });
 
 test('retains meaning for the comprehensive production fixture', async () => {
@@ -691,7 +717,7 @@ test('exports input edits, action reordering, insertion, deletion and scene rena
     assert.deepEqual(actions[3], {'Hero.say': {text: '編集しました', seconds: 3}});
     assert.deepEqual(actions.slice(4), [{wait: 2}, {wait: 9}, {wait: 7}]);
     assert.deepEqual(yaml.scenes.editedOpening.entryTransition, {effect: 'cut'});
-    assert.equal(actions[0].stage.stableId, 'backdropAction');
+    assert.equal(actions[0].stage.anchor, 'backdropAction');
     assert.deepEqual(actions[0].stage.transition, {effect: 'crossfade', seconds: 0.5});
   } finally {
     await rm(directory, {recursive: true, force: true});
@@ -722,12 +748,12 @@ test('exports edits to optional properties, scene ordering and story metadata', 
 
 test('round-trips all 37 core actions using their own opcodes, including scalar/long arguments', () => {
   const actions = [
-    {stage: {backdrop: 'Beach', stableId: 'stageId'}},
+    {stage: {backdrop: 'Beach', anchor: 'stageId'}},
     {bgm: {sound: 'Music', restart: false, loop: true, volume: 35}},
     {stopBgm: null},
     {setBgmVolume: 30},
     {sound: 'Sound'},
-    {wait: {seconds: 2, stableId: 'waitId'}},
+    {wait: {seconds: 2, anchor: 'waitId'}},
     {debugger: null},
     {broadcastMessageAndWait: 'hello'},
     {transition: {effect: 'fadeOut', layer: 'overlay', seconds: 1, holdSeconds: 0.4}},
@@ -738,7 +764,7 @@ test('round-trips all 37 core actions using their own opcodes, including scalar/
     {toggleVariable: 'flag'},
     {keyInputToChangeScene: {Space: 'ending'}},
     {touchInputToChangeScene: {Hero: 'ending'}},
-    {poseInputToChangeScene: {routes: {Pose: 'ending'}, stableId: 'poseRoute'}},
+    {poseInputToChangeScene: {routes: {Pose: 'ending'}, anchor: 'poseRoute'}},
     {imageInputToChangeScene: {Label: 'ending'}},
     {
       choice: {
@@ -756,15 +782,15 @@ test('round-trips all 37 core actions using their own opcodes, including scalar/
       },
     },
     {'Hero.hide': {transition: {effect: 'fadeOut', seconds: 1}}},
-    {'Hero.setTransparency': {from: 0, to: 100, seconds: 1, stableId: 'fade'}},
+    {'Hero.setTransparency': {from: 0, to: 100, seconds: 1, anchor: 'fade'}},
     {'Hero.moveTo': {x: 1, y: 2, seconds: 3}},
-    {'Hero.say': {text: 'Hello', seconds: 2, stableId: 'speechId'}},
+    {'Hero.say': {text: 'Hello', seconds: 2, anchor: 'speechId'}},
     {'Hero.think': {text: 'Hmm', waitFor: 'advance'}},
-    {'Hero.setSkin': {skin: 'Skin', stableId: 'skinId'}},
-    {'Hero.setLayer': {layer: 2, stableId: 'layerId'}},
-    {'Hero.loop': {steps: [{skin: 'Skin', seconds: 1}], stableId: 'loopId'}},
-    {'Caption.setText': {text: [{text: 'Rich text'}], stableId: 'textId'}},
-    {'Hero.pose': {steps: [{pose: 'Pose'}], stableId: 'poseId'}},
+    {'Hero.setSkin': {skin: 'Skin', anchor: 'skinId'}},
+    {'Hero.setLayer': {layer: 2, anchor: 'layerId'}},
+    {'Hero.loop': {steps: [{skin: 'Skin', seconds: 1}], anchor: 'loopId'}},
+    {'Caption.setText': {text: [{text: 'Rich text'}], anchor: 'textId'}},
+    {'Hero.pose': {steps: [{pose: 'Pose'}], anchor: 'poseId'}},
     {
       video: {
         id: 'movie',
@@ -785,7 +811,7 @@ test('round-trips all 37 core actions using their own opcodes, including scalar/
       narration: {
         text: '地の文',
         waitFor: 'advance',
-        stableId: 'introNarration',
+        anchor: 'introNarration',
         styles: ['Opening'],
       },
     },
@@ -911,7 +937,7 @@ test('round-trips video planes, signed z-indices and control values in both bloc
 });
 
 test('preserves custom action arguments as editable blocks', () => {
-  const actions = [{'Hero.wave': {arguments: {count: 2}, stableId: 'wave'}}];
+  const actions = [{'Hero.wave': {arguments: {count: 2}, anchor: 'wave'}}];
   const blocks = createDsl4StructuredBlockSourceDeclaration({
     source: {kamishibai: '4.0', scenes: {opening: actions}},
     form: 'bundle',
@@ -921,7 +947,7 @@ test('preserves custom action arguments as editable blocks', () => {
   setInput(custom, 'ARGUMENTS', '{"count":4}');
   const project = {targets: [{isStage: true, name: 'Stage', blocks}]};
   const yaml = parse(extractDsl4BlockSourcesFromProject(project).sources['Stage.k4.yml']!);
-  assert.deepEqual(yaml.scenes.opening, [{'Hero.wave': {arguments: {count: 4}, stableId: 'wave'}}]);
+  assert.deepEqual(yaml.scenes.opening, [{'Hero.wave': {arguments: {count: 4}, anchor: 'wave'}}]);
 });
 
 test('authors pose steps as a C-block of pose/skin/sound step blocks and reads edits back', () => {
@@ -964,7 +990,7 @@ test('authors pose steps as a C-block of pose/skin/sound step blocks and reads e
 
 test('round-trips timed pose cycles through both block source forms', () => {
   const cycle = {poses: ['Wave', 'Bow'], count: 2, maxGapSeconds: 4};
-  const actions = [{'Hero.pose': {cycle, stableId: 'waveCycle'}}];
+  const actions = [{'Hero.pose': {cycle, anchor: 'waveCycle'}}];
   for (const form of ['runtime', 'bundle'] as const) {
     const blocks = createDsl4StructuredBlockSourceDeclaration({
       source: {kamishibai: '4.0', scenes: {opening: actions}},

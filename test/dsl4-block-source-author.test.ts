@@ -230,7 +230,7 @@ scenes:
       - Hero.say: {text: Hello, seconds: 1}
       - Hero.think: {text: Hmm, seconds: 2}
       - Hero.pose:
-          stableId: poseId
+          anchor: poseId
           steps:
             - {pose: Ready, skin: HeroIdle, sound: SuccessSound}
 `,
@@ -358,7 +358,7 @@ scenes:
       {'Hero.think': {text: 'Hmm', seconds: 2}},
       {
         'Hero.pose': {
-          stableId: 'poseId',
+          anchor: 'poseId',
           steps: [{pose: 'Ready', skin: 'HeroIdle', sound: 'SuccessSound'}],
         },
       },

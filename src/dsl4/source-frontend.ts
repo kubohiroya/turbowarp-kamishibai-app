@@ -42,7 +42,8 @@ const textEncoder = new TextEncoder();
 
 export const dsl4SourceFrontendDefaultLimits = Object.freeze({
   maxCanonicalSourceBytes: 1024 * 1024,
-  maxYamlNodes: 20_000,
+  // 1 MiB of ordinary story YAML is about 70,000 nodes; keep both limits of the same size.
+  maxYamlNodes: 65_536,
   maxYamlDepth: 64,
   maxScalarScalars: 16_384,
   maxScenes: 512,
@@ -52,6 +53,9 @@ export const dsl4SourceFrontendDefaultLimits = Object.freeze({
   maxDiagnostics: 100,
   maxRelatedLocations: 8,
 });
+
+/** Near-limit warnings are reported once a story uses this share of a limit. */
+export const dsl4SourceFrontendWarningRatio = 0.9;
 
 export interface Dsl4Diagnostic {
   version: 1;
@@ -208,7 +212,7 @@ function storyPathFromSourceSegments(segments: (string | number)[]): string | un
   const commandOffset = actionOffset + 1;
   const argumentSegments = segments.slice(commandOffset + 1);
   if (argumentSegments.length === 0) return actionPath;
-  if (argumentSegments[0] === 'stableId') return `${actionPath}/stableId`;
+  if (argumentSegments[0] === 'anchor') return `${actionPath}/anchor`;
   const normalizedArguments =
     argumentSegments[0] === 'arguments' ? argumentSegments.slice(1) : argumentSegments;
   return normalizedArguments.length === 0
@@ -237,7 +241,9 @@ function diagnostic({
   lineCounter,
   storyPath,
   validation,
+  severity = 'error',
 }: {
+  severity?: 'error' | 'warning';
   code: string;
   message: string;
   sourceId: string;
@@ -250,7 +256,7 @@ function diagnostic({
   return {
     version: 1,
     code,
-    severity: 'error',
+    severity,
     message,
     sourceId,
     range: sourceRangeForNode(node, lineCounter),
@@ -362,12 +368,164 @@ function inspectYamlResources(
   return {nodeCount, firstNodeOverflow, firstDepthOverflow, firstScalarOverflow};
 }
 
+/** Count the YAML nodes below one node, iteratively, as inspectYamlResources counts them. */
+function countYamlNodes(root: unknown) {
+  const stack = [root];
+  let count = 0;
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node) continue;
+    if (isPair(node)) {
+      stack.push(node.value, node.key);
+    } else if (isMap(node) || isSeq(node)) {
+      count += 1;
+      for (const item of (node as YamlNodeView).items ?? []) stack.push(item);
+    } else if (isScalar(node)) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/** Name the scenes that hold the most YAML nodes, so an author knows where to split or trim. */
+function largestYamlScenes(root: unknown, count = 3) {
+  if (!isMap(root)) return [];
+  const scenesPair = ((root as YamlNodeView).items ?? []).find(
+    (pair) => isPair(pair) && isScalar(pair.key) && pair.key.value === 'scenes',
+  );
+  const scenes = isPair(scenesPair) ? scenesPair.value : null;
+  if (!isMap(scenes)) return [];
+  return ((scenes as YamlNodeView).items ?? [])
+    .filter(isPair)
+    .map((pair) => ({
+      id: String(isScalar(pair.key) ? pair.key.value : ''),
+      nodes: countYamlNodes(pair.value) + 1,
+    }))
+    .sort((left, right) => right.nodes - left.nodes || (left.id < right.id ? -1 : 1))
+    .slice(0, count);
+}
+
+function nodeLimitMessage(root: unknown, nodeCount: number, limit: number, verb: string) {
+  const scenes = largestYamlScenes(root);
+  const largest = scenes.length
+    ? `; largest scenes: ${scenes.map(({id, nodes}) => `${id} (${nodes})`).join(', ')}`
+    : '';
+  return `YAML ${verb} the ${limit} node limit (${nodeCount} nodes${largest})`;
+}
+
+/**
+ * Read the action key `stableId`, the name used before 4.0.115, as `anchor`. The YAML keys are
+ * renamed in place so every later step, source ranges included, sees only `anchor`. One warning
+ * names how many actions still use the old name; an action that gives both names is an error.
+ *
+ * Inside a macro body, `repeat` or `forEach` the old name is dropped instead, with its own
+ * warning: each expansion copies the action, so an anchor there is refused. Before the rename
+ * those copies got generated suffixes, which only live reload used, and it now falls back to
+ * the story path.
+ */
+function renameDeprecatedStableIds(
+  root: unknown,
+  lineCounter: import('yaml').LineCounter,
+  sourceId: string,
+) {
+  const errors: Dsl4Diagnostic[] = [];
+  let renamed = 0;
+  let first: unknown;
+  let dropped = 0;
+  let firstDropped: unknown;
+  const keyOf = (pair: unknown) =>
+    isPair(pair) && isScalar(pair.key) ? pair.key.value : undefined;
+  // `repeated`: the node is expanded once per macro call or iteration.
+  const stack: {node: unknown; repeated: boolean}[] = [{node: root, repeated: false}];
+  while (stack.length > 0) {
+    const {node, repeated} = stack.pop()!;
+    if (isPair(node)) {
+      const key = keyOf(node);
+      stack.push({
+        node: node.value,
+        repeated:
+          repeated ||
+          key === 'repeat' ||
+          key === 'forEach' ||
+          (key === 'macros' && ((root as YamlNodeView).items?.includes(node) ?? false)),
+      });
+      continue;
+    }
+    if (isMap(node)) {
+      for (const item of (node as YamlNodeView).items ?? []) stack.push({node: item, repeated});
+      continue;
+    }
+    if (!isSeq(node)) continue;
+    for (const item of (node as YamlNodeView).items ?? []) {
+      stack.push({node: item, repeated});
+      // An action is a sequence item that maps one action name to its payload.
+      if (!isMap(item)) continue;
+      for (const actionPair of (item as YamlNodeView).items ?? []) {
+        const payload = isPair(actionPair) ? actionPair.value : null;
+        if (!isMap(payload)) continue;
+        const pairs = (payload as YamlNodeView).items ?? [];
+        const old = pairs.find((pair) => keyOf(pair) === 'stableId');
+        if (!isPair(old) || !isScalar(old.key)) continue;
+        if (pairs.some((pair) => keyOf(pair) === 'anchor')) {
+          errors.push(
+            diagnostic({
+              code: 'K4-ANCHOR-002',
+              message: 'An action gives both anchor and the deprecated stableId; keep only anchor',
+              sourceId,
+              path: '$',
+              node: old.key,
+              lineCounter,
+            }),
+          );
+          continue;
+        }
+        if (repeated) {
+          (pairs as unknown[]).splice(pairs.indexOf(old), 1);
+          dropped += 1;
+          firstDropped ??= old.key;
+          continue;
+        }
+        old.key.value = 'anchor';
+        renamed += 1;
+        first ??= old.key;
+      }
+    }
+  }
+  const warnings = renamed
+    ? [
+        diagnostic({
+          severity: 'warning',
+          code: 'K4-ANCHOR-003',
+          message: `${renamed} action${renamed === 1 ? ' uses' : 's use'} the deprecated stableId; rename it to anchor`,
+          sourceId,
+          path: '$',
+          node: first,
+          lineCounter,
+        }),
+      ]
+    : [];
+  if (dropped)
+    warnings.push(
+      diagnostic({
+        severity: 'warning',
+        code: 'K4-ANCHOR-004',
+        message: `${dropped} deprecated stableId${dropped === 1 ? ' is' : 's are'} ignored inside a macro body, repeat or forEach, where each expansion would copy it; remove ${dropped === 1 ? 'it' : 'them'}`,
+        sourceId,
+        path: '$',
+        node: firstDropped,
+        lineCounter,
+      }),
+    );
+  return {errors, warnings};
+}
+
 function validateStoryResourceLimits(
   story: Record<string, unknown>,
   document: YamlDocumentView,
   lineCounter: import('yaml').LineCounter,
   sourceId: string,
   limits: Readonly<typeof dsl4SourceFrontendDefaultLimits>,
+  warnings: Dsl4Diagnostic[],
 ) {
   const diagnostics: Dsl4Diagnostic[] = [];
   const assets = isRecord(story.assets) ? story.assets : {};
@@ -427,6 +585,22 @@ function validateStoryResourceLimits(
       totalOverflowNode = document.getIn([...actionsPath, overflowIndex], true);
     }
     totalActions += actions.length;
+  }
+  if (
+    totalActions <= limits.maxTotalActions &&
+    totalActions >= limits.maxTotalActions * dsl4SourceFrontendWarningRatio
+  ) {
+    warnings.push(
+      diagnostic({
+        severity: 'warning',
+        code: 'K4-ACTION-LIMIT-TOTAL-002',
+        message: `Story is close to the ${limits.maxTotalActions} total action limit (${totalActions} actions)`,
+        sourceId,
+        path: '$.scenes',
+        node: document.getIn(['scenes'], true),
+        lineCounter,
+      }),
+    );
   }
   if (totalActions > limits.maxTotalActions) {
     diagnostics.push(
@@ -633,8 +807,10 @@ function parseRestrictedYaml(
   document: YamlDocumentView | undefined;
   lineCounter: import('yaml').LineCounter;
   diagnostics: readonly Dsl4Diagnostic[];
+  warnings: readonly Dsl4Diagnostic[];
 } {
   const lineCounter = new LineCounter();
+  const warnings: Dsl4Diagnostic[] = [];
   const documents = parseAllDocuments(source, {
     lineCounter,
     prettyErrors: false,
@@ -728,11 +904,37 @@ function parseRestrictedYaml(
       }
     });
     const resources = inspectYamlResources(documentView.contents, limits);
+    if (
+      !resources.firstNodeOverflow &&
+      resources.nodeCount >= limits.maxYamlNodes * dsl4SourceFrontendWarningRatio
+    ) {
+      warnings.push(
+        diagnostic({
+          severity: 'warning',
+          code: 'K4-YAML-LIMIT-NODES-002',
+          message: nodeLimitMessage(
+            documentView.contents,
+            resources.nodeCount,
+            limits.maxYamlNodes,
+            'is close to',
+          ),
+          sourceId,
+          path: '$',
+          node: documentView.contents,
+          lineCounter,
+        }),
+      );
+    }
     if (resources.firstNodeOverflow) {
       diagnostics.push(
         diagnostic({
           code: 'K4-YAML-LIMIT-NODES-001',
-          message: `YAML exceeds the ${limits.maxYamlNodes} node limit`,
+          message: nodeLimitMessage(
+            documentView.contents,
+            resources.nodeCount,
+            limits.maxYamlNodes,
+            'exceeds',
+          ),
           sourceId,
           path: '$',
           node: resources.firstNodeOverflow,
@@ -766,7 +968,12 @@ function parseRestrictedYaml(
     }
   }
 
-  return {document: documents[0], lineCounter, diagnostics: sortDiagnostics(diagnostics)};
+  return {
+    document: documents[0],
+    lineCounter,
+    diagnostics: sortDiagnostics(diagnostics),
+    warnings,
+  };
 }
 
 /**
@@ -823,7 +1030,8 @@ export function createDsl4SourceFrontend(
       {sourceId = 'main', project, localization}: Dsl4SourceParseOptions = {},
     ): ParseResult {
       const canonicalSource = canonicalizeDsl4Source(source);
-      if (textEncoder.encode(canonicalSource).byteLength > limits.maxCanonicalSourceBytes) {
+      const sourceBytes = textEncoder.encode(canonicalSource).byteLength;
+      if (sourceBytes > limits.maxCanonicalSourceBytes) {
         const lineCounter = new LineCounter();
         lineCounter.addNewLine(0);
         const diagnostics = finalizeDiagnostics(
@@ -850,6 +1058,32 @@ export function createDsl4SourceFrontend(
         });
       }
       const originalDocument = parsed.document;
+      const legacyAnchors = renameDeprecatedStableIds(
+        originalDocument.contents,
+        parsed.lineCounter,
+        sourceId,
+      );
+      if (legacyAnchors.errors.length > 0) {
+        return deepFreeze({
+          ok: false,
+          canonicalSource,
+          diagnostics: finalizeDiagnostics(legacyAnchors.errors, limits),
+        });
+      }
+      const nearLimitWarnings = [...parsed.warnings, ...legacyAnchors.warnings];
+      if (sourceBytes >= limits.maxCanonicalSourceBytes * dsl4SourceFrontendWarningRatio) {
+        nearLimitWarnings.push(
+          diagnostic({
+            severity: 'warning',
+            code: 'K4-SOURCE-LIMIT-BYTES-002',
+            message: `Canonical source is close to the ${limits.maxCanonicalSourceBytes} byte limit (${sourceBytes} bytes)`,
+            sourceId,
+            path: '$',
+            node: {range: [0, 0]},
+            lineCounter: parsed.lineCounter,
+          }),
+        );
+      }
       let yamlDocument = originalDocument;
       const originalStory = applyDsl4StoryVariableDefaults(yamlDocument.toJS({maxAliasCount: 0}));
       const declaresLocalization =
@@ -1245,6 +1479,7 @@ export function createDsl4SourceFrontend(
         parsed.lineCounter,
         sourceId,
         limits,
+        nearLimitWarnings,
       );
       const expressionDiagnostics = validateBranchExpressions(
         story,
@@ -1337,7 +1572,7 @@ export function createDsl4SourceFrontend(
       return deepFreeze({
         ok: true,
         canonicalSource,
-        diagnostics: [],
+        diagnostics: finalizeDiagnostics(nearLimitWarnings, limits),
         storyDocument,
         ...(macroPath ? {usesActionMacros: true as const} : {}),
         ...(implicitProjectAssets.length ? {implicitProjectAssets} : {}),

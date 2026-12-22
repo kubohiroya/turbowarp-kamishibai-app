@@ -160,18 +160,18 @@ function resolveActionAnchor(
   }
 
   const candidateActions = actionsOf(candidateStoryDocument);
-  const stableId = currentAction.stableId;
-  const strategy = typeof stableId === 'string' ? 'stableId' : 'storyPath+signature';
+  const anchor = currentAction.anchor;
+  const strategy = typeof anchor === 'string' ? 'anchor' : 'storyPath+signature';
   const matches = candidateActions.filter((action) =>
-    strategy === 'stableId' ? action.stableId === stableId : action.id === currentAction.id,
+    strategy === 'anchor' ? action.anchor === anchor : action.id === currentAction.id,
   );
 
   if (matches.length === 0) {
-    const label = strategy === 'stableId' ? `stableId ${JSON.stringify(stableId)}` : 'StoryPath';
+    const label = strategy === 'anchor' ? `anchor ${JSON.stringify(anchor)}` : 'StoryPath';
     return {
       code: 'K4-RELOAD-ANCHOR-MISSING',
       message: `No action matches the current ${label}`,
-      details: {strategy, value: strategy === 'stableId' ? stableId : currentAction.id},
+      details: {strategy, value: strategy === 'anchor' ? anchor : currentAction.id},
     };
   }
   if (matches.length > 1) {
@@ -211,7 +211,7 @@ function resolveActionAnchor(
     actionIndex,
     anchor: {
       strategy,
-      value: strategy === 'stableId' ? stableId : currentAction.id,
+      value: strategy === 'anchor' ? anchor : currentAction.id,
     },
   };
 }

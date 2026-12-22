@@ -289,10 +289,13 @@ export async function buildDsl4RuntimeComponentFile(options: {
     // The transaction installs the output filename it was given.
     outputPath: outputPaths[outputFilename] ?? outputFilename,
     runtimeComponent: built.runtimeComponent,
+    warnings: built.warnings,
     ...(composed === undefined ? {} : {imageTargets: composed.report}),
   }) as {
     outputPath: string;
     runtimeComponent: typeof built.runtimeComponent;
+    /** Near-limit warnings from parsing the story; the build still succeeded. */
+    warnings: typeof built.warnings;
     imageTargets?: Dsl4ImageTargetReport;
   };
 }

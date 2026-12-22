@@ -99,13 +99,10 @@ test('schema view keeps exact original source, storage and unrelated blocks; roo
   const roots = Object.values(
     (result.project.targets as typeof original.targets)[0]!.blocks,
   ).filter((block: Record<string, unknown>) => String(block.opcode).includes('embeddedYaml'));
-  assert.equal(roots.length, 1);
-  assert.equal(roots[0]!.opcode, dsl4BundledEmbeddedYamlHatOpcode);
-  assert.ok(
-    !Object.values((result.project.targets as typeof original.targets)[0]!.blocks).some(
-      (block: Record<string, unknown>) => String(block.opcode).includes('embeddedYamlConfig'),
-    ),
-  );
+  assert.deepEqual(roots.map((block: Record<string, unknown>) => block.opcode).sort(), [
+    dsl4BundledEmbeddedYamlHatOpcode,
+    dsl4BundledEmbeddedYamlConfigHatOpcode,
+  ]);
   assert.ok(
     roots.every((block: Record<string, unknown>) =>
       JSON.stringify(block).includes('tw-embedded-yaml:1:kamishibai-dsl4:story'),

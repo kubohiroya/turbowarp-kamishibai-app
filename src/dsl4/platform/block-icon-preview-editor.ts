@@ -59,6 +59,8 @@ interface PreviewHandle {
   canvas: HTMLCanvasElement;
   getActor?(name: string): unknown;
   stop?(): void;
+  /** Show another position without loading the stage again. */
+  seek?(position: number): Promise<void>;
   finished?: Promise<void>;
   dispose(): unknown | Promise<unknown>;
 }
@@ -68,6 +70,9 @@ interface PreviewRuntime {
     snapshot: Snapshot;
     changes?: Record<string, Literal>;
     mode: 'still' | 'action' | 'scene';
+    /** Show the scene as it is after this action (0-based) instead of playing it. */
+    position?: number;
+    onPosition?: (position: {index: number | null; count: number}) => void;
     signal: AbortSignal;
   }): Promise<PreviewHandle>;
 }
@@ -442,9 +447,13 @@ export function mountDsl4BlockIconPreview({
   menu.append(scaleItem, rotationItem, submenu);
   const panel = document.createElement('div');
   panel.dataset.dsl4ActorScalePanel = 'true';
-  panel.hidden = true;
-  panel.style.cssText =
-    'display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;';
+  panel.style.cssText = 'grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;';
+  // An inline `display` outranks the hidden attribute, so the panel is shown and hidden by both.
+  const showPanel = (visible: boolean) => {
+    panel.hidden = !visible;
+    panel.style.display = visible ? 'grid' : 'none';
+  };
+  showPanel(false);
   const panelLabel = document.createElement('label');
   panelLabel.style.cssText = 'font-size:12px;';
   const slider = document.createElement('input');
@@ -472,6 +481,27 @@ export function mountDsl4BlockIconPreview({
   panelButtons.append(resetScaleButton, cancelScaleButton, saveScaleButton);
   panel.append(panelLabel, slider, readout, panelButtons);
   viewport.append(stageMount, box, menu);
+  const positionBar = document.createElement('div');
+  positionBar.dataset.dsl4ScenePosition = 'true';
+  positionBar.setAttribute('role', 'group');
+  positionBar.setAttribute('aria-label', '場面の中の位置');
+  positionBar.style.cssText =
+    'display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px;max-width:480px;';
+  const previousButton = document.createElement('button');
+  previousButton.type = 'button';
+  previousButton.textContent = '前へ';
+  const positionSlider = document.createElement('input');
+  positionSlider.type = 'range';
+  positionSlider.min = '1';
+  positionSlider.step = '1';
+  positionSlider.style.cssText = 'width:100%;min-width:0;margin:0;';
+  positionSlider.setAttribute('aria-label', '表示する動作');
+  const nextButton = document.createElement('button');
+  nextButton.type = 'button';
+  nextButton.textContent = '次へ';
+  const positionReadout = document.createElement('output');
+  positionReadout.style.cssText = 'font-size:12px;min-width:4em;text-align:right;';
+  positionBar.append(previousButton, positionSlider, nextButton, positionReadout);
   const help = document.createElement('p');
   help.style.cssText = 'margin:0;font-size:12px;line-height:1.5;';
   help.textContent =
@@ -486,10 +516,14 @@ export function mountDsl4BlockIconPreview({
               command === 'sayText' ||
               command === 'thinkText'
             ? '設定を変えると、最新の内容で吹き出しを再生し直します。'
-            : '設定は保存するまで台本に反映されません。';
+            : command === 'scene'
+              ? '「前へ」「次へ」とスライダーで、場面の中の動作を1つずつ確認できます。設定は保存するまで台本に反映されません。'
+              : '設定は保存するまで台本に反映されません。';
   const blockView = document.createElement('div');
   blockView.style.cssText = 'min-width:0;width:100%;';
-  root.append(toolbar, viewport, panel, help, blockView);
+  root.append(toolbar, viewport);
+  if (command === 'scene') root.append(positionBar);
+  root.append(panel, help, blockView);
   container.appendChild(root);
 
   let disposed = false;
@@ -519,6 +553,60 @@ export function mountDsl4BlockIconPreview({
   })();
   const window = document.defaultView;
   const mode = dsl4BlockPreviewMode(command, {shared});
+  /** The action the author asked to see; undefined while the scene plays. */
+  let position: number | undefined;
+  let openingPosition = false;
+  /** Where the preview is now, which playback moves on. */
+  let shown: {index: number | null; count: number} = {index: null, count: 0};
+  function renderPosition() {
+    const {index, count} = shown;
+    const editing = context.getState().status === 'editing';
+    positionSlider.max = String(Math.max(1, count));
+    positionSlider.value = String((index ?? 0) + 1);
+    positionSlider.disabled = !editing || count === 0;
+    previousButton.disabled = !editing || index === null || index <= 0;
+    nextButton.disabled = !editing || count === 0 || (index !== null && index >= count - 1);
+    positionReadout.textContent = `${index === null ? 0 : index + 1} / ${count}`;
+    positionSlider.setAttribute(
+      'aria-valuetext',
+      index === null ? `全${count}個の動作` : `${count}個中${index + 1}番目の動作`,
+    );
+  }
+  /** Rebuild the scene at one action. It needs no playback history, so unplayed actions work too. */
+  function moveTo(index: number) {
+    if (disposed || shown.count === 0) return;
+    position = Math.min(Math.max(0, index), shown.count - 1);
+    shown = {...shown, index: position};
+    renderPosition();
+    // While the first position loads, the newest request is taken up once the stage is ready.
+    if (openingPosition) return;
+    if (handle?.seek && controller) seek();
+    else schedule();
+  }
+  /** Reuse the loaded stage; a new draft or a replay replaces it through schedule(). */
+  function seek() {
+    const id = ++sequence;
+    if (pending !== undefined) clearTimeout(pending);
+    pending = setTimeout(() => {
+      pending = undefined;
+      const target = position;
+      if (!handle?.seek || target === undefined) return;
+      status.textContent = 'プレビューを準備しています…';
+      box.style.display = 'none';
+      handle.seek(target).then(
+        () => {
+          if (!disposed && id === sequence) reportPosition(target);
+        },
+        (error: unknown) => {
+          if (id === sequence) report(error);
+        },
+      );
+    }, debounceMs);
+  }
+  function reportPosition(index: number) {
+    status.textContent = `${index + 1}番目の動作の画面です`;
+  }
+  renderPosition();
   const report = (error: unknown) => {
     if (disposed) return;
     status.textContent = error instanceof Error ? error.message : 'プレビューを表示できません。';
@@ -531,6 +619,7 @@ export function mountDsl4BlockIconPreview({
   }
   function cancelPending() {
     ++sequence;
+    openingPosition = false;
     controller?.abort('preview-replaced');
     controller = undefined;
     if (pending !== undefined) clearTimeout(pending);
@@ -607,13 +696,32 @@ export function mountDsl4BlockIconPreview({
   async function open(changes: Record<string, Literal>, id: number) {
     const request = new AbortController();
     controller = request;
+    const requested = position;
+    openingPosition = requested !== undefined;
     status.textContent = 'プレビューを準備しています…';
     releaseHandle();
     const mount = document.createElement('div');
     mount.style.cssText = 'position:relative;width:100%;height:100%;';
     stageMount.appendChild(mount);
     try {
-      const created = await runtime.open({mount, snapshot, changes, mode, signal: request.signal});
+      const created = await runtime.open({
+        mount,
+        snapshot,
+        changes,
+        mode,
+        ...(command === 'scene'
+          ? {
+              ...(requested === undefined ? {} : {position: requested}),
+              onPosition(next: {index: number | null; count: number}) {
+                if (disposed || id !== sequence) return;
+                // The author may have moved on while this position was still loading.
+                shown = position === requested ? next : {...next, index: shown.index};
+                renderPosition();
+              },
+            }
+          : {}),
+        signal: request.signal,
+      });
       if (disposed || id !== sequence || request.signal.aborted) {
         await created.dispose();
         mount.remove();
@@ -632,11 +740,18 @@ export function mountDsl4BlockIconPreview({
       void created.finished?.catch((error: unknown) => {
         if (!disposed && id === sequence && !request.signal.aborted) report(error);
       });
-      status.textContent = mode === 'still' ? '配置を編集できます' : '設定変更をすぐに反映します';
+      openingPosition = false;
+      if (requested !== undefined) reportPosition(requested);
+      else
+        status.textContent = mode === 'still' ? '配置を編集できます' : '設定変更をすぐに反映します';
+      if (position !== requested) seek();
       updateBounds();
     } catch (error) {
       mount.remove();
-      if (!disposed && id === sequence && !request.signal.aborted) report(error);
+      if (disposed || id !== sequence || request.signal.aborted) return;
+      openingPosition = false;
+      report(error);
+      if (position !== requested) schedule();
     }
   }
   function schedule(immediate = false) {
@@ -671,6 +786,7 @@ export function mountDsl4BlockIconPreview({
     lastStatus = state.status;
     replay.disabled = state.status !== 'editing';
     stop.disabled = state.status !== 'editing';
+    renderPosition();
     if (state.status !== 'editing') {
       cancelPending();
       handle?.stop?.();
@@ -693,7 +809,13 @@ export function mountDsl4BlockIconPreview({
       report(error);
     }
   });
-  replay.addEventListener('click', () => schedule(true));
+  replay.addEventListener('click', () => {
+    position = undefined;
+    schedule(true);
+  });
+  previousButton.addEventListener('click', () => moveTo((shown.index ?? 0) - 1));
+  nextButton.addEventListener('click', () => moveTo((shown.index ?? -1) + 1));
+  positionSlider.addEventListener('input', () => moveTo(Number(positionSlider.value) - 1));
   stop.addEventListener('click', () => {
     if (handle) {
       ++sequence;
@@ -823,7 +945,7 @@ export function mountDsl4BlockIconPreview({
     if (editor?.kind === 'rotation' && editor.originStyle !== undefined)
       selected?.setRotationStyle?.(editor.originStyle);
     editor = undefined;
-    panel.hidden = true;
+    showPanel(false);
   }
   function openEditor(next: StageEditor, label: string) {
     editor = next;
@@ -831,7 +953,7 @@ export function mountDsl4BlockIconPreview({
     slider.max = String(next.max);
     slider.disabled = next.min === next.max;
     panelLabel.textContent = label;
-    panel.hidden = false;
+    showPanel(true);
     handle?.stop?.();
     showValue(next.value);
     status.textContent = slider.disabled

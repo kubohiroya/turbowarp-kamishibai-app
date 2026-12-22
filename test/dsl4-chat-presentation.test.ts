@@ -16,7 +16,7 @@ actors: {Pura: pura}
 scenes:
   start:
     - Pura.say:
-        stableId: explain
+        anchor: explain
         text:
           - "保存と"
           - span: {text: コミット, style: keyword}

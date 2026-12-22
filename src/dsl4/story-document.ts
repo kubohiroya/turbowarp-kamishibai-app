@@ -479,9 +479,8 @@ function normalizeAction(
     args = {[argumentName]: sourceArguments};
   }
 
-  const stableId =
-    typeof argumentRecord?.stableId === 'string' ? argumentRecord.stableId : undefined;
-  delete args.stableId;
+  const anchor = typeof argumentRecord?.anchor === 'string' ? argumentRecord.anchor : undefined;
+  delete args.anchor;
   if (
     !customAction &&
     command === 'setText' &&
@@ -542,9 +541,9 @@ function normalizeAction(
       });
     }
   }
-  if (stableId) {
-    sourceMap[`${actionPath}/stableId`] = sourceRangeForNode(
-      asYamlNode(argumentNode?.get?.('stableId', true)),
+  if (anchor) {
+    sourceMap[`${actionPath}/anchor`] = sourceRangeForNode(
+      asYamlNode(argumentNode?.get?.('anchor', true)),
       lineCounter,
     );
   }
@@ -556,7 +555,7 @@ function normalizeAction(
     command,
     args,
     ...(customAction ? {handler: 'custom'} : {}),
-    ...(stableId ? {stableId} : {}),
+    ...(anchor ? {anchor} : {}),
     sourceRange: actionRange,
   };
 }

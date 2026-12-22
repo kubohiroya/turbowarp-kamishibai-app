@@ -1,4 +1,4 @@
-import {isDsl4ConfigBlockSourceHat, isDsl4LabeledBlockSourceHat} from './block-source-shared.js';
+import {isDsl4BlockStoryProject} from './settings-hats.js';
 import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
 import {
   readEmbeddedYamlSourceGraphRecord,
@@ -13,7 +13,6 @@ import {
   installEmbeddedYamlMarker,
   removeEmbeddedYamlMarkers,
 } from '@kubohiroya/turbowarp-document-data/document-source';
-import {} from './block-source-shared.js';
 import {
   dsl4EmbeddedYamlHatOperation,
   dsl4EmbeddedYamlHatOpcode,
@@ -56,7 +55,7 @@ export function createDsl4EmbeddedYamlRootDefinition(BlockType: Readonly<Record<
   });
 }
 
-/** A derived configuration view references the same canonical document, without copying it. */
+/** The settings of a document. Like its story hat, it references the canonical document only. */
 export function createDsl4EmbeddedYamlConfigHatDefinition(
   BlockType: Readonly<Record<string, string>>,
 ) {
@@ -64,11 +63,10 @@ export function createDsl4EmbeddedYamlConfigHatDefinition(
     ...createEmbeddedYamlHatDefinition({
       BlockType,
       operation: dsl4EmbeddedYamlConfigHatOperation,
-      menuName: 'embeddedYamlDocuments',
+      menuName: 'embeddedYamlSettingsDocuments',
       defaultReference: kamishibaiEmbeddedYamlReference,
     }),
-    text: 'embedded YAML configuration [DOCUMENT]',
-    hideFromPalette: true,
+    text: 'Kamishibai settings [DOCUMENT]',
   });
 }
 
@@ -102,19 +100,7 @@ export function installDsl4EmbeddedYamlHat(
   ) {
     return null;
   }
-  const hasBlockSource = targets.some(
-    (target) =>
-      isRecord(target) &&
-      isRecord(target.blocks) &&
-      Object.values(target.blocks).some(
-        (block) =>
-          isRecord(block) &&
-          (isDsl4LabeledBlockSourceHat(block.opcode) ||
-            isDsl4ConfigBlockSourceHat(block.opcode) ||
-            (typeof block.opcode === 'string' && block.opcode.endsWith('whenDsl4Source'))),
-      ),
-  );
-  if (hasBlockSource) return null;
+  if (isDsl4BlockStoryProject(project)) return null;
   const opcode =
     channel === 'bundled' ? dsl4BundledEmbeddedYamlHatOpcode : dsl4EmbeddedYamlHatOpcode;
   // Upgrade only the App's former marker, preserving its position and attached scripts.

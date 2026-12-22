@@ -16,7 +16,12 @@ import {
   type SchemaLineCommentDescriptor,
 } from './embedded-yaml-schema-comments.js';
 import {parse} from 'yaml';
-import {dsl4AuthoringBlockName} from './block-source-shared.js';
+import {dsl4AuthoringBlockName, isDsl4ConfigBlockSourceHat} from './block-source-shared.js';
+import {appendKamishibaiSettingsRows, joinKamishibaiDocumentSettingsHats} from './settings-hats.js';
+import {
+  removeKamishibaiSettingsHat,
+  placeKamishibaiSettingsHat,
+} from './embedded-yaml-settings-hat.js';
 import {readReference} from '@kubohiroya/turbowarp-document-source';
 import {
   createYamlBlockDefinitions,
@@ -61,7 +66,6 @@ import {
 import {dsl4IncludeBlocksOpcode} from './structured-block-source-codec.js';
 import {
   createKamishibaiIncludeReferenceView,
-  mergeKamishibaiConfigurationDeclarations,
   readKamishibaiIncludeReferenceView,
   createDsl4EmbeddedYamlIncludeDefinition,
   dsl4EmbeddedYamlIncludeOpcode,
@@ -208,7 +212,7 @@ function removeBody(
         fail('VIEW_GRAPH_INVALID', 'Another script shares document view blocks.');
     for (const id of owned) delete blocks[id];
     r.block.next = null;
-    if (r === config) delete blocks[r.id];
+    if (r === config) removeKamishibaiSettingsHat(r.target, story.block, r.id);
     if (record(r.target.comments))
       for (const [id, c] of Object.entries(r.target.comments))
         if (record(c) && typeof c.blockId === 'string' && owned.has(c.blockId))
@@ -456,16 +460,29 @@ function installSchemaModule(
   const modulePrefix = `${prefix}${index}_`;
   const hatId = `${modulePrefix}root`;
   const declaration = rawModuleDeclaration(selected, selected.path, modulePrefix);
-  const temporary = mergeKamishibaiConfigurationDeclarations({
-    targets: [{isStage: true, name: 'Stage', blocks: declaration}],
-  });
+  const temporary = {targets: [{isStage: true, name: 'Stage', blocks: declaration}]};
   const blocks = temporary.targets[0]!.blocks as ObjectRecord;
   const entry = selected.path === selected.graph.entryPath;
-  const read = (values: ObjectRecord, id: string, locations?: SchemaSourceLocation[]) =>
+  const known = roles(selected.form);
+  const existingConfig = root(project, reference, known.config);
+  // Settings already connected to the document's hat join the ones its source holds.
+  const addedRows = existingConfig?.block.next;
+  if (existingConfig) existingConfig.block.next = null;
+  if (existingConfig && existingConfig.target !== stage)
+    fail('VIEW_GRAPH_INVALID', 'A document configuration must share its target.');
+  const generatedConfigId = Object.entries(blocks).find(
+    ([, block]) => record(block) && isDsl4ConfigBlockSourceHat(block.opcode),
+  )?.[0];
+  const read = (
+    values: ObjectRecord,
+    id: string,
+    configHatIds: readonly string[],
+    locations?: SchemaSourceLocation[],
+  ) =>
     parsed(
       readDsl4StructuredBlockSource(values, id, (input) => staticValue(values, input), {
         entry,
-        configHatIds: [],
+        configHatIds,
         resolveInclude: (include) =>
           String(staticValue(values, (values[include] as {inputs: ObjectRecord}).inputs.LABEL)),
         ...(locations
@@ -473,16 +490,17 @@ function installSchemaModule(
           : {}),
       }),
     );
-  const baseline = read(blocks, hatId);
-  const known = roles(selected.form);
+  const baseline = read(blocks, hatId, generatedConfigId ? [generatedConfigId] : []);
   for (const merged of Object.values(blocks)) {
     if (!record(merged)) continue;
     const story = isDsl4LabeledBlockSourceHat(merged.opcode);
-    if (!story && !isDsl4IncludeBlocks(merged.opcode)) continue;
-    const path = story
-      ? selected.path
-      : String(staticValue(blocks, (merged.inputs as ObjectRecord).LABEL));
-    merged.opcode = story ? known.story : known.include;
+    const config = isDsl4ConfigBlockSourceHat(merged.opcode);
+    if (!story && !config && !isDsl4IncludeBlocks(merged.opcode)) continue;
+    const path =
+      story || config
+        ? selected.path
+        : String(staticValue(blocks, (merged.inputs as ObjectRecord).LABEL));
+    merged.opcode = story ? known.story : config ? known.config : known.include;
     merged.inputs = {};
     merged.fields = {
       DOCUMENT: [
@@ -503,15 +521,35 @@ function installSchemaModule(
       (blocks[generated.next] as ObjectRecord).parent = rootId;
     blocks[rootId] = {...existing.block, next: generated.next};
   }
+  // An empty settings hat from the palette is already in place; connect the settings to it.
+  if (existingConfig && generatedConfigId) {
+    const {next} = blocks[generatedConfigId] as ObjectRecord;
+    delete blocks[generatedConfigId];
+    if (typeof next === 'string') (blocks[next] as ObjectRecord).parent = existingConfig.id;
+    existingConfig.block.next = next;
+  }
   Object.assign(stage.blocks as ObjectRecord, blocks);
+  const configId = existingConfig?.id ?? generatedConfigId;
+  const rootIds = [rootId, ...(configId ? [configId] : [])];
 
-  const installed = subtree({id: rootId, block: blocks[rootId] as ObjectRecord, target: stage});
+  const installed = Object.assign(
+    {},
+    ...rootIds.map((id) =>
+      subtree({id, block: (stage.blocks as ObjectRecord)[id] as ObjectRecord, target: stage}),
+    ),
+  ) as ObjectRecord;
   const snapshot = {targets: [{isStage: true, blocks: installed}]};
   translateTrackReferences(snapshot, selected.graph, reference, 'to-source');
   const story = installed[rootId] as ObjectRecord;
   story.opcode = dsl4LabeledBlockSourceHatOpcode;
   story.inputs = {VERSION: [1, [10, '4.0']], LABEL: [1, [10, entry ? '' : selected.path]]};
   story.fields = {};
+  if (configId)
+    Object.assign(installed[configId] as ObjectRecord, {
+      opcode: dsl4ConfigBlockSourceHatOpcode,
+      inputs: {LABEL: [1, [10, entry ? '' : selected.path]]},
+      fields: {},
+    });
   for (const block of Object.values(installed)) {
     if (!record(block) || block.opcode !== known.include) continue;
     const destination = readReference(block, {blocks: installed});
@@ -524,7 +562,7 @@ function installSchemaModule(
     block.fields = {};
   }
   const locations: SchemaSourceLocation[] = [];
-  const value = read(installed, rootId, locations);
+  const value = read(installed, rootId, configId ? [configId] : [], locations);
   if (!same(baseline, value))
     fail('VIEW_NOT_EQUIVALENT', 'The module script view changed the source graph meaning.');
   const lineOpcode = createYamlBlockOpcodes(
@@ -535,89 +573,28 @@ function installSchemaModule(
       'VIEW_SCHEMA_COMMENT_UNSUPPORTED',
       'The explicit line comment declaration is unavailable.',
     );
+  const lineComments = addSchemaLineCommentBlocks({
+    source: selected.file.source,
+    blocks: stage.blocks as ObjectRecord,
+    rootIds,
+    locations,
+    semanticValue: value,
+    opcode: lineOpcode,
+    idPrefix: prefix + 'comment-',
+  });
+  if (configId && !existingConfig)
+    placeKamishibaiSettingsHat(stage.blocks as ObjectRecord, rootId, configId);
+  if (existingConfig)
+    appendKamishibaiSettingsRows(stage.blocks as ObjectRecord, existingConfig.id, addedRows);
   return {
     version: 1,
     kind: 'graph-schema-blocks',
-    lineComments: addSchemaLineCommentBlocks({
-      source: selected.file.source,
-      blocks: stage.blocks as ObjectRecord,
-      rootIds: [rootId],
-      locations,
-      semanticValue: value,
-      opcode: lineOpcode,
-      idPrefix: prefix + 'comment-',
-    }),
+    lineComments,
     reference: clone(reference),
     form: selected.form,
     baseSourceRevision: selected.file.integrity,
     sourceGraphIntegrity: selected.graph.integrity,
   };
-}
-/** Validate configuration ownership, then flatten only this read clone into its own document. */
-function flattenConfigurations(
-  project: ObjectRecord,
-  descriptor: KamishibaiIncludeReferenceDescriptor,
-) {
-  const known = roles(descriptor.form),
-    byRef = new Map(descriptor.documents.map((d) => [key(d.reference), d.label]));
-  for (const binding of descriptor.documents) {
-    const story = root(project, binding.reference, known.story);
-    if (!story) fail('VIEW_ROOT_MISSING', 'A graph document is missing its story root.');
-    const config = root(project, binding.reference, known.config);
-    if (!config) continue;
-    if (config.target !== story.target)
-      fail('VIEW_GRAPH_INVALID', 'A document configuration must share its target.');
-    const blocks = story.target.blocks as ObjectRecord,
-      read = clone(blocks),
-      storyBlock = read[story.id] as ObjectRecord,
-      configBlock = read[config.id] as ObjectRecord;
-    storyBlock.opcode = dsl4LabeledBlockSourceHatOpcode;
-    storyBlock.inputs = {
-      VERSION: [1, [10, '4.0']],
-      LABEL: [1, [10, binding.label]],
-    };
-    storyBlock.fields = {};
-    configBlock.opcode = dsl4ConfigBlockSourceHatOpcode;
-    configBlock.inputs = {LABEL: [1, [10, binding.label]]};
-    configBlock.fields = {};
-    for (const b of Object.values(read))
-      if (record(b) && b.opcode === known.include) {
-        const ref = readReference(b, {blocks: read}),
-          label = byRef.get(key(ref));
-        if (label === undefined || !label)
-          fail('VIEW_INCLUDE_UNKNOWN', 'An include reference is outside this graph.');
-        b.opcode = dsl4IncludeBlocksOpcode;
-        b.inputs = {LABEL: [1, [10, label]]};
-        b.fields = {};
-      }
-    readDsl4StructuredBlockSource(read, story.id, (input) => staticValue(read, input), {
-      entry: binding.label === '',
-      configHatIds: [config.id],
-      resolveInclude: (id) =>
-        String(staticValue(read, (read[id] as {inputs: ObjectRecord}).inputs.LABEL)),
-    });
-    const first = config.block.next;
-    if (typeof first === 'string') {
-      let tail = first;
-      const seen = new Set<string>();
-      while (true) {
-        if (seen.has(tail) || !record(blocks[tail]))
-          fail('VIEW_GRAPH_INVALID', 'The configuration chain is invalid.');
-        seen.add(tail);
-        const next = (blocks[tail] as ObjectRecord).next;
-        if (next === null) break;
-        if (typeof next !== 'string')
-          fail('VIEW_GRAPH_INVALID', 'The configuration chain is invalid.');
-        tail = next;
-      }
-      (blocks[tail] as ObjectRecord).next = story.block.next;
-      if (typeof story.block.next === 'string')
-        (blocks[story.block.next] as ObjectRecord).parent = tail;
-      story.block.next = first;
-      (blocks[first] as ObjectRecord).parent = story.id;
-    }
-    delete blocks[config.id];
-  }
 }
 interface CommentReadDetails {
   locations?: SchemaSourceLocation[];
@@ -675,7 +652,6 @@ function readGraphValues(
     }
   }
   translateTrackReferences(temporary, selected.graph, reference, 'to-source');
-  flattenConfigurations(temporary, descriptor);
   const extracted = readKamishibaiIncludeReferenceView(temporary, descriptor),
     modulePaths = Object.keys(selected.graph.files)
       .filter((p) => p !== selected.graph.entryPath)
@@ -906,7 +882,8 @@ function reflectSchemaDocumentSource(
     : patch(source);
 }
 
-function readGraphDocumentView(project: ObjectRecord, reference: SourceDocumentReference) {
+function readGraphDocumentView(input: ObjectRecord, reference: SourceDocumentReference) {
+  const project = joinKamishibaiDocumentSettingsHats(input);
   const selected = selectedOwner(project, reference),
     state = readDocumentViewMetadata(selected.owner, reference),
     kind = state?.activeKind,
@@ -952,9 +929,10 @@ export function readKamishibaiGraphDocumentViewSource(
 
 /** Read all live views together for an isolated preview. No view is committed or removed. */
 export function readKamishibaiGraphPreviewSources(
-  project: ObjectRecord,
+  input: ObjectRecord,
   entryReference: SourceDocumentReference,
 ) {
+  const project = joinKamishibaiDocumentSettingsHats(input);
   const {owner, form, graph} = selectedOwner(project, entryReference);
   const documents: (EditedGraphDocument & {
     path: string;
@@ -1067,7 +1045,7 @@ export async function buildKamishibaiGraphProjectViewCandidate(
 ) {
   if (request.kind !== kamishibaiProjectSchemaRepresentation || request.direction !== 'from-source')
     fail('REPRESENTATION_UNSUPPORTED', 'Choose project script block conversion.');
-  let candidate = cloneKamishibaiDocumentProject(project);
+  let candidate = joinKamishibaiDocumentSettingsHats(cloneKamishibaiDocumentProject(project));
   let selected = selectedOwner(candidate, reference);
   if (selected.file.source !== source) fail('PROJECT_CONFLICT', 'This module source changed.');
   const destinations = [
@@ -1144,7 +1122,7 @@ export async function buildKamishibaiGraphDocumentViewCandidate(
   options: Options,
 ): Promise<{project: ObjectRecord; source: string; summary: string}> {
   let {project, source} = input;
-  project = cloneKamishibaiDocumentProject(project);
+  project = joinKamishibaiDocumentSettingsHats(cloneKamishibaiDocumentProject(project));
   const {reference, request} = input;
   let selected = selectedOwner(project, reference);
   if (selected.file.source !== source) fail('PROJECT_CONFLICT', 'This module source changed.');
@@ -1320,7 +1298,8 @@ export async function buildKamishibaiGraphDocumentPreviewArtifact(
   input: Omit<KamishibaiGraphDocumentViewInput, 'request'> & {kind: string},
   options: Options,
 ) {
-  const {project, reference, kind} = input;
+  const {reference, kind} = input;
+  const project = joinKamishibaiDocumentSettingsHats(input.project);
   let source = input.source;
   const selected = selectedOwner(project, reference),
     active = readDocumentViewMetadata(selected.owner, reference)?.activeKind ?? 'source';
@@ -1409,6 +1388,17 @@ export async function buildKamishibaiGraphDocumentPreviewArtifact(
   ].filter((d) => used.has(d.opcode));
   const sourceText = record(current.owner.source) ? current.owner.source.text : undefined;
   const choices = localizedStoryEnabled ? createDsl4LocalizedBlockMenus(sourceText) : undefined;
+  const documentMenu = {
+    items: Object.keys(current.graph.files)
+      .sort()
+      .map((path) => ({
+        text: path,
+        value: key({
+          providerId: reference.providerId,
+          documentId: sourceGraphDocumentId(current.graph, path),
+        }),
+      })),
+  };
   const menus = {
     ...info.menus,
     ...(choices
@@ -1422,17 +1412,8 @@ export async function buildKamishibaiGraphDocumentPreviewArtifact(
         }
       : {}),
     ...createYamlBlockMenus(),
-    embeddedYamlDocuments: {
-      items: Object.keys(current.graph.files)
-        .sort()
-        .map((path) => ({
-          text: path,
-          value: key({
-            providerId: reference.providerId,
-            documentId: sourceGraphDocumentId(current.graph, path),
-          }),
-        })),
-    },
+    embeddedYamlDocuments: documentMenu,
+    embeddedYamlSettingsDocuments: documentMenu,
     embeddedYamlIncludeDocuments: {
       items: Object.keys(current.graph.files)
         .filter((path) => path !== current.graph.entryPath)
