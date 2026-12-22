@@ -102,7 +102,7 @@ function reportUnnamedHats(
 }
 
 /**
- * Read a block script with all its settings hats. Releases up to 4.0.121 ignored the palette's
+ * Read a block script with all its settings hats. Releases up to 4.0.122 ignored the palette's
  * hats, so when their settings do not fit, a work that has always played without them goes on
  * playing without them. The listener hears what is left out. Without a listener, or when neither
  * reading works, the problem is an error.

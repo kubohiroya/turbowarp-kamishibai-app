@@ -410,7 +410,7 @@ function blockStorySettingsHat(storyOpcode: string) {
 
 /**
  * The project without the palette's settings hats of its block script, or null when it has none.
- * Releases up to 4.0.121 ignored those hats, so this is what a work saved by them has played.
+ * Releases up to 4.0.122 ignored those hats, so this is what a work saved by them has played.
  */
 export function withoutKamishibaiBlockStorySettingsHats<T extends Record<string, unknown>>(
   project: T,
