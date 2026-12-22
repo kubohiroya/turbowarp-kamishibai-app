@@ -81,7 +81,7 @@ export function createDsl4RuntimeWarningIndicator(options: {document: unknown; m
     'display:none;flex:none;padding:5px 9px;border:1px solid #9a6700;border-radius:5px;background:#fff;color:inherit;font:600 13px/1.4 sans-serif;cursor:pointer;';
   action.type = 'button';
   close.style.cssText =
-    'flex:none;margin:-4px -4px 0 0;padding:4px 8px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer;';
+    'flex:none;order:1;margin:-4px -4px 0 0;padding:4px 8px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer;';
   close.style.cursor = 'pointer';
   close.type = 'button';
   close.textContent = '×';
@@ -91,8 +91,8 @@ export function createDsl4RuntimeWarningIndicator(options: {document: unknown; m
   root.setAttribute('aria-live', 'polite');
   root.appendChild(message);
   root.appendChild(code);
-  root.appendChild(action);
   root.appendChild(close);
+  root.appendChild(action);
   mount.appendChild(root);
 
   let disposed = false;
