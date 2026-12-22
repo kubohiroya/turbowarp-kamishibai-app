@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {runInNewContext} from 'node:vm';
 import {test, vi} from 'vitest';
-import {createDsl4RuntimeExtensionSource} from '../scripts/sb3/dsl4-downloadable-release.ts';
+import {releaseFixtureFile} from './helpers/release-fixture.ts';
 import {
   connectDsl4TitleCameraControls,
   readDsl4CameraControlsSource,
@@ -46,7 +46,7 @@ async function createEntry({
   supported = true,
   stageCameraRotation,
 }: {supported?: boolean; stageCameraRotation?: boolean} = {}) {
-  entrySource ??= createDsl4RuntimeExtensionSource({profile: 'playback'});
+  entrySource ??= releaseFixtureFile('playback.js');
   const source = await entrySource;
   const vm = new VirtualMachine();
   const document = createFakeDocument();

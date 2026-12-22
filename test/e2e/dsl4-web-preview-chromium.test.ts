@@ -4,7 +4,7 @@ import type {ChildProcess, ChildProcessByStdio} from 'node:child_process';
 import type {Readable} from 'node:stream';
 import {createHash, webcrypto} from 'node:crypto';
 import {EventEmitter} from 'node:events';
-import {access, mkdir, mkdtemp, readFile, rm, stat, writeFile} from 'node:fs/promises';
+import {access, mkdtemp, readFile, rm, stat, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
@@ -20,11 +20,7 @@ import {
   packagerExtensionLoadProbeEvents,
   packagerExtensionLoadProbeScript,
 } from '../../scripts/packager-extension-load-probe.ts';
-import {createKamishibaiSb3} from '../../scripts/sb3/build.ts';
-import {
-  createDsl4ReleaseSourceFiles,
-  createDsl4RuntimeBundleSource,
-} from '../../scripts/sb3/dsl4-downloadable-release.ts';
+import {buildReleaseBase, releaseFixtureFile} from '../helpers/release-fixture.ts';
 import {dsl4RuntimePackagePaths} from '../../scripts/sb3/playback-runtime-site.ts';
 import {
   buildDsl4TurboWarpBrowserBundle,
@@ -73,40 +69,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const require = createRequire(import.meta.url);
 const TurboWarpPackager = require('@turbowarp/packager');
-
-let pendingCurrentDsl4ReleaseSb3;
-
-/**
- * Build the current release once per process. The release is deterministic and its runtime
- * extension is minified with terser, so rebuilding it for every test spends the per-test budget on
- * work that cannot differ. Each caller gets its own archive bytes.
- *
- * Whichever caller runs first still pays that build inside its own timeout — measured at about 14
- * seconds locally, most of it in `createDsl4ReleaseSourceFiles`. Every test calling this therefore
- * budgets 60 seconds, so the suite does not depend on which of them the runner reaches first.
- */
-async function createCurrentDsl4ReleaseSb3() {
-  pendingCurrentDsl4ReleaseSb3 ??= buildCurrentDsl4ReleaseSb3();
-  const release = await pendingCurrentDsl4ReleaseSb3;
-  return {...release, archive: Uint8Array.from(release.archive)};
-}
-
-async function buildCurrentDsl4ReleaseSb3() {
-  const sourceDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-current-release-source-'));
-  try {
-    const sourceFiles = await createDsl4ReleaseSourceFiles();
-    await Promise.all(
-      [...sourceFiles].map(async ([relativePath, bytes]) => {
-        const filename = path.join(sourceDirectory, relativePath);
-        await mkdir(path.dirname(filename), {recursive: true});
-        await writeFile(filename, bytes);
-      }),
-    );
-    return await createKamishibaiSb3({sourceDirectory});
-  } finally {
-    await rm(sourceDirectory, {recursive: true, force: true});
-  }
-}
 
 function createPoseFeedbackVariables() {
   return {
@@ -1180,12 +1142,12 @@ test(
     const chromeExecutable = await resolveChromeExecutable();
     const profileDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-tensorflow-chromium-'));
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-tensorflow-package-'));
-    const release = await createCurrentDsl4ReleaseSb3();
-    const archive = unzipSync(release.archive);
+    const release = await buildReleaseBase();
+    const archive = unzipSync(release);
     const project = JSON.parse(
       strFromU8(requireDefined(archive['project.json'], 'the packaged project.json')),
     );
-    const extensionSource = await createDsl4RuntimeBundleSource();
+    const extensionSource = await releaseFixtureFile('authoring.bundle.js');
     project.extensionURLs.kubohiroyakamishibai4 = `data:text/javascript;base64,${extensionSource.toString('base64')}`;
     archive['project.json'] = strToU8(JSON.stringify(project));
     const sb3Path = path.join(fixtureDirectory, 'release.sb3');
@@ -1489,8 +1451,8 @@ test(
     const chromeExecutable = await resolveChromeExecutable();
     const profileDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-release-menu-chromium-'));
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-release-menu-package-'));
-    const release = await createCurrentDsl4ReleaseSb3();
-    const loadedProject = await TurboWarpPackager.loadProject(release.archive);
+    const release = await buildReleaseBase();
+    const loadedProject = await TurboWarpPackager.loadProject(release);
     const packager = new TurboWarpPackager.Packager();
     packager.project = loadedProject;
     excludeEmbeddedProjectExtensionsFromPackagerPreload(packager);
@@ -1738,8 +1700,8 @@ test(
     const chromeExecutable = await resolveChromeExecutable();
     const profileDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-browser-build-chromium-'));
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-browser-build-package-'));
-    const release = await createCurrentDsl4ReleaseSb3();
-    const loadedProject = await TurboWarpPackager.loadProject(release.archive);
+    const release = await buildReleaseBase();
+    const loadedProject = await TurboWarpPackager.loadProject(release);
     const packager = new TurboWarpPackager.Packager();
     packager.project = loadedProject;
     excludeEmbeddedProjectExtensionsFromPackagerPreload(packager);
@@ -1987,14 +1949,14 @@ test(
       packager.options.app.title = title;
       return (await packager.package()).data;
     };
-    const release = await createCurrentDsl4ReleaseSb3();
+    const release = await buildReleaseBase();
     await writeFile(
       path.join(fixtureDirectory, 'index.html'),
-      await packageSb3(release.archive, 'DSL 4.0 playback settings authoring'),
+      await packageSb3(release, 'DSL 4.0 playback settings authoring'),
     );
     await writeFile(
       path.join(fixtureDirectory, 'playback-runtime.js'),
-      await createDsl4RuntimeBundleSource({profile: 'playback'}),
+      await releaseFixtureFile('playback.bundle.js'),
     );
     const {server, url} = await startFixtureServer('/index.html', fixtureDirectory);
     const chrome = spawn(
@@ -2565,17 +2527,8 @@ test(
     const chromeExecutable = await resolveChromeExecutable();
     const profileDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-diagnostic-chromium-'));
     const fixtureDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-diagnostic-package-'));
-    const sourceDirectory = path.join(fixtureDirectory, 'source');
-    const sourceFiles = await createDsl4ReleaseSourceFiles();
-    await Promise.all(
-      [...sourceFiles].map(async ([relativePath, bytes]) => {
-        const filename = path.join(sourceDirectory, relativePath);
-        await mkdir(path.dirname(filename), {recursive: true});
-        await writeFile(filename, bytes);
-      }),
-    );
-    const release = await createKamishibaiSb3({sourceDirectory});
-    const loadedProject = await TurboWarpPackager.loadProject(release.archive);
+    const release = await buildReleaseBase();
+    const loadedProject = await TurboWarpPackager.loadProject(release);
     const packager = new TurboWarpPackager.Packager();
     packager.project = loadedProject;
     excludeEmbeddedProjectExtensionsFromPackagerPreload(packager);
@@ -3709,11 +3662,11 @@ test(
     const manifest = {formatVersion: 1, mode: 'external', sourceId: 'main', path: sourceFilename};
     const source =
       "kamishibai: '4.0'\ncontrols:\n  keymaps:\n    production:\n      Space: navigation.nextAction\nscenes:\n  opening: []\n";
-    const baseRelease = await createCurrentDsl4ReleaseSb3();
+    const baseRelease = await buildReleaseBase();
     await Promise.all([
       writeFile(sourceManifestPath, `${JSON.stringify(manifest)}\n`),
       writeFile(sourcePath, source),
-      writeFile(baseSb3Path, baseRelease.archive),
+      writeFile(baseSb3Path, baseRelease),
     ]);
     const schema = JSON.parse(
       await readFile(path.join(repositoryRoot, 'schema', 'dsl-4.schema.json'), 'utf8'),

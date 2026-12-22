@@ -59,13 +59,16 @@ jobs:
             echo "package version: $base -> $head"
           fi
           echo "full=$full" >> "$GITHUB_OUTPUT"
-      # Normal CI checks the PR contract; release pull requests and explicit requests run the full validation.
+      # Node 22 covers the quick suite on every PR. Node 26 also tests releases, main and manual runs.
       - name: Run PR checks
         id: pr_checks
         if: ${{ steps.scope.outputs.full != 'true' }}
         env:
           DSL4_RELEASE_REFERENCE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-        run: pnpm verify:pr
+        run: pnpm verify:pr:checks
+      - name: Run Node.js 26 unit tests on main and manual runs
+        if: ${{ github.event_name != 'pull_request' && steps.scope.outputs.full == 'false' }}
+        run: node scripts/test/run-suite.mjs quick
       - name: Collect failed release source diagnostics
         if: ${{ failure() && steps.pr_checks.outcome == 'failure' }}
         continue-on-error: true
