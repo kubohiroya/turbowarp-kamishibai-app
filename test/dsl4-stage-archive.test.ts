@@ -29,7 +29,9 @@ test('stage archive keeps original assets, drops scripts and extensions, and rej
 });
 
 test('stage archive rejects oversized entry metadata before inflation', () => {
-  const bytes = zipSync({'large.bin': new Uint8Array([1])});
+  // A stored entry: fflate 0.8.4 rejects a deflated entry that claims an impossible
+  // expansion ratio before the filter runs, so only a stored entry reaches our own limit.
+  const bytes = zipSync({'large.bin': [new Uint8Array([1]), {level: 0}]});
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (let i = 0; i < bytes.length - 28; i++) {
     if (view.getUint32(i, true) === 0x02014b50) {

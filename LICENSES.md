@@ -50,7 +50,7 @@ license表示とsource repositoryを正本とします。
 | base64-js                                    | 1.5.1             | MIT          | `beatgammit/base64-js`                         |
 | brfs                                         | 2.0.2             | MIT          | `browserify/brfs`                              |
 | buffer                                       | 6.0.3             | MIT          | `feross/buffer`                                |
-| fflate                                       | 0.8.3             | MIT          | `101arrowz/fflate`                             |
+| fflate                                       | 0.8.4             | MIT          | `101arrowz/fflate`                             |
 | scratch-audio                                | `aba00cd`         | BSD-3-Clause | `TurboWarp/scratch-audio`                      |
 | scratch-render                               | `a67f7c9`         | MPL-2.0      | `TurboWarp/scratch-render`                     |
 | scratch-vm                                   | `c482342`         | MPL-2.0      | `TurboWarp/scratch-vm`                         |
