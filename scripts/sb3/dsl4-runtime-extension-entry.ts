@@ -112,6 +112,7 @@ import {dsl4VariableExpressionRuntimeCapability} from '../../dist/dsl4/core-acti
 import {
   dsl4AuthoringBlockName,
   dsl4AuthoringBlockNames,
+  dsl4EmbeddedSettingsHatRuntimeCapability,
   dsl4SettingsActorsRuntimeCapability,
   dsl4UnifiedDeclarationsRuntimeCapability,
 } from '../../dist/dsl4/block-source-shared.js';
@@ -833,6 +834,8 @@ class KamishibaiDsl4RuntimeExtension {
   readonly unifiedDeclarationsCapability = dsl4UnifiedDeclarationsRuntimeCapability;
   /** Writers check this marker before placing actors under the settings hat. */
   readonly settingsActorsCapability = dsl4SettingsActorsRuntimeCapability;
+  /** A migration checks this marker before it keeps the settings hat of an embedded document. */
+  readonly embeddedSettingsHatCapability = dsl4EmbeddedSettingsHatRuntimeCapability;
   /** Read palette overrides once when the authoring runner starts. */
   readonly sectionBlocksVisible =
     globalThis.document?.documentElement?.dataset?.dsl4BlockSections !== 'false';
@@ -1133,7 +1136,10 @@ class KamishibaiDsl4RuntimeExtension {
           ...createDsl4EmbeddedYamlHatDefinition(BlockType),
           scriptRelations: dsl4EmbeddedYamlDocumentRelationTarget,
         },
-        createDsl4EmbeddedYamlConfigHatDefinition(BlockType),
+        {
+          ...createDsl4EmbeddedYamlConfigHatDefinition(BlockType),
+          hideFromPalette: !documentViewsEnabledAtStartup,
+        },
         {
           ...createDsl4EmbeddedYamlIncludeDefinition({
             BlockType: {COMMAND: BlockType.COMMAND ?? 'command'},

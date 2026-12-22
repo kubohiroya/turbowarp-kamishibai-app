@@ -1965,6 +1965,7 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
     const bundledCommands = [
       'embeddedYamlRoot',
       'embeddedYaml',
+      'embeddedYamlConfig',
       'embeddedYamlInclude',
       'yamlMap',
       'yamlKey',

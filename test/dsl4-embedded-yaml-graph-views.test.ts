@@ -31,7 +31,10 @@ import {
 } from '../src/dsl4/embedded-yaml-graph-views.js';
 import {encodeSourceDocumentReference} from '@kubohiroya/turbowarp-document-data/composition';
 import {readDocumentViewMetadata} from '@kubohiroya/turbowarp-document-data/view-metadata';
-import {dsl4BundledEmbeddedYamlHatOpcode} from '../src/dsl4/embedded-yaml-identity.js';
+import {
+  dsl4BundledEmbeddedYamlConfigHatOpcode,
+  dsl4BundledEmbeddedYamlHatOpcode,
+} from '../src/dsl4/embedded-yaml-identity.js';
 import {
   dsl4BundledEmbeddedYamlIncludeOpcode,
   createDsl4EmbeddedYamlIncludeDefinition,
@@ -282,12 +285,13 @@ describe('canonical raw module document views', () => {
       );
       expect(shown.rootIds?.length).toBeGreaterThan(0);
       if (kind === 'schema-blocks') {
-        expect(shown.rootIds).toHaveLength(1);
-        expect(
-          Object.values(shown.blocks! as Record<string, Block>).some((b) =>
-            String(b.opcode).includes('embeddedYamlConfig'),
-          ),
-        ).toBe(false);
+        // The module has variables, so its own settings hat is shown beside its story hat.
+        expect(shown.rootIds).toHaveLength(2);
+        const config = Object.values(shown.blocks! as Record<string, Block>).filter((b) =>
+          b.opcode.endsWith('embeddedYamlConfig'),
+        );
+        expect(config).toHaveLength(1);
+        expect(config[0]!.fields.DOCUMENT![0]).toBe(encodeSourceDocumentReference(ref()));
       }
       expect(Object.keys(shown.blocks!).length).toBeGreaterThan(2);
       expect(
@@ -314,6 +318,126 @@ describe('canonical raw module document views', () => {
       );
     },
   );
+  it('stacks each settings hat above its story and returns the story to the same place', async () => {
+    const {project, options} = await fixture();
+    const hats = (value: Record<string, unknown>) => {
+      const blocks = Object.values((value.targets as Target[])[0]!.blocks).filter(
+        (b) => b.fields.DOCUMENT?.[0] === encodeSourceDocumentReference(ref()),
+      );
+      const at = (suffix: string) => {
+        const b = blocks.find(({opcode}) => opcode.endsWith(suffix));
+        return b && {x: b.x as number, y: b.y as number};
+      };
+      return {story: at('__embeddedYaml')!, config: at('__embeddedYamlConfig')};
+    };
+    const before = hats(project);
+    let current = project;
+    for (let round = 0; round < 2; round++) {
+      current = (await run(current, options, 'schema-blocks', 'from-source')).project;
+      const shown = hats(current);
+      expect(shown.config).toEqual(before.story);
+      expect(shown.story.x).toBe(before.story.x);
+      expect(shown.story.y).toBeGreaterThan(before.story.y + 2 * 48);
+      // A note on the settings hat outlives the hat as a workspace note.
+      const configId = Object.keys((current.targets as Target[])[0]!.blocks).find(
+        (id) =>
+          (current.targets as Target[])[0]!.blocks[id]!.opcode ===
+          dsl4BundledEmbeddedYamlConfigHatOpcode,
+      );
+      current.targets[0].comments = {note: {blockId: configId, text: '設定の注記', x: 1, y: 2}};
+      current = (await run(current, options, 'schema-blocks', 'to-source')).project;
+      expect(hats(current)).toEqual({story: before.story, config: undefined});
+      expect(current.targets[0].comments).toEqual({
+        note: {blockId: null, text: '設定の注記', x: 1, y: 2},
+      });
+      expect(raws(current)).toEqual(files);
+    }
+  });
+  it('reads a work saved with the settings under the story hat, unchanged and edited', async () => {
+    const {project, options} = await fixture(),
+      built = await run(project, options, 'schema-blocks', 'from-source');
+    const blocks = (built.project.targets as Target[])[0]!.blocks;
+    const [configId, config] = Object.entries(blocks).find(([, b]) =>
+      b.opcode.endsWith('__embeddedYamlConfig'),
+    )!;
+    const [storyId, story] = Object.entries(blocks).find(
+      ([, b]) =>
+        b.opcode === dsl4BundledEmbeddedYamlHatOpcode &&
+        b.fields.DOCUMENT![0] === encodeSourceDocumentReference(ref()),
+    )!;
+    // Join the two scripts the way versions up to 4.0.118 saved them.
+    let tail = config.next!;
+    while (blocks[tail]!.next) tail = blocks[tail]!.next!;
+    blocks[tail]!.next = story.next;
+    blocks[story.next!]!.parent = tail;
+    blocks[config.next!]!.parent = storyId;
+    story.next = config.next;
+    delete blocks[configId];
+    const unchanged = await run(built.project, options, 'schema-blocks', 'to-source');
+    expect(raws(unchanged.project)).toEqual(files);
+    const wait = Object.values(blocks).find((b) => b.opcode.endsWith('_wait')) as Block;
+    wait.inputs.SECONDS = [1, [4, 9]];
+    const edited = await run(built.project, options, 'schema-blocks', 'to-source');
+    expect(raws(edited.project)['parts/a.k4.yml']).toBe(
+      files['parts/a.k4.yml'].replace('wait: 2', 'wait: 9'),
+    );
+  });
+  it('keeps the settings of an OFF module out of the entry, even under the same name', async () => {
+    const off = {
+      'main.k4.yml': files['main.k4.yml']
+        .replace(
+          'include: ./parts/a.k4.yml',
+          'invalidate:\r\n  - condition: false\r\n    then:\r\n      include: ./parts/a.k4.yml',
+        )
+        .replace('scenes:', 'variables:\r\n  count: 7\r\nscenes:'),
+      'parts/a.k4.yml': files['parts/a.k4.yml'],
+      'shared.k4.yml': files['shared.k4.yml'],
+    };
+    const {project, options} = await fixture(off);
+    let current = project;
+    for (const id of ['file:main.k4.yml', 'file:parts/a.k4.yml'])
+      current = (await run(current, options, 'schema-blocks', 'from-source', id)).project;
+    const blocks = Object.values(current.targets[0].blocks);
+    expect(blocks.filter((b) => b.opcode === dsl4BundledEmbeddedYamlConfigHatOpcode)).toHaveLength(
+      2,
+    );
+    const variable = blocks.find(
+      (b) => b.opcode.endsWith('__variable') && literalValue(b, 'VALUE') === '1',
+    )!;
+    setLiteral(variable, 'VALUE', '5');
+    for (const id of ['file:main.k4.yml', 'file:parts/a.k4.yml'])
+      current = (await run(current, options, 'schema-blocks', 'to-source', id)).project;
+    expect(raws(current)).toEqual({
+      ...off,
+      'parts/a.k4.yml': off['parts/a.k4.yml'].replace('count: 1', 'count: 5'),
+    });
+  });
+  it('connects the settings to an empty settings hat already placed from the palette', async () => {
+    const {project, options} = await fixture();
+    const blocks = (project.targets as Target[])[0]!.blocks;
+    blocks.placed = {
+      opcode: dsl4BundledEmbeddedYamlConfigHatOpcode,
+      next: null,
+      parent: null,
+      inputs: {},
+      fields: {DOCUMENT: [encodeSourceDocumentReference(ref()), null]},
+      topLevel: true,
+      shadow: false,
+      x: 700,
+      y: 90,
+    };
+    const built = await run(project, options, 'schema-blocks', 'from-source');
+    const after = (built.project.targets as Target[])[0]!.blocks;
+    const hats = Object.entries(after).filter(
+      ([, b]) => b.opcode === dsl4BundledEmbeddedYamlConfigHatOpcode,
+    );
+    expect(hats.map(([id]) => id)).toEqual(['placed']);
+    expect(after.placed).toMatchObject({x: 700, y: 90});
+    expect(after[after.placed!.next!]!.opcode).toMatch(/__variable$/u);
+    expect(raws((await run(built.project, options, 'schema-blocks', 'to-source')).project)).toEqual(
+      files,
+    );
+  });
   it('edits one schema module while retaining configuration ownership, comments and relative include scalars', async () => {
     const {project, options} = await fixture(),
       built = await run(project, options, 'schema-blocks', 'from-source');
