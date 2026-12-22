@@ -654,6 +654,47 @@ test('maps staged sources and reload choices onto the existing accessible shell'
   await new Promise((resolve) => setImmediate(resolve));
 });
 
+test('a title replay owns its commit and only ignores diagnostics for disabled restart positions', async () => {
+  const {fixture, shell} = createShell({
+    featureFlags: {...enabledFlags, dsl4PreviewReloadOverlay: true},
+  });
+  const integrity = sri('finished');
+  fixture.options.onSourceResult(sourceResult(integrity));
+  const missing = {
+    severity: 'error',
+    path: '$.reload.options.currentAction',
+    code: 'K4-RELOAD-ANCHOR-MISSING',
+  };
+  const staged = {
+    type: 'preview.source.staged',
+    revision: 2,
+    sourceIntegrity: integrity,
+    candidate: {
+      id: 2,
+      options: {
+        storyStart: {enabled: true},
+        currentScene: {enabled: true},
+        currentAction: {enabled: false, reason: missing.code},
+      },
+    },
+    diagnostics: [missing],
+  };
+  const replay = shell.restart('storyStart');
+  fixture.options.onProtocolEvent(staged);
+  assert.equal(snapshotOf(shell).diagnosticCode, null);
+  fixture.options.onProtocolEvent({
+    ...staged,
+    diagnostics: [missing, {severity: 'error', code: 'K4-SOURCE-MISSING', path: '$'}],
+  });
+  assert.equal(snapshotOf(shell).diagnosticCode, 'K4-SOURCE-MISSING');
+  await replay;
+  await shell.whenIdle();
+  assert.deepEqual(fixture.calls, [['restart', 'storyStart']]);
+  fixture.options.onProtocolEvent(staged);
+  assert.equal(snapshotOf(shell).diagnosticCode, missing.code);
+  await shell.dispose();
+});
+
 test('auto-applies source updates through the shared non-blocking Web/CLI reload surface', async () => {
   const {document, fixture, shell} = createShell({
     featureFlags: {...enabledFlags, dsl4PreviewReloadOverlay: true},

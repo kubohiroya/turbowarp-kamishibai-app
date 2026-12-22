@@ -823,6 +823,15 @@ export function createDsl4WebPreviewShell(input: unknown = {}) {
       });
     }
 
+    async function restart(choice: 'storyStart' | 'currentScene' | 'currentAction') {
+      manualRestartDepth += 1;
+      try {
+        return await coordinator.restart(choice);
+      } finally {
+        manualRestartDepth -= 1;
+      }
+    }
+
     function onProtocolEvent(event: WebPreviewProtocolEvent) {
       if (disposed) return;
       if (event.type === 'preview.handshake.ack') {
@@ -831,9 +840,24 @@ export function createDsl4WebPreviewShell(input: unknown = {}) {
       }
       if (event.type === 'preview.source.staged') {
         const diagnostics = Array.isArray(event.diagnostics) ? event.diagnostics : [];
-        const blocking = diagnostics.find(
-          (diagnostic) => isRecord(diagnostic) && diagnostic.severity === 'error',
-        );
+        const choices = event.candidate?.options;
+        const blocking = diagnostics.find((diagnostic) => {
+          if (!isRecord(diagnostic) || diagnostic.severity !== 'error') return false;
+          // Restart stages the source before committing the requested position. A finished
+          // story has no current action, but that only disables resuming at that action.
+          if (manualRestartDepth > 0 && isReloadChoices(choices)) {
+            for (const key of ['currentAction', 'currentScene'] as const) {
+              const option = choices[key];
+              if (
+                diagnostic.path === `$.reload.options.${key}` &&
+                option?.enabled === false &&
+                option.reason === diagnostic.code
+              )
+                return false;
+            }
+          }
+          return true;
+        });
         if (blocking) {
           renderDiagnostic(blocking);
           return;
@@ -848,7 +872,6 @@ export function createDsl4WebPreviewShell(input: unknown = {}) {
         if (event.candidate) {
           candidateDetails = details;
           notifyDistributionBuildState();
-          const choices = event.candidate.options;
           if (!isReloadChoices(choices)) {
             throw new TypeError('preview reload choices are invalid');
           }
@@ -866,13 +889,7 @@ export function createDsl4WebPreviewShell(input: unknown = {}) {
                     await coordinator.commit(choice);
                   },
                   async restart(request: WebPreviewReloadRequest) {
-                    const choice = restartChoice(request.actualAnchor);
-                    manualRestartDepth += 1;
-                    try {
-                      await coordinator.restart(choice);
-                    } finally {
-                      manualRestartDepth -= 1;
-                    }
+                    await restart(restartChoice(request.actualAnchor));
                   },
                 }),
               );
@@ -1368,7 +1385,7 @@ export function createDsl4WebPreviewShell(input: unknown = {}) {
       },
       restart(choice: 'storyStart' | 'currentScene' | 'currentAction') {
         if (disposed) throw new TypeError('Web Preview shell is disposed');
-        return coordinator.restart(choice);
+        return restart(choice);
       },
       async whenIdle() {
         await coordinator.whenIdle();
