@@ -2573,6 +2573,56 @@ test('keeps the Stage click script running through repeated clicks until the sto
   }
 });
 
+test('keeps the title up when the Stage click that ended the story runs after it', async () => {
+  // A click that reads the last line also starts the Stage's "close title" script. The VM runs
+  // that script on its next frame, after the finished story may already have put the title up;
+  // it must not start the story again behind the person's back.
+  const archive = await buildBlockStoryRelease({waits: [0.2]});
+  const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
+  const vm = new VirtualMachine();
+  async function waitUntil(predicate: () => Promise<boolean>, step: boolean) {
+    const deadline = Date.now() + 5_000;
+    do {
+      if (step) vm.runtime._step();
+      if (await predicate()) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    } while (Date.now() < deadline);
+    assert.fail(`Timed out in ${await extensionReporter(vm, 'statusReporter')}`);
+  }
+  const appStatusIs = (status: string) => async () =>
+    (await extensionReporter(vm, 'statusReporter')) === status;
+  try {
+    vm.setCompilerOptions({enabled: false});
+    vm.securityManager.canLoadExtensionFromProject = () => true;
+    vm.securityManager.getSandboxMode = () => 'unsandboxed';
+    await loadProjectQuietly(vm, archive);
+    let nextSkinId = 1;
+    for (const target of vm.runtime.targets) {
+      target.drawableID = nextSkinId++;
+      for (const costume of target.sprite?.costumes ?? []) costume.skinId = nextSkinId++;
+    }
+    vm.runtime.renderer = fakeRenderer();
+
+    assert.equal(vm.runtime.startHats('event_whenstageclicked').length, 1);
+    await waitUntil(appStatusIs('running'), true);
+    // The ending click: its script is queued, and the story finishes before the next frame.
+    assert.equal(vm.runtime.startHats('event_whenstageclicked').length, 1);
+    await waitUntil(appStatusIs('title'), false);
+    for (let frame = 0; frame < 5; frame++) {
+      vm.runtime._step();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+
+    // A click made once the title is up starts the story again.
+    assert.equal(vm.runtime.startHats('event_whenstageclicked').length, 1);
+    await waitUntil(appStatusIs('running'), true);
+  } finally {
+    vm.quit();
+    restoreGlobals();
+  }
+});
+
 test('consumes the packaged scene-skip key before the Editor can skip an unread scene', async () => {
   const archive = await buildEmbeddedStoryRelease({navigationFixture: true});
   const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
