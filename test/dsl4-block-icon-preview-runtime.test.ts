@@ -935,3 +935,61 @@ test('styled static speech renders the full text silently with no reveal, motion
   });
   assert.deepEqual(document, before);
 });
+
+const historySource = {
+  ...source,
+  controls: {
+    keymaps: {
+      production: {
+        Space: 'navigation.nextAction',
+        ArrowLeft: 'history.previousAction',
+        ArrowUp: 'history.previousScene',
+      },
+    },
+  },
+};
+
+test('a story whose keymap goes back passes the preview story validation', async () => {
+  const {project, reference} = fixture(historySource);
+  const marker = new Error('asset capture reached');
+  const runtime = createDsl4BlockIconPreviewRuntime({
+    sourceFrontend: frontend,
+    createVm: () => assert.fail('VM construction must not precede asset capture'),
+    vm: {
+      runtime: {targets: [{id: 'stage', sprite: {name: 'Stage'}}]},
+      toJSON: () => JSON.stringify(project),
+      saveProjectSb3DontZip() {
+        throw marker;
+      },
+    },
+  });
+  await assert.rejects(
+    runtime.open({
+      mount: {} as HTMLElement,
+      snapshot: reference('moveTo'),
+      mode: 'action',
+      signal: new AbortController().signal,
+    }),
+    (error: unknown) => error === marker,
+  );
+});
+
+test('a preview session starts for a story whose keymap goes back', async () => {
+  const document = {
+    ...(await story()),
+    controls: historySource.controls,
+  };
+  const preview = createDsl4BlockIconPreviewSession({
+    storyDocument: document,
+    sceneId: 'opening',
+    actionPath: '/scenes/opening/actions/0',
+    mode: 'still',
+    signal: new AbortController().signal,
+    port: {stage() {}},
+  });
+  try {
+    await withDeadline(preview.start(), 'history keymap preview', 2000);
+  } finally {
+    await preview.dispose();
+  }
+});
