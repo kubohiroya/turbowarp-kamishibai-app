@@ -38,6 +38,7 @@ import {
 import {createRuntimeErrorPresentation} from '../src/dsl4/platform/runtime-error-presentation.js';
 import {describeDsl4UnusedBlocks} from '../src/dsl4/platform/unused-blocks-notice.js';
 import {createDsl4RuntimeArtifactDescriptor} from '../src/dsl4/runtime-artifact-descriptor.js';
+import {loadDsl4RuntimeArtifact} from '../src/dsl4/runtime-artifact-loader.js';
 import {createDsl4EmbeddedSourceDescriptor} from '../src/dsl4/source-descriptor.js';
 import {
   createDsl4BlockAuthoringInfo,
@@ -268,6 +269,12 @@ async function playToViewer(project: Project) {
     ...limits,
     onUnusedBlocks,
   })) as Project;
+  // The step that starts playback, which checks the prepared story against the project.
+  const loaded = await loadDsl4RuntimeArtifact(prepared, frontend, {
+    maxSourceBytes: limits.maxSourceBytes,
+    subtleCrypto: limits.subtleCrypto,
+  });
+  assert.deepEqual(loaded.diagnostics, []);
   const {source} =
     prepared.extensionStorage.kubohiroyakamishibai4.components.kubohiroyakamishibairuntime4;
   const story = parse((source as {text: string}).text) as Record<string, Record<string, unknown>>;

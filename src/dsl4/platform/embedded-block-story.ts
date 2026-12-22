@@ -287,6 +287,9 @@ async function prepareBlockStory(
   };
   // A distribution resolution is tied to its old source; the current blocks define this story.
   delete component.assetDistribution;
+  // The embedded documents beside a block script are not what plays, so the loader must not check
+  // this story against them.
+  delete component.sourceDocuments;
   if (isRecord(direct)) storage.kubohiroyakamishibairuntime4 = component;
   else {
     storage.kubohiroyakamishibai4 = {
