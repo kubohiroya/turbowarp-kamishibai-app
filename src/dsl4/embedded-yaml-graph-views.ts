@@ -17,6 +17,7 @@ import {
 } from './embedded-yaml-schema-comments.js';
 import {parse} from 'yaml';
 import {dsl4AuthoringBlockName, isDsl4ConfigBlockSourceHat} from './block-source-shared.js';
+import {appendKamishibaiSettingsRows, joinKamishibaiDocumentSettingsHats} from './settings-hats.js';
 import {
   removeKamishibaiSettingsHat,
   placeKamishibaiSettingsHat,
@@ -464,8 +465,9 @@ function installSchemaModule(
   const entry = selected.path === selected.graph.entryPath;
   const known = roles(selected.form);
   const existingConfig = root(project, reference, known.config);
-  if (existingConfig?.block.next)
-    fail('VIEW_OCCUPIED', 'The settings hat of this document already has connected blocks.');
+  // Settings already connected to the document's hat join the ones its source holds.
+  const addedRows = existingConfig?.block.next;
+  if (existingConfig) existingConfig.block.next = null;
   if (existingConfig && existingConfig.target !== stage)
     fail('VIEW_GRAPH_INVALID', 'A document configuration must share its target.');
   const generatedConfigId = Object.entries(blocks).find(
@@ -582,6 +584,8 @@ function installSchemaModule(
   });
   if (configId && !existingConfig)
     placeKamishibaiSettingsHat(stage.blocks as ObjectRecord, rootId, configId);
+  if (existingConfig)
+    appendKamishibaiSettingsRows(stage.blocks as ObjectRecord, existingConfig.id, addedRows);
   return {
     version: 1,
     kind: 'graph-schema-blocks',
@@ -878,7 +882,8 @@ function reflectSchemaDocumentSource(
     : patch(source);
 }
 
-function readGraphDocumentView(project: ObjectRecord, reference: SourceDocumentReference) {
+function readGraphDocumentView(input: ObjectRecord, reference: SourceDocumentReference) {
+  const project = joinKamishibaiDocumentSettingsHats(input);
   const selected = selectedOwner(project, reference),
     state = readDocumentViewMetadata(selected.owner, reference),
     kind = state?.activeKind,
@@ -924,9 +929,10 @@ export function readKamishibaiGraphDocumentViewSource(
 
 /** Read all live views together for an isolated preview. No view is committed or removed. */
 export function readKamishibaiGraphPreviewSources(
-  project: ObjectRecord,
+  input: ObjectRecord,
   entryReference: SourceDocumentReference,
 ) {
+  const project = joinKamishibaiDocumentSettingsHats(input);
   const {owner, form, graph} = selectedOwner(project, entryReference);
   const documents: (EditedGraphDocument & {
     path: string;
@@ -1039,7 +1045,7 @@ export async function buildKamishibaiGraphProjectViewCandidate(
 ) {
   if (request.kind !== kamishibaiProjectSchemaRepresentation || request.direction !== 'from-source')
     fail('REPRESENTATION_UNSUPPORTED', 'Choose project script block conversion.');
-  let candidate = cloneKamishibaiDocumentProject(project);
+  let candidate = joinKamishibaiDocumentSettingsHats(cloneKamishibaiDocumentProject(project));
   let selected = selectedOwner(candidate, reference);
   if (selected.file.source !== source) fail('PROJECT_CONFLICT', 'This module source changed.');
   const destinations = [
@@ -1116,7 +1122,7 @@ export async function buildKamishibaiGraphDocumentViewCandidate(
   options: Options,
 ): Promise<{project: ObjectRecord; source: string; summary: string}> {
   let {project, source} = input;
-  project = cloneKamishibaiDocumentProject(project);
+  project = joinKamishibaiDocumentSettingsHats(cloneKamishibaiDocumentProject(project));
   const {reference, request} = input;
   let selected = selectedOwner(project, reference);
   if (selected.file.source !== source) fail('PROJECT_CONFLICT', 'This module source changed.');
@@ -1292,7 +1298,8 @@ export async function buildKamishibaiGraphDocumentPreviewArtifact(
   input: Omit<KamishibaiGraphDocumentViewInput, 'request'> & {kind: string},
   options: Options,
 ) {
-  const {project, reference, kind} = input;
+  const {reference, kind} = input;
+  const project = joinKamishibaiDocumentSettingsHats(input.project);
   let source = input.source;
   const selected = selectedOwner(project, reference),
     active = readDocumentViewMetadata(selected.owner, reference)?.activeKind ?? 'source';
@@ -1381,6 +1388,17 @@ export async function buildKamishibaiGraphDocumentPreviewArtifact(
   ].filter((d) => used.has(d.opcode));
   const sourceText = record(current.owner.source) ? current.owner.source.text : undefined;
   const choices = localizedStoryEnabled ? createDsl4LocalizedBlockMenus(sourceText) : undefined;
+  const documentMenu = {
+    items: Object.keys(current.graph.files)
+      .sort()
+      .map((path) => ({
+        text: path,
+        value: key({
+          providerId: reference.providerId,
+          documentId: sourceGraphDocumentId(current.graph, path),
+        }),
+      })),
+  };
   const menus = {
     ...info.menus,
     ...(choices
@@ -1394,17 +1412,8 @@ export async function buildKamishibaiGraphDocumentPreviewArtifact(
         }
       : {}),
     ...createYamlBlockMenus(),
-    embeddedYamlDocuments: {
-      items: Object.keys(current.graph.files)
-        .sort()
-        .map((path) => ({
-          text: path,
-          value: key({
-            providerId: reference.providerId,
-            documentId: sourceGraphDocumentId(current.graph, path),
-          }),
-        })),
-    },
+    embeddedYamlDocuments: documentMenu,
+    embeddedYamlSettingsDocuments: documentMenu,
     embeddedYamlIncludeDocuments: {
       items: Object.keys(current.graph.files)
         .filter((path) => path !== current.graph.entryPath)

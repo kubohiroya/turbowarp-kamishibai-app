@@ -1239,7 +1239,12 @@ export function readDsl4StructuredBlockSource(
           .every((key, index) => key === path[index]),
       )
     )
-      fail('Duplicate or overlapping story property', blockId);
+      throw new Dsl4BlockSourceError(
+        'K4-BLOCK-SOURCE-GRAPH-001',
+        'Duplicate or overlapping story property',
+        // The screen names the correction by this cause; the code stays the public one.
+        {blockId, cause: {code: 'K4-SETTINGS-DUPLICATE-001'}},
+      );
     paths.push([...path]);
     let container = source;
     for (const key of path.slice(0, -1)) {
@@ -2012,6 +2017,13 @@ export function readDsl4StructuredBlockSource(
     }
     return entries;
   }
+  function failSettingsRow(blockId: string): never {
+    throw new Dsl4BlockSourceError(
+      'K4-BLOCK-SOURCE-GRAPH-001',
+      'kamishibaiConfig accepts configuration definitions only',
+      {blockId, cause: {code: 'K4-SETTINGS-ROW-001'}},
+    );
+  }
   function declarations(
     start: string | null,
     initialParent: string,
@@ -2034,13 +2046,13 @@ export function readDsl4StructuredBlockSource(
           (definition && dsl4ConfigDefinitionKeys.has(definition.path[0]!)) ||
           (Array.isArray(path) && dsl4ConfigDefinitionKeys.has(String(path[0])))
         ))
-          fail('kamishibaiConfig accepts configuration definitions only', id);
+          failSettingsRow(id);
       }
       if (block.opcode === `${prefix}useSection` && sectionHoldsIncludes(block)) {
         // "Use this part" around includeBlocks is kept in the YAML as an invalidate section of
         // include, so turning it off keeps the documents and turning it on composes them again.
         if (depth) fail('includeBlocks must stay outside nested sections', id);
-        if (config) fail('kamishibaiConfig accepts configuration definitions only', id);
+        if (config) failSettingsRow(id);
         const condition = sectionCondition(block);
         const selected = condition !== false;
         startIncludes(id);

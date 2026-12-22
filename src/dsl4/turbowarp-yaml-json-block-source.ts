@@ -1,4 +1,9 @@
-import {isDsl4ConfigBlockSourceHat, isDsl4LabeledBlockSourceHat} from './block-source-shared.js';
+import {
+  dsl4ConfigBlockSourceHatOpcode,
+  isDsl4ConfigBlockSourceHat,
+  isDsl4LabeledBlockSourceHat,
+} from './block-source-shared.js';
+import {appendKamishibaiSettingsRows, kamishibaiBlockStorySettingsHats} from './settings-hats.js';
 import {deepFreeze} from './story-document.js';
 import {Dsl4BlockSourceError} from './block-source-shared.js';
 import {readDsl4StructuredBlockSource} from './structured-block-source-codec.js';
@@ -64,7 +69,8 @@ function boundedScalar(value: unknown, limits: Readonly<typeof dsl4BlockSourceDe
   return text;
 }
 
-function sourcePathForTargetName(name: string) {
+/** The source path of the unnamed script hat of a target. */
+export function sourcePathForTargetName(name: string) {
   if (
     name.length === 0 ||
     name === '.' ||
@@ -153,6 +159,8 @@ export function extractDsl4BlockSourcesFromProject(
     hatId: string;
     label: string;
     targetName: string;
+    /** A palette hat has no label: its settings follow those of the unnamed hat. */
+    palette?: true;
   }[] = [];
   function staticText(
     blocks: Record<string, unknown>,
@@ -302,11 +310,16 @@ export function extractDsl4BlockSourcesFromProject(
         );
       }
       const label = staticText(blocks, hat.inputs.LABEL, hatId, targetName, true);
-      if (!label && declarations.some((item) => item.blocks === blocks && !item.label)) {
+      const unnamedHat = label
+        ? undefined
+        : declarations.find((item) => item.blocks === blocks && !item.label);
+      if (unnamedHat) {
+        // Point at the one still empty: it is the hat the author has just placed.
+        const added = hat.next !== null && unnamedHat.hat.next === null ? unnamedHat.hatId : hatId;
         fail(
           'K4-BLOCK-SOURCE-DUPLICATE-001',
           'Target contains more than one unlabeled DSL source hat',
-          {targetName, blockId: hatId},
+          {targetName, blockId: added, cause: {code: 'K4-STORY-HAT-UNNAMED-001'}},
         );
       }
       declarations.push({
@@ -326,6 +339,19 @@ export function extractDsl4BlockSourcesFromProject(
       }
     }
   }
+  for (const {id, block, target} of kamishibaiBlockStorySettingsHats(project)) {
+    const targetName = String(target.name);
+    if (block.topLevel !== true || block.parent !== null || block.shadow !== false)
+      fail('K4-BLOCK-SOURCE-GRAPH-001', 'Configuration hat has invalid connections or inputs', {
+        targetName,
+        blockId: id,
+      });
+    // Read it as an unnamed configuration hat in this view only; the project keeps its opcode.
+    const blocks = target.blocks as Record<string, unknown>;
+    configHats.push({blocks, hatId: id, label: '', targetName, palette: true});
+    if (declarations.length + configHats.length > limits.maxDeclarations)
+      fail('K4-BLOCK-SOURCE-LIMIT-001', 'Project exceeds the source declaration limit');
+  }
   configHats.sort((left, right) =>
     left.label < right.label ? -1 : left.label > right.label ? 1 : 0,
   );
@@ -333,9 +359,21 @@ export function extractDsl4BlockSourcesFromProject(
   const roots = stages.filter((item) => !item.label);
   const entry = roots.length === 1 ? roots[0] : undefined;
   if (!entry) {
+    const settings = declarations.length ? undefined : configHats[0];
     fail(
       'K4-BLOCK-SOURCE-MISSING-001',
       'Stage must contain one unambiguous root DSL source hat with an empty label',
+      settings
+        ? {
+            targetName: settings.targetName,
+            blockId: settings.hatId,
+            cause: {code: 'K4-SETTINGS-HAT-STORY-001'},
+          }
+        : declarations[0] && {
+            targetName: declarations[0].targetName,
+            blockId: declarations[0].hatId,
+            cause: {code: 'K4-STORY-HAT-START-001'},
+          },
     );
   }
   // Copy connected configuration graphs from other targets into an isolated root read view.
@@ -381,6 +419,21 @@ export function extractDsl4BlockSourcesFromProject(
     }
     rootConfigIds.push(prefix + config.hatId);
   }
+  // One hat holds all the unnamed settings, so a section state restored from the YAML has one too.
+  const paletteIds = new Set<string>();
+  for (const [index, {palette}] of configHats.entries())
+    if (palette) paletteIds.add(rootConfigIds[index]!);
+  const unnamed = configHats.findIndex(({label}) => label === '');
+  for (const id of paletteIds) {
+    const hat = rootBlocks[id] as Record<string, unknown>;
+    if (id === rootConfigIds[unnamed])
+      rootBlocks[id] = {...hat, opcode: dsl4ConfigBlockSourceHatOpcode, inputs: {}, fields: {}};
+    else {
+      appendKamishibaiSettingsRows(rootBlocks, rootConfigIds[unnamed]!, hat.next);
+      delete rootBlocks[id];
+      rootConfigIds.splice(rootConfigIds.indexOf(id), 1);
+    }
+  }
   const labels = new Map<string, (typeof declarations)[number]>();
   for (const item of declarations) {
     if (!item.label) continue;
@@ -391,6 +444,7 @@ export function extractDsl4BlockSourcesFromProject(
         {
           targetName: item.targetName,
           blockId: item.hatId,
+          cause: {code: 'K4-STORY-HAT-NAME-001'},
         },
       );
     }
@@ -496,7 +550,11 @@ export function extractDsl4BlockSourcesFromProject(
               fail(
                 'K4-BLOCK-SOURCE-LABEL-001',
                 `includeBlocks label is empty or missing: ${JSON.stringify(label)}`,
-                {targetName, blockId},
+                {
+                  targetName,
+                  blockId,
+                  cause: {code: label ? 'K4-STORY-INCLUDE-NAME-001' : 'K4-STORY-INCLUDE-BLANK-001'},
+                },
               );
             }
             const outgoing = edges.get(sourcePath) ?? [];
@@ -532,6 +590,7 @@ export function extractDsl4BlockSourcesFromProject(
         fail('K4-BLOCK-SOURCE-CYCLE-001', 'includeBlocks contains a self reference or cycle', {
           targetName: item.targetName,
           blockId: edge.blockId,
+          cause: {code: 'K4-STORY-INCLUDE-CYCLE-001'},
         });
       }
       visit(edge.path);

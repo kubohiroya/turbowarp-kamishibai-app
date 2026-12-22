@@ -47,6 +47,11 @@ import {
   dsl4EmbeddedYamlRootOpcode,
   dsl4BundledEmbeddedYamlRootOpcode,
 } from './embedded-yaml-identity.js';
+import {
+  assertKamishibaiSettingsHatsUsed,
+  joinKamishibaiBlockStorySettingsHats,
+  kamishibaiStoryKind,
+} from './settings-hats.js';
 import type {Dsl4SourceFrontend} from './source-frontend.js';
 type RecordValue = Record<string, unknown>;
 const object = (value: unknown): value is RecordValue =>
@@ -299,7 +304,7 @@ export interface EmbeddedYamlMigrationReport {
 }
 /** Pure migration; preserves existing declaration bodies and standard Scratch comments. */
 export async function migrateDsl4LegacyBlockProject(
-  projectInput: RecordValue,
+  original: RecordValue,
   {
     sourceFrontend,
     entryFile = 'story.k4.yml',
@@ -313,11 +318,16 @@ export async function migrateDsl4LegacyBlockProject(
     settingsHat?: boolean;
   },
 ): Promise<{project: RecordValue; report: EmbeddedYamlMigrationReport}> {
+  // The palette's settings hat in a block script work becomes that work's own hat first.
+  const projectInput = joinKamishibaiBlockStorySettingsHats(original);
   const originalTargets = targets(projectInput),
     selected = owner(projectInput);
-  const hasLegacy = originalTargets.some((t) =>
-    Object.values(t.blocks as RecordValue).some((b) => object(b) && legacy.has(String(b.opcode))),
-  );
+  // A block script settings hat alone, placed in an embedded YAML work, is not a legacy story.
+  const hasLegacy =
+    kamishibaiStoryKind(projectInput) !== 'documents' &&
+    originalTargets.some((t) =>
+      Object.values(t.blocks as RecordValue).some((b) => object(b) && legacy.has(String(b.opcode))),
+    );
   if (selected.component.sourceDocuments !== undefined && hasLegacy) {
     validateKamishibaiEmbeddedYamlRoot(projectInput, {allowLegacySingle: false});
     const existing = readEmbeddedYamlSourceGraphRecord(selected.component.sourceDocuments);
@@ -733,6 +743,7 @@ export async function extractEmbeddedYamlDocumentSources(
   sourceFrontend: Dsl4SourceFrontend,
   {localizedStoryEnabled = false}: {localizedStoryEnabled?: boolean} = {},
 ) {
+  assertKamishibaiSettingsHatsUsed(projectInput);
   let project = copy(projectInput);
   validateKamishibaiEmbeddedYamlRoot(project, {allowLegacySingle: false});
   let selected = owner(project),

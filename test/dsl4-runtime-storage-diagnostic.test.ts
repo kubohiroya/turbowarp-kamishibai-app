@@ -72,3 +72,27 @@ test('renders and dismisses a non-modal warning inside its mount', () => {
   indicator.dispose();
   assert.equal(findByAttribute(mount, 'data-dsl4-runtime-warning', 'true').length, 0);
 });
+
+test('offers an action beside a warning, and none for a warning without one', () => {
+  const document = createFakeDocument();
+  const mount = document.createElement('div');
+  document.body.appendChild(mount);
+  const indicator = createDsl4RuntimeWarningIndicator({document, mount});
+  let shown = 0;
+  indicator.show(
+    {message: 'Unused blocks'},
+    {label: 'Show the block', closeLabel: 'Close', run: () => (shown += 1)},
+  );
+  const root = requireByAttribute(mount, 'data-dsl4-runtime-warning', 'true');
+  const dismiss = requireDefined(root.children[2], 'the warning dismiss node');
+  const action = requireDefined(root.children[3], 'the warning action node');
+  assert.equal(action.textContent, 'Show the block');
+  assert.equal(dismiss.getAttribute('aria-label'), 'Close');
+  action.click();
+  assert.equal(shown, 1);
+  assert.equal(root.style.display, 'flex');
+  indicator.show({message: 'Direct source fallback'});
+  assert.equal(action.style.display, 'none');
+  assert.equal(dismiss.getAttribute('aria-label'), 'Dismiss warning');
+  indicator.dispose();
+});

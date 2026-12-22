@@ -11,6 +11,7 @@ import {
   readKamishibaiGraphPreviewSources,
   translateKamishibaiGraphPreviewTrackReferences,
 } from './embedded-yaml-graph-views.js';
+import {joinKamishibaiDocumentSettingsHats} from './settings-hats.js';
 import {readKamishibaiDocumentViewSource} from './embedded-yaml-project-views.js';
 import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
 import {stripSchemaLineCommentBlocks} from './embedded-yaml-schema-comments.js';
@@ -141,7 +142,7 @@ export async function projectDsl4NamedBlockIconPreview(
   }: {signal?: AbortSignal; localizedStoryEnabled?: boolean} = {},
 ) {
   await yieldPreviewTurn(signal);
-  const candidate = structuredClone(project);
+  const candidate = joinKamishibaiDocumentSettingsHats(structuredClone(project));
   const selected = kamishibaiDocumentOwner(candidate);
   if (!selected || !record(selected.owner.source) || typeof selected.owner.source.text !== 'string')
     return null;

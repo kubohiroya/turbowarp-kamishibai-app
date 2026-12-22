@@ -574,7 +574,11 @@ export function createDsl4BlockIconPreviewRuntime(options: {
         check(signal);
         const prepared =
           named?.project ??
-          (await prepareDsl4EmbeddedBlockStoryProject(project, options.sourceFrontend, limits));
+          (await prepareDsl4EmbeddedBlockStoryProject(project, options.sourceFrontend, {
+            ...limits,
+            // Preview what playback shows; playback tells the author about unused blocks.
+            onUnusedBlocks: () => {},
+          }));
         check(signal);
         const storage = record(prepared.extensionStorage) ? prepared.extensionStorage : {};
         const bundle = record(storage.kubohiroyakamishibai4) ? storage.kubohiroyakamishibai4 : {};
