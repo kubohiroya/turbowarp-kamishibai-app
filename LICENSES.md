@@ -71,7 +71,7 @@ npm runtime packageへ直接組み込みません。Packagerが成果物へ含�
 | @turbowarp/sbdl                             | 7.0.0   | MIT          | `forkphorus/sb-downloader`                   |
 | esbuild                                     | 0.28.2  | MIT          | `evanw/esbuild`                              |
 | terser                                      | 5.51.4  | BSD-2-Clause | `terser/terser`                              |
-| vite                                        | 8.3.8   | MIT          | `vitejs/vite`                                |
+| vite                                        | 8.4.4   | MIT          | `vitejs/vite`                                |
 
 ## DSL 4.0 bundled pose runtime and PoseNet supply
 
