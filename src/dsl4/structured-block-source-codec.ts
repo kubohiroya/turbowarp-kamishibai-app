@@ -129,6 +129,20 @@ const definitionSpecs: readonly DefinitionSpec[] = [
 const definitionByOpcode = new Map(
   definitionSpecs.map((spec) => [`${prefix}${spec.opcode}`, spec]),
 );
+/** The top-level story key a definition block writes, or undefined for any other block. */
+export function dsl4DefinitionKey(
+  canonicalOpcode: string,
+  readPath: () => string,
+): string | undefined {
+  if (canonicalOpcode !== `${prefix}property`)
+    return definitionByOpcode.get(canonicalOpcode)?.path[0];
+  try {
+    const path: unknown = JSON.parse(readPath());
+    return Array.isArray(path) && typeof path[0] === 'string' ? path[0] : undefined;
+  } catch {
+    return undefined;
+  }
+}
 const specs = new Map(dsl4TurboWarpActionBlockSpecs.map((spec) => [spec.command, spec]));
 const scalarFields: Readonly<Record<string, string>> = {
   stage: 'backdrop',

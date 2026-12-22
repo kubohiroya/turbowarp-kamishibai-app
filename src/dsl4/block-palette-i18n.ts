@@ -521,7 +521,7 @@ export const dsl4RuntimeTranslations: Dsl4BlockTranslations = Object.freeze({
       ...dsl4AuthoringTranslations.ja!.blocks,
       embeddedYamlRoot: '組込YAMLの起点 [VERSION] [DOCUMENT]',
       embeddedYaml: '組込YAML [DOCUMENT]',
-      embeddedYamlConfig: '組込YAMLの設定 [DOCUMENT]',
+      embeddedYamlConfig: '紙芝居の設定 [DOCUMENT]',
       embeddedYamlInclude: '組込YAMLを取り込む [DOCUMENT]',
       stage: '背景を [BACKDROP] にする',
       bgm: 'BGM [SOUND] を流す',

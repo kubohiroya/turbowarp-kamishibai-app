@@ -7,7 +7,7 @@ import {
   reconcileSchemaLineComments,
   type SchemaLineCommentDescriptor,
 } from './embedded-yaml-schema-comments.js';
-import {mergeKamishibaiConfigurationDeclarations} from './embedded-yaml-include-views.js';
+import {placeKamishibaiSettingsHat} from './embedded-yaml-settings-hat.js';
 import {patchKamishibaiSourceValue} from './embedded-yaml-syntax-patch.js';
 import {parse} from 'yaml';
 import {
@@ -137,7 +137,8 @@ export function buildKamishibaiSchemaBlockView(
     form,
   });
   const existing = roots(blocks, descriptor);
-  if (existing.config)
+  const oldConfig = existing.config ? blocks[existing.config] : null;
+  if (record(oldConfig) && oldConfig.next !== null && oldConfig.next !== undefined)
     throw failure(
       'VIEW_EXISTS',
       'Return the existing configuration view to source before rebuilding it.',
@@ -152,7 +153,7 @@ export function buildKamishibaiSchemaBlockView(
   while (Object.keys(blocks).some((id) => id.startsWith(`twpeSchema${serial}_`))) serial++;
   const prefix = `twpeSchema${serial}_`;
   const rootId = existing.story ?? `${prefix}root`;
-  let declarations = createDsl4StructuredBlockSourceDeclaration({
+  const declarations = createDsl4StructuredBlockSourceDeclaration({
     source: value,
     form: form === 'bundled' ? 'bundle' : 'runtime',
     hatId: rootId,
@@ -160,11 +161,7 @@ export function buildKamishibaiSchemaBlockView(
     version: '4.0',
     simpleSpeech: false,
     textSafeLiterals: true,
-    actorsInSettings: false,
   });
-  declarations = mergeKamishibaiConfigurationDeclarations({
-    targets: [{name: 'Stage', isStage: true, blocks: declarations}],
-  }).targets[0]!.blocks;
   for (const block of Object.values(declarations))
     for (const connection of Object.values(block.inputs)) {
       if (
@@ -188,6 +185,17 @@ export function buildKamishibaiSchemaBlockView(
       block.fields = {DOCUMENT: [encoded, null]};
     }
   if (record(oldRoot)) Object.assign(declarations[rootId]!, {x: oldRoot.x, y: oldRoot.y});
+  const generatedConfig = Object.entries(declarations).find(
+    ([, block]) => block.opcode === known.config,
+  )?.[0];
+  // An empty settings hat from the palette is already in place; connect the settings to it.
+  if (record(oldConfig) && existing.config && generatedConfig) {
+    const {next} = declarations[generatedConfig]!;
+    delete declarations[generatedConfig];
+    if (next) declarations[next]!.parent = existing.config;
+    oldConfig.next = next;
+  }
+  const configId = existing.config ?? generatedConfig;
   Object.assign(blocks, declarations);
   const read = readKamishibaiSchemaBlockView(candidate, descriptor, sourceFrontend);
   if (serializeDsl4CanonicalDocument(read.parsed) !== serializeDsl4CanonicalDocument(original))
@@ -207,13 +215,14 @@ export function buildKamishibaiSchemaBlockView(
     ? addSchemaLineCommentBlocks({
         source,
         blocks,
-        rootIds: [rootId],
+        rootIds: read.commentRoots,
         locations: read.locations,
         semanticValue: read.value,
         opcode: lineOpcode,
         idPrefix: prefix + 'comment-',
       })
     : undefined;
+  if (configId && !existing.config) placeKamishibaiSettingsHat(blocks, rootId, configId);
   return {
     project: candidate,
     descriptor: lineComments ? Object.freeze({...descriptor, lineComments}) : descriptor,

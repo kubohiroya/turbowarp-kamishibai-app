@@ -56,7 +56,7 @@ export function createDsl4EmbeddedYamlRootDefinition(BlockType: Readonly<Record<
   });
 }
 
-/** A derived configuration view references the same canonical document, without copying it. */
+/** The settings of a document. Like its story hat, it references the canonical document only. */
 export function createDsl4EmbeddedYamlConfigHatDefinition(
   BlockType: Readonly<Record<string, string>>,
 ) {
@@ -67,8 +67,7 @@ export function createDsl4EmbeddedYamlConfigHatDefinition(
       menuName: 'embeddedYamlDocuments',
       defaultReference: kamishibaiEmbeddedYamlReference,
     }),
-    text: 'embedded YAML configuration [DOCUMENT]',
-    hideFromPalette: true,
+    text: 'Kamishibai settings [DOCUMENT]',
   });
 }
 
