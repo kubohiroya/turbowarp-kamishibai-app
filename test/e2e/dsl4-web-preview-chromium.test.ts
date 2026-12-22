@@ -2559,7 +2559,7 @@ test(
 );
 
 test(
-  'shows concrete project-folder diagnostics on screen and returns to the title',
+  'replays finished folder and YAML previews and shows concrete project-folder diagnostics on screen',
   {timeout: 90_000},
   async () => {
     const chromeExecutable = await resolveChromeExecutable();
@@ -2613,7 +2613,7 @@ test(
         const cases = [
           new Map([
             ['project.source.yaml', manifest],
-            ['story.kamishibai.yaml', "kamishibai: '4.0'\\ncontrols:\\n  keymaps:\\n    production:\\n      Space: navigation.nextAction\\nscenes:\\n  opening:\\n    - wait: 0.05\\n"]
+            ['story.kamishibai.yaml', "kamishibai: '4.0'\\ncontrols:\\n  keymaps:\\n    production:\\n      Space: navigation.nextAction\\nscenes:\\n  opening:\\n    - wait: 0.6\\n"]
           ]),
           new Map(),
           new Map([
@@ -2663,6 +2663,9 @@ test(
         }
         globalThis.__dsl4DiagnosticRoots = cases.map(root);
         globalThis.__dsl4DiagnosticPickerCalls = 0;
+        globalThis.showOpenFilePicker = async () => [
+          await globalThis.__dsl4DiagnosticRoots[0].getFileHandle('story.kamishibai.yaml')
+        ];
         globalThis.showDirectoryPicker = async () => {
           const index = globalThis.__dsl4DiagnosticPickerCalls++;
           return globalThis.__dsl4DiagnosticRoots[index];
@@ -2674,26 +2677,31 @@ test(
         `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`,
         'diagnostic release title',
       );
-      await click(client, '[data-dsl4-title-action=config]');
-      await waitForEvaluation(
-        client,
-        `document.querySelector('[data-dsl4-playback-settings]')?.hidden === false`,
-        'title settings',
-      );
-
-      await click(client, '[data-dsl4-settings-open=story-file]');
-      await waitForEvaluation(
-        client,
-        `document.querySelector('[data-dsl4-source-chooser=true]')?.style.display === 'flex'`,
-        'valid project source chooser',
-      );
-      await click(client, '[data-dsl4-source-choice=project]');
-      await waitForEvaluation(
-        client,
-        `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block' &&
-          document.querySelector('[data-dsl4-title-action=start]')?.disabled === false`,
-        'title after the valid project finished',
-      );
+      const storyStatus = `Scratch.vm.runtime._primitives['kubohiroyakamishibai4_kubohiroyakamishibairuntime4__storyStatusReporter']({}, {})`;
+      const titleReady = `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block' &&
+        document.querySelector('[data-dsl4-title-action=start]')?.disabled === false`;
+      const errorVisible = `document.querySelector('[data-dsl4-runtime-error=true]')?.style.display === 'flex'`;
+      for (const choice of ['project', 'file']) {
+        await click(client, '[data-dsl4-title-action=config]');
+        await waitForEvaluation(
+          client,
+          `document.querySelector('[data-dsl4-playback-settings]')?.hidden === false`,
+          'title settings',
+        );
+        await click(client, '[data-dsl4-settings-open=story-file]');
+        await waitForEvaluation(
+          client,
+          `document.querySelector('[data-dsl4-source-chooser=true]')?.style.display === 'flex'`,
+          `${choice} source chooser`,
+        );
+        await click(client, `[data-dsl4-source-choice=${choice}]`);
+        await waitForEvaluation(client, titleReady, `title after ${choice} finished`);
+        await click(client, '[data-dsl4-title-action=start]');
+        await waitForEvaluation(client, `${storyStatus} === 'running'`, `${choice} replay started`);
+        assert.equal(await client.evaluate(errorVisible), false, `${choice} replay error`);
+        await waitForEvaluation(client, titleReady, `title after ${choice} replay`);
+        assert.equal(await client.evaluate(errorVisible), false, `${choice} error after replay`);
+      }
 
       const cases = [
         {
