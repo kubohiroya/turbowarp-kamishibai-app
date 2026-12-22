@@ -7,7 +7,12 @@ import {
   sourceGraphDocumentId,
   sourceGraphDocumentPath,
 } from './embedded-yaml-source-graph.js';
-import {assertKamishibaiSettingsHatsUsed, assertKamishibaiStoryHatsUsed} from './settings-hats.js';
+import {
+  assertKamishibaiIncludesUsed,
+  assertKamishibaiSettingsHatsUsed,
+  kamishibaiMixedStoryProblem,
+  type KamishibaiUnusedBlocksListener,
+} from './settings-hats.js';
 import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
 import type {Dsl4SourceFrontend} from './source-frontend.js';
 export {
@@ -19,9 +24,28 @@ const record = (value: unknown): value is Record<string, unknown> =>
 /** Clean views may run; unreadable, stale or edited views cannot consume older canonical text. */
 export function assertKamishibaiDocumentSourceReady(
   project: Record<string, unknown>,
-  options: {sourceFrontend?: Dsl4SourceFrontend} = {},
+  options: {
+    sourceFrontend?: Dsl4SourceFrontend;
+    /** Playback passes it: a work whose block script has always played goes on playing. */
+    onUnusedBlocks?: KamishibaiUnusedBlocksListener;
+  } = {},
 ): void {
-  assertKamishibaiStoryHatsUsed(project);
+  const mixed = kamishibaiMixedStoryProblem(project);
+  if (!mixed) return assertDocumentSourceReady(project, options);
+  if (!options.onUnusedBlocks) throw mixed;
+  try {
+    assertDocumentSourceReady(project, options);
+  } catch {
+    throw mixed;
+  }
+  options.onUnusedBlocks(mixed);
+}
+
+function assertDocumentSourceReady(
+  project: Record<string, unknown>,
+  options: {sourceFrontend?: Dsl4SourceFrontend},
+): void {
+  assertKamishibaiIncludesUsed(project);
   const selected = kamishibaiDocumentOwner(project);
   if (!selected) return;
   assertKamishibaiSettingsHatsUsed(project);

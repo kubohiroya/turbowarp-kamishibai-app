@@ -253,6 +253,9 @@ function failAt(code: string, message: string, hat: Hat): never {
   });
 }
 
+/** Hears about blocks that playback leaves out. Without a listener they are errors. */
+export type KamishibaiUnusedBlocksListener = (problem: unknown) => void;
+
 function documentOf(hat: Hat, names: DocumentNames): string | null {
   if (isDsl4ConfigBlockSourceHat(hat.block.opcode)) {
     const label = labelOf(hat);
@@ -405,30 +408,43 @@ function blockStorySettingsHat(storyOpcode: string) {
   };
 }
 
+/**
+ * The project without the palette's settings hats of its block script, or null when it has none.
+ * Releases up to 4.0.121 ignored those hats, so this is what a work saved by them has played.
+ */
+export function withoutKamishibaiBlockStorySettingsHats<T extends Record<string, unknown>>(
+  project: T,
+): T | null {
+  if (!kamishibaiBlockStorySettingsHats(project).length) return null;
+  const candidate = cloneKamishibaiDocumentProject(project);
+  for (const hat of kamishibaiBlockStorySettingsHats(candidate)) removeHat(hat);
+  return candidate;
+}
+
+/** The problem of a block script beside embedded documents that show their own blocks, if any. */
+export function kamishibaiMixedStoryProblem(project: unknown): Dsl4BlockSourceError | null {
+  if (kamishibaiStoryKind(project) !== 'blocks') return null;
+  const shown = hats(project, (opcode) => storyOpcodes.has(opcode)).some(
+    ({block}) => typeof block.next === 'string',
+  );
+  const script = hats(project, isDsl4LabeledBlockSourceHat)[0];
+  if (!shown || !script) return null;
+  return new Dsl4BlockSourceError(
+    'K4-STORY-HAT-MIXED-001',
+    'The project has a block script beside embedded documents that show their own blocks.',
+    {targetName: String(script.target.name ?? ''), blockId: script.id},
+  );
+}
+
 /** Opcode names of the include block that only the other kind of story reads. */
 const otherInclude = {blocks: /(?:_|^)embeddedYamlInclude$/u, documents: /(?:_|^)includeBlocks$/u};
 
-/**
- * Refuse story hats and include blocks that playback would leave out without a word: a block script
- * beside embedded documents that show their own blocks, and an include of the other kind.
- */
-export function assertKamishibaiStoryHatsUsed(project: Record<string, unknown>): void {
+/** Refuse an include block of the other kind of story, which playback cannot read. */
+export function assertKamishibaiIncludesUsed(project: Record<string, unknown>): void {
   const kind = kamishibaiStoryKind(project);
   if (!kind) return;
   const isStory = (opcode: string) =>
     kind === 'blocks' ? isDsl4LabeledBlockSourceHat(opcode) : storyOpcodes.has(opcode);
-  if (kind === 'blocks') {
-    const shown = hats(project, (opcode) => storyOpcodes.has(opcode)).some(
-      ({block}) => typeof block.next === 'string',
-    );
-    const script = hats(project, isDsl4LabeledBlockSourceHat)[0];
-    if (shown && script)
-      failAt(
-        'K4-STORY-HAT-MIXED-001',
-        'The project has a block script beside embedded documents that show their own blocks.',
-        script,
-      );
-  }
   for (const {id, target} of hats(project, isStory)) {
     const blocks = target.blocks as ObjectRecord;
     const pending = [(blocks[id] as ObjectRecord).next];

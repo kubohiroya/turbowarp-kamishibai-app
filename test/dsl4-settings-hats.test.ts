@@ -36,6 +36,7 @@ import {
   prepareDsl4EmbeddedBlockStoryProject,
 } from '../src/dsl4/platform/embedded-block-story.js';
 import {createRuntimeErrorPresentation} from '../src/dsl4/platform/runtime-error-presentation.js';
+import {describeDsl4UnusedBlocks} from '../src/dsl4/platform/unused-blocks-notice.js';
 import {createDsl4RuntimeArtifactDescriptor} from '../src/dsl4/runtime-artifact-descriptor.js';
 import {createDsl4EmbeddedSourceDescriptor} from '../src/dsl4/source-descriptor.js';
 import {
@@ -257,6 +258,22 @@ async function play(project: Project) {
   return parse((source as {text: string}).text) as Record<string, Record<string, unknown>>;
 }
 
+/** Play the way the runtime does, which leaves out blocks that never fitted and hears of them. */
+async function playToViewer(project: Project) {
+  const notes: string[] = [];
+  const onUnusedBlocks = (problem: unknown) =>
+    void notes.push(describeDsl4UnusedBlocks(problem, 'ja'));
+  assertKamishibaiDocumentSourceReady(project, {sourceFrontend: frontend, onUnusedBlocks});
+  const prepared = (await prepareDsl4EmbeddedBlockStoryProject(project, frontend, {
+    ...limits,
+    onUnusedBlocks,
+  })) as Project;
+  const {source} =
+    prepared.extensionStorage.kubohiroyakamishibai4.components.kubohiroyakamishibairuntime4;
+  const story = parse((source as {text: string}).text) as Record<string, Record<string, unknown>>;
+  return {story, notes};
+}
+
 const graphOf = (project: Project) =>
   readEmbeddedYamlSourceGraphRecord(
     project.extensionStorage.kubohiroyakamishibai4.components.kubohiroyakamishibairuntime4
@@ -370,6 +387,36 @@ describe("the palette's settings hat in a block script work", () => {
     Object.assign(work.targets[0]!.blocks['placed-0']!, {parent: null, topLevel: true});
     work.targets[0]!.blocks.placed!.next = null;
     assert.equal((await play(work)).titleScreen, undefined);
+  });
+
+  test('keeps playing without settings that do not fit, and tells the author why', async () => {
+    const before = await play(await blockWork());
+    for (const [rows, expected] of [
+      [[variable('score', 2), title('題名')], /同じ設定が2か所にあります/u],
+      [[scene('lost')], /「紙芝居の設定」に置けないブロックがあります/u],
+      [[['titleScreen', {VALUE: {nope: 1}}]], /「紙芝居の設定」は使っていません/u],
+    ] as const)
+      for (const target of [0, 1]) {
+        const work = place(await blockWork(), rows, {target});
+        await assert.rejects(play(work));
+        const {story, notes} = await playToViewer(work);
+        assert.deepEqual(story, before);
+        assert.equal(notes.length, 1);
+        assert.match(notes[0]!, /^パレットから置いた「紙芝居の設定」は使っていません。/u);
+        assert.match(notes[0]!, expected);
+      }
+    // Settings that fit are used, so there is nothing to tell.
+    const fitting = await playToViewer(place(await blockWork(), [title('題名')]));
+    assert.equal(fitting.story.titleScreen!.title, '題名');
+    assert.deepEqual(fitting.notes, []);
+  });
+
+  test('still stops when the story cannot be played without those settings either', async () => {
+    const work = await blockWork();
+    work.targets[0]!.blocks = {};
+    place(work, [scene('opening')], {id: 'start', opcode: storyHat, label: 'night.k4.yml'});
+    place(work, [scene('lost')]);
+    await assert.rejects(playToViewer(work), {code: 'K4-BLOCK-SOURCE-MISSING-001'});
   });
 
   test('names a repeated setting, and its block, in plain Japanese', async () => {
@@ -633,7 +680,32 @@ describe('a story hat and an include block from the palette', () => {
     assert.equal(heading(cycle).title, '「ブロックを取り込む」が輪になっています');
   });
 
-  test('does not replace an embedded YAML story that shows its blocks', async () => {
+  test('plays the same script as before beside unused story blocks, with a note', async () => {
+    const before = await play(await blockWork());
+    const sprite = place(await blockWork(), [scene('night')], {target: 1, opcode: storyHat});
+    const unnamed = await playToViewer(sprite);
+    assert.deepEqual(unnamed.story, before);
+    assert.match(
+      unnamed.notes.join(),
+      /^スプライトにある名前のない「紙芝居 4\.0」は使っていません。/u,
+    );
+    const mixed = place(await embeddedWork(), [scene('night')], {opcode: storyHat});
+    const {story, notes} = await playToViewer(mixed);
+    assert.deepEqual(Object.keys(story.scenes!), ['night']);
+    assert.match(
+      notes.join(),
+      /^「紙芝居 4\.0」の台本を上演します。「組込YAML」の台本は使っていません。/u,
+    );
+    // Without a script to start with, no release has played such a work.
+    await assert.rejects(
+      playToViewer(
+        place(await embeddedWork(), [scene('night')], {opcode: storyHat, label: 'night.k4.yml'}),
+      ),
+      {code: 'K4-STORY-HAT-MIXED-001'},
+    );
+  });
+
+  test('refuses to build or migrate a work with two kinds of story', async () => {
     for (const label of ['', 'night.k4.yml']) {
       const work = place(await embeddedWork(), [scene('night')], {opcode: storyHat, label});
       assert.equal(

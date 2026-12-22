@@ -55,6 +55,7 @@ export function createDsl4RuntimeWarningIndicator(options: {document: unknown; m
   const message = requireElement(document.createElement('p'), 'message');
   const code = requireElement(document.createElement('code'), 'code');
   const close = requireElement(document.createElement('button'), 'close');
+  const action = requireElement(document.createElement('button'), 'action');
   if (typeof close.addEventListener !== 'function') {
     throw new TypeError('close must support DOM events');
   }
@@ -76,6 +77,9 @@ export function createDsl4RuntimeWarningIndicator(options: {document: unknown; m
   message.style.cssText = 'flex:1;margin:0;white-space:pre-wrap;font-size:14px;line-height:1.45;';
   code.style.cssText =
     'display:none;flex:none;padding:3px 5px;background:#f1dfac;border-radius:4px;font:12px monospace;';
+  action.style.cssText =
+    'display:none;flex:none;padding:5px 9px;border:1px solid #9a6700;border-radius:5px;background:#fff;color:inherit;font:600 13px/1.4 sans-serif;cursor:pointer;';
+  action.type = 'button';
   close.style.cssText =
     'flex:none;margin:-4px -4px 0 0;padding:4px 8px;border:0;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer;';
   close.style.cursor = 'pointer';
@@ -87,22 +91,51 @@ export function createDsl4RuntimeWarningIndicator(options: {document: unknown; m
   root.setAttribute('aria-live', 'polite');
   root.appendChild(message);
   root.appendChild(code);
+  root.appendChild(action);
   root.appendChild(close);
   mount.appendChild(root);
 
   let disposed = false;
+  let runAction: (() => void) | undefined;
+  action.addEventListener('click', () => {
+    if (!disposed) runAction?.();
+  });
   close.addEventListener('click', () => {
     if (!disposed) root.style.display = 'none';
   });
 
   return Object.freeze({
     element: root,
-    show(diagnostic: {message: unknown; code?: unknown}) {
+    show(
+      diagnostic: {message: unknown; code?: unknown},
+      button?: {label: string; closeLabel?: string; run: () => void},
+    ) {
       if (disposed) throw new TypeError('Runtime warning indicator is disposed');
       if (!isRecord(diagnostic)) throw new TypeError('diagnostic must be an object');
       message.textContent = boundedText(diagnostic.message);
       code.textContent = boundedText(diagnostic.code);
       code.style.display = code.textContent.length > 0 ? 'inline-block' : 'none';
+      if (button) {
+        // An author's note stays below the start button of a small stage: the text scrolls, and
+        // the buttons keep a column of their own.
+        Object.assign(root.style, {
+          bottom: '4px',
+          width: 'calc(100% - 8px)',
+          maxHeight: '36%',
+          padding: '6px 8px',
+          gap: '8px',
+        });
+        Object.assign(message.style, {
+          minWidth: '0',
+          alignSelf: 'stretch',
+          overflow: 'auto',
+          fontSize: '12px',
+        });
+      }
+      runAction = button?.run;
+      action.textContent = button?.label ?? '';
+      action.style.display = button ? 'inline-block' : 'none';
+      close.setAttribute('aria-label', button?.closeLabel ?? 'Dismiss warning');
       root.style.display = 'flex';
     },
     hide() {

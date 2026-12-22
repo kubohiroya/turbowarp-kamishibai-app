@@ -1,4 +1,9 @@
-import {isDsl4BlockStoryProject} from '../settings-hats.js';
+import {
+  isDsl4BlockStoryProject,
+  kamishibaiMixedStoryProblem,
+  withoutKamishibaiBlockStorySettingsHats,
+  type KamishibaiUnusedBlocksListener,
+} from '../settings-hats.js';
 import {rebindDsl4AssetBundleReferences} from '../asset-bundle-references.js';
 import {Dsl4BlockSourceError} from '../block-source-shared.js';
 import {locateDsl4BlockDiagnostic} from '../block-source-diagnostic-location.js';
@@ -73,34 +78,69 @@ async function updateFileBundleReferences(
 }
 
 /**
- * An unnamed hat of a sprite can only be included by its file name. Without that, playback would
- * leave its scenes out of the story without a word.
+ * An unnamed hat of a sprite can only be included by its file name. Without that, playback leaves
+ * its scenes out of the story, which the author has to be told.
  */
-function assertUnnamedHatsUsed({
-  sources,
-  sourceLocations,
-  entryPath,
-}: ReturnType<typeof extractDsl4BlockSourcesFromProject>) {
+function reportUnnamedHats(
+  {sources, sourceLocations, entryPath}: ReturnType<typeof extractDsl4BlockSourcesFromProject>,
+  onUnusedBlocks?: KamishibaiUnusedBlocksListener,
+) {
   for (const [path, location] of Object.entries(sourceLocations))
     if (
       path !== entryPath &&
       path === sourcePathForTargetName(location.targetName) &&
       !Object.values(sources).some((text) => text.includes(path))
-    )
-      throw new Dsl4BlockSourceError(
+    ) {
+      const problem = new Dsl4BlockSourceError(
         'K4-BLOCK-SOURCE-LABEL-001',
         'An unlabeled DSL source hat is not used by the story',
         {...location, cause: {code: 'K4-STORY-HAT-UNNAMED-001'}},
       );
+      if (!onUnusedBlocks) throw problem;
+      onUnusedBlocks(problem);
+    }
+}
+
+/**
+ * Read a block script with all its settings hats. Releases up to 4.0.121 ignored the palette's
+ * hats, so when their settings do not fit, a work that has always played without them goes on
+ * playing without them. The listener hears what is left out. Without a listener, or when neither
+ * reading works, the problem is an error.
+ */
+async function readBlockStory<T>(
+  project: Record<string, unknown>,
+  onUnusedBlocks: KamishibaiUnusedBlocksListener | undefined,
+  read: (
+    project: Record<string, unknown>,
+    onUnusedBlocks?: KamishibaiUnusedBlocksListener,
+  ) => Promise<T>,
+): Promise<T> {
+  if (!onUnusedBlocks) return read(project);
+  const attempt = async (input: Record<string, unknown>) => {
+    const unused: unknown[] = [];
+    return {result: await read(input, (problem) => unused.push(problem)), unused};
+  };
+  let played: Awaited<ReturnType<typeof attempt>>;
+  try {
+    played = await attempt(project);
+  } catch (problem) {
+    const without = withoutKamishibaiBlockStorySettingsHats(project);
+    const earlier = without && (await attempt(without).catch(() => null));
+    if (!earlier) throw kamishibaiMixedStoryProblem(project) ?? problem;
+    played = {result: earlier.result, unused: [problem, ...earlier.unused]};
+  }
+  for (const problem of played.unused) onUnusedBlocks(problem);
+  return played.result;
 }
 
 async function parseEmbeddedBlockStory(
   project: Record<string, unknown>,
   sourceFrontend: Dsl4SourceFrontend,
   maxSourceBytes: number,
+  onUnusedBlocks?: KamishibaiUnusedBlocksListener,
 ) {
   const blockSources = extractDsl4BlockSourcesFromProject(project);
-  assertUnnamedHatsUsed(blockSources);
+  reportUnnamedHats(blockSources, onUnusedBlocks);
   const graph = await createDsl4BlockSourceGraph(blockSources, {
     maxSourceBytes,
     maxTotalSourceBytes: maxSourceBytes,
@@ -119,29 +159,61 @@ export async function readDsl4EmbeddedBlockTitleScreen(
   sourceFrontend: Dsl4SourceFrontend,
   maxSourceBytes: number,
 ) {
-  const {parsed} = await parseEmbeddedBlockStory(project, sourceFrontend, maxSourceBytes);
-  return parsed.ok && isRecord(parsed.storyDocument) ? parsed.storyDocument.titleScreen : undefined;
+  // Playback itself tells the author about unused blocks.
+  return readBlockStory(
+    project,
+    () => {},
+    async (input, onUnusedBlocks) => {
+      const {parsed, blockSources} = await parseEmbeddedBlockStory(
+        input,
+        sourceFrontend,
+        maxSourceBytes,
+        onUnusedBlocks,
+      );
+      if (!parsed.ok)
+        throwDiagnostic(
+          parsed.diagnostics.map((diagnostic) =>
+            locateDsl4BlockDiagnostic(diagnostic, blockSources),
+          ),
+        );
+      return isRecord(parsed.storyDocument) ? parsed.storyDocument.titleScreen : undefined;
+    },
+  );
 }
 
 /** Compile the current blocks into a temporary component consumed by the existing story runtime. */
 export async function prepareDsl4EmbeddedBlockStoryProject(
   project: Record<string, unknown>,
   sourceFrontend: Dsl4SourceFrontend,
-  options: {
-    maxSourceBytes: number;
-    maxAssetFiles: number;
-    maxTotalAssetBytes: number;
-    subtleCrypto?: Dsl4SubtleCrypto | undefined;
-    /** Lets the story's keymap use the history (back) commands; the runtime must allow them. */
-    historyNavigationAvailable?: boolean;
-    onBlockSources?: (sources: ReturnType<typeof extractDsl4BlockSourcesFromProject>) => void;
-  },
+  options: PrepareOptions & {onUnusedBlocks?: KamishibaiUnusedBlocksListener},
 ): Promise<Record<string, unknown>> {
   if (!hasDsl4EmbeddedBlockStory(project)) return project;
+  return readBlockStory(project, options.onUnusedBlocks, (input, onUnusedBlocks) =>
+    prepareBlockStory(input, sourceFrontend, options, onUnusedBlocks),
+  );
+}
+
+interface PrepareOptions {
+  maxSourceBytes: number;
+  maxAssetFiles: number;
+  maxTotalAssetBytes: number;
+  subtleCrypto?: Dsl4SubtleCrypto | undefined;
+  /** Lets the story's keymap use the history (back) commands; the runtime must allow them. */
+  historyNavigationAvailable?: boolean;
+  onBlockSources?: (sources: ReturnType<typeof extractDsl4BlockSourcesFromProject>) => void;
+}
+
+async function prepareBlockStory(
+  project: Record<string, unknown>,
+  sourceFrontend: Dsl4SourceFrontend,
+  options: PrepareOptions,
+  onUnusedBlocks?: KamishibaiUnusedBlocksListener,
+): Promise<Record<string, unknown>> {
   const {parsed, blockSources} = await parseEmbeddedBlockStory(
     project,
     sourceFrontend,
     options.maxSourceBytes,
+    onUnusedBlocks,
   );
   if (!parsed.ok)
     throwDiagnostic(

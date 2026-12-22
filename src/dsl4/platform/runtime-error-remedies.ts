@@ -462,12 +462,12 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     on: 'all',
     title: ['台本の始まりが2種類あります', 'The project has two kinds of story'],
     explanation: [
-      'この作品の台本は「組込YAML」のブロックで作られています。「紙芝居 4.0」も置かれているため、どちらを上演するか決められません。',
-      'The story of this project is made of embedded YAML blocks. With a Kamishibai hat beside it, which one to play is not clear.',
+      '「組込YAML」のブロックの台本と、「紙芝居 4.0」の台本が、同じ作品に置かれています。上演できるのは片方だけです。',
+      'The project has both a story made of embedded YAML blocks and one below a Kamishibai hat. Only one of them can be played.',
     ],
     recovery: [
-      '「紙芝居 4.0」につないだシーンを「組込YAML」の下へ移し、「紙芝居 4.0」を削除してください。',
-      'Move the scenes to the embedded YAML hat, then delete the Kamishibai hat.',
+      '使うほうを決め、もう一方のシーンをそこへ移してから、使わないハットを削除してください。',
+      'Choose one of them, move the scenes of the other there, then delete the unused hat.',
     ],
   },
   {
