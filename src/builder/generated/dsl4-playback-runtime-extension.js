@@ -184,12 +184,11 @@
 
   installAllStorageAliases();
 
-
-  /** What the members registered with the host, taken back by the bundle's dispose(). */
-  const bundleLifecycle = (() => {
+  /** What the members added to the host, taken back by dispose(). */
+  const memberCleanup = (() => {
     const removers = new Set();
     const listeners = new Set();
-    let disposed = false;
+    let disposal = null;
     const attempt = (run) => {
       try {
         run();
@@ -197,14 +196,15 @@
         console.error('[' + BUNDLE_ID + '] A bundle member could not be cleaned up.', error);
       }
     };
-    /** The block editor API, keeping the disposer of each registration. */
+    // Empty proxy targets allow the real host to freeze its API properties.
     const blockEditors = (api) => api && new Proxy({}, {
+      has: (_target, property) => property in api,
       get(_target, property) {
         const value = Reflect.get(api, property, api);
         if (typeof value !== 'function') return value;
         if (!String(property).startsWith('register')) return value.bind(api);
         return (...args) => {
-          if (disposed) return () => {};
+          if (disposal) return () => {};
           const remove = value.apply(api, args);
           if (typeof remove !== 'function') return remove;
           const removeOnce = (...removeArgs) => {
@@ -216,11 +216,20 @@
         };
       },
     });
+    const gui = (baseGui) => {
+      if (!baseGui) return baseGui;
+      const editors = blockEditors(baseGui.blockEditors);
+      return new Proxy({}, {
+        has: (_target, property) => property in baseGui,
+        get: (_target, property) =>
+          property === 'blockEditors' ? editors : Reflect.get(baseGui, property, baseGui),
+      });
+    };
     /** A method of the VM or its runtime, keeping the event listeners added through it. */
     const hostMethod = (emitter, property, method) => {
       if (['on', 'once', 'addListener', 'prependListener', 'prependOnceListener'].includes(property)) {
         return (event, listener) => {
-          if (disposed) return emitter;
+          if (disposal) return emitter;
           const result = method.call(emitter, event, listener);
           listeners.add({emitter, event, listener});
           return result;
@@ -238,9 +247,7 @@
       }
       return method.bind(emitter);
     };
-    const dispose = async (members) => {
-      if (disposed) return;
-      disposed = true;
+    const run = async (members) => {
       const ended = members.map((member) => {
         try {
           return Promise.resolve(member.dispose?.());
@@ -248,25 +255,34 @@
           return Promise.reject(error);
         }
       });
-      // A member without a dispose() of its own cleans up when its runtime ends, and for the
-      // members that is now: they will not hear the runtime's own event.
+      // A member without a dispose() cleans up when its runtime ends. For the members that is now:
+      // they will not hear the runtime's own event.
       for (const entry of [...listeners]) {
         if (entry.event === 'RUNTIME_DISPOSED' && listeners.has(entry)) attempt(() => entry.listener());
       }
       for (const {emitter, event, listener} of listeners) attempt(() => emitter.removeListener(event, listener));
       listeners.clear();
       for (const remove of [...removers].reverse()) attempt(remove);
-      // The project that is about to load does not depend on how the old members ended.
+      // The next project does not depend on how the old members ended.
       for (const result of await Promise.allSettled(ended)) {
         if (result.status === 'rejected') attempt(() => { throw result.reason; });
       }
     };
-    return {blockEditors, hostMethod, dispose};
+    const dispose = (members) => {
+      if (!disposal) {
+        let finish;
+        disposal = new Promise((resolve) => { finish = resolve; });
+        finish(run(members));
+      }
+      return disposal;
+    };
+    return {dispose, gui, hostMethod};
   })();
 
+
   const createComponentGui = (componentId) => {
-    const baseGui = Scratch.gui;
-    const api = bundleLifecycle.blockEditors(baseGui && baseGui.blockEditors);
+    const baseGui = memberCleanup.gui(Scratch.gui);
+    const api = baseGui && baseGui.blockEditors;
     if (!api || api.apiVersion !== 1) return baseGui;
     const registrations = new Set(['registerSchema', 'registerSchemaBundle', 'registerSourceEditor', 'registerFixedInputEditor']);
     const editors = new Proxy({}, {
@@ -311,7 +327,7 @@
           return (opcode, ...args) => target.getOpcodeFunction(rewriteBundleOpcode(opcode), ...args);
         }
         const value = Reflect.get(target, property, target);
-        return typeof value === 'function' ? bundleLifecycle.hostMethod(target, property, value) : value;
+        return typeof value === 'function' ? memberCleanup.hostMethod(target, property, value) : value;
       },
     });
     const baseVm = Scratch.vm;
@@ -319,7 +335,7 @@
       get(target, property) {
         if (property === 'runtime') return runtime;
         const value = Reflect.get(target, property, target);
-        return typeof value === 'function' ? bundleLifecycle.hostMethod(target, property, value) : value;
+        return typeof value === 'function' ? memberCleanup.hostMethod(target, property, value) : value;
       },
     });
     const extensions = Object.create(Scratch.extensions);
@@ -355,6 +371,7 @@
     components.set(componentId, registration);
   };
 
+  try {
 loadComponent("kubohiroyakamishibairuntime4", function (Scratch) {
 // Name: Kamishibai DSL 4.0 Runtime
 // Kamishibai capabilities: simple-speech-v1
@@ -31139,13 +31156,17 @@ Scratch.extensions.register(teachableMachineExtension);
 })();
 });
 
+  } catch (error) {
+    memberCleanup.dispose([...components.values()].reverse());
+    throw error;
+  }
   class StaticExtensionBundle {
     constructor() {
       this.delegates = new Map();
     }
 
     dispose() {
-      return bundleLifecycle.dispose([...components.values()].reverse());
+      return memberCleanup.dispose([...components.values()].reverse());
     }
 
 

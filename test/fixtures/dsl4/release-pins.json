@@ -18,7 +18,7 @@
     "@kubohiroya/turbowarp-teachable-machine": "4.6.1"
   },
   "devDependencies": {
-    "@kubohiroya/sb3-toolchain": "0.35.3"
+    "@kubohiroya/sb3-toolchain": "0.38.0"
   },
   "supportDependencies": {
     "@teachablemachine/pose": "0.8.6",

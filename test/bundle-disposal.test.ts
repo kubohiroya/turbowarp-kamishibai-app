@@ -5,8 +5,6 @@ import {runInNewContext} from 'node:vm';
 import {buildExtensionBundles} from '@kubohiroya/sb3-toolchain';
 import {test} from 'vitest';
 
-import {addBundleDisposal} from '../scripts/sb3/bundle-disposal.ts';
-
 const header = (id: string) =>
   `// Name: ${id}\n// ID: ${id}\n// Description: A test member.\n// By: Test\n// License: MPL-2.0\n// Unsandboxed: required\n`;
 
@@ -61,6 +59,7 @@ function bundleSource() {
         members,
         recoveryCapsule: false,
         blockEditorRegistrations: true,
+        memberCleanup: true,
       },
     ],
     extensionContents: contents,
@@ -125,7 +124,7 @@ function createHost(source: string) {
 }
 
 test('a disposed bundle leaves nothing that acts in the next project', async () => {
-  const {runtime, vm, editors, errors, load} = createHost(addBundleDisposal(bundleSource()));
+  const {runtime, vm, editors, errors, load} = createHost(bundleSource());
   const first = load();
   assert.equal(editors.size, 1);
 
@@ -151,19 +150,10 @@ test('a disposed bundle leaves nothing that acts in the next project', async () 
 });
 
 test('a bundle in use still releases and restores its editors around a project', () => {
-  const {runtime, editors, load} = createHost(addBundleDisposal(bundleSource()));
+  const {runtime, editors, load} = createHost(bundleSource());
   load();
   runtime.emit('RUNTIME_DISPOSED');
   assert.equal(editors.size, 0);
   runtime.emit('PROJECT_LOADED');
   assert.equal(editors.size, 1);
-});
-
-test('refuses a bundle that already has a dispose() or has changed shape', () => {
-  const source = bundleSource();
-  assert.throws(() => addBundleDisposal(addBundleDisposal(source)), /already has a dispose/u);
-  assert.throws(
-    () => addBundleDisposal(source.replace('baseGui && baseGui.blockEditors', 'other')),
-    /no longer has 1 of/u,
-  );
 });

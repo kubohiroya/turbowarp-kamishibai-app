@@ -14,7 +14,6 @@ import {
   createDsl4TeachableMachineExtensionSource,
   readDsl4TeachableMachineRuntimeSite,
 } from './teachable-machine-runtime.ts';
-import {addBundleDisposal} from './bundle-disposal.ts';
 import {dsl4PlaybackRuntimeSite} from './playback-runtime-site.ts';
 import {installDsl4PackagedRuntimeComponent} from '../../dist/builder/dsl4-source.js';
 import {createDsl4ProductionSourceFrontend} from '../../dist/builder/dsl4-source-frontend.js';
@@ -167,6 +166,9 @@ const extensionBundle = Object.freeze({
   members: [...bundleMemberIds],
   recoveryCapsule: false,
   blockEditorRegistrations: true,
+  // The loader disposes the extension before every project load. Not every member ends itself, and one left behind
+  // would keep its block editors and start the story a second time.
+  memberCleanup: true,
   // TurboWarp Plus shows each member, and each group the runtime declares, as a palette group of its own, drawn in
   // the member's colours. Other editors show one category.
   paletteGroups: 'members',
@@ -712,7 +714,7 @@ export async function createDsl4RuntimeBundleSource({
   });
   const source = bundled.extensionContents.get(extensionId);
   assert(source, 'The DSL 4.0 runtime bundle source was not generated.');
-  const text = addBundleDisposal(String(source))
+  const text = String(source)
     .replace(/^ +(?=\t)/gmu, '')
     .replace(
       '\n// ID:',
