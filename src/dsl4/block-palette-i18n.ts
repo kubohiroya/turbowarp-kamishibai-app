@@ -134,22 +134,46 @@ export function withDsl4PaletteGroups<T extends {blocks: readonly unknown[]}>(
   const groupOf = new Map(
     groups.flatMap((group) => group.opcodes.map((opcode) => [opcode, group.id])),
   );
+  // The first group holds the hats of both kinds of story, so its listed order is the palette's.
+  const first = groups[0]?.opcodes ?? [];
+  const position = (block: unknown) => {
+    const opcode =
+      block && typeof block === 'object' ? (block as {opcode?: unknown}).opcode : undefined;
+    const index = first.indexOf(String(opcode));
+    return index < 0 ? first.length : index;
+  };
   return {
     ...info,
     groups: groups.map(({opcodes: _opcodes, badge, ...group}) => ({
       ...group,
       ...(badge && iconSvg ? {menuIconURI: dsl4BadgedIconURI(iconSvg, badge)} : {}),
     })),
-    blocks: info.blocks.map((block) => {
-      const opcode =
-        block && typeof block === 'object' ? (block as {opcode?: unknown}).opcode : undefined;
-      const group = typeof opcode === 'string' ? groupOf.get(opcode) : undefined;
-      return group ? {...(block as object), paletteGroup: group} : block;
-    }),
+    blocks: [...info.blocks]
+      .sort((left, right) => position(left) - position(right))
+      .map((block) => {
+        const opcode =
+          block && typeof block === 'object' ? (block as {opcode?: unknown}).opcode : undefined;
+        const group = typeof opcode === 'string' ? groupOf.get(opcode) : undefined;
+        return group ? {...(block as object), paletteGroup: group} : block;
+      }),
   };
 }
 
 const narrativeColors = {color1: '#98683d', color2: '#805731', color3: '#684629'} as const;
+
+/**
+ * The declarations as the runtime's palette offers them. With its one settings hat,
+ * `embeddedYamlConfig`, the story hat and the include block make a whole block script by dragging.
+ */
+export function dsl4RuntimePaletteDeclarations(blocks: readonly object[]) {
+  return blocks.map((block) => {
+    const definition = {...(block as Record<string, unknown>)};
+    delete definition.paletteGroup;
+    if (definition.opcode === 'kamishibai' || definition.opcode === 'includeBlocks')
+      delete definition.hideFromPalette;
+    return definition;
+  });
+}
 
 /** The groups of the retired Block Script extension, still written for bases that predate the merge. */
 export const dsl4AuthoringPaletteGroups: readonly Dsl4PaletteGroup[] = Object.freeze([
@@ -239,17 +263,17 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       textStyle: '文字の書式 [NAME] = JSON [VALUE]',
       variable: '変数 [NAME] = JSON [VALUE]',
       constant: '定数 [NAME] = JSON [VALUE]',
-      macro: '命令マクロ [NAME] = JSON [VALUE]',
-      includeMacro: '命令マクロ [MACRO] を呼ぶ 引数 JSON [ARGS]',
-      titleScreen: '起動画面の作品情報 = JSON [VALUE]',
-      ending: '自然終演の設定 = JSON [VALUE]',
+      macro: '命令のまとまり [NAME] = JSON [VALUE]',
+      includeMacro: '命令のまとまり [MACRO] を使う 引数 JSON [ARGS]',
+      titleScreen: '表紙に出す題名と作者 = JSON [VALUE]',
+      ending: '台本の終わりに到達したときの設定 = JSON [VALUE]',
       cover: '表紙 = JSON [VALUE]',
       loading: '読み込み画面 = JSON [VALUE]',
-      recognition: '認識 = JSON [VALUE]',
+      recognition: 'カメラでポーズや画像を見分ける設定 = JSON [VALUE]',
       viewport: '表示領域 = JSON [VALUE]',
-      scene: 'シーン [SCENE] 属性 JSON [PROPERTIES]',
-      actionFragment: '命令の断片',
-      includeActions: '命令の断片 [LABEL] を取り込む',
+      scene: 'シーン [SCENE] 追加の設定 JSON [PROPERTIES]',
+      actionFragment: '命令の部品',
+      includeActions: '命令の部品 [LABEL] を取り込む',
       useSection: 'この部分を使う [ENABLED]',
       actionOptions: '命令の追加設定 JSON [PROPERTIES]',
       poseSteps: '登場人物 [TARGET] のポーズを順に認識する',
@@ -261,10 +285,10 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       localizedSceneLabels: 'シーン [SCENE] の表示ラベル',
       localizedLabel: 'ラベル [LABEL] 表示文 [TEXT]',
       setTextLabel:
-        '文字の登場人物 [TARGET] をラベルID [LABEL] にする 書式 [STYLE] 固定ID [STABLEID]',
+        '文字の登場人物 [TARGET] をラベルID [LABEL] にする 書式 [STYLE] アンカー [ANCHOR]',
       sayLine: '登場人物 [TARGET] が台詞ID [LINE] を言う 送り [WAIT] 追加設定 JSON [OPTIONS]',
       narrativeIf: ['もし [CONDITION] ならば', 'でなければ'],
-      narrativeRepeat: '[TIMES] 回くりかえす 回次の名前 [AS]',
+      narrativeRepeat: '[TIMES] 回くりかえす 何回目かを入れる名前 [AS]',
       narrativeForEach: '一覧 [ITEMS] を順番に それぞれ [AS] について',
       narrativeReference: '[SCOPE] の [COLUMN]',
       narrativeVariable: '台本の変数 [NAME]',
@@ -274,7 +298,7 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       narrativeLogicList: '[OP] 条件の一覧 [VALUES]',
       narrativeNot: '[VALUE] ではない',
       customAction:
-        '登場人物 [TARGET] の独自の命令 [COMMAND] 引数 JSON [ARGUMENTS] 固定ID [STABLEID]',
+        '登場人物 [TARGET] の独自の命令 [COMMAND] 引数 JSON [ARGUMENTS] アンカー [ANCHOR]',
     },
     menus: {
       sectionEnabled: {on: '✅ オン', off: '🚫 オフ'},
@@ -315,17 +339,18 @@ export const dsl4RuntimePaletteGroups: readonly Dsl4PaletteGroup[] = Object.free
     color2: '#683f8f',
     color3: '#563375',
     opcodes: [
+      // A block script from its hat down, then the blocks of an embedded YAML story.
       'kamishibai',
       'kamishibaiConfig',
+      'embeddedYamlConfig',
+      'scene',
       'includeBlocks',
       'property',
-      'scene',
       'actionFragment',
       'includeActions',
       'useSection',
       'embeddedYamlRoot',
       'embeddedYaml',
-      'embeddedYamlConfig',
       'embeddedYamlInclude',
       'localizationSettings',
       'localizationTrack',
@@ -521,7 +546,7 @@ export const dsl4RuntimeTranslations: Dsl4BlockTranslations = Object.freeze({
       ...dsl4AuthoringTranslations.ja!.blocks,
       embeddedYamlRoot: '組込YAMLの起点 [VERSION] [DOCUMENT]',
       embeddedYaml: '組込YAML [DOCUMENT]',
-      embeddedYamlConfig: '組込YAMLの設定 [DOCUMENT]',
+      embeddedYamlConfig: '紙芝居の設定 [DOCUMENT]',
       embeddedYamlInclude: '組込YAMLを取り込む [DOCUMENT]',
       stage: '背景を [BACKDROP] にする',
       bgm: 'BGM [SOUND] を流す',
@@ -538,14 +563,14 @@ export const dsl4RuntimeTranslations: Dsl4BlockTranslations = Object.freeze({
       wait: '[SECONDS] 秒待つ',
       debugger: 'デバッガーで止める',
       broadcastMessageAndWait: '[MESSAGE] を送って待つ',
-      transition: '[LAYER] を [EFFECT] で [SECONDS] 秒かけて切り替える 保持秒数 [HOLD]',
+      transition: '[LAYER] を [EFFECT] で [SECONDS] 秒かけて切り替える そのまま待つ秒数 [HOLD]',
       presentationEffect:
         '[SCOPE] に [EFFECT] の演出を [SECONDS] 秒適用する パラメーター JSON [PARAMS]',
       goto: 'シーン [SCENE] へ移る',
       branch: '分岐 [BRANCH] を選ぶ',
       setVariable: '台本の変数 [NAME] を [VALUE] にする 型 [TYPE]',
       changeVariable: '台本の変数 [NAME] を [BY] ずつ変える',
-      toggleVariable: '台本の変数 [NAME] を反転する',
+      toggleVariable: '台本の変数 [NAME] の「はい」と「いいえ」を入れ替える',
       keyInputToChangeScene: 'キー入力で移る 行き先 [ROUTES]',
       touchInputToChangeScene: '登場人物へのタッチで移る 行き先 [ROUTES]',
       poseInputToChangeScene: 'ポーズで移る 行き先 [ROUTES]',

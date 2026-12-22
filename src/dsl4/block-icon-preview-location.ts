@@ -1,4 +1,5 @@
 import {dsl4AuthoringBlockName, isDsl4LabeledBlockSourceHat} from './block-source-shared.js';
+import {mergeKamishibaiConfigurationDeclarations} from './embedded-yaml-include-views.js';
 import {mapDsl4IncludeEntries, readDsl4IncludeEntries} from './source-include-entries.js';
 import {isSeq, parse, parseDocument} from 'yaml';
 import {extractDsl4BlockSourcesFromProject} from './turbowarp-yaml-json-block-source.js';
@@ -10,6 +11,7 @@ import {
   readKamishibaiGraphPreviewSources,
   translateKamishibaiGraphPreviewTrackReferences,
 } from './embedded-yaml-graph-views.js';
+import {joinKamishibaiDocumentSettingsHats} from './settings-hats.js';
 import {readKamishibaiDocumentViewSource} from './embedded-yaml-project-views.js';
 import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
 import {stripSchemaLineCommentBlocks} from './embedded-yaml-schema-comments.js';
@@ -128,14 +130,19 @@ async function yieldPreviewTurn(signal: AbortSignal | undefined) {
 export async function projectDsl4NamedBlockIconPreview(
   project: RecordValue,
   frontend: Dsl4SourceFrontend,
-  limits: {maxSourceBytes: number; maxAssetFiles: number; maxTotalAssetBytes: number},
+  limits: {
+    maxSourceBytes: number;
+    maxAssetFiles: number;
+    maxTotalAssetBytes: number;
+    historyNavigationAvailable?: boolean;
+  },
   {
     signal,
     localizedStoryEnabled = false,
   }: {signal?: AbortSignal; localizedStoryEnabled?: boolean} = {},
 ) {
   await yieldPreviewTurn(signal);
-  const candidate = structuredClone(project);
+  const candidate = joinKamishibaiDocumentSettingsHats(structuredClone(project));
   const selected = kamishibaiDocumentOwner(candidate);
   if (!selected || !record(selected.owner.source) || typeof selected.owner.source.text !== 'string')
     return null;
@@ -320,7 +327,9 @@ export async function projectDsl4NamedBlockIconPreview(
           b.fields = {};
           b.inputs = {LABEL: [1, [10, label(path)]]};
         }
-    const extracted = extractDsl4BlockSourcesFromProject(candidate);
+    const extracted = extractDsl4BlockSourcesFromProject(
+      mergeKamishibaiConfigurationDeclarations(candidate),
+    );
     const originalPath = (path: string) => rootPaths.get(extracted.sourceLocations[path]!.blockId)!;
     return {
       project: prepared,

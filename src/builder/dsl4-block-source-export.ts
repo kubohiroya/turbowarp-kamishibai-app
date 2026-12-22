@@ -1,3 +1,4 @@
+import {dsl4StandardProductionFeatureFlags as standard} from '../dsl4/feature-flags.js';
 import {extractEmbeddedYamlDocumentSources} from '../dsl4/embedded-yaml-migration.js';
 import {readFile, stat} from 'node:fs/promises';
 import path from 'node:path';
@@ -215,7 +216,7 @@ export async function exportDsl4BlockSourcesToYaml(options: {
     );
   }
 
-  const localizedStoryEnabled = options.localizedStoryEnabled ?? false;
+  const localizedStoryEnabled = options.localizedStoryEnabled ?? standard.dsl4LocalizedStory;
   let blockSourceSet;
   try {
     const storage = project.extensionStorage ?? {},

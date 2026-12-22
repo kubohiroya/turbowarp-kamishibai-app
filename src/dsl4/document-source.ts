@@ -12,11 +12,12 @@ interface DocumentSourceStartupEnvironment {
 export function readKamishibaiDocumentSourceFlag(
   environment: DocumentSourceStartupEnvironment = globalThis as DocumentSourceStartupEnvironment,
 ): boolean {
-  if (environment.TW_PLUS_DOCUMENT_SOURCE === true) return true;
+  if (typeof environment.TW_PLUS_DOCUMENT_SOURCE === 'boolean')
+    return environment.TW_PLUS_DOCUMENT_SOURCE;
   const search = environment.location?.search;
-  return (
-    typeof search === 'string' && new URLSearchParams(search).get('twPlusDocumentSource') === '1'
-  );
+  const value =
+    typeof search === 'string' ? new URLSearchParams(search).get('twPlusDocumentSource') : null;
+  return value !== '0' && value !== 'false';
 }
 
 /** Fixed once when the owner runtime starts, so an opened project cannot widen it. */

@@ -107,10 +107,10 @@ scenes:
   opening:
     - wait:
         seconds: 1
-        stableId: first-wait
+        anchor: first-wait
     - wait:
         seconds: 2
-        stableId: second-wait
+        anchor: second-wait
 `;
 
 test('resolves core and startup-fixed custom quiesce modes with finish-only fallback', () => {

@@ -255,7 +255,11 @@ export function createDsl4TurboWarpPreviewSessionFactory(optionsInput: unknown) 
         stageEdgeDoubleTapEnabled: featureFlags.dsl4StageEdgeDoubleTap,
         playbackNavigationBoundariesEnabled: featureFlags.dsl4PlaybackNavigationBoundaries,
         playbackTextNavigationEnabled: featureFlags.dsl4PlaybackTextNavigation,
-        historyLimits: options.historyLimits,
+        historyLimits:
+          options.historyLimits ??
+          (options.historyNavigationAvailable
+            ? {maxActionEntries: 4096, maxSceneVisits: 1024}
+            : undefined),
         ...(options.skipOverride === undefined ? {} : {skipOverride: options.skipOverride}),
         port: environment.port,
         debugExecution: featureFlags.dsl4Debugger

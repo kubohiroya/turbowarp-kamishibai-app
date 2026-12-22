@@ -1,5 +1,6 @@
 import type {Dsl4RuntimeBinding} from '../dsl4/runtime-contract.js';
 import type {Dsl4DistributionProfile} from './dsl4-compiled-profile.js';
+import {dsl4StandardProductionFeatureFlags} from '../dsl4/feature-flags.js';
 import {resolveDsl4BuildFeatureFlags} from './dsl4-build-feature-flags.js';
 import {randomBytes} from 'node:crypto';
 import {readFile, rename, rm, writeFile} from 'node:fs/promises';
@@ -135,8 +136,6 @@ export async function buildDsl4RuntimeComponentFile(options: {
   if (!options.sourceFrontend || typeof options.sourceFrontend.parse !== 'function') {
     throw new TypeError('sourceFrontend must provide parse');
   }
-  const rootBinaryEntriesEnabled =
-    isRecord(options.featureFlags) && options.featureFlags.dsl4RootBinaryEntryPackaging === true;
   // The build decides from the entry source whether it composes included sources, so the candidate
   // is read back under the graph limit: it is never smaller than what the build allowed.
   const sourceLimits = resolveDsl4BuildSourceLimits({
@@ -172,15 +171,26 @@ export async function buildDsl4RuntimeComponentFile(options: {
     Array.isArray(baseProject.extensions) &&
     baseProject.extensions.includes('kubohiroyakamishibai4') &&
     typeof baseProject.extensionURLs?.kubohiroyakamishibai4 === 'string';
-  const {runtimeFeatureFlags} = resolveDsl4BuildFeatureFlags(options.featureFlags);
-  // The opt-in authoring base already carries the matching runtime. The published replacement
-  // bundles have localization disabled; the component builder checks the base capability.
-  const runtimeExtensionSource =
-    usesStandardRuntime && !runtimeFeatureFlags.dsl4LocalizedStory
-      ? await (runtimeFeatureFlags.dsl4NarrativeControl
-          ? readDsl4NarrativeRuntimeExtensionSource()
-          : readDsl4PlaybackRuntimeExtensionSource())
-      : undefined;
+  // Only a Packager adapter exposes the ZIP entries. Direct editor loads need embedded data.
+  const featureFlags =
+    usesStandardRuntime && (options.featureFlags === undefined || isRecord(options.featureFlags))
+      ? {
+          ...dsl4StandardProductionFeatureFlags,
+          dsl4RootBinaryEntryPackaging:
+            options.runtimeBinding === 'remote-cacheable' && options.assetConfig === undefined,
+          ...options.featureFlags,
+        }
+      : options.featureFlags;
+  const {runtimeFeatureFlags, dsl4RootBinaryEntryPackaging: rootBinaryEntriesEnabled} =
+    resolveDsl4BuildFeatureFlags(featureFlags);
+  const historyNavigationAvailable =
+    options.historyNavigationAvailable ?? runtimeFeatureFlags.dsl4CompletedSceneNavigation;
+  // Standard playback bundles provide macro and localization support even for older base files.
+  const runtimeExtensionSource = usesStandardRuntime
+    ? await (runtimeFeatureFlags.dsl4NarrativeControl
+        ? readDsl4NarrativeRuntimeExtensionSource()
+        : readDsl4PlaybackRuntimeExtensionSource())
+    : undefined;
   // Works fetch PoseNet from the Kamishibai site and share it through Cache Storage; a build whose
   // asset profile forbids the network embeds the model data instead.
   const poseNetBundle = usesStandardRuntime
@@ -224,13 +234,13 @@ export async function buildDsl4RuntimeComponentFile(options: {
     ...(options.maxAssetLockBytes === undefined
       ? {}
       : {maxAssetLockBytes: options.maxAssetLockBytes}),
-    ...(options.featureFlags === undefined ? {} : {featureFlags: options.featureFlags}),
+    ...(featureFlags === undefined ? {} : {featureFlags}),
     ...(options.maxSourceFiles === undefined ? {} : {maxSourceFiles: options.maxSourceFiles}),
     ...(options.maxTotalSourceBytes === undefined
       ? {}
       : {maxTotalSourceBytes: options.maxTotalSourceBytes}),
     ...(options.maxIncludeDepth === undefined ? {} : {maxIncludeDepth: options.maxIncludeDepth}),
-    historyNavigationAvailable: options.historyNavigationAvailable ?? false,
+    historyNavigationAvailable,
     replaceExisting: options.replaceExisting ?? false,
     ...(options.distributionProfile === undefined
       ? {}
@@ -261,7 +271,7 @@ export async function buildDsl4RuntimeComponentFile(options: {
         maxAssetFiles: options.maxAssetFiles,
         maxAssetFileBytes: options.maxAssetFileBytes,
         maxTotalAssetBytes: options.maxTotalAssetBytes,
-        historyNavigationAvailable: options.historyNavigationAvailable ?? false,
+        historyNavigationAvailable,
         localizedStoryEnabled: runtimeFeatureFlags.dsl4LocalizedStory,
         ...(options.subtleCrypto === undefined ? {} : {subtleCrypto: options.subtleCrypto}),
       });
@@ -279,10 +289,13 @@ export async function buildDsl4RuntimeComponentFile(options: {
     // The transaction installs the output filename it was given.
     outputPath: outputPaths[outputFilename] ?? outputFilename,
     runtimeComponent: built.runtimeComponent,
+    warnings: built.warnings,
     ...(composed === undefined ? {} : {imageTargets: composed.report}),
   }) as {
     outputPath: string;
     runtimeComponent: typeof built.runtimeComponent;
+    /** Near-limit warnings from parsing the story; the build still succeeded. */
+    warnings: typeof built.warnings;
     imageTargets?: Dsl4ImageTargetReport;
   };
 }

@@ -262,9 +262,53 @@ function section(root: FakeElement, name: string) {
   return requireByAttribute(root, 'data-dsl4-settings-section', name);
 }
 
+test('authoring settings dispatch both build profiles and prevent re-entry while saving', () => {
+  const document = createFakeDocument();
+  const builds: string[] = [];
+  const state = {enabled: false, busy: false, status: '作品フォルダーを開いてください'};
+  const settings = createDsl4PlaybackSettings({
+    document,
+    mount: document.body,
+    preferences: createDsl4PlaybackPreferences(),
+    onClose() {},
+    onOpenStoryFile() {},
+    onBuild: (profile) => builds.push(profile),
+    getBuildState: () => state,
+  });
+  const root = settings.element as unknown as FakeElement;
+  settings.show({features: allFeatures, locale: 'ja', context: 'title'});
+  const source = requireByAttribute(root, 'data-dsl4-settings-build', 'source');
+  const compiled = requireByAttribute(root, 'data-dsl4-settings-build', 'compiled');
+  assert.equal(source.disabled, true);
+  assert.equal(compiled.disabled, true);
+  state.enabled = true;
+  settings.refreshBuild();
+  source.click();
+  compiled.click();
+  state.busy = true;
+  state.status = '保存中';
+  settings.refreshBuild();
+  assert.equal(
+    requireByAttribute(root, 'data-dsl4-settings-build-status', 'true').textContent,
+    '保存中',
+  );
+  source.click();
+  settings.close();
+  assert.equal(settings.isOpen(), true);
+  assert.deepEqual(builds, ['source', 'compiled']);
+  state.busy = false;
+  settings.refreshBuild();
+  settings.close();
+  assert.equal(settings.isOpen(), false);
+  settings.show({features: allFeatures, locale: 'ja', context: 'playback'});
+  assert.equal(section(root, 'source').hidden, true);
+  settings.dispose();
+});
+
 test('the title shows device audio settings and the supported story settings', () => {
   const {settings, root} = mountSettings();
   settings.show({features: {...dsl4NoPlaybackFeatures, bgm: true}, locale: 'ja', context: 'title'});
+  assert.equal(section(root, 'source').hidden, true);
   assert.equal(section(root, 'audio').hidden, false);
   assert.equal(requireByAttribute(root, 'data-dsl4-settings-channel-row', 'bgm').hidden, false);
   assert.equal(requireByAttribute(root, 'data-dsl4-settings-channel-row', 'effects').hidden, false);
@@ -436,7 +480,7 @@ test('closing reports the context it was opened in, from the button, backdrop, o
   settings.show({features: allFeatures, locale: 'en', context: 'playback'});
   requireByAttribute(root, 'data-dsl4-settings-done', 'true').click();
 
-  settings.show({features: allFeatures, locale: 'ja', context: 'menu'});
+  settings.show({features: allFeatures, locale: 'ja', context: 'title'});
   assert.equal(section(root, 'progress').hidden, false);
   assert.equal(section(root, 'recognition').hidden, false);
   assert.equal(requireByAttribute(root, 'data-dsl4-settings-paused', 'true').hidden, true);
@@ -444,7 +488,7 @@ test('closing reports the context it was opened in, from the button, backdrop, o
   const done = requireByAttribute(root, 'data-dsl4-settings-done', 'true');
   assert.equal(done.textContent, '閉じる');
   done.click();
-  assert.deepEqual(calls, ['close:playback', 'close:title', 'close:playback', 'close:menu']);
+  assert.deepEqual(calls, ['close:playback', 'close:title', 'close:playback', 'close:title']);
 
   const ignored = document.dispatchKey('Escape');
   assert.equal(ignored.propagationStopped, false, 'a closed screen leaves Esc alone');
@@ -574,10 +618,8 @@ test('the settings offer both audio channels for a story without audio in every 
   effects.dispatch('input');
   assert.equal(preferences.getSnapshot().effects.volume, 40);
 
-  for (const context of ['title', 'menu'] as const) {
-    settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context});
-    assert.equal(section(root, 'audio').hidden, false);
-    assert.equal(effects.value, '40');
-    assert.equal(findByAttribute(root, 'data-dsl4-settings-empty', 'true').length, 0);
-  }
+  settings.show({features: dsl4NoPlaybackFeatures, locale: 'ja', context: 'title'});
+  assert.equal(section(root, 'audio').hidden, false);
+  assert.equal(effects.value, '40');
+  assert.equal(findByAttribute(root, 'data-dsl4-settings-empty', 'true').length, 0);
 });

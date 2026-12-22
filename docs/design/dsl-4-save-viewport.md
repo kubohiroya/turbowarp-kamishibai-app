@@ -19,7 +19,7 @@ viewport:
 
 原点はstage中央、xは右が正、yは上が正。safe areaを除いた矩形へ一様拡大して中央配置し、pointerには同じ変換の逆を使う。letterboxとcrop外の領域は入力対象外。publicationの保存バーはstageの外の行に置く。
 
-native `runtime.setStageSize`でWebGLとDOM overlayとVM mouse座標を揃える。前面動画はrendererの`scale-centered`、背景動画はnative video drawableを使い、plane・zIndexの意味は従来どおり。動画はpointerを遮らない。browser stageとpublicationではcanvas・overlayの積層全体を一緒に拡大する。cameraはcanvasの測定矩形を使い、Previewのtitle/menuも同じ表示mountに置く。
+native `runtime.setStageSize`でWebGLとDOM overlayとVM mouse座標を揃える。前面動画はrendererの`scale-centered`、背景動画はnative video drawableを使い、plane・zIndexの意味は従来どおり。動画はpointerを遮らない。browser stageとpublicationではcanvas・overlayの積層全体を一緒に拡大する。cameraはcanvasの測定矩形を使い、Previewのタイトルも同じ表示mountに置く。
 
 source graphではviewportをsingletonとして合成し、Story IRとcompiled artifactへ保持する。構造化ブロックではviewport定義をconfigへ格納する。live reloadでviewportが変わった場合は表示を保持する「現在actionから」を無効とし、scene/storyの再起動を使う。native寸法にはownerを持たせ、新owner成立後に旧ownerを解放しても新寸法を取り消さない。解放時のresize失敗はownerを保持して再試行する。
 
@@ -60,7 +60,7 @@ await store.dispose();
 4.0.40 から、再生用ランタイム（配布用 SB3 など）にセーブの画面を置く。Editor の再生では、host が台本の指紋を持つときだけ出る（未確認）。画面は `src/dsl4/platform/save-list.ts`、配線は `scripts/sb3/dsl4-runtime-extension-entry.ts` が持つ。画面は save を持たず、一覧の読み取り・保存・復元・停止を呼び出し側に任せる。
 
 - タイトル：host の `getSaveIdentity()` が返す作品に、同じ `sourceIntegrity` の save が1件以上あれば、開始の操作を「最初から再生」と表示し、「セーブデータ一覧」を出す。一覧から選んだ save は `start({save})` で再生する。host は save を復元してから `resumeFromSave()` で保存した action から続ける。最初の scene は通らない。
-- 再生中：Esc の設定に「セーブデータ一覧」を出す。設定は物語を quiesce して開いており、保存・復元はその quiesce を引き継ぐ。保存は capture の後で物語が動き出すため、設定が開いている間は quiesce し直す。復元は採用した時点で設定の quiesce を捨て、設定と一覧を閉じて `resumeFromSave()` で続ける。実行中の `start()` は復元後の物語が終わるまで待ち、終わればメニューを出す。「終了」は host を stop し、終わりと同じくメニューを出す。
+- 再生中：Esc の設定に「セーブデータ一覧」を出す。設定は物語を quiesce して開いており、保存・復元はその quiesce を引き継ぐ。保存は capture の後で物語が動き出すため、設定が開いている間は quiesce し直す。復元は採用した時点で設定の quiesce を捨て、設定と一覧を閉じて `resumeFromSave()` で続ける。実行中の `start()` は復元後の物語が終わるまで待ち、終わればタイトルに戻る。台本の終わりに到達した直後はタイトルの設定から最後まで再生した状態を保存できる。「終了」は host を stop し、最後のカードを省略してタイトルに戻る。
 - 指紋のない作品、IndexedDB を使えない環境では、どちらの入口も出さない。別の版の台本で作った save は復元を拒否されるため、一覧に出さない。保存できない場面（capture が拒否される履歴）では、理由を一覧に表示して save を作らない。
 - 一覧は保存日時（`savedAt`）、シーン（`runtime.sceneId`）と命令の位置、舞台の画面を出す。画面は保存の直前に renderer の `requestSnapshot` で撮り、幅192pxの JPEG にして slot の `thumbnail` に置く。SaveDataV1 には入れず、形式と上限を変えない。256KiB を超えるものや画像の data URL でないものは保存・表示しない。DOM の重ね表示（吹き出し・動画）は写らない。撮れなければ画面なしで保存する。
 - slot ID は保存ごとに新しく作り、既存の save を上書きしない。上限（32）に達したら保存を拒否し、削除を促す。

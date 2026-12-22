@@ -73,10 +73,12 @@ test('compiles the same-file and imported forms to the same ordered values as ha
   const origins = split.storyDocument.sourceOrigins as Record<string, {sourceId: string}>;
   assert.ok(Object.values(origins).some((origin) => origin.sourceId === 'story.k4.yml'));
   const defaultFrontend = createDsl4ProductionSourceFrontend(schema);
-  assert.equal(defaultFrontend.parse(source).diagnostics[0]?.code, 'K4-MACRO-FLAG-001');
+  assert.equal(defaultFrontend.parse(source).ok, true);
+  const disabled = createDsl4ProductionSourceFrontend(schema, {actionMacrosEnabled: false});
+  assert.equal(disabled.parse(source).diagnostics[0]?.code, 'K4-MACRO-FLAG-001');
 });
 
-test('binds a caller row before entering a macro, forwards params, and assigns unique stable IDs', () => {
+test('binds a caller row before entering a macro and forwards params', () => {
   const input = stringify({
     kamishibai: '4.0',
     macros: {
@@ -86,7 +88,7 @@ test('binds a caller row before entering a macro, forwards params, and assigns u
           {
             if: {
               condition: {param: 'enabled'},
-              then: [{wait: {seconds: {param: 'time'}, stableId: 'pause'}}],
+              then: [{wait: {seconds: {param: 'time'}}}],
             },
           },
         ],
@@ -144,18 +146,17 @@ test('binds a caller row before entering a macro, forwards params, and assigns u
   const actions = (
     result.storyDocument.scenes as {
       actions: {
-        stableId?: string;
+        anchor?: string;
         args: {seconds?: number};
         narrative?: {decision?: {condition: boolean}};
       }[];
     }[]
   )[0]!.actions;
-  const waits = actions.filter(({stableId}) => stableId);
+  const waits = actions.filter(({args}) => typeof args.seconds === 'number' && args.seconds > 0);
   assert.deepEqual(
     waits.map(({args}) => args.seconds),
     [0.25, 0.25, 0.75, 0.75],
   );
-  assert.equal(new Set(waits.map(({stableId}) => stableId)).size, 4);
   assert.deepEqual(
     actions.flatMap(({narrative}) => (narrative?.decision ? [narrative.decision.condition] : [])),
     [true, true, false, false],
@@ -304,19 +305,16 @@ test('CLI validates, builds compiled playback, and round-trips both YAML layouts
     await writeFile(path.join(directory, 'effects.k4.yml'), fragment);
     for (const [index, input] of [source, entry].entries()) {
       await writeFile(file, stringify({...parse(input), controls}));
-      const validated = await runCli(['validate-dsl4', '--input', file, '--action-macros'], quiet);
+      const validation = ['validate-dsl4', '--input', file];
+      const disabled = await runCli([...validation, '--no-action-macros'], quiet);
+      assert.ok(disabled && 'ok' in disabled && !disabled.ok);
+      const validated = await runCli(
+        index ? validation : [...validation, '--action-macros'],
+        quiet,
+      );
       assert.ok(validated && 'ok' in validated && validated.ok);
       const authored = await runCli(
-        [
-          'author-block-dsl',
-          '--input',
-          file,
-          '--base',
-          base,
-          '--output',
-          output,
-          '--action-macros',
-        ],
+        ['author-block-dsl', '--input', file, '--base', base, '--output', output],
         quiet,
       );
       assert.ok(authored && 'ok' in authored && authored.ok);
@@ -337,7 +335,7 @@ test('CLI validates, builds compiled playback, and round-trips both YAML layouts
       const exported = path.join(exportDirectory, String(index));
       await mkdir(exported, {recursive: true});
       const result = await runCli(
-        ['export-block-dsl', '--input', output, '--output-dir', exported, '--action-macros'],
+        ['export-block-dsl', '--input', output, '--output-dir', exported],
         quiet,
       );
       assert.ok(result && 'entryPath' in result && 'files' in result && 'outputPath' in result);
@@ -372,7 +370,6 @@ test('CLI validates, builds compiled playback, and round-trips both YAML layouts
       'production',
       '--channel',
       'bundled',
-      '--action-macros',
     ];
     await assert.rejects(
       runCli(build, quiet),
@@ -401,4 +398,23 @@ test('CLI validates, builds compiled playback, and round-trips both YAML layouts
   } finally {
     await rm(directory, {recursive: true, force: true});
   }
+});
+
+test('rejects an anchor inside a macro body, because each call would expand it separately', () => {
+  const result = frontend.parse(
+    stringify({
+      kamishibai: '4.0',
+      macros: {
+        pause: {
+          params: {time: 'number'},
+          actions: [{wait: {seconds: {param: 'time'}, anchor: 'pause'}}],
+        },
+      },
+      scenes: {
+        opening: [{include: {macro: 'pause', args: {time: 0.25}}}],
+      },
+    }),
+  );
+  assert.equal(result.ok, false);
+  assert.ok(result.diagnostics.some(({code}) => code === 'K4-ANCHOR-MACRO-001'));
 });

@@ -1,3 +1,5 @@
+import {removeKamishibaiSettingsHat} from './embedded-yaml-settings-hat.js';
+import {appendKamishibaiSettingsRows, joinKamishibaiDocumentSettingsHats} from './settings-hats.js';
 import {cloneKamishibaiDocumentProject} from './embedded-yaml-project-clone.js';
 import {installDsl4EmbeddedYamlRoot} from './embedded-yaml-hat.js';
 import {readReference} from '@kubohiroya/turbowarp-document-source';
@@ -122,7 +124,7 @@ function removeDerivedBodies(
         fail('VIEW_GRAPH_INVALID', 'Another script shares a derived view block.');
     for (const id of owned) delete blocks[id];
     root.block.next = null;
-    if (root === config) delete blocks[root.id];
+    if (root === config) removeKamishibaiSettingsHat(root.target, story.block, root.id);
     if (record(root.target.comments))
       for (const [id, comment] of Object.entries(root.target.comments))
         if (record(comment) && typeof comment.blockId === 'string' && owned.has(comment.blockId))
@@ -148,10 +150,11 @@ export interface KamishibaiViewBuildInput {
 }
 /** Read the current document view without reflecting it or changing live state. */
 export function readKamishibaiDocumentViewSource(
-  project: JsonObject,
+  input: JsonObject,
   reference: SourceDocumentReference,
   frontend?: Dsl4SourceFrontend,
 ): string {
+  const project = joinKamishibaiDocumentSettingsHats(input);
   const selected = owner(project),
     state = readDocumentViewMetadata(selected.owner, reference),
     kind = state?.activeKind,
@@ -232,7 +235,7 @@ export async function buildKamishibaiDocumentViewCandidate(
   },
 ): Promise<{project: JsonObject; source: string; summary: string}> {
   let {project, source} = input;
-  project = cloneKamishibaiDocumentProject(project);
+  project = joinKamishibaiDocumentSettingsHats(cloneKamishibaiDocumentProject(project));
   const {reference, request} = input;
   if (!['yaml-blocks', 'schema-blocks'].includes(request.kind))
     fail('REPRESENTATION_UNSUPPORTED', 'Choose YAML blocks or owner schema blocks.');
@@ -274,6 +277,10 @@ export async function buildKamishibaiDocumentViewCandidate(
       fail('VIEW_OCCUPIED', 'The document hat already has a body and will not be overwritten.');
     let descriptor: unknown;
     if (request.kind === 'schema-blocks') {
+      // Settings already connected to the document's hat join the ones its source holds.
+      const added = findRoot(project, reference, configOpcodeFor(selected.form));
+      const rows = added?.block.next;
+      if (added) added.block.next = null;
       const built = buildKamishibaiSchemaBlockView(project, {
         reference,
         source,
@@ -282,6 +289,12 @@ export async function buildKamishibaiDocumentViewCandidate(
         sourceFrontend: frontend,
       });
       project = built.project;
+      if (added)
+        appendKamishibaiSettingsRows(
+          findRoot(project, reference, configOpcodeFor(selected.form))!.target.blocks as JsonObject,
+          added.id,
+          rows,
+        );
       descriptor = {
         ...built.descriptor,
         baseSourceRevision: selected.source.integrity,
@@ -376,7 +389,8 @@ export async function buildKamishibaiDocumentPreviewArtifact(
   input: Omit<KamishibaiViewBuildInput, 'request'> & {kind: string},
   options: Parameters<typeof buildKamishibaiDocumentViewCandidate>[1],
 ) {
-  const {project, reference, kind} = input;
+  const {reference, kind} = input;
+  const project = joinKamishibaiDocumentSettingsHats(input.project);
   let previewSource = input.source;
   if (!['source', 'yaml-blocks', 'schema-blocks'].includes(kind))
     fail('REPRESENTATION_UNSUPPORTED', 'Choose source, YAML blocks or owner schema blocks.');

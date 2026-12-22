@@ -735,7 +735,7 @@ async function assertFreshBrowserBuiltStoryRuns(archive: unknown) {
     while (Date.now() < completionDeadline) {
       freshVm.runtime._step();
       const status = await extensionReporter(freshVm, 'statusReporter');
-      if (status === 'menu') break;
+      if (status === 'title') break;
       if (status === 'error') {
         assert.fail(
           `Fresh browser-built story failed: ${await extensionReporter(freshVm, 'lastErrorReporter')}`,
@@ -743,7 +743,7 @@ async function assertFreshBrowserBuiltStoryRuns(archive: unknown) {
       }
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    assert.equal(await extensionReporter(freshVm, 'statusReporter'), 'menu');
+    assert.equal(await extensionReporter(freshVm, 'statusReporter'), 'title');
   } finally {
     freshVm.quit();
   }
@@ -839,6 +839,7 @@ test('keeps the Bubble reveal entry and provenance aligned through sb3-toolchain
       ],
       recoveryCapsule: false,
       blockEditorRegistrations: true,
+      memberCleanup: true,
       paletteGroups: 'members',
       memberColors: 'member',
       metadata: expectedMetadata,
@@ -1176,6 +1177,8 @@ test('builds one self-contained DSL 4.0 release with a pinned runtime extension'
   assert.match(extensionSource, /data-dsl4-close-icon/u);
   assert.doesNotMatch(extensionSource, /kubohiroyaweblink/u);
   assert.doesNotMatch(extensionSource, /SB3-Toolchain-Reversible-Bundle-v1/u);
+  // Unloading the base SB3 ends every member, as it does for the published runtimes.
+  assert.match(extensionSource, /return memberCleanup\.dispose\(/u);
   assert.ok(
     entryOf(archive, 'project.json').byteLength < 16 * 1024 * 1024,
     'The compact bundle must stay within the default browser distribution build limit.',
@@ -1916,27 +1919,19 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'canNavigateToPreviousAction',
       'canNavigateToNextAction',
     ];
-    // The Block Script declarations the runtime now defines, in palette order; the source hats,
-    // legacy properties, includes and sections stay hidden from the palette.
-    const declarations = [
-      'asset',
-      'control',
-      'actor',
-      'textStyle',
-      'variable',
-      'constant',
-      'titleScreen',
-      'ending',
-      'cover',
-      'loading',
-      'recognition',
-      'viewport',
+    // The story structure group in the order of the palette: a block script from its hat down, then
+    // the embedded YAML blocks. The retired settings hat and legacy properties stay hidden.
+    const structure = [
+      'kamishibai',
+      'embeddedYamlConfig',
       'scene',
+      'includeBlocks',
       'actionFragment',
       'includeActions',
-      'actionOptions',
-      'poseSteps',
-      'poseStep',
+      'useSection',
+      'embeddedYamlRoot',
+      'embeddedYaml',
+      'embeddedYamlInclude',
       'localizationSettings',
       'localizationTrack',
       'localizedSceneLines',
@@ -1945,6 +1940,34 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'localizedLabel',
       'setTextLabel',
       'sayLine',
+      'actionOptions',
+      'customAction',
+      'yamlMap',
+      'yamlKey',
+      'yamlSequence',
+      'yamlItem',
+      'yamlScalar',
+      'yamlText',
+      'yamlTextLine',
+      'yamlLineComment',
+      'yamlInlineComment',
+    ];
+    const declarations = [
+      'asset',
+      'control',
+      'actor',
+      'textStyle',
+      'variable',
+      'constant',
+      'macro',
+      'titleScreen',
+      'ending',
+      'cover',
+      'loading',
+      'recognition',
+      'viewport',
+      'poseSteps',
+      'poseStep',
       'narrativeIf',
       'narrativeRepeat',
       'narrativeForEach',
@@ -1957,10 +1980,10 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'narrativeLogic',
       'narrativeLogicList',
       'narrativeNot',
-      'customAction',
+      'includeMacro',
     ];
     const bundledCommands = [
-      'embeddedYaml',
+      ...structure,
       ...declarations,
       ...commands,
       ...stateSurfaceReporters,
@@ -2048,7 +2071,7 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
   }
 });
 
-test('opens the non-embedded title and menu without validating a packaged story bundle', async () => {
+test('opens the non-embedded title and settings without validating a packaged story bundle', async () => {
   const result = await buildRelease();
   const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
   const opened: unknown[][] = [];
@@ -2110,26 +2133,22 @@ test('opens the non-embedded title and menu without validating a packaged story 
     const initialStartDeadline = Date.now() + 5_000;
     while (Date.now() < initialStartDeadline) {
       vm.runtime._step();
-      if ((await extensionReporter(vm, 'statusReporter')) === 'menu') break;
+      if ((await extensionReporter(vm, 'statusReporter')) === 'title') break;
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    const initialApplicationMenu = requireFirst(
-      findByAttribute(shellBody(restoreGlobals), 'data-dsl4-application-menu', 'true'),
-      'the queried element',
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+    const settings = requireByAttribute(
+      shellBody(restoreGlobals),
+      'data-dsl4-playback-settings',
+      'true',
     );
-    assert(initialApplicationMenu, 'The menu must not depend on a packaged story runtime.');
-    const initialReloadButton = requireFirst(
-      findByAttribute(initialApplicationMenu, 'data-dsl4-menu-action', 'reload'),
-      'the queried element',
+    assert.equal(settings.hidden, false);
+    assert.equal(
+      requireByAttribute(settings, 'data-dsl4-settings-section', 'source').hidden,
+      false,
     );
-    assert.equal(initialReloadButton.disabled, true);
-    assert.equal(initialReloadButton.getAttribute('aria-disabled'), 'true');
-    assert.equal(initialReloadButton.style.cursor, 'not-allowed');
-    requireFirst(
-      findByAttribute(initialApplicationMenu, 'data-dsl4-menu-action', 'about'),
-      'the queried element',
-    ).click();
+    assert.equal(requireByAttribute(settings, 'data-dsl4-settings-build', 'source').disabled, true);
+    requireByAttribute(settings, 'data-dsl4-settings-open', 'about').click();
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
     assertAppScreenOverlay(restoreGlobals, 'title', 'en');
     assert.equal(titleControls.style.display, 'block');
@@ -2138,9 +2157,12 @@ test('opens the non-embedded title and menu without validating a packaged story 
       0,
       'About must reuse the Stage title instead of opening a separate simplified dialog.',
     );
-    await extensionReporter(vm, 'closeTitle');
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
+    requireByAttribute(titleControls, 'data-dsl4-title-action', 'close').click();
+    assert.equal(settings.hidden, false);
+    requireByAttribute(settings, 'data-dsl4-settings-done', 'true').click();
     vm.greenFlag();
+    // Let the flag stop the previous title before waiting for the new one.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const titleDeadline = Date.now() + 5_000;
     while (Date.now() < titleDeadline) {
       vm.runtime._step();
@@ -2164,7 +2186,7 @@ test('opens the non-embedded title and menu without validating a packaged story 
     while (Date.now() < startupDeadline) {
       vm.runtime._step();
       const status = await extensionReporter(vm, 'statusReporter');
-      if (status === 'menu') break;
+      if (status === 'title') break;
       if (status === 'error') {
         assert.fail(`DSL 4.0 runtime failed: ${await extensionReporter(vm, 'lastErrorReporter')}`);
       }
@@ -2173,7 +2195,7 @@ test('opens the non-embedded title and menu without validating a packaged story 
     const finalStatus = await extensionReporter(vm, 'statusReporter');
     assert.equal(
       finalStatus,
-      'menu',
+      'title',
       `DSL 4.0 runtime remained ${finalStatus} at startup timeout; threads=${JSON.stringify(
         vm.runtime.threads.map(({topBlock, status, stack}: Record<string, unknown>) => ({
           topBlock,
@@ -2182,9 +2204,10 @@ test('opens the non-embedded title and menu without validating a packaged story 
         })),
       )}`,
     );
-    assertAppScreenOverlay(restoreGlobals, 'menu', 'en');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
 
     vm.greenFlag();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const secondTitleDeadline = Date.now() + 5_000;
     while (Date.now() < secondTitleDeadline) {
       vm.runtime._step();
@@ -2207,16 +2230,17 @@ test('opens the non-embedded title and menu without validating a packaged story 
     while (Date.now() < closeDeadline) {
       vm.runtime._step();
       const status = await extensionReporter(vm, 'statusReporter');
-      if (status === 'menu') break;
+      if (status === 'title') break;
       if (status === 'error') {
         assert.fail(`DSL 4.0 runtime failed: ${await extensionReporter(vm, 'lastErrorReporter')}`);
       }
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     assert.equal(closeBroadcastStarts, 0, 'The DOM close action must close the title directly.');
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    assertAppScreenOverlay(restoreGlobals, 'menu', 'en');
-    assert.equal(titleControls.style.display, 'none');
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
+    assert.equal(titleControls.style.display, 'block');
+    assert.equal(settings.hidden, false);
   } finally {
     vm.quit();
     restoreGlobals();
@@ -2225,7 +2249,7 @@ test('opens the non-embedded title and menu without validating a packaged story 
   }
 });
 
-async function assertNaturallyFinishedStoryReturnsToMenu(
+async function assertNaturallyFinishedStoryReturnsToTitle(
   archive: unknown,
   expectedDisplayNames: string[] = [],
 ) {
@@ -2281,40 +2305,14 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
     );
 
     await extensionReporter(vm, 'closeTitle');
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    assertAppScreenOverlay(restoreGlobals, 'menu', 'en');
-    assert.equal(titleControls.style.display, 'none');
-    const applicationMenus = findByAttribute(
-      shellBody(restoreGlobals),
-      'data-dsl4-application-menu',
-      'true',
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
+    assert.equal(titleControls.style.display, 'block');
+    assert.equal(
+      findByAttribute(shellBody(restoreGlobals), 'data-dsl4-application-menu', 'true').length,
+      0,
     );
-    assert.equal(applicationMenus.length, 1);
-    const applicationMenu = requireFirst(applicationMenus, 'the application menu');
-    assert.equal(applicationMenu.style.display, 'block');
-    for (const action of ['open', 'reload', 'about', 'settings']) {
-      const buttons = findByAttribute(applicationMenu, 'data-dsl4-menu-action', action);
-      assert.equal(buttons.length, 1);
-      const button = requireFirst(buttons, `the ${action} button`);
-      const icon = requireDefined(button.children[0], 'its icon');
-      const label = requireDefined(button.children[1], 'its label');
-      assert.equal(icon.tagName, 'SPAN');
-      assert.equal(icon.style.backgroundImage, `url("${applicationMenuIconDataUrls[action]}")`);
-      assert.equal(icon.getAttribute('aria-hidden'), 'true');
-      assert.match(
-        requireString(icon.style.filter, 'its filter'),
-        /invert\(1\).*saturate\(\.35\)/u,
-      );
-      assert.match(
-        requireString(icon.style.cssText, 'its inline style'),
-        /width:6\.6667cqw;height:6\.6667cqw/u,
-      );
-      assert.match(requireString(label.style.cssText, 'its inline style'), /font-size:2\.5333cqw/u);
-      assert.doesNotMatch(requireString(icon.style.cssText, 'its inline style'), /clamp|px/u);
-      assert.doesNotMatch(requireString(label.style.cssText, 'its inline style'), /clamp|px/u);
-    }
-
-    requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'settings').click();
+    requireByAttribute(titleControls, 'data-dsl4-title-action', 'config').click();
     const settings = requireByAttribute(
       shellBody(restoreGlobals),
       'data-dsl4-playback-settings',
@@ -2328,51 +2326,28 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
     requireByAttribute(settings, 'data-dsl4-settings-done', 'true').click();
     assert.equal(settings.hidden, true);
 
-    const aboutButton = requireFirst(
-      findByAttribute(applicationMenu, 'data-dsl4-menu-action', 'about'),
-      'the queried element',
-    );
-    aboutButton.click();
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
-    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
-    assert.equal(applicationMenu.style.display, 'none');
-    assert.equal(titleControls.style.display, 'block');
-    assert.equal(
-      findByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-shell', 'true').length,
-      0,
-    );
-    await extensionReporter(vm, 'closeTitle');
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    assertAppScreenOverlay(restoreGlobals, 'menu', 'en');
-    assert.equal(applicationMenu.style.display, 'block');
-
-    const reloadButton = requireFirst(
-      findByAttribute(applicationMenu, 'data-dsl4-menu-action', 'reload'),
-      'the queried element',
-    );
-    assert.equal(reloadButton.disabled, false);
-    assert.equal(reloadButton.getAttribute('aria-disabled'), 'false');
-    reloadButton.click();
+    requireByAttribute(titleControls, 'data-dsl4-title-action', 'start').click();
     let sawReloadStart = false;
     const reloadDeadline = Date.now() + 5_000;
     while (Date.now() < reloadDeadline) {
       vm.runtime._step();
       const status = await extensionReporter(vm, 'statusReporter');
       if (status === 'starting' || status === 'running') sawReloadStart = true;
-      if (sawReloadStart && status === 'menu') break;
+      if (sawReloadStart && status === 'title') break;
       if (status === 'error') {
         assert.fail(`DSL 4.0 reload failed: ${await extensionReporter(vm, 'lastErrorReporter')}`);
       }
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     assert.equal(sawReloadStart, true, 'Reload must start the packaged story again.');
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
 
     for (const target of vm.runtime.targets) {
       if (!target.isStage) target.setVisible(true);
     }
     vm.stopAll();
     vm.greenFlag();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const restartDeadline = Date.now() + 5_000;
     while (Date.now() < restartDeadline) {
       vm.runtime._step();
@@ -2382,7 +2357,6 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
     assertAppScreenOverlay(restoreGlobals, 'title', 'en');
     assert.equal(titleControls.style.display, 'block');
-    assert.equal(applicationMenu.style.display, 'none');
     assert.deepEqual(
       vm.runtime.targets
         .filter((target: {isStage: boolean}) => !target.isStage)
@@ -2399,8 +2373,8 @@ async function assertNaturallyFinishedStoryReturnsToMenu(
   }
 }
 
-test('returns a naturally finished embedded story to the menu and allows a restart', async () => {
-  await assertNaturallyFinishedStoryReturnsToMenu(await buildEmbeddedStoryRelease(), [
+test('returns a naturally finished embedded story to the title and allows a restart', async () => {
+  await assertNaturallyFinishedStoryReturnsToTitle(await buildEmbeddedStoryRelease(), [
     'Actor',
     'Narration',
   ]);
@@ -2478,7 +2452,7 @@ scenes:
 });
 
 test('starts an empty-name embedded block story instead of opening a story file', async () => {
-  await assertNaturallyFinishedStoryReturnsToMenu(await buildBlockStoryRelease());
+  await assertNaturallyFinishedStoryReturnsToTitle(await buildBlockStoryRelease());
 });
 
 test('starts the embedded block story from the initial title without pressing the green flag', async () => {
@@ -2517,16 +2491,11 @@ test('starts the embedded block story from the initial title without pressing th
       /海野 なぎさ/u,
     );
     await extensionReporter(vm, 'closeTitle');
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    const menu = requireFirst(
-      findByAttribute(shellBody(restoreGlobals), 'data-dsl4-application-menu', 'true'),
-      'the application menu after the story',
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+    assert.equal(
+      requireByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-action', 'start').disabled,
+      false,
     );
-    const reload = requireFirst(
-      findByAttribute(menu, 'data-dsl4-menu-action', 'reload'),
-      'the story restart button',
-    );
-    assert.equal(reload.disabled, false, 'The embedded story must have run and enabled restart.');
     assert.equal(
       findByAttribute(shellBody(restoreGlobals), 'data-dsl4-source-chooser', 'true').length,
       0,
@@ -2579,7 +2548,7 @@ test('keeps the Stage click script running through repeated clicks until the sto
       async () => Number(await extensionReporter(vm, 'currentActionNumberReporter')) === 2,
     );
     assert.deepEqual(runEvents, ['start']);
-    await stepUntil(appStatusIs('menu'));
+    await stepUntil(appStatusIs('title'));
     await stepUntil(() => runEvents.at(-1) === 'stop');
     assert.deepEqual(runEvents, ['start', 'stop']);
 
@@ -2810,7 +2779,7 @@ test('keeps the title artwork until the opening scene has set itself up', async 
   }
 });
 
-test('keeps the menu artwork through a replay until the opening scene has set itself up', async () => {
+test('keeps the title artwork through a replay until the opening scene has set itself up', async () => {
   const archive = await buildEmbeddedStoryRelease({replayFixture: true});
   const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
   const vm = new VirtualMachine();
@@ -2831,7 +2800,7 @@ test('keeps the menu artwork through a replay until the opening scene has set it
       (target: {getName(): string}) => target.getName() === 'Actor',
     );
     assert(actor, 'The packaged replay fixture must contain Actor.');
-    // What the actor went through since the replay was asked for, as each menu removal saw it.
+    // What the actor went through since the replay was asked for, as each title removal saw it.
     const visibility: boolean[] = [];
     const setVisible = actor.setVisible.bind(actor);
     actor.setVisible = (visible: boolean) => {
@@ -2839,10 +2808,10 @@ test('keeps the menu artwork through a replay until the opening scene has set it
       setVisible(visible);
     };
     const renderer = fakeRenderer(restoreGlobals.document);
-    const menuRemovals: boolean[][] = [];
+    const replayRemovals: boolean[][] = [];
     const removeOverlay = renderer.removeOverlay.bind(renderer);
     renderer.removeOverlay = (element: FakeElement) => {
-      if (element.dataset.dsl4AppScreenBackdrop === 'menu') menuRemovals.push([...visibility]);
+      if (element.dataset.dsl4AppScreenBackdrop === 'title') replayRemovals.push([...visibility]);
       removeOverlay(element);
     };
     vm.runtime.renderer = renderer;
@@ -2856,26 +2825,21 @@ test('keeps the menu artwork through a replay until the opening scene has set it
     }
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
     await extensionReporter(vm, 'closeTitle');
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    assertAppScreenOverlay(restoreGlobals, 'menu', 'en');
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
 
     visibility.length = 0;
-    menuRemovals.length = 0;
-    const applicationMenu = requireByAttribute(
-      shellBody(restoreGlobals),
-      'data-dsl4-application-menu',
-      'true',
-    );
-    requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'reload').click();
+    replayRemovals.length = 0;
+    requireByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-action', 'start').click();
     const replayDeadline = Date.now() + 5_000;
-    while (Date.now() < replayDeadline && menuRemovals.length === 0) {
+    while (Date.now() < replayDeadline && replayRemovals.length === 0) {
       vm.runtime._step();
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    // The previous run's actor is cleared and the opening scene shows it again, all under the menu
-    // artwork: the project's own Stage backdrop never shows between the menu and the first scene.
-    assert.equal(menuRemovals.length, 1, 'the replay must take the menu artwork away once');
-    const seen = requireDefined(menuRemovals[0], 'the menu removal');
+    // The previous run's actor is cleared and the opening scene shows it again, all under the title
+    // artwork: the project's own Stage backdrop never shows between the title and the first scene.
+    assert.equal(replayRemovals.length, 1, 'the replay must take the title artwork away once');
+    const seen = requireDefined(replayRemovals[0], 'the title removal');
     assert.equal(seen.at(-1), true, 'the opening scene must have shown its actor first');
     assert.equal(seen.includes(false), true, 'the replay must have cleared the previous actor');
     assert.equal(await extensionReporter(vm, 'statusReporter'), 'running');
@@ -2886,11 +2850,11 @@ test('keeps the menu artwork through a replay until the opening scene has set it
   }
 });
 
-test('returns an external-source story built from the minimal SB3 to the menu', async () => {
-  await assertNaturallyFinishedStoryReturnsToMenu(await buildExternalSourceStoryRelease());
+test('returns an external-source story built from the minimal SB3 to the title', async () => {
+  await assertNaturallyFinishedStoryReturnsToTitle(await buildExternalSourceStoryRelease());
 });
 
-test('opens a selected .k4.yml project from the menu without adding Scratch targets', async () => {
+test('opens a selected .k4.yml project from settings without adding Scratch targets', async () => {
   const result = await buildRelease();
   const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
   const source = createBrowserFile(
@@ -2931,16 +2895,8 @@ scenes:
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     await extensionReporter(vm, 'closeTitle');
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    const applicationMenu = requireFirst(
-      findByAttribute(shellBody(restoreGlobals), 'data-dsl4-application-menu', 'true'),
-      'the queried element',
-    );
-    assert(applicationMenu, 'The application menu must be mounted above the Stage.');
-    requireFirst(
-      findByAttribute(applicationMenu, 'data-dsl4-menu-action', 'open'),
-      'the queried element',
-    ).click();
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+    requireByAttribute(shellBody(restoreGlobals), 'data-dsl4-settings-open', 'story-file').click();
     const input = shellBody(restoreGlobals).children.find(
       (element: FakeElement) => element.tagName === 'INPUT' && element.type === 'file',
     );
@@ -2963,7 +2919,7 @@ scenes:
       vm.runtime._step();
       const status = await extensionReporter(vm, 'statusReporter');
       if (status === 'starting' || status === 'running') sawSelectedStory = true;
-      if (sawSelectedStory && status === 'menu') break;
+      if (sawSelectedStory && status === 'title') break;
       if (status === 'error') {
         assert.fail(
           `Selected DSL 4.0 story failed: ${await extensionReporter(vm, 'lastErrorReporter')}`,
@@ -2972,13 +2928,11 @@ scenes:
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     assert.equal(sawSelectedStory, true);
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    const reloadButton = requireFirst(
-      findByAttribute(applicationMenu, 'data-dsl4-menu-action', 'reload'),
-      'the queried element',
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+    assert.equal(
+      requireByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-action', 'start').disabled,
+      false,
     );
-    assert.equal(reloadButton.disabled, false);
-    assert.equal(reloadButton.getAttribute('aria-disabled'), 'false');
     assert.deepEqual(
       vm.runtime.targets.map((target: {getName(): string}) => target.getName()),
       ['Stage'],
@@ -3060,11 +3014,7 @@ scenes:
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
       await extensionReporter(vm, 'closeTitle');
-      assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-      const applicationMenu = requireFirst(
-        findByAttribute(shellBody(restoreGlobals), 'data-dsl4-application-menu', 'true'),
-        'the queried element',
-      );
+      assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
       const previewHost = requireById(shellBody(restoreGlobals), 'dsl4-web-preview-shell');
       assert(
         previewHost,
@@ -3076,9 +3026,10 @@ scenes:
       );
       assert.equal(previewHost.getAttribute('data-preview-presentation'), 'runtime');
       assert(findById(previewHost, 'dsl4-preview-reload-status-button'));
-      requireFirst(
-        findByAttribute(applicationMenu, 'data-dsl4-menu-action', 'open'),
-        'the queried element',
+      requireByAttribute(
+        shellBody(restoreGlobals),
+        'data-dsl4-settings-open',
+        'story-file',
       ).click();
       const chooser = requireFirst(
         findByAttribute(shellBody(restoreGlobals), 'data-dsl4-source-chooser', 'true'),
@@ -3117,16 +3068,23 @@ scenes:
   opening:
     - wait: 0.05
 `);
-      const buildMenuDeadline = Date.now() + 5_000;
-      while (Date.now() < buildMenuDeadline) {
+      const buildTitleDeadline = Date.now() + 5_000;
+      while (Date.now() < buildTitleDeadline) {
         vm.runtime._step();
-        if ((await extensionReporter(vm, 'statusReporter')) === 'menu') break;
+        if ((await extensionReporter(vm, 'statusReporter')) === 'title') break;
         await new Promise((resolve) => setTimeout(resolve, 10));
       }
-      assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-      const buildButton = requireFirst(
-        findByAttribute(applicationMenu, 'data-dsl4-menu-action', 'build'),
-        'the queried element',
+      assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+      requireByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-action', 'config').click();
+      const buildButton = requireByAttribute(
+        shellBody(restoreGlobals),
+        'data-dsl4-settings-build',
+        'source',
+      );
+      assert.equal(
+        requireByAttribute(shellBody(restoreGlobals), 'data-dsl4-settings-build', 'compiled')
+          .disabled,
+        false,
       );
       assert.equal(buildButton.hidden, false);
       assert.equal(buildButton.disabled, false);
@@ -3160,9 +3118,9 @@ scenes:
       );
       requireFirst(
         findByAttribute(runtimeErrorDialog, 'data-dsl4-runtime-error-action', 'menu'),
-        'the back-to-menu button',
+        'the back-to-title button',
       ).click();
-      assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
+      assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
       const distributionArchive = unzipSync(savedDistribution);
       const distributionProject = projectOf(
         JSON.parse(strFromU8(entryOf(distributionArchive, 'project.json'))),
@@ -3200,10 +3158,7 @@ scenes:
         vm.runtime._step();
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
-      requireFirst(
-        findByAttribute(applicationMenu, 'data-dsl4-menu-action', 'reload'),
-        'the queried element',
-      ).click();
+      requireByAttribute(shellBody(restoreGlobals), 'data-dsl4-title-action', 'start').click();
       const restartedDeadline = Date.now() + 5_000;
       while (Date.now() < restartedDeadline) {
         vm.runtime._step();
@@ -3352,13 +3307,10 @@ scenes:
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
       await extensionReporter(vm, 'closeTitle');
-      const applicationMenu = requireFirst(
-        findByAttribute(shellBody(restoreGlobals), 'data-dsl4-application-menu', 'true'),
-        'the queried element',
-      );
-      requireFirst(
-        findByAttribute(applicationMenu, 'data-dsl4-menu-action', 'open'),
-        'the queried element',
+      requireByAttribute(
+        shellBody(restoreGlobals),
+        'data-dsl4-settings-open',
+        'story-file',
       ).click();
       const chooser = requireFirst(
         findByAttribute(shellBody(restoreGlobals), 'data-dsl4-source-chooser', 'true'),
@@ -3462,7 +3414,7 @@ test('shows an end card once, reopens the title, and cancels the next card on st
   }
 });
 
-test('localizes the app title and menu using the host language ahead of the browser language', async () => {
+test('localizes the app title and settings using the host language ahead of the browser language', async () => {
   const result = await buildRelease();
   const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
   const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
@@ -3548,42 +3500,29 @@ test('localizes the app title and menu using the host language ahead of the brow
     while (Date.now() < startupDeadline) {
       vm.runtime._step();
       const status = await extensionReporter(vm, 'statusReporter');
-      if (status === 'menu') break;
+      if (status === 'title') break;
       if (status === 'error') {
         assert.fail(`DSL 4.0 runtime failed: ${await extensionReporter(vm, 'lastErrorReporter')}`);
       }
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
-    assertAppScreenOverlay(restoreGlobals, 'menu', 'ja');
-    const applicationMenu = requireByAttribute(
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'ja');
+    const open = requireByAttribute(
       shellBody(restoreGlobals),
-      'data-dsl4-application-menu',
-      'true',
+      'data-dsl4-settings-open',
+      'story-file',
     );
+    assert.equal(open.textContent, '台本ファイルを開く');
     assert.equal(
-      requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'open').getAttribute(
-        'aria-label',
-      ),
-      '台本を開く',
-    );
-    assert.equal(
-      requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'settings').getAttribute(
+      requireByAttribute(titleControls, 'data-dsl4-title-action', 'config').getAttribute(
         'aria-label',
       ),
       '設定',
     );
-    assert.equal(titleControls.style.display, 'none');
-    assert.equal(shellBody(restoreGlobals).style.cursor, 'pointer');
-
     await vm.setLocale('en-US', {});
-    assert.equal(
-      requireByAttribute(applicationMenu, 'data-dsl4-menu-action', 'open').getAttribute(
-        'aria-label',
-      ),
-      'Open',
-    );
-    assertAppScreenOverlay(restoreGlobals, 'menu', 'en');
+    assert.equal(open.textContent, 'Open story file');
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
   } finally {
     await vm.setLocale(previousLocale, {});
     vm.quit();
@@ -3633,7 +3572,7 @@ test('logs and renders a pre-title Standard initialization failure', async () =>
       'the return action',
     ).click();
     await Promise.resolve();
-    assert.equal(await extensionReporter(vm, 'statusReporter'), 'menu');
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'title');
     assert.equal(
       serializationCalls,
       callsBeforeReturn,

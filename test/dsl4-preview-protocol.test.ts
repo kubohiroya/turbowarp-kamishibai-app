@@ -25,7 +25,7 @@ scenes:
   opening:
     - wait:
         seconds: 1
-        stableId: active-wait
+        anchor: active-wait
 `;
 
 /** The runtime state and quiesce token the fake session publishes. */

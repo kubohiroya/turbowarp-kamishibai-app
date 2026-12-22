@@ -26,6 +26,7 @@ const namedDeclarationNamespaces = new Set([
   'assets',
   'actors',
   'textStyles',
+  'inlineStyles',
   'bubbleStyles',
   'variables',
   'constants',
@@ -36,6 +37,7 @@ const namedDeclarationNamespaces = new Set([
 const singletonDeclarationNames = new Set([
   'titleScreen',
   'ending',
+  'stage',
   'presentation',
   'cover',
   'loading',

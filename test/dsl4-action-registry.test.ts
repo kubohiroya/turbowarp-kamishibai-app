@@ -148,7 +148,7 @@ actors:
 scenes:
   opening:
     - Hero.wave:
-        stableId: firstWave
+        anchor: firstWave
         arguments:
           speed: fast
           count: 3
@@ -166,7 +166,7 @@ test('accepts registered custom actions and normalizes named arguments and Sourc
     command: 'wave',
     args: {speed: 'fast', count: 3},
     handler: 'custom',
-    stableId: 'firstWave',
+    anchor: 'firstWave',
     sourceRange: action.sourceRange,
   });
   assert.ok(
@@ -185,7 +185,7 @@ test('accepts registered custom actions and normalizes named arguments and Sourc
     requireRecord(
       requireRecord(result.storyDocument, 'the story document').sourceMap,
       'its source map',
-    )['/scenes/opening/actions/0/stableId'],
+    )['/scenes/opening/actions/0/anchor'],
   );
 
   const noArguments = frontend.parse(`
@@ -263,7 +263,7 @@ test('rejects unregistered commands, unknown parameters, missing parameters, and
   assert.ok(wrongType.diagnostics.some(({message}) => message.includes('speed must be string')));
 
   const unknownOuterKey = frontend.parse(
-    customStory.replace('        stableId: firstWave\n', '        unexpected: true\n'),
+    customStory.replace('        anchor: firstWave\n', '        unexpected: true\n'),
   );
   assert.equal(unknownOuterKey.ok, false);
   assert.ok(unknownOuterKey.diagnostics.some(({code}) => code === 'K4-SCHEMA-UNKNOWN-KEY'));
@@ -303,7 +303,7 @@ test('keeps old presentation names available to registered actor custom hats', (
   const frontend = createDsl4SourceFrontend(schema, {actionRegistry});
   for (const [body, command, handler] of [
     ['Hero.animate: {}', 'animate', 'custom'],
-    ['Hero.animate: {stableId: oldMotion}', 'animate', 'custom'],
+    ['Hero.animate: {anchor: oldMotion}', 'animate', 'custom'],
     ['Hero.animate: {to: {x: 1}, seconds: 0}', 'animate', undefined],
     ['Hero.presentationEffect: {}', 'presentationEffect', 'custom'],
     [

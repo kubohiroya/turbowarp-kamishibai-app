@@ -229,7 +229,7 @@ export function createDsl4VideoActionPort(options: {
         'plane',
         'zIndex',
         'fit',
-        'stableId',
+        'anchor',
       ]);
       if (Object.keys(args).some((key) => !displayKeys.has(key)))
         throw videoError('K4-VIDEO-ARGUMENT', 'Unknown video display option');
@@ -314,7 +314,7 @@ export function createDsl4VideoActionPort(options: {
       });
       const entry: VideoEntry = {
         display: deepFreeze(
-          Object.fromEntries(Object.entries(args).filter(([name]) => name !== 'stableId')),
+          Object.fromEntries(Object.entries(args).filter(([name]) => name !== 'anchor')),
         ),
         assetId: typeof args.asset === 'string' ? args.asset : null,
         element,
@@ -372,6 +372,27 @@ export function createDsl4VideoActionPort(options: {
           entry.setVisible = (visible) => {
             container.style.visibility = visible ? '' : 'hidden';
           };
+        }
+        // Until its first frame decodes, a video would show only its black box. A work that starts
+        // with a video then flashed black between the title and the opening, so keep the video
+        // hidden over whatever the stage shows until a frame is ready.
+        const presentVisible = entry.setVisible;
+        let requestedVisible = true;
+        let frameReady = element.readyState >= 2;
+        entry.setVisible = (visible) => {
+          requestedVisible = visible;
+          presentVisible(visible && frameReady);
+        };
+        if (!frameReady) {
+          presentVisible(false);
+          element.addEventListener(
+            'loadeddata',
+            () => {
+              frameReady = true;
+              if (!entry.releaseSteps) presentVisible(requestedVisible);
+            },
+            {once: true},
+          );
         }
         release(id);
       } catch (error) {

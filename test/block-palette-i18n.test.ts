@@ -50,6 +50,8 @@ function runtimeBlocks(): Block[] {
 describe('palette groups', () => {
   test('every authoring block belongs to a group, and every group opcode names a block', () => {
     const info = createDsl4BlockAuthoringInfo({
+      // This fixture describes the legacy palette, which lacks the runtime's locale menus.
+      localizedStoryEnabled: false,
       sourceSections: true,
       narrativeControlEnabled: true,
       actionMacrosEnabled: true,
@@ -82,6 +84,8 @@ describe('palette groups', () => {
 
   test('each group has its own icon, the extension icon with a badge, safe in a CSS url()', () => {
     const info = createDsl4BlockAuthoringInfo({
+      // This fixture describes the legacy palette, which lacks the runtime's locale menus.
+      localizedStoryEnabled: false,
       sourceSections: true,
       narrativeControlEnabled: true,
     });
@@ -122,6 +126,8 @@ describe('palette groups', () => {
 describe('Japanese texts', () => {
   test('every translated text keeps the arguments of the English one', () => {
     const authoring = createDsl4BlockAuthoringInfo({
+      // This fixture describes the legacy palette, which lacks the runtime's locale menus.
+      localizedStoryEnabled: false,
       sourceSections: true,
       narrativeControlEnabled: true,
     }).blocks as Block[];
@@ -207,6 +213,28 @@ describe('Japanese texts', () => {
       'else',
     ]);
   });
+
+  test('beginner-facing blocks use plain words and never their former names', () => {
+    const authoring = dsl4AuthoringTranslations.ja!.blocks!;
+    const runtime = dsl4RuntimeTranslations.ja!.blocks!;
+    for (const texts of [authoring, runtime]) {
+      expect(texts).toMatchObject({
+        ending: '台本の終わりに到達したときの設定 = JSON [VALUE]',
+        titleScreen: '表紙に出す題名と作者 = JSON [VALUE]',
+        macro: '命令のまとまり [NAME] = JSON [VALUE]',
+        includeMacro: '命令のまとまり [MACRO] を使う 引数 JSON [ARGS]',
+        actionFragment: '命令の部品',
+        includeActions: '命令の部品 [LABEL] を取り込む',
+        recognition: 'カメラでポーズや画像を見分ける設定 = JSON [VALUE]',
+        narrativeRepeat: '[TIMES] 回くりかえす 何回目かを入れる名前 [AS]',
+      });
+    }
+    expect(runtime.toggleVariable).toBe('台本の変数 [NAME] の「はい」と「いいえ」を入れ替える');
+    expect(runtime.transition).toContain('そのまま待つ秒数 [HOLD]');
+    expect(JSON.stringify([authoring, runtime])).not.toMatch(
+      /終演|マクロ|断片|作品情報|属性|回次|保持秒数/,
+    );
+  });
 });
 
 describe('script relation declarations', () => {
@@ -235,6 +263,8 @@ describe('script relation declarations', () => {
       ['choice', {references: [options]}],
     ]);
     const info = createDsl4BlockAuthoringInfo({
+      // This fixture describes the legacy palette, which lacks the runtime's locale menus.
+      localizedStoryEnabled: false,
       sourceSections: true,
       narrativeControlEnabled: true,
     });

@@ -2,7 +2,7 @@
 
 export type Dsl4SaveListLocale = 'en' | 'ja';
 /** The screen that opened the save list. */
-export type Dsl4SaveListContext = 'title' | 'playback' | 'menu';
+export type Dsl4SaveListContext = 'title' | 'playback';
 
 /** One save as the list shows it. `slot` is the store key the callbacks receive back. */
 export interface Dsl4SaveListEntry {
@@ -19,7 +19,7 @@ const labels = {
   ja: {
     title: 'セーブデータ一覧',
     close: '閉じる',
-    back: {title: '閉じる', playback: '設定に戻る', menu: '設定に戻る'},
+    back: {title: '閉じる', playback: '設定に戻る'},
     empty: 'セーブデータはありません。',
     scene: (sceneId: string, actionIndex: number) =>
       `シーン「${sceneId}」（${actionIndex + 1}番目の命令）`,
@@ -49,7 +49,7 @@ const labels = {
   en: {
     title: 'Saved games',
     close: 'Close',
-    back: {title: 'Close', playback: 'Back to settings', menu: 'Back to settings'},
+    back: {title: 'Close', playback: 'Back to settings'},
     empty: 'There are no saved games.',
     scene: (sceneId: string, actionIndex: number) =>
       `Scene “${sceneId}” (action ${actionIndex + 1})`,
@@ -141,7 +141,7 @@ function formatSavedAt(savedAt: string, locale: Dsl4SaveListLocale) {
 
 /**
  * The saved games of one story: play from a save or delete it, and while the story plays, save
- * the current point or quit to the menu.
+ * the current point or quit to the title.
  *
  * The list owns no saves and no story. It reads the saves through `listSaves`, hands the chosen
  * slot to the caller, and reads the list again after a delete or a save. Pausing the story,
@@ -156,7 +156,7 @@ export function createDsl4SaveList(options: {
   /** Saves the current point during playback or after completing the story. */
   onSave?: () => unknown;
   canSave?: () => boolean;
-  /** Stops the story and returns to the menu. Offered only while opened from playback. */
+  /** Stops the story and returns to the title. Offered only while opened from playback. */
   onExit?: () => unknown;
   onClose: (context: Dsl4SaveListContext) => unknown;
   onError?: (error: unknown) => unknown;
@@ -345,8 +345,7 @@ export function createDsl4SaveList(options: {
     }
 
     const playback = context === 'playback';
-    save.hidden =
-      context === 'title' || options.onSave === undefined || !(options.canSave?.() ?? playback);
+    save.hidden = options.onSave === undefined || !(options.canSave?.() ?? playback);
     save.textContent = text.save;
     save.disabled = busy;
     exit.hidden = !playback || options.onExit === undefined;
@@ -511,11 +510,8 @@ export function createDsl4SaveList(options: {
     element,
     show(state: {context: Dsl4SaveListContext; locale?: Dsl4SaveListLocale}) {
       if (disposed) throw new TypeError('save list is disposed');
-      if (
-        !isRecord(state) ||
-        (state.context !== 'title' && state.context !== 'playback' && state.context !== 'menu')
-      ) {
-        throw new TypeError('save list context must be title, playback, or menu');
+      if (!isRecord(state) || (state.context !== 'title' && state.context !== 'playback')) {
+        throw new TypeError('save list context must be title or playback');
       }
       context = state.context;
       locale = state.locale === 'ja' ? 'ja' : 'en';

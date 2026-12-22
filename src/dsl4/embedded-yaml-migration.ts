@@ -23,6 +23,7 @@ import {extractDsl4BlockSourcesFromProject} from './turbowarp-yaml-json-block-so
 import {} from './structured-block-source.js';
 import {
   createKamishibaiIncludeReferenceView,
+  mergeKamishibaiConfigurationDeclarations,
   readKamishibaiIncludeReferenceView,
 } from './embedded-yaml-include-views.js';
 import {
@@ -41,9 +42,16 @@ import {
   kamishibaiEmbeddedYamlProviderId,
   dsl4EmbeddedYamlHatOpcode,
   dsl4BundledEmbeddedYamlHatOpcode,
+  dsl4EmbeddedYamlConfigHatOpcode,
+  dsl4BundledEmbeddedYamlConfigHatOpcode,
   dsl4EmbeddedYamlRootOpcode,
   dsl4BundledEmbeddedYamlRootOpcode,
 } from './embedded-yaml-identity.js';
+import {
+  assertKamishibaiSettingsHatsUsed,
+  joinKamishibaiBlockStorySettingsHats,
+  kamishibaiStoryKind,
+} from './settings-hats.js';
 import type {Dsl4SourceFrontend} from './source-frontend.js';
 type RecordValue = Record<string, unknown>;
 const object = (value: unknown): value is RecordValue =>
@@ -204,18 +212,31 @@ function exposeExistingSourceComments(
           .filter(
             ([, b]) =>
               object(b) &&
-              [dsl4EmbeddedYamlHatOpcode, dsl4BundledEmbeddedYamlHatOpcode].includes(
-                String(b.opcode),
-              ) &&
+              [
+                dsl4EmbeddedYamlHatOpcode,
+                dsl4BundledEmbeddedYamlHatOpcode,
+                dsl4EmbeddedYamlConfigHatOpcode,
+                dsl4BundledEmbeddedYamlConfigHatOpcode,
+              ].includes(String(b.opcode)) &&
               object(b.fields) &&
               Array.isArray(b.fields.DOCUMENT) &&
               b.fields.DOCUMENT[0] === encoded,
           )
           .map(([id, block]) => ({target, id, block: block as RecordValue})),
       );
-    if (matches.length !== 1)
+    const isConfig = ({block}: {block: RecordValue}) =>
+      [dsl4EmbeddedYamlConfigHatOpcode, dsl4BundledEmbeddedYamlConfigHatOpcode].includes(
+        String(block.opcode),
+      );
+    const stories = matches.filter((item) => !isConfig(item)),
+      configs = matches.filter(isConfig);
+    if (
+      stories.length !== 1 ||
+      configs.length > 1 ||
+      (configs[0] && configs[0].target !== stories[0]!.target)
+    )
       fail('K4-MIGRATION-COMMENTS', 'A raw document has no unique schema body for its comments.');
-    const match = matches[0]!,
+    const match = stories[0]!,
       virtual = Object.entries(extracted.sourceLocations).find(
         ([, location]) =>
           location.blockId === match.id && location.targetName === match.target.name,
@@ -228,7 +249,7 @@ function exposeExistingSourceComments(
     const lineComments = addSchemaLineCommentBlocks({
       source: graph.files[doc.filename]!.source,
       blocks: match.target.blocks as RecordValue,
-      rootIds: [match.id],
+      rootIds: [match.id, ...configs.map(({id}) => id)],
       locations: extracted.blockLocations
         .filter((location) => location.sourcePath === virtual)
         .map((location) => ({path: location.path, blockId: location.blockId})),
@@ -283,22 +304,30 @@ export interface EmbeddedYamlMigrationReport {
 }
 /** Pure migration; preserves existing declaration bodies and standard Scratch comments. */
 export async function migrateDsl4LegacyBlockProject(
-  projectInput: RecordValue,
+  original: RecordValue,
   {
     sourceFrontend,
     entryFile = 'story.k4.yml',
     documentPaths = {},
+    settingsHat = true,
   }: {
     sourceFrontend: Dsl4SourceFrontend;
     entryFile?: string;
     documentPaths?: Readonly<Record<string, string>>;
+    /** False keeps the settings under the story hat, for a runtime without the settings hat. */
+    settingsHat?: boolean;
   },
 ): Promise<{project: RecordValue; report: EmbeddedYamlMigrationReport}> {
+  // The palette's settings hat in a block script work becomes that work's own hat first.
+  const projectInput = joinKamishibaiBlockStorySettingsHats(original);
   const originalTargets = targets(projectInput),
     selected = owner(projectInput);
-  const hasLegacy = originalTargets.some((t) =>
-    Object.values(t.blocks as RecordValue).some((b) => object(b) && legacy.has(String(b.opcode))),
-  );
+  // A block script settings hat alone, placed in an embedded YAML work, is not a legacy story.
+  const hasLegacy =
+    kamishibaiStoryKind(projectInput) !== 'documents' &&
+    originalTargets.some((t) =>
+      Object.values(t.blocks as RecordValue).some((b) => object(b) && legacy.has(String(b.opcode))),
+    );
   if (selected.component.sourceDocuments !== undefined && hasLegacy) {
     validateKamishibaiEmbeddedYamlRoot(projectInput, {allowLegacySingle: false});
     const existing = readEmbeddedYamlSourceGraphRecord(selected.component.sourceDocuments);
@@ -355,6 +384,7 @@ export async function migrateDsl4LegacyBlockProject(
       sourceFrontend,
       entryFile,
       documentPaths,
+      settingsHat,
     });
     const expectedOldPaths = new Set(
       converted.report.documents.map((doc) =>
@@ -484,7 +514,12 @@ export async function migrateDsl4LegacyBlockProject(
     if (![...labels.values()].includes(label))
       fail('K4-MIGRATION-MAPPING', `Unknown document label: ${label}`);
   const sources: Record<string, string> = {};
-  for (const [oldPath, text] of Object.entries(extracted.sources)) {
+  // Block script reads every settings hat into the entry. A file keeps the settings of its own hat;
+  // the story comparison below rejects a project where that changes the meaning.
+  const documentSources = extractDsl4BlockSourcesFromProject(
+    mergeKamishibaiConfigurationDeclarations(projectInput),
+  ).sources;
+  for (const [oldPath, text] of Object.entries(documentSources)) {
     const filename = paths.get(oldPath)!;
     if (Object.hasOwn(sources, filename))
       fail('K4-MIGRATION-MAPPING', 'Two documents resolve to the same filename.');
@@ -534,6 +569,7 @@ export async function migrateDsl4LegacyBlockProject(
     entryReference: documents.find((d) => d.filename === entryFile)!.reference,
     documents: documents.map(({label, reference}) => ({label, reference})),
     form: selected.channel,
+    settingsHat,
   });
   const project = projected.project as RecordValue;
   const current = owner(project),
@@ -707,6 +743,7 @@ export async function extractEmbeddedYamlDocumentSources(
   sourceFrontend: Dsl4SourceFrontend,
   {localizedStoryEnabled = false}: {localizedStoryEnabled?: boolean} = {},
 ) {
+  assertKamishibaiSettingsHatsUsed(projectInput);
   let project = copy(projectInput);
   validateKamishibaiEmbeddedYamlRoot(project, {allowLegacySingle: false});
   let selected = owner(project),

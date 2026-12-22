@@ -246,10 +246,11 @@ test(
         #stage {position:relative;overflow:hidden}
         #canvas-mount {position:relative}
         #stage, #canvas-mount, canvas {width:100%;height:100%}
+        #artwork {position:absolute;inset:0;background:#eff;pointer-events:none}
         #green-flag {position:absolute;inset:0;background:#0004;cursor:pointer}
         #modal {position:absolute;inset:0;z-index:510;background:white;display:none}
       </style>
-      <div id="stage-wrapper"><div id="stage"><div id="canvas-mount"><canvas></canvas></div></div><div id="green-flag"></div><div id="modal"></div></div>
+      <div id="stage-wrapper"><div id="stage" data-gui-stage><div id="canvas-mount"><canvas></canvas></div><div id="artwork"></div></div><div id="green-flag"></div><div id="modal"></div></div>
       <script type="module">
         import {createDsl4RuntimeTitleControls} from './bundle.js';
         const mount = document.querySelector('#canvas-mount');
@@ -287,7 +288,11 @@ test(
       assert.equal((await evaluateRecord(client, hit)).id, 'green-flag');
       await click(client, website);
       assert.equal((await evaluateRecord(client, 'globalThis.titleStacking.state')).starts, 1);
+      // Normally the artwork passes clicks through even when it hides a button. Include it
+      // in the hit test to check paint order, then restore normal canvas interaction.
+      await client.evaluate('document.querySelector("#artwork").style.pointerEvents = "auto"');
       assert.equal((await evaluateRecord(client, hit)).website, true);
+      await client.evaluate('document.querySelector("#artwork").style.pointerEvents = "none"');
       await click(client, website);
       assert.equal((await evaluateRecord(client, 'globalThis.titleStacking.state')).websites, 1);
       // The start button now covers the canvas center. Probe an uncovered point instead.
@@ -652,6 +657,8 @@ test(
         const bounds = canvas.getBoundingClientRect();
         const frontElements = renderer._overlays.map(overlay => overlay.userElement);
         frontElements.forEach(video => { video.style.pointerEvents = 'auto'; });
+        // A front video stays hidden until its first frame decodes, so hit-test once every frame is ready.
+        await Promise.all(frontElements.map(video => video.readyState >= 2 ? null : new Promise(resolve => video.addEventListener('loadeddata', resolve, {once: true}))));
         const frontHitOrder = document.elementsFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2).filter(element => frontElements.includes(element)).map(element => frontElements.indexOf(element));
         const {releaseDsl4PlaybackAssets}=await import('./bundle.js');
         const objectUrl=videos.find(video=>video.getAttribute('src')).src;
@@ -1476,7 +1483,7 @@ console.warn = (...values) => {
 );
 
 test(
-  'opens the non-embedded release title and disabled Reload menu without loading its story bundle',
+  'opens the non-embedded release title and authoring settings without loading its story bundle',
   {timeout: 60_000},
   async () => {
     const chromeExecutable = await resolveChromeExecutable();
@@ -1630,75 +1637,17 @@ test(
       );
       await waitForEvaluation(
         client,
-        `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
-        'non-embedded application menu',
+        `document.querySelector('[data-dsl4-playback-settings]')?.hidden === false`,
+        'authoring settings when there is no story',
       );
-      const initialMenuScale = await evaluateRecord(
-        client,
-        `(() => {
-        const menu = document.querySelector('[data-dsl4-application-menu=true]');
-        const open = document.querySelector('[data-dsl4-menu-action=open]');
-        const icon = open?.querySelector('span[aria-hidden=true]');
-        const label = open?.querySelector('span:not([aria-hidden])');
-        return {
-          menuWidth: menu?.getBoundingClientRect().width ?? 0,
-          iconWidth: icon?.getBoundingClientRect().width ?? 0,
-          fontSize: label ? Number.parseFloat(getComputedStyle(label).fontSize) : 0
-        };
-      })()`,
+      assert.equal(
+        await client.evaluate("document.querySelector('[data-dsl4-application-menu]') === null"),
+        true,
       );
-      await client.send('Emulation.setDeviceMetricsOverride', {
-        width: 1440,
-        height: 1080,
-        deviceScaleFactor: 1,
-        mobile: false,
-      });
+      await client.evaluate("document.querySelector('[data-dsl4-settings-open=about]').click()");
       await waitForEvaluation(
         client,
-        `document.querySelector('[data-dsl4-application-menu=true]').getBoundingClientRect().width > ${measurement(initialMenuScale, 'menuWidth') * 1.25}`,
-        'scaled application menu stage',
-      );
-      const expandedMenuScale = await evaluateRecord(
-        client,
-        `(() => {
-        const menu = document.querySelector('[data-dsl4-application-menu=true]');
-        const open = document.querySelector('[data-dsl4-menu-action=open]');
-        const icon = open?.querySelector('span[aria-hidden=true]');
-        const label = open?.querySelector('span:not([aria-hidden])');
-        return {
-          menuWidth: menu?.getBoundingClientRect().width ?? 0,
-          iconWidth: icon?.getBoundingClientRect().width ?? 0,
-          fontSize: label ? Number.parseFloat(getComputedStyle(label).fontSize) : 0
-        };
-      })()`,
-      );
-      assert.ok(
-        measurement(expandedMenuScale, 'iconWidth') >
-          measurement(initialMenuScale, 'iconWidth') * 1.25,
-        `menu icon must scale with the Stage: ${JSON.stringify({initialMenuScale, expandedMenuScale})}`,
-      );
-      assert.ok(
-        measurement(expandedMenuScale, 'fontSize') >
-          measurement(initialMenuScale, 'fontSize') * 1.25,
-        `menu label must scale with the Stage: ${JSON.stringify({initialMenuScale, expandedMenuScale})}`,
-      );
-      assert.ok(
-        Math.abs(
-          measurement(expandedMenuScale, 'iconWidth') /
-            measurement(expandedMenuScale, 'menuWidth') -
-            measurement(initialMenuScale, 'iconWidth') / measurement(initialMenuScale, 'menuWidth'),
-        ) < 0.002,
-      );
-      assert.ok(
-        Math.abs(
-          measurement(expandedMenuScale, 'fontSize') / measurement(expandedMenuScale, 'menuWidth') -
-            measurement(initialMenuScale, 'fontSize') / measurement(initialMenuScale, 'menuWidth'),
-        ) < 0.002,
-      );
-      await click(client, '[data-dsl4-menu-action=about]');
-      await waitForEvaluation(
-        client,
-        `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'none' && document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`,
+        `document.querySelector('[data-dsl4-playback-settings]')?.hidden && document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`,
         'application information title screen',
       );
       const aboutState = await evaluateRecord(
@@ -1744,52 +1693,31 @@ test(
       await click(client, '[data-dsl4-title-action=close]');
       await waitForEvaluation(
         client,
-        `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
+        `document.querySelector('[data-dsl4-playback-settings]')?.hidden === false`,
         'return from application information title',
       );
-      const menu = await evaluateRecord(
+      const authoring = await evaluateRecord(
         client,
         `(() => {
-        const reload = document.querySelector('[data-dsl4-menu-action=reload]');
-        const build = document.querySelector('[data-dsl4-menu-action=build]');
-        const open = document.querySelector('[data-dsl4-menu-action=open]');
-        const icons = [...document.querySelectorAll('[data-dsl4-menu-action] span[aria-hidden=true]')];
-        const runtime = globalThis.Scratch.vm.runtime;
-        const stage = runtime.getTargetForStage();
-        open.click();
+        const build = document.querySelector('[data-dsl4-settings-build=source]');
+        document.querySelector('[data-dsl4-settings-open=story-file]').click();
         const input = document.querySelector('input[type=file]');
         return {
-          reloadDisabled: reload?.disabled,
-          reloadAriaDisabled: reload?.getAttribute('aria-disabled'),
-          reloadCursor: reload ? getComputedStyle(reload).cursor : null,
-          buildHidden: build?.hidden,
+          buildDisabled: build?.disabled,
           inputAccept: input?.accept,
           inputMultiple: input?.multiple,
           inputWebkitDirectory: input?.webkitdirectory,
-          iconFilters: icons.map((icon) => getComputedStyle(icon).filter),
-          stageCostume: stage.getCostumes()[stage.currentCostume].name,
-          menuBackdrop: document.querySelector('img[data-dsl4-app-screen-backdrop=menu]')?.naturalWidth,
-          errorVisible:
-            document.querySelector('[data-dsl4-runtime-error=true]')?.style.display === 'flex',
+          errorVisible: document.querySelector('[data-dsl4-runtime-error=true]')?.style.display === 'flex',
         };
       })()`,
       );
-      assert.equal(menu.reloadDisabled, true);
-      assert.equal(menu.reloadAriaDisabled, 'true');
-      assert.equal(menu.reloadCursor, 'not-allowed');
-      assert.equal(menu.buildHidden, true);
-      assert.equal(menu.inputAccept, '.yml,.yaml');
-      assert.equal(menu.inputMultiple, false);
-      assert.equal(menu.inputWebkitDirectory, false);
-      const iconFilters = requireArray(menu.iconFilters, 'the menu icon filters');
-      assert.equal(iconFilters.length, 6);
-      assert.equal(
-        iconFilters.every((filter) => filter !== 'none'),
-        true,
-      );
-      assert.equal(menu.stageCostume, 'Backdrop');
-      assert.equal(menu.menuBackdrop, 480);
-      assert.equal(menu.errorVisible, false);
+      assert.deepEqual(authoring, {
+        buildDisabled: true,
+        inputAccept: '.yml,.yaml',
+        inputMultiple: false,
+        inputWebkitDirectory: false,
+        errorVisible: false,
+      });
       assert.deepEqual(client.exceptions, []);
     } finally {
       client?.close();
@@ -1906,13 +1834,13 @@ test(
         `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`,
         'browser build release title',
       );
-      await click(client, '[data-dsl4-title-action=start]');
+      await click(client, '[data-dsl4-title-action=config]');
       await waitForEvaluation(
         client,
-        `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
-        'browser build application menu',
+        `document.querySelector('[data-dsl4-playback-settings]')?.hidden === false`,
+        'title settings',
       );
-      await click(client, '[data-dsl4-menu-action=open]');
+      await click(client, '[data-dsl4-settings-open=story-file]');
       await waitForEvaluation(
         client,
         `Boolean(document.querySelector('[data-dsl4-source-choice=project]'))`,
@@ -1921,20 +1849,31 @@ test(
       await click(client, '[data-dsl4-source-choice=project]');
       await waitForEvaluation(
         client,
+        `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`,
+        'title after authoring preview',
+      );
+      await click(client, '[data-dsl4-title-action=config]');
+      await waitForEvaluation(
+        client,
+        `document.querySelector('[data-dsl4-playback-settings]')?.hidden === false`,
+        'title settings',
+      );
+      await waitForEvaluation(
+        client,
         `(() => {
-          const button = document.querySelector('[data-dsl4-menu-action=build]');
-          return document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block' &&
+          const button = document.querySelector('[data-dsl4-settings-build=source]');
+          return document.querySelector('[data-dsl4-playback-settings]')?.hidden === false &&
             button?.hidden === false && button?.disabled === false;
         })()`,
         'enabled browser distribution build action',
       );
-      await click(client, '[data-dsl4-menu-action=build]');
+      await click(client, '[data-dsl4-settings-build=source]');
       // Until this version's npm package is out, the playback runtime cannot be fetched: the work
       // is saved with the authoring runtime and the shared error dialog says so.
       await waitForEvaluation(
         client,
         `globalThis.__dsl4SavedDistribution instanceof Uint8Array &&
-          (document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block' ||
+          (document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block' ||
             document.querySelector('[data-dsl4-runtime-error=true]')?.style.display === 'flex')`,
         'saved browser distribution SB3',
       );
@@ -1955,8 +1894,8 @@ test(
         );
         await waitForEvaluation(
           client,
-          `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
-          'application menu after the runtime fallback dialog',
+          `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`,
+          'title after the runtime fallback dialog',
         );
       }
       const built = await evaluateRecord(
@@ -2084,7 +2023,6 @@ test(
       .map(section => section.getAttribute('data-dsl4-settings-section'))`;
     const settingsOpen = `document.querySelector('[data-dsl4-playback-settings=true]')?.hidden === false`;
     const titleShown = `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`;
-    const menuShown = `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`;
     const escape = {key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27};
     let client: CdpClient | null = null;
     try {
@@ -2137,10 +2075,15 @@ test(
       })()`);
       const projectChoice = '[data-dsl4-source-choice=project]';
       await waitForEvaluation(client, titleShown, 'authoring title');
-      await click(client, '[data-dsl4-title-action=open-story-file]');
-      await click(client, '[data-dsl4-source-choice=cancel]');
-      await waitForEvaluation(client, titleShown, 'authoring title restored after cancellation');
+      assert.equal(
+        await client.evaluate(
+          "document.querySelector('[data-dsl4-title-action=open-story-file]') === null",
+        ),
+        true,
+      );
       await click(client, '[data-dsl4-title-action=config]');
+      await click(client, '[data-dsl4-settings-open=story-file]');
+      await click(client, '[data-dsl4-source-choice=cancel]');
       await waitForEvaluation(client, settingsOpen, 'authoring settings');
       await client.evaluate(`(() => {
         const openFolder = globalThis.showDirectoryPicker;
@@ -2158,12 +2101,14 @@ test(
       );
       await click(client, '[data-dsl4-settings-open=story-file]');
       await click(client, projectChoice);
+      await waitForEvaluation(client, titleShown, 'title after authoring preview');
+      await click(client, '[data-dsl4-title-action=config]');
       await waitForEvaluation(
         client,
-        `${menuShown} && document.querySelector('[data-dsl4-menu-action=build]')?.disabled === false`,
+        `${settingsOpen} && document.querySelector('[data-dsl4-settings-build=source]')?.disabled === false`,
         'enabled distribution build action',
       );
-      await click(client, '[data-dsl4-menu-action=build]');
+      await click(client, '[data-dsl4-settings-build=source]');
       await waitForEvaluation(
         client,
         `globalThis.__dsl4SavedDistribution instanceof Uint8Array`,
@@ -2538,19 +2483,12 @@ test(
         `${storyStatus} === 'running' && ${actionNumber} === 2`,
         'a new playback after returning to the title',
       );
-      // The end-of-story menu still offers the actions shared by playback and authoring.
-      await waitForEvaluation(client, menuShown, 'end-of-story application menu', {
-        timeoutMs: 15_000,
-      });
-      const menu = await evaluateRecord(
-        client,
-        `Object.fromEntries(['reload', 'about', 'settings'].map((action) => [
-          action,
-          document.querySelector('[data-dsl4-menu-action=' + action + ']')?.hidden === false,
-        ]))`,
+      await waitForEvaluation(client, titleShown, 'title after playback', {timeoutMs: 15_000});
+      assert.equal(
+        await client.evaluate("document.querySelector('[data-dsl4-application-menu]') === null"),
+        true,
       );
-      assert.deepEqual(menu, {reload: true, about: true, settings: true});
-      await click(client, '[data-dsl4-menu-action=settings]');
+      await click(client, '[data-dsl4-title-action=config]');
       await waitForEvaluation(client, settingsOpen, 'settings after playback finished');
       const afterPlayback = await evaluateRecord(
         client,
@@ -2571,7 +2509,7 @@ test(
         })()`,
       );
       assert.deepEqual(afterPlayback, {
-        context: 'menu',
+        context: 'title',
         audio: true,
         keys: true,
         pausedNote: true,
@@ -2583,15 +2521,15 @@ test(
       await waitForEvaluation(
         client,
         `document.querySelector('[data-dsl4-settings-key-codes="navigation.nextAction"]')?.textContent === 'J'`,
-        'key changed from the end-of-story menu',
+        'key changed from the title',
       );
       await click(client, '[data-dsl4-settings-done]');
-      await waitForEvaluation(client, menuShown, 'closing settings returns to the menu');
-      await click(client, '[data-dsl4-menu-action=reload]');
+      await waitForEvaluation(client, titleShown, 'closing settings returns to the title');
+      await click(client, '[data-dsl4-title-action=start]');
       await waitForEvaluation(
         client,
         `${storyStatus} === 'running' && ${actionNumber} === 2`,
-        'replaying from the menu',
+        'replaying from the title',
       );
       await pressKey(client, escape);
       await waitForEvaluation(client, settingsOpen, 'settings during replay');
@@ -2621,7 +2559,7 @@ test(
 );
 
 test(
-  'shows concrete project-folder diagnostics on screen and returns to the application menu',
+  'shows concrete project-folder diagnostics on screen and returns to the title',
   {timeout: 90_000},
   async () => {
     const chromeExecutable = await resolveChromeExecutable();
@@ -2736,14 +2674,14 @@ test(
         `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block'`,
         'diagnostic release title',
       );
-      await click(client, '[data-dsl4-title-action=start]');
+      await click(client, '[data-dsl4-title-action=config]');
       await waitForEvaluation(
         client,
-        `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block'`,
-        'diagnostic application menu',
+        `document.querySelector('[data-dsl4-playback-settings]')?.hidden === false`,
+        'title settings',
       );
 
-      await click(client, '[data-dsl4-menu-action=open]');
+      await click(client, '[data-dsl4-settings-open=story-file]');
       await waitForEvaluation(
         client,
         `document.querySelector('[data-dsl4-source-chooser=true]')?.style.display === 'flex'`,
@@ -2752,9 +2690,9 @@ test(
       await click(client, '[data-dsl4-source-choice=project]');
       await waitForEvaluation(
         client,
-        `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block' &&
-          document.querySelector('[data-dsl4-menu-action=reload]')?.disabled === false`,
-        'menu after the valid project finished',
+        `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block' &&
+          document.querySelector('[data-dsl4-title-action=start]')?.disabled === false`,
+        'title after the valid project finished',
       );
 
       const cases = [
@@ -2790,7 +2728,13 @@ test(
       ];
 
       for (const [index, expectation] of cases.entries()) {
-        await click(client, '[data-dsl4-menu-action=open]');
+        await click(client, '[data-dsl4-title-action=config]');
+        await waitForEvaluation(
+          client,
+          `document.querySelector('[data-dsl4-playback-settings]')?.hidden === false`,
+          'title settings',
+        );
+        await click(client, '[data-dsl4-settings-open=story-file]');
         await waitForEvaluation(
           client,
           `document.querySelector('[data-dsl4-source-chooser=true]')?.style.display === 'flex'`,
@@ -2820,8 +2764,8 @@ test(
             action: text('[data-dsl4-runtime-error-action=menu]'),
             messageOverflowWrap: message ? getComputedStyle(message).overflowWrap : '',
             contentOverflowY: content ? getComputedStyle(content).overflowY : '',
-            menuHidden:
-              document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'none'
+            titleHidden:
+              document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'none'
           };
         })()`,
         );
@@ -2842,18 +2786,18 @@ test(
         if (expectation.excerpt) assert.notEqual(diagnostic.excerpt, '');
         assert.match(
           requireString(diagnostic.action, 'the evaluated action'),
-          /Back to menu|メニューに戻る/u,
+          /Back to title|タイトルに戻る/u,
         );
         assert.equal(diagnostic.messageOverflowWrap, 'anywhere');
         assert.equal(diagnostic.contentOverflowY, 'auto');
-        assert.equal(diagnostic.menuHidden, true);
+        assert.equal(diagnostic.titleHidden, true);
 
         await click(client, '[data-dsl4-runtime-error-action=menu]');
         await waitForEvaluation(
           client,
-          `document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block' &&
+          `document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block' &&
             !document.querySelector('[data-dsl4-runtime-error=true]')`,
-          `return to application menu ${index + 1}`,
+          `return to title ${index + 1}`,
         );
       }
       assert.equal(
@@ -3849,8 +3793,8 @@ test(
       try {
         await waitForEvaluation(
           pageClient,
-          `document.querySelector('img[data-dsl4-app-screen-backdrop=menu]')?.naturalWidth > 0`,
-          'external-source story completion menu',
+          `document.querySelector('img[data-dsl4-app-screen-backdrop=title]')?.naturalWidth > 0`,
+          'external-source story completion title',
         );
       } catch (error) {
         const page = await evaluateRecord(
@@ -3863,7 +3807,7 @@ test(
             status: document.querySelector('#dsl4-preview-status')?.textContent,
             appBackdropCount: document.querySelectorAll('img[data-dsl4-app-screen-backdrop]').length,
             appScreenNames: Object.keys(runtime?.extensionStorage?.kubohiroyakamishibai4?.appScreenBackdrops ?? {}),
-            menuVisible: document.querySelector('[data-dsl4-application-menu=true]')?.style.display === 'block',
+            titleVisible: document.querySelector('[data-dsl4-title-controls=true]')?.style.display === 'block',
             targets: runtime?.targets?.map((target) => ({name: target.getName?.(), visible: target.visible})),
           };
         })()`,
@@ -4281,28 +4225,23 @@ scenes:
         );
         await waitForEvaluation(
           client,
-          `(() => {
-            const menu = document.querySelector('[data-dsl4-application-menu="true"]');
-            const buttons = [...(menu?.querySelectorAll('[data-dsl4-menu-action]:not([hidden])') ?? [])];
-            return document.querySelectorAll('[data-dsl4-application-menu="true"]').length === 1 &&
-              menu?.style.display === 'block' &&
-              buttons.length === 4 &&
-              buttons.every((button) => getComputedStyle(button).cursor === 'pointer') &&
-              buttons.every((button) => getComputedStyle(button.querySelector('span[aria-hidden=true]'))
-                .backgroundImage.includes('data:image/svg+xml;base64,'));
-          })()`,
-          'interactive browser-owned application menu',
+          `!document.querySelector('[data-dsl4-application-menu]') &&
+            document.querySelector('[data-dsl4-title-action=start]')?.getBoundingClientRect().width > 0`,
+          'interactive browser-owned title',
         );
+        await click(client, '[data-dsl4-title-action=config]');
         const openClick = await client.evaluate(`(() => {
-          document.querySelector('[data-dsl4-menu-action="open"]').click();
+          document.querySelector('[data-dsl4-settings-open="story-file"]').click();
           return globalThis.dsl4LocalPreviewCapabilityFixture.applicationOpenRequests;
         })()`);
         assert.equal(openClick, 1);
-        await client.evaluate(`document.querySelector('[data-dsl4-menu-action="about"]').click()`);
+        await client.evaluate(
+          `document.querySelector('[data-dsl4-settings-open="about"]').click()`,
+        );
         await waitForEvaluation(
           client,
           `(() => {
-            return document.querySelector('[data-dsl4-application-menu="true"]')?.style.display === 'none' &&
+            return document.querySelector('[data-dsl4-playback-settings]')?.hidden &&
               document.querySelector('[data-dsl4-title-controls="true"]')?.style.display === 'block' &&
               document.querySelector('[data-dsl4-title-action="close"]')?.getBoundingClientRect().width > 0 &&
               document.querySelector('[data-dsl4-title-action="start"]')?.getBoundingClientRect().width === 0;
@@ -4312,18 +4251,18 @@ scenes:
         await client.evaluate(`document.querySelector('[data-dsl4-title-action="close"]').click()`);
         await waitForEvaluation(
           client,
-          `document.querySelector('[data-dsl4-application-menu="true"]')?.style.display === 'block' &&
-            document.querySelector('[data-dsl4-title-controls="true"]')?.style.display === 'none'`,
+          `document.querySelector('[data-dsl4-playback-settings]')?.hidden === false`,
           'browser-owned return from application information',
         );
+        await client.evaluate("document.querySelector('[data-dsl4-settings-done]').click()");
       } catch (error) {
         const page = await evaluateRecord(
           client,
           `({
           body: document.body.innerText,
           fixture: globalThis.dsl4LocalPreviewCapabilityFixture,
-          applicationMenu: (() => {
-            const button = document.querySelector('[data-dsl4-menu-action="settings"]');
+          titleControls: (() => {
+            const button = document.querySelector('[data-dsl4-title-action="config"]');
             const rect = button?.getBoundingClientRect();
             const hit = rect && document.elementFromPoint(
               rect.left + rect.width / 2,
@@ -4331,8 +4270,8 @@ scenes:
             );
             return {
               button: rect ? {left: rect.left, top: rect.top, width: rect.width, height: rect.height} : null,
-              display: document.querySelector('[data-dsl4-application-menu="true"]')?.style.display,
-              hitAction: hit?.closest?.('[data-dsl4-menu-action]')?.dataset.dsl4MenuAction ?? null,
+              display: document.querySelector('[data-dsl4-title-controls="true"]')?.style.display,
+              hitAction: hit?.closest?.('[data-dsl4-title-action]')?.dataset.dsl4TitleAction ?? null,
               hitTag: hit?.tagName ?? null
             };
           })(),
@@ -4439,13 +4378,13 @@ scenes:
       await testContext.annotate(`representative capability heap after GC: ${usedHeapBytes} bytes`);
       assert.ok(usedHeapBytes <= 192 * 1024 * 1024, `heap used ${usedHeapBytes} bytes`);
 
-      await client.evaluate(`document.querySelector('[data-dsl4-menu-action="reload"]').click()`);
+      await client.evaluate(`document.querySelector('[data-dsl4-title-action="start"]').click()`);
       await waitForEvaluation(
         client,
         `globalThis.dsl4LocalPreviewCapabilityFixture.events
           .filter(({type}) => type === 'runtime.start').length === 2 &&
-          document.querySelector('[data-dsl4-application-menu="true"]')?.style.display === 'none'`,
-        'browser-owned menu replay',
+          document.querySelector('[data-dsl4-title-controls="true"]')?.style.display === 'none'`,
+        'browser-owned title replay',
       );
 
       const disposed = await evaluateRecord(
@@ -4985,12 +4924,12 @@ scenes:
 
         await waitForEvaluation(
           client,
-          `document.querySelector('[data-dsl4-application-menu]')?.style.display === 'block'`,
-          'application menu after the localized story',
+          `document.querySelector('[data-dsl4-title-controls]')?.style.display === 'block'`,
+          'title after the localized story',
         );
-        await click(client, '[data-dsl4-menu-action="settings"]');
+        await click(client, '[data-dsl4-title-action="config"]');
         const settingsVisible = `document.querySelector('[data-dsl4-playback-settings]')?.hidden === false`;
-        await waitForEvaluation(client, settingsVisible, 'playback settings opened from the menu');
+        await waitForEvaluation(client, settingsVisible, 'playback settings opened from the title');
         assert.deepEqual(
           await client.evaluate(`(() => {
             const group = document.querySelector('[data-dsl4-settings-language="subtitle"]');
@@ -5037,7 +4976,7 @@ scenes:
           'ja',
         );
         await click(client, '[data-dsl4-settings-done]');
-        await click(client, '[data-dsl4-menu-action="reload"]');
+        await click(client, '[data-dsl4-title-action="start"]');
         await waitForEvaluation(
           client,
           `(${speechBubbleSnapshotExpression})?.bubbleTexts.includes(${JSON.stringify(sayText)})`,

@@ -12,15 +12,19 @@ export type Dsl4PlaybackSettingsLocale = 'en' | 'ja';
 export type Dsl4RecognitionMirroring = 'mirrored' | 'unmirrored';
 const recognitionMirroringModes: readonly Dsl4RecognitionMirroring[] = ['mirrored', 'unmirrored'];
 /** The screen that opened these settings. */
-export type Dsl4PlaybackSettingsContext = 'title' | 'playback' | 'menu';
+export type Dsl4PlaybackSettingsContext = 'title' | 'playback';
 
 const labels = {
   ja: {
     title: '設定',
     close: '閉じる',
+    about: 'アプリ情報',
+    authoring: '作品の管理',
+    build: '配布用SB3を作る',
+    buildCompiled: 'YAMLなしで配布用SB3を作る',
     openStoryFile: '台本ファイルを開く',
     sourceFormats: 'DSL 4.0のYAMLまたは作品フォルダー',
-    done: {title: '閉じる', playback: '再生に戻る', menu: '閉じる'},
+    done: {title: '閉じる', playback: '再生に戻る'},
     returnToTitle: 'タイトルに戻る',
     paused: '再生を一時停止しています。閉じると、止めた場面から再開します。',
     languages: '作品の言語',
@@ -82,9 +86,13 @@ const labels = {
   en: {
     title: 'Settings',
     close: 'Close',
+    about: 'About',
+    authoring: 'Manage story',
+    build: 'Build distribution SB3',
+    buildCompiled: 'Build distribution SB3 without YAML',
     openStoryFile: 'Open story file',
     sourceFormats: 'DSL 4.0 YAML or a project folder',
-    done: {title: 'Close', playback: 'Back to the story', menu: 'Close'},
+    done: {title: 'Close', playback: 'Back to the story'},
     returnToTitle: 'Back to title',
     paused: 'The story is paused. Closing resumes it from where it stopped.',
     languages: 'Story languages',
@@ -163,6 +171,8 @@ export const dsl4PlaybackSettingsThemeCss = [
   `${root} input[type=range]{flex:1 1 auto;min-width:0;accent-color:var(--looks-secondary,var(--dsl4-ps-accent))}`,
   `${root} input[type=checkbox]{width:20px;height:20px;accent-color:var(--looks-secondary,var(--dsl4-ps-accent))}`,
   `${root} button{font:inherit;min-height:30px;padding:3px 10px;border:1px solid var(--ui-black-transparent,var(--dsl4-ps-border));border-radius:6px;background:var(--ui-secondary,var(--dsl4-ps-button));color:inherit;cursor:pointer}`,
+  `${root} [data-dsl4-settings-section=source]{display:grid;gap:4px;margin-bottom:8px}`,
+  `${root} button:disabled{cursor:not-allowed;opacity:.6}`,
   `${root} button:hover:not(:disabled){border-color:var(--looks-secondary,var(--dsl4-ps-accent))}`,
   `${root} [data-dsl4-settings-close]{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;min-height:0;padding:0;border:0;background:transparent}`,
   `${root} [data-dsl4-settings-done]{margin-inline-start:auto;background:var(--dsl4-ps-accent);border-color:transparent;color:var(--dsl4-ps-on-accent);font-weight:600}`,
@@ -223,6 +233,9 @@ export function createDsl4PlaybackSettings(options: {
   mount: unknown;
   preferences: Dsl4PlaybackPreferences;
   onClose: (context: Dsl4PlaybackSettingsContext) => unknown;
+  onAbout?: () => unknown;
+  onBuild?: (profile: 'source' | 'compiled') => unknown;
+  getBuildState?: () => {enabled: boolean; status: string; busy: boolean} | null;
   onOpenStoryFile?: () => unknown;
   canOpenStoryFile?: () => boolean;
   /** Ends the current playback and opens the title. Offered only during playback. */
@@ -268,6 +281,11 @@ export function createDsl4PlaybackSettings(options: {
   }
   if (typeof options.onClose !== 'function') throw new TypeError('onClose must be a function');
   for (const key of [
+    'onOpenStoryFile',
+    'canOpenStoryFile',
+    'onAbout',
+    'onBuild',
+    'getBuildState',
     'onReturnToTitle',
     'onOpenCamera',
     'canOpenCamera',
@@ -440,7 +458,7 @@ export function createDsl4PlaybackSettings(options: {
     languageNote,
   );
 
-  // Saved games: open the list, which saves, loads, deletes and quits.
+  // Authoring tools are available from the title settings only.
   const sourceSection = create('section');
   sourceSection.setAttribute('data-dsl4-settings-section', 'source');
   const openStoryFile = create('button');
@@ -449,7 +467,26 @@ export function createDsl4PlaybackSettings(options: {
   openStoryFile.setAttribute('aria-describedby', 'dsl4-settings-source-formats');
   const sourceFormats = create('p');
   sourceFormats.id = 'dsl4-settings-source-formats';
-  sourceSection.append(openStoryFile, sourceFormats);
+  const sourceHeading = create('h3');
+  const buildButtons = (['source', 'compiled'] as const).map((profile) => {
+    const button = create('button');
+    button.type = 'button';
+    button.setAttribute('data-dsl4-settings-build', profile);
+    return {button, profile};
+  });
+  const buildStatus = create('p');
+  buildStatus.setAttribute('role', 'status');
+  buildStatus.setAttribute('data-dsl4-settings-build-status', 'true');
+  sourceSection.append(
+    sourceHeading,
+    openStoryFile,
+    sourceFormats,
+    ...buildButtons.map(({button}) => button),
+    buildStatus,
+  );
+  const about = create('button');
+  about.type = 'button';
+  about.setAttribute('data-dsl4-settings-open', 'about');
 
   const savesSection = create('section');
   savesSection.setAttribute('data-dsl4-settings-section', 'saves');
@@ -491,6 +528,7 @@ export function createDsl4PlaybackSettings(options: {
     languageSection,
     keysSection,
     recognitionSection,
+    about,
     footer,
   );
   element.append(themeStyle, panel);
@@ -565,6 +603,19 @@ export function createDsl4PlaybackSettings(options: {
     }
   }
 
+  function refreshBuild() {
+    const state = context === 'title' ? options.getBuildState?.() : null;
+    for (const {button, profile} of buildButtons) {
+      button.hidden = !state || !options.onBuild;
+      button.disabled = !state?.enabled || state.busy;
+      button.textContent =
+        profile === 'source' ? labels[locale].build : labels[locale].buildCompiled;
+    }
+    buildStatus.hidden = !state?.status;
+    buildStatus.textContent = state?.status ?? '';
+    openStoryFile.disabled = about.disabled = close.disabled = done.disabled = state?.busy ?? false;
+  }
+
   function render() {
     if (!features) return;
     const text = labels[locale];
@@ -579,6 +630,10 @@ export function createDsl4PlaybackSettings(options: {
       context !== 'title' ||
       options.onOpenStoryFile === undefined ||
       options.canOpenStoryFile?.() === false;
+    sourceHeading.textContent = text.authoring;
+    about.hidden = context !== 'title' || !options.onAbout;
+    about.textContent = text.about;
+    refreshBuild();
     openStoryFile.textContent = text.openStoryFile;
     sourceFormats.textContent = text.sourceFormats;
     pausedNote.textContent = text.paused;
@@ -742,7 +797,7 @@ export function createDsl4PlaybackSettings(options: {
   }
 
   function requestClose() {
-    if (!open || disposed) return;
+    if (!open || disposed || close.disabled) return;
     const closedContext = context;
     hide();
     try {
@@ -820,6 +875,24 @@ export function createDsl4PlaybackSettings(options: {
     }),
   );
   listen(openStoryFile, 'click', run(options.onOpenStoryFile));
+  for (const {button, profile} of buildButtons) {
+    listen(
+      button,
+      'click',
+      run(() => {
+        if (open && !button.hidden && !button.disabled) return options.onBuild?.(profile);
+      }),
+    );
+  }
+  listen(
+    about,
+    'click',
+    run(() => {
+      if (!open || about.hidden || about.disabled) return;
+      hide();
+      return options.onAbout?.();
+    }),
+  );
   listen(recognitionInput, 'change', () => {
     const mode = recognitionInput.value;
     if (!recognitionMirroringModes.includes(mode as Dsl4RecognitionMirroring)) {
@@ -908,8 +981,8 @@ export function createDsl4PlaybackSettings(options: {
       if (!isRecord(state) || !isRecord(state.features)) {
         throw new TypeError('playback settings require story features');
       }
-      if (state.context !== 'title' && state.context !== 'playback' && state.context !== 'menu') {
-        throw new TypeError('playback settings context must be title, playback, or menu');
+      if (state.context !== 'title' && state.context !== 'playback') {
+        throw new TypeError('playback settings context must be title or playback');
       }
       features = state.features;
       context = state.context;
@@ -929,6 +1002,7 @@ export function createDsl4PlaybackSettings(options: {
     isOpen: () => open,
     getContext: () => (open ? context : null),
     refresh: render,
+    refreshBuild,
     dispose() {
       if (disposed) return;
       disposed = true;

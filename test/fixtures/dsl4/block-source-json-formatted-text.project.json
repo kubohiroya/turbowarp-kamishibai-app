@@ -1,6 +1,6 @@
 {
  "note": "Authored by the 4.0 codec that stored formatted say/think text as JSON text (textFormat json) before the number and true/false reporters existed.",
- "source": "kamishibai: '4.0'\nassets:\n  Beach: backdrop\n  HeroIdle: costume:Hero\nactors:\n  Hero: HeroIdle\nvariables:\n  score: 0\nscenes:\n  opening:\n    entryTransition: {effect: cut}\n    actions:\n      - stage:\n          backdrop: Beach\n          stableId: backdropAction\n          transition: {effect: crossfade, seconds: 0.5}\n      - Hero.show: {skin: HeroIdle, x: 0, y: -20, scale: 100}\n      - Hero.moveTo: {x: 10, y: 20, seconds: 1}\n      - Hero.say: {text: こんにちは, seconds: 1}\n      - Hero.say:\n          text: {interpolate: {number: {variable: score}, grouping: true}}\n          seconds: 1\n      - Hero.think:\n          text: {interpolate: {boolean: true, true: 'Yes', false: 'No'}}\n          seconds: 1\n      - wait: 2\n      - goto: ending\n  ending:\n    - wait: 0\n",
+ "source": "kamishibai: '4.0'\nassets:\n  Beach: backdrop\n  HeroIdle: costume:Hero\nactors:\n  Hero: HeroIdle\nvariables:\n  score: 0\nscenes:\n  opening:\n    entryTransition: {effect: cut}\n    actions:\n      - stage:\n          backdrop: Beach\n          anchor: backdropAction\n          transition: {effect: crossfade, seconds: 0.5}\n      - Hero.show: {skin: HeroIdle, x: 0, y: -20, scale: 100}\n      - Hero.moveTo: {x: 10, y: 20, seconds: 1}\n      - Hero.say: {text: こんにちは, seconds: 1}\n      - Hero.say:\n          text: {interpolate: {number: {variable: score}, grouping: true}}\n          seconds: 1\n      - Hero.think:\n          text: {interpolate: {boolean: true, true: 'Yes', false: 'No'}}\n          seconds: 1\n      - wait: 2\n      - goto: ending\n  ending:\n    - wait: 0\n",
  "project": {
   "targets": [
    {
@@ -202,7 +202,7 @@
         1,
         [
          10,
-         "{\"arguments\":{\"stableId\":\"backdropAction\",\"transition\":{\"effect\":\"crossfade\",\"seconds\":0.5}},\"textFormat\":\"plain\"}"
+         "{\"arguments\":{\"anchor\":\"backdropAction\",\"transition\":{\"effect\":\"crossfade\",\"seconds\":0.5}},\"textFormat\":\"plain\"}"
         ]
        ],
        "SUBSTACK": [

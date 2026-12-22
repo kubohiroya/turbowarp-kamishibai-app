@@ -234,6 +234,15 @@ export function createDsl4SaveSlotStore({
                   slot,
                   json: JSON.stringify(save),
                   ...(thumbnail === null ? {} : {thumbnail}),
+                  // The clear state at this save, so loading the save can restore it.
+                  ...(metadata?.completedSceneIds === undefined
+                    ? {}
+                    : {
+                        progress: {
+                          completedSceneIds: sceneIds,
+                          sceneOrder: sceneOrder === undefined ? [] : [...sceneOrder],
+                        },
+                      }),
                 });
                 if (sceneIds.length > 0 || sceneOrder !== undefined) {
                   const progressKey = identity(save.storyId, slot, 'completedSceneIds');
@@ -393,6 +402,52 @@ export function createDsl4SaveSlotStore({
             };
           },
         ),
+      );
+    },
+    /** The clear state recorded with a save, or null for saves written without one. */
+    getSaveSceneProgress(storyId: string, slot: string) {
+      const key = identity(storyId, slot);
+      return operation(() =>
+        transaction<Readonly<Dsl4StoredSceneProgress> | null>('readonly', (store, result) => {
+          const request = store.get(key);
+          request.onsuccess = () => {
+            const progress = (request.result as {progress?: unknown} | undefined)?.progress as
+              {completedSceneIds?: unknown; sceneOrder?: unknown} | undefined;
+            if (!progress || !Array.isArray(progress.completedSceneIds)) {
+              result(null);
+              return;
+            }
+            result(
+              Object.freeze({
+                completedSceneIds: Object.freeze([...(progress.completedSceneIds as string[])]),
+                sceneOrder: Object.freeze(
+                  isDsl4SceneOrderList(progress.sceneOrder) ? [...progress.sceneOrder] : [],
+                ),
+              }),
+            );
+          };
+        }),
+      );
+    },
+    /** Replace a slot's live clear state with the state recorded in a save. */
+    restoreSceneProgress(
+      storyId: string,
+      slot: string,
+      progress: Readonly<Dsl4StoredSceneProgress>,
+    ) {
+      const key = identity(storyId, slot, 'completedSceneIds');
+      if (!progress.completedSceneIds.every(validSceneId)) throw new TypeError('Invalid scene ID');
+      if (!isDsl4SceneOrderList(progress.sceneOrder)) throw new TypeError('Invalid scene order');
+      const value = {
+        key,
+        completedSceneIds: [...progress.completedSceneIds],
+        sceneOrder: [...progress.sceneOrder],
+      };
+      return operation(() =>
+        transaction<void>('readwrite', (store, result) => {
+          const request = store.put(value);
+          request.onsuccess = () => result(undefined);
+        }),
       );
     },
     delete(storyId: string, slot: string) {

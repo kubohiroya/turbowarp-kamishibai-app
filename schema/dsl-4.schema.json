@@ -9,11 +9,13 @@
     "kamishibai": {"const": "4.0"},
     "titleScreen": {"$ref": "#/$defs/titleScreen"},
     "ending": {"$ref": "#/$defs/ending"},
+    "stage": {"$ref": "#/$defs/stageSettings"},
     "viewport": {"$ref": "#/$defs/viewport"},
     "assets": {"$ref": "#/$defs/assets"},
     "actors": {"$ref": "#/$defs/actors"},
     "cover": {"$ref": "#/$defs/cover"},
     "textStyles": {"$ref": "#/$defs/textStyles"},
+    "inlineStyles": {"$ref": "#/$defs/inlineStyles"},
     "bubbleStyles": {"$ref": "#/$defs/bubbleStyles"},
     "bubbleClosePolicies": {"$ref": "#/$defs/bubbleClosePolicies"},
     "variables": {"$ref": "#/$defs/variables"},
@@ -78,10 +80,22 @@
             "showCredits": {"type": "boolean"}
           }
         },
-        "returnToTitle": {"type": "boolean"}
+        "returnToTitle": {"type": "boolean"},
+        "next": {"type": "string", "minLength": 5, "maxLength": 1024, "pattern": "^(?:https://[^\\s#?]+|[A-Za-z0-9._~%!$&'()*+,;=@-][A-Za-z0-9._~%!$&'()*+,;=@/-]*)\\.sb3$", "description": "The next work that starts by itself after this story ends naturally: a path relative to this work's URL, or an HTTPS URL, ending in .sb3. Hosts that cannot start another work return to the title."}
       }
     },
     "endingColor": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},
+    "stageSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "width": {"type": "integer", "minimum": 1, "maximum": 4096},
+        "height": {"type": "integer", "minimum": 1, "maximum": 4096},
+        "mode": {"enum": ["fixed", "short", "width", "height", "expand"]},
+        "fit": {"enum": ["contain", "cover", "stretch"]},
+        "backdrop": {"enum": ["original", "contain", "cover", "repeat"]}
+      }
+    },
     "viewport": {
       "type": "object",
       "additionalProperties": false,
@@ -253,7 +267,7 @@
       "pattern": "^(?!\\s)(?!.*\\s$)[^\\p{Cc}\\p{Cs}\\p{Zl}\\p{Zp}]+$"
     },
     "bubbleClosePolicyName": {"$ref": "#/$defs/bubbleStyleName"},
-    "stableId": {"$ref": "#/$defs/id"},
+    "anchor": {"$ref": "#/$defs/id"},
     "visualTransition": {
       "oneOf": [
         {"type": "number", "minimum": 0, "maximum": 60},
@@ -300,6 +314,21 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "layout": {"enum": ["chat", "stage"]},
+        "history": {"type": "boolean"},
+        "chatTitle": {"type": "string", "minLength": 1},
+        "speakers": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "side": {"enum": ["left", "right"]},
+              "name": {"type": "string", "minLength": 1}
+            }
+          }
+        },
         "captions": {"$ref": "#/$defs/captionPresentation"},
         "transitions": {
           "type": "object",
@@ -901,8 +930,13 @@
             "muted": {
               "type": "boolean"
             },
-            "stableId": {
+            "anchor": {
               "$ref": "#/$defs/assetId"
+            },
+            "stableId": {
+              "$ref": "#/$defs/assetId",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "volume": {
               "type": "number",
@@ -957,8 +991,13 @@
                 "operation": {
                   "const": "playUntilDone"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "fadeIn": {
                   "type": "number",
@@ -985,8 +1024,13 @@
                 "operation": {
                   "const": "play"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1013,8 +1057,13 @@
                 "operation": {
                   "const": "resume"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1041,8 +1090,13 @@
                 "operation": {
                   "const": "pause"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1057,8 +1111,13 @@
                 "operation": {
                   "const": "stop"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "fadeOut": {
                   "type": "number",
@@ -1077,8 +1136,13 @@
                 "operation": {
                   "const": "loop"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "fadeIn": {
                   "type": "number",
@@ -1105,8 +1169,13 @@
                 "operation": {
                   "const": "seek"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "seconds": {
                   "type": "number",
@@ -1125,8 +1194,13 @@
                 "operation": {
                   "const": "setVolume"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "volume": {
                   "type": "number",
@@ -1145,8 +1219,13 @@
                 "operation": {
                   "const": "setMuted"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "muted": {
                   "type": "boolean"
@@ -1164,8 +1243,13 @@
                 "operation": {
                   "const": "setPlaybackRate"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "rate": {
                   "type": "number",
@@ -1215,8 +1299,13 @@
             "muted": {
               "type": "boolean"
             },
-            "stableId": {
+            "anchor": {
               "$ref": "#/$defs/assetId"
+            },
+            "stableId": {
+              "$ref": "#/$defs/assetId",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "plane": {
               "enum": ["front", "background"]
@@ -1275,8 +1364,13 @@
                 "operation": {
                   "const": "playUntilDone"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1291,8 +1385,13 @@
                 "operation": {
                   "const": "play"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1307,8 +1406,13 @@
                 "operation": {
                   "const": "resume"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1323,8 +1427,13 @@
                 "operation": {
                   "const": "pause"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1339,8 +1448,13 @@
                 "operation": {
                   "const": "stop"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1355,8 +1469,13 @@
                 "operation": {
                   "const": "loop"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 }
               }
             },
@@ -1371,8 +1490,13 @@
                 "operation": {
                   "const": "seek"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "seconds": {
                   "type": "number",
@@ -1391,8 +1515,13 @@
                 "operation": {
                   "const": "setVolume"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "volume": {
                   "type": "number",
@@ -1412,8 +1541,13 @@
                 "operation": {
                   "const": "setMuted"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "muted": {
                   "type": "boolean"
@@ -1431,8 +1565,13 @@
                 "operation": {
                   "const": "setPlaybackRate"
                 },
+                "anchor": {
+                  "$ref": "#/$defs/anchor"
+                },
                 "stableId": {
-                  "$ref": "#/$defs/stableId"
+                  "$ref": "#/$defs/anchor",
+                  "deprecated": true,
+                  "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
                 },
                 "rate": {
                   "type": "number",
@@ -2348,7 +2487,8 @@
           "additionalProperties": false,
           "required": ["backdrop"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
+            "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
             "backdrop": {"$ref": "#/$defs/assetId"},
             "transition": {"$ref": "#/$defs/visualTransition"}
           }
@@ -2365,7 +2505,8 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
+            "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
             "seconds": {"$ref": "#/$defs/bgmFadeSeconds"}
           }
         }
@@ -2379,7 +2520,8 @@
           "additionalProperties": false,
           "required": ["volume"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
+            "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
             "volume": {"$ref": "#/$defs/bgmVolume"},
             "seconds": {"$ref": "#/$defs/bgmFadeSeconds"}
           }
@@ -2394,7 +2536,8 @@
           "additionalProperties": false,
           "required": ["sound"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
+            "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
             "sound": {"$ref": "#/$defs/assetId"},
             "transition": {"$ref": "#/$defs/audioTransition"},
             "restart": {"type": "boolean"},
@@ -2415,7 +2558,8 @@
           "additionalProperties": false,
           "required": ["sound"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
+            "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
             "sound": {"$ref": "#/$defs/assetId"}
           }
         }
@@ -2429,7 +2573,8 @@
           "additionalProperties": false,
           "required": ["seconds"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
+            "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
             "seconds": {"type": "number", "minimum": 0}
           }
         }
@@ -2443,7 +2588,8 @@
           "additionalProperties": false,
           "required": ["message"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
+            "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
             "message": {"type": "string", "minLength": 1},
             "saveSafe": {
               "type": "boolean",
@@ -2468,8 +2614,13 @@
           "minimum": 0,
           "description": "Optional time to wait at the overlay opacity endpoint before the next action."
         },
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "effect": {
           "$ref": "#/$defs/id"
@@ -2490,8 +2641,13 @@
           "additionalProperties": false,
           "required": ["scene"],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "scene": {
               "$ref": "#/$defs/sceneId"
@@ -2510,8 +2666,13 @@
           "additionalProperties": false,
           "required": ["branch"],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "branch": {
               "$ref": "#/$defs/id"
@@ -2540,8 +2701,13 @@
           "additionalProperties": false,
           "required": ["routes"],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "routes": {
               "$ref": "#/$defs/keyRoutes"
@@ -2570,8 +2736,13 @@
           "additionalProperties": false,
           "required": ["routes"],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "routes": {
               "$ref": "#/$defs/touchRoutes"
@@ -2600,8 +2771,13 @@
           "additionalProperties": false,
           "required": ["routes"],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "routes": {
               "$ref": "#/$defs/poseRoutes"
@@ -2729,8 +2905,13 @@
       "additionalProperties": false,
       "required": ["options"],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "options": {
           "type": "object",
@@ -2772,7 +2953,8 @@
       "additionalProperties": false,
       "required": ["skin", "x", "y", "scale"],
       "properties": {
-        "stableId": {"$ref": "#/$defs/stableId"},
+        "anchor": {"$ref": "#/$defs/anchor"},
+        "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
         "skin": {"$ref": "#/$defs/assetId"},
         "x": {"type": "number"},
         "y": {"type": "number"},
@@ -2790,7 +2972,8 @@
           "additionalProperties": false,
           "required": ["transparency"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
+            "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
             "transparency": {"type": "number", "minimum": 0, "maximum": 100}
           }
         },
@@ -2799,8 +2982,13 @@
           "additionalProperties": false,
           "required": ["from", "to", "seconds"],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "from": {
               "type": "number",
@@ -2828,8 +3016,13 @@
       "additionalProperties": false,
       "required": ["x", "y", "seconds"],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "x": {
           "type": "number"
@@ -2854,8 +3047,13 @@
         "seconds"
       ],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "to": {
           "type": "object",
@@ -2925,8 +3123,13 @@
             "params"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "scope": {
               "enum": [
@@ -2980,8 +3183,13 @@
             "params"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "scope": {
               "enum": [
@@ -3023,8 +3231,13 @@
             "params"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "scope": {
               "enum": [
@@ -3070,8 +3283,13 @@
             "params"
           ],
           "properties": {
+            "anchor": {
+              "$ref": "#/$defs/anchor"
+            },
             "stableId": {
-              "$ref": "#/$defs/stableId"
+              "$ref": "#/$defs/anchor",
+              "deprecated": true,
+              "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
             },
             "scope": {
               "enum": [
@@ -3106,7 +3324,28 @@
         }
       ]
     },
-    "narrationArgs": {"$ref": "#/$defs/speechArgs"},
+    "guidePoint": {
+      "description": "Optional visual cue for a registered editor control or the current lesson's practice block. Does not complete an operation.",
+      "oneOf": [
+        {"type": "string", "pattern": "^[a-z][a-zA-Z0-9.-]{0,127}$"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["block"],
+          "properties": {
+            "block": {"type": "string", "minLength": 1, "maxLength": 128},
+            "input": {"type": "string", "minLength": 1, "maxLength": 128}
+          }
+        }
+      ]
+    },
+    "narrationArgs": {
+      "allOf": [
+        {"$ref": "#/$defs/speechArgs"},
+        {"not": {"type": "object", "required": ["point"], "properties": {"point": true}}},
+        {"not": {"type": "object", "required": ["figure"], "properties": {"figure": true}}}
+      ]
+    },
     "speechArgs": {
       "type": "object",
       "additionalProperties": false,
@@ -3121,10 +3360,13 @@
         {"not": {"required": ["closePolicy", "waitFor"]}}
       ],
       "properties": {
-        "stableId": {"$ref": "#/$defs/stableId"},
+        "anchor": {"$ref": "#/$defs/anchor"},
+        "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
         "text": {
           "$ref": "#/$defs/bodyText"
         },
+        "point": {"$ref": "#/$defs/guidePoint"},
+        "figure": {"$ref": "#/$defs/speechFigure"},
         "closePolicy": {"$ref": "#/$defs/bubbleClosePolicyName"},
         "seconds": {"type": "number", "minimum": 0},
         "waitFor": {"const": "advance"},
@@ -3162,8 +3404,11 @@
         {"not": {"required": ["closePolicy", "waitFor"]}}
       ],
       "properties": {
-        "stableId": {"$ref": "#/$defs/stableId"},
+        "anchor": {"$ref": "#/$defs/anchor"},
+        "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
         "lineId": {"$ref": "#/$defs/localizedLineId"},
+        "point": {"$ref": "#/$defs/guidePoint"},
+        "figure": {"$ref": "#/$defs/speechFigure"},
         "closePolicy": {"$ref": "#/$defs/bubbleClosePolicyName"},
         "seconds": {"type": "number", "minimum": 0},
         "waitFor": {"const": "advance"},
@@ -3189,7 +3434,8 @@
           "additionalProperties": false,
           "required": ["skin"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
+            "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
             "skin": {"$ref": "#/$defs/assetId"},
             "scale": {"type": "number", "exclusiveMinimum": 0},
             "transition": {"$ref": "#/$defs/visualTransition"}
@@ -3201,7 +3447,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "stableId": {"$ref": "#/$defs/stableId"},
+        "anchor": {"$ref": "#/$defs/anchor"},
+        "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
         "transition": {"$ref": "#/$defs/visualTransition"}
       }
     },
@@ -3214,7 +3461,8 @@
           "additionalProperties": false,
           "required": ["layer"],
           "properties": {
-            "stableId": {"$ref": "#/$defs/stableId"},
+            "anchor": {"$ref": "#/$defs/anchor"},
+            "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
             "layer": {"oneOf": [{"enum": ["front", "back"]}, {"type": "number"}]}
           }
         }
@@ -3239,8 +3487,13 @@
       "additionalProperties": false,
       "required": ["steps"],
       "properties": {
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "steps": {
           "type": "array",
@@ -3277,8 +3530,39 @@
         }
       }
     },
+    "inlineStyles": {
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/id"},
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "minProperties": 1,
+        "properties": {
+          "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
+          "fontWeight": {"enum": ["normal", "bold"]}
+        }
+      }
+    },
+    "spanContentRun": {
+      "type": "object", "additionalProperties": false, "required": ["span"],
+      "properties": {
+        "span": {
+          "type": "object", "additionalProperties": false, "required": ["text", "style"],
+          "properties": {
+            "text": {"type": "string", "minLength": 1},
+            "style": {"$ref": "#/$defs/id"}
+          }
+        }
+      }
+    },
+    "speechFigure": {
+      "type": "object", "additionalProperties": false, "required": ["asset", "alt"],
+      "properties": {
+        "asset": {"$ref": "#/$defs/assetId"},
+        "alt": {"type": "string", "minLength": 1, "maxLength": 1024},
+        "caption": {"type": "string", "minLength": 1, "maxLength": 256}
+      }
+    },
     "contentRun": {
-      "oneOf": [{"type": "string"}, {"$ref": "#/$defs/rubyContentRun"}]
+      "oneOf": [{"type": "string"}, {"$ref": "#/$defs/rubyContentRun"}, {"$ref": "#/$defs/spanContentRun"}]
     },
     "contentRuns": {
       "type": "array",
@@ -3376,8 +3660,13 @@
       ],
       "properties": {
         "labelId": {"$ref": "#/$defs/localizedLineId"},
+        "anchor": {
+          "$ref": "#/$defs/anchor"
+        },
         "stableId": {
-          "$ref": "#/$defs/stableId"
+          "$ref": "#/$defs/anchor",
+          "deprecated": true,
+          "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."
         },
         "text": {
           "$ref": "#/$defs/bodyText"
@@ -3411,7 +3700,8 @@
         {"required": ["cycle"], "properties": {"cycle": true}}
       ],
       "properties": {
-        "stableId": {"$ref": "#/$defs/stableId"},
+        "anchor": {"$ref": "#/$defs/anchor"},
+        "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
         "steps": {
           "type": "array",
           "minItems": 1,
@@ -3445,7 +3735,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "stableId": {"$ref": "#/$defs/stableId"},
+        "anchor": {"$ref": "#/$defs/anchor"},
+        "stableId": {"$ref": "#/$defs/anchor", "deprecated": true, "description": "Deprecated spelling of anchor, read as anchor. Rename it to anchor."},
         "arguments": {"$ref": "#/$defs/customArguments"}
       }
     },
@@ -3693,7 +3984,7 @@
       "additionalProperties": false,
       "patternProperties": {
         "^[\\p{L}_][\\p{L}\\p{N}_-]*\\.think$": {
-          "$ref": "#/$defs/speechArgs"
+          "$ref": "#/$defs/narrationArgs"
         }
       }
     },

@@ -84,6 +84,7 @@ test('validates every branch expression before creating a stageable StoryDocumen
   const sourceFrontend = frontend(
     {},
     {
+      runtimeStateExpressionsEnabled: false,
       createRuntimeExpressionComposition() {
         calls.push('create');
         return {
@@ -124,7 +125,7 @@ scenes:
 test('enforces adopted source, YAML, scene, action, and asset limits with stable diagnostics', () => {
   assert.deepEqual(dsl4SourceFrontendDefaultLimits, {
     maxCanonicalSourceBytes: 1_048_576,
-    maxYamlNodes: 20_000,
+    maxYamlNodes: 65_536,
     maxYamlDepth: 64,
     maxScalarScalars: 16_384,
     maxScenes: 512,
@@ -187,6 +188,86 @@ test('enforces adopted source, YAML, scene, action, and asset limits with stable
   assert.throws(
     () => frontend({maxTotalActions: dsl4SourceFrontendDefaultLimits.maxTotalActions + 1}),
     /maxTotalActions/u,
+  );
+});
+
+test('names the largest scenes when a story exceeds the YAML node limit', () => {
+  const source =
+    "kamishibai: '4.0'\nscenes:\n  opening:\n    - wait: 0\n  long:\n    - wait: 0\n    - wait: 0\n    - wait: 0\n";
+  const result = frontend({maxYamlNodes: 20}).parse(source);
+  assert.equal(result.ok, false);
+  assert.deepEqual(
+    result.diagnostics.map(({code, message}) => [code, message]),
+    [
+      [
+        'K4-YAML-LIMIT-NODES-001',
+        'YAML exceeds the 20 node limit (21 nodes; largest scenes: long (11), opening (5))',
+      ],
+    ],
+  );
+});
+
+test('warns, without failing, when a story uses 90% of a source limit', () => {
+  const source =
+    "kamishibai: '4.0'\nscenes:\n  opening:\n    - wait: 0\n  long:\n    - wait: 0\n    - wait: 0\n    - wait: 0\n";
+  const bytes = new TextEncoder().encode(source).byteLength;
+  const result = frontend({
+    maxYamlNodes: 23,
+    maxTotalActions: 4,
+    maxCanonicalSourceBytes: bytes + 1,
+  }).parse(source);
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  assert.deepEqual(
+    result.diagnostics.map(({code, severity, message}) => [code, severity, message]).sort(),
+    [
+      [
+        'K4-ACTION-LIMIT-TOTAL-002',
+        'warning',
+        'Story is close to the 4 total action limit (4 actions)',
+      ],
+      [
+        'K4-SOURCE-LIMIT-BYTES-002',
+        'warning',
+        `Canonical source is close to the ${bytes + 1} byte limit (${bytes} bytes)`,
+      ],
+      [
+        'K4-YAML-LIMIT-NODES-002',
+        'warning',
+        'YAML is close to the 23 node limit (21 nodes; largest scenes: long (11), opening (5))',
+      ],
+    ],
+  );
+  assert.deepEqual(frontend().parse(source).diagnostics, []);
+});
+
+test('reads the deprecated stableId as anchor with one warning, and refuses both on one action', () => {
+  const legacy =
+    "kamishibai: '4.0'\nscenes:\n  opening:\n    - broadcastMessageAndWait: {message: Hi, stableId: hello}\n    - broadcastMessageAndWait: {message: Bye, stableId: bye}\n";
+  const result = frontend().parse(legacy);
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  assert.deepEqual(
+    result.diagnostics.map(({code, severity, message}) => [code, severity, message]),
+    [['K4-ANCHOR-003', 'warning', '2 actions use the deprecated stableId; rename it to anchor']],
+  );
+  assert.equal(result.diagnostics[0]!.range.start.line, 4);
+  const renamed = frontend().parse(legacy.replaceAll('stableId', 'anchor'));
+  assert.equal(renamed.ok, true);
+  assert.deepEqual(renamed.diagnostics, []);
+  // Only the source offsets differ: the old key is longer.
+  const actions = (parsed: typeof result) =>
+    JSON.stringify(
+      requireRecord(parsed.ok && parsed.storyDocument, 'the story').scenes,
+      (key, value) => (key === 'sourceRange' ? undefined : value),
+    );
+  assert.equal(actions(result), actions(renamed));
+
+  const both = frontend().parse(
+    "kamishibai: '4.0'\nscenes:\n  opening:\n    - broadcastMessageAndWait: {message: Hi, anchor: a, stableId: b}\n",
+  );
+  assert.equal(both.ok, false);
+  assert.deepEqual(
+    both.diagnostics.map(({code}) => code),
+    ['K4-ANCHOR-002'],
   );
 });
 

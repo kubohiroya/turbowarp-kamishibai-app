@@ -1,4 +1,5 @@
 import {createDsl4BubblePlaybackState} from './bubble-playback-state.js';
+import {collectDsl4DeepLinkTargets} from '../deep-link.js';
 import {createDsl4StageChoiceButtonPort} from './stage-choice-button-port.js';
 import {createDsl4TurboWarpChoicePointer} from './turbowarp-choice-pointer.js';
 import type {AssetManagerAudioPlayback} from '@kubohiroya/turbowarp-asset-cache/composition';
@@ -66,6 +67,7 @@ import {
 } from './stage-pose-feedback-presenter.js';
 import {createDsl4ScratchPoseFeedbackAdapter} from './scratch-pose-feedback-adapter.js';
 import {createDsl4SvgTextPlatform} from './svg-text-action-port.js';
+import {createDsl4ChatPresentation} from './chat-presentation.js';
 import {createDsl4TurboWarpActorPlatform} from './turbowarp-actor-adapter.js';
 import {createDsl4TurboWarpCrossfadePlatform} from './turbowarp-crossfade-platform.js';
 import {readDsl4StoryEnding} from './story-ending.js';
@@ -688,6 +690,26 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
   }>;
   const viewportOwner = createDsl4ViewportOwner(options.runtime, component.storyDocument.viewport);
   let assetSession: ReturnType<typeof createDsl4PlatformAssetSession> | null = null;
+  const chatPresentation = createDsl4ChatPresentation(
+    options.runtime as Record<string, unknown>,
+    component.storyDocument,
+    async (asset) => {
+      const manager = assetSession?.assetManagerComposition as unknown as
+        | {
+            resolveDOMImageResource?: (
+              asset: string,
+            ) => Promise<{url: string; mimeType: string; release(): void}>;
+          }
+        | undefined;
+      if (!manager || typeof manager.resolveDOMImageResource !== 'function')
+        throw new Error('Figure unavailable');
+      return (await manager.resolveDOMImageResource(asset)) as {
+        url: string;
+        mimeType: string;
+        release(): void;
+      };
+    },
+  );
   let actorPlatform: ReturnType<typeof createDsl4TurboWarpActorPlatform> | null = null;
   let mediaPort: ReturnType<typeof createDsl4MediaActionPort> | null = null;
   let audioPort: ReturnType<typeof createDsl4AudioActionPort> | null = null;
@@ -801,6 +823,11 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         ? component.storyDocument.metadata.implicitProjectActors
         : []) as string[],
       bubbleComposition: bubbleCompositionProxy,
+      onChatSpeech: chatPresentation.show,
+      inlineStyles: component.storyDocument.inlineStyles,
+      resolveFigure: chatPresentation.resolveFigure,
+      openFigure: chatPresentation.openFigure,
+      closeFigure: chatPresentation.closeFigure,
       ...(speechAdvanceTypewriterEnabled
         ? {
             speechAdvanceTypewriterEnabled: true,
@@ -1851,6 +1878,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     publishRuntimeLifecycleObserver((event) => {
       bubbleCompositionProxy.onRuntimeEvent(event);
       if (event.type === 'runtime.start') {
+        chatPresentation.clear();
         activeStageOverlay.clear();
         presentationSave.discardNavigationMedia();
         latestPoseState = null;
@@ -1864,6 +1892,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         event.type === 'runtime.fail' ||
         event.type === 'runtime.stop'
       ) {
+        chatPresentation.clear();
         activeStageOverlay.clear();
         presentationSave.discardNavigationMedia();
         crossfadePlatform?.stopLoopingBgm();
@@ -1898,6 +1927,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       steps: [
         () => {
           publishRuntimeLifecycleObserver(null);
+          chatPresentation.dispose();
           bubbleCompositionProxy.dispose();
           latestPoseState = null;
         },
@@ -1941,6 +1971,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       },
     };
     viewportOwner.activate();
+    chatPresentation.attach();
     publishVerifiedRemoteCache(assetSession.verifiedRemoteCache);
     return Object.freeze(environment);
   } catch (error) {
@@ -1949,6 +1980,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         ...dsl4FailedCreationCleanupSteps(error),
         () => {
           publishRuntimeLifecycleObserver(null);
+          chatPresentation.dispose();
           bubbleCompositionProxy.dispose();
           latestPoseState = null;
         },
@@ -2209,7 +2241,11 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
   }>;
   const session = successfulStartup.session;
 
-  function startSessionUntilTerminal(startOptions?: {sceneId?: string}) {
+  function startSessionUntilTerminal(startOptions?: {
+    sceneId?: string;
+    actionIndex?: number;
+    replayFromSceneStart?: boolean;
+  }) {
     return runSessionUntilTerminal('runtime.start', () => session.start(startOptions));
   }
 
@@ -2302,7 +2338,12 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
      * Run the story until it ends. With `save`, playback begins at that save point instead of the
      * first scene: the save is restored first, and a rejected save fails the start.
      */
-    start(startOptions?: {sceneId?: string; save?: unknown}) {
+    start(startOptions?: {
+      sceneId?: string;
+      actionIndex?: number;
+      replayFromSceneStart?: boolean;
+      save?: unknown;
+    }) {
       ensureActive();
       cacheExecutionId += 1;
       const activeCacheExecutionId = cacheExecutionId;
@@ -2404,6 +2445,18 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
     getTitleScreen() {
       const story = successfulStartup.runtimeComponent.storyDocument;
       return isRecord(story) ? story.titleScreen : undefined;
+    },
+    /** Stable-id links to actions, for the title's direct-link check. */
+    getDeepLinkTargets() {
+      const story = successfulStartup.runtimeComponent.storyDocument;
+      const scenes = isRecord(story) && Array.isArray(story.scenes) ? story.scenes : [];
+      return collectDsl4DeepLinkTargets(scenes as Parameters<typeof collectDsl4DeepLinkTargets>[0]);
+    },
+    getControlProfile() {
+      const artifact = successfulStartup.runtimeComponent.runtimeArtifact as {
+        controlProfile?: unknown;
+      };
+      return String(artifact.controlProfile);
     },
     getState() {
       return session.getState();

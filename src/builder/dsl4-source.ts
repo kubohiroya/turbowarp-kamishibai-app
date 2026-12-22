@@ -1,3 +1,4 @@
+import {installStageOptions} from './dsl4-stage-options.js';
 import {installDsl4AppScreenBackdrops} from '../dsl4/app-screen-backdrops.js';
 import {installDsl4EmbeddedYamlHat} from '../dsl4/embedded-yaml-hat.js';
 import {
@@ -330,6 +331,7 @@ export async function installDsl4RuntimeComponent(
     tmRuntime === undefined ? undefined : validateDsl4TMOfflineRuntime(tmRuntime);
 
   const output = structuredClone(project) as Record<string, unknown>;
+  installStageOptions(output, validatedStoryDocument);
   installPlaybackRuntimeExtension(output, runtimeExtensionSource);
   const extensionStorage = objectProperty(output, 'extensionStorage');
   const {selected, opposite} = sourceContainers(

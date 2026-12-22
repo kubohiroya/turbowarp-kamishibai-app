@@ -67,6 +67,21 @@ for (const {path: artifact, source} of variants) {
   await writeFile(target, source);
 }
 
+// The authored runtime as a published extension package, so an Editor can resolve a project's
+// embedded Kamishibai runtime to the latest compatible release (see extension-distribution.ts).
+const authoredRuntime = variants.find(
+  ({path: artifact}) => artifact === dsl4CatalogAuthoredRuntimePath,
+);
+if (!authoredRuntime) throw new Error('The authored runtime variant is missing');
+const {createDsl4ExtensionDistributionFiles} = await import('./extension-distribution.ts');
+const distribution = await createDsl4ExtensionDistributionFiles(
+  JSON.parse(await readFile(path.join(projectRoot, 'package.json'), 'utf8')),
+  authoredRuntime.source,
+);
+for (const [name, bytes] of Object.entries(distribution.files)) {
+  await writeFile(path.join(outputDirectory, name), bytes);
+}
+
 console.log(
-  `Built the package in dist/ (${copiedArtifacts.length} copied artifact(s), ${variants.length} catalog variant(s)).`,
+  `Built the package in dist/ (${copiedArtifacts.length} copied artifact(s), ${variants.length} catalog variant(s), extension ${distribution.distribution.id}@${distribution.distribution.version}).`,
 );

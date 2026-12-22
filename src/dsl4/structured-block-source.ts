@@ -1,4 +1,5 @@
 import {dsl4AuthoringTranslations, localizeDsl4ExtensionInfo} from './block-palette-i18n.js';
+import {dsl4StandardProductionFeatureFlags as standard} from './feature-flags.js';
 import {createDsl4NarrativeRowsEditor} from './narrative-row-editor.js';
 import {installDsl4SectionAppearance} from './block-source-section-appearance.js';
 import {Dsl4BlockSourceError, dsl4BlockAuthoringExtensionId} from './block-source-shared.js';
@@ -60,8 +61,8 @@ export function createDsl4BlockAuthoringExtensionSource(
   editorDefinitions: readonly unknown[] = [],
   {
     sourceSections = dsl4BlockAuthoringDefaultFeatureFlags.sourceSections,
-    narrativeControlEnabled = false,
-    actionMacrosEnabled = false,
+    narrativeControlEnabled = standard.dsl4NarrativeControl,
+    actionMacrosEnabled = standard.dsl4ActionMacros,
     referenceViews = true,
   }: {
     sourceSections?: boolean;
@@ -74,6 +75,8 @@ export function createDsl4BlockAuthoringExtensionSource(
     sourceSections,
     narrativeControlEnabled,
     actionMacrosEnabled,
+    // The retired extension does not supply the Standard runtime's document and locale menus.
+    localizedStoryEnabled: false,
     referenceViews,
   });
   const definitions = info.blocks;

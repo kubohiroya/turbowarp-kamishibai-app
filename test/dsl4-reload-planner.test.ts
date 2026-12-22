@@ -60,7 +60,7 @@ scenes:
   opening:
     - wait:
         seconds: 1
-        stableId: opening-wait
+        anchor: opening-wait
     - wait: 2
   ending:
     - wait: 3
@@ -106,7 +106,7 @@ scenes:
   opening:
     - wait:
         seconds: 4
-        stableId: opening-wait
+        anchor: opening-wait
 `);
   const plan = createDsl4ReloadPlan({
     currentStoryDocument: current,
@@ -196,7 +196,7 @@ scenes:
   assert.equal(serialized.includes(runtimeOnlyValues.forgedToken), true);
 });
 
-test('uses stableId before location and follows a moved action across scenes', () => {
+test('uses anchor before location and follows a moved action across scenes', () => {
   const current = parseStory(currentSource);
   const candidate = parseStory(`
 kamishibai: '4.0'
@@ -206,7 +206,7 @@ scenes:
   moved:
     - wait:
         seconds: 5
-        stableId: opening-wait
+        anchor: opening-wait
 `);
   const plan = createDsl4ReloadPlan({
     currentStoryDocument: current,
@@ -220,12 +220,12 @@ scenes:
     actionPath: '/scenes/moved/actions/0',
   });
   assert.deepEqual(plan.options.currentAction.anchor, {
-    strategy: 'stableId',
+    strategy: 'anchor',
     value: 'opening-wait',
   });
 });
 
-test('disables a stableId anchor that is missing, ambiguous, or signature-incompatible', () => {
+test('disables a anchor anchor that is missing, ambiguous, or signature-incompatible', () => {
   const current = parseStory(currentSource);
   const cases = [
     {
@@ -233,7 +233,7 @@ test('disables a stableId anchor that is missing, ambiguous, or signature-incomp
       code: 'K4-RELOAD-ANCHOR-MISSING',
     },
     {
-      source: `kamishibai: '4.0'\nscenes:\n  opening:\n    - goto:\n        scene: opening\n        stableId: opening-wait\n`,
+      source: `kamishibai: '4.0'\nscenes:\n  opening:\n    - goto:\n        scene: opening\n        anchor: opening-wait\n`,
       code: 'K4-RELOAD-ANCHOR-INCOMPATIBLE',
     },
   ];
@@ -257,8 +257,8 @@ test('disables a stableId anchor that is missing, ambiguous, or signature-incomp
       {
         ...firstScene,
         actions: [
-          {...duplicate, stableId: 'opening-wait'},
-          {...duplicate, id: '/scenes/opening/actions/1', stableId: 'opening-wait'},
+          {...duplicate, anchor: 'opening-wait'},
+          {...duplicate, id: '/scenes/opening/actions/1', anchor: 'opening-wait'},
         ],
       },
     ],
@@ -271,7 +271,7 @@ test('disables a stableId anchor that is missing, ambiguous, or signature-incomp
   assert.equal(ambiguousPlan.options.currentAction.reason, 'K4-RELOAD-ANCHOR-AMBIGUOUS');
 });
 
-test('falls back to exact StoryPath plus command and target when stableId is absent', () => {
+test('falls back to exact StoryPath plus command and target when anchor is absent', () => {
   const current = parseStory(currentSource);
   const candidate = parseStory(`
 kamishibai: '4.0'

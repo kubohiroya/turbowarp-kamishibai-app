@@ -155,6 +155,7 @@ test('expression syntax is checked when the source is parsed, at the authored pa
   );
   const validated: string[] = [];
   const frontend = createDsl4ProductionSourceFrontend(schema, {
+    runtimeStateExpressionsEnabled: false,
     createRuntimeExpressionComposition() {
       return {
         validateConditionSyntax(expression: string) {

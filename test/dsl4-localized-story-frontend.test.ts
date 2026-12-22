@@ -22,12 +22,15 @@ const graphOptions = {
   maxComposedSourceBytes: 1024 * 1024,
 };
 
-test('validate-dsl4 composes split tracks with scene-scoped IDs and keeps the feature off by default', async () => {
+test('validate-dsl4 composes split tracks with scene-scoped IDs and honors explicit opt-out', async () => {
   const input = fileURLToPath(new URL('story.k4.yml', fixture));
   const args = ['validate-dsl4', '--input', input];
   const disabledOutput = captureWrites();
   const disabled = cliResult(
-    await runCli(args, {stdout: captureWrites(), stderr: disabledOutput}),
+    await runCli([...args, '--no-localized-story'], {
+      stdout: captureWrites(),
+      stderr: disabledOutput,
+    }),
     'validation with the flag off',
   );
   assert.equal(disabled.exitCode, 1);
@@ -36,7 +39,7 @@ test('validate-dsl4 composes split tracks with scene-scoped IDs and keeps the fe
   const stdout = captureWrites();
   const stderr = captureWrites();
   const enabled = cliResult(
-    await runCli([...args, '--localized-story', '--format', 'canonical-json'], {stdout, stderr}),
+    await runCli([...args, '--format', 'canonical-json'], {stdout, stderr}),
     'validation with the flag on',
   );
   assert.equal(enabled.exitCode, 0, stderr.text);
@@ -63,7 +66,7 @@ test('validate-dsl4 composes split tracks with scene-scoped IDs and keeps the fe
     speeches.map((action) => requireRecord(action.args, 'args').lineId),
     [undefined, 'arrival', 'refrain', 'refrain'],
   );
-  assert.equal(speeches[1]?.stableId, 'storyStart');
+  assert.equal(speeches[1]?.anchor, 'storyStart');
 });
 
 test('retains caption presentation when composing a multilingual story', async () => {

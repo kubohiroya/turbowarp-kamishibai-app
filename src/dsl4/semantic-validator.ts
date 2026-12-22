@@ -172,6 +172,12 @@ export function validateDsl4Semantics(
   const scenes = (story.scenes ?? {}) as Record<string, unknown>;
   const branches = (story.branches ?? {}) as Record<string, Record<string, string>[]>;
   const textStyles = (story.textStyles ?? {}) as Record<string, unknown>;
+  const inlineStyles = (story.inlineStyles ?? {}) as Record<string, unknown>;
+  const speakers = (story.presentation as {speakers?: Record<string, unknown>} | undefined)
+    ?.speakers;
+  for (const id of Object.keys(speakers ?? {})) {
+    addReferenceIssue(issues, actors, id, undefined, `$.presentation.speakers.${id}`);
+  }
   const captions = (
     story.presentation as
       | {captions?: {modes: string[]; default?: string; textStyles?: Record<string, string>}}
@@ -200,7 +206,7 @@ export function validateDsl4Semantics(
     string,
     Record<string, unknown>
   >;
-  const stableIds = new Map();
+  const anchors = new Map();
   const storyInputCodes = new Map();
 
   for (const section of identifierSections) {
@@ -509,17 +515,57 @@ export function validateDsl4Semantics(
       const value = action[key];
       const actionPath = `${actionBasePath}[${actionIndex}][${JSON.stringify(key)}]`;
       if (value && typeof value === 'object' && !Array.isArray(value)) {
-        const stableId = (value as Record<string, unknown>).stableId;
-        if (typeof stableId === 'string') {
-          const previousPath = stableIds.get(stableId);
+        const anchor = (value as Record<string, unknown>).anchor;
+        if (typeof anchor === 'string') {
+          const previousPath = anchors.get(anchor);
           if (previousPath) {
             issues.push({
-              code: 'K4-STABLE-ID-001',
-              path: `${actionPath}.stableId`,
-              message: `stableId ${stableId} is already used at ${previousPath}`,
+              code: 'K4-ANCHOR-001',
+              path: `${actionPath}.anchor`,
+              message: `anchor ${anchor} is already used at ${previousPath}`,
             });
           } else {
-            stableIds.set(stableId, `${actionPath}.stableId`);
+            anchors.set(anchor, `${actionPath}.anchor`);
+          }
+        }
+      }
+
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        const speech = value as {text?: unknown; figure?: {asset?: unknown}};
+        if (Array.isArray(speech.text)) {
+          speech.text.forEach((run, i) => {
+            if (run && typeof run === 'object' && 'span' in run) {
+              addReferenceIssue(
+                issues,
+                inlineStyles,
+                run.span?.style,
+                undefined,
+                `${actionPath}.text[${i}].span.style`,
+              );
+            }
+          });
+        }
+        if (speech.figure) {
+          const id = speech.figure.asset;
+          addReferenceIssue(issues, assets, id, 'image', `${actionPath}.figure.asset`);
+          const spec =
+            typeof id === 'string' && Object.hasOwn(assets, id)
+              ? (assets[id] as Record<string, unknown>)
+              : undefined;
+          if (
+            spec &&
+            (spec.delivery === 'remote' ||
+              spec.loading === 'lazy' ||
+              spec.retention === 'scene' ||
+              typeof spec.file !== 'string' ||
+              !spec.file.toLowerCase().endsWith('.svg'))
+          ) {
+            issues.push({
+              code: 'K4-SPEECH-FIGURE-001',
+              path: `${actionPath}.figure.asset`,
+              message:
+                'A speech figure must be a local SVG image, eager and retained for the story',
+            });
           }
         }
       }

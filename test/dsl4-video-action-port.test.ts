@@ -89,6 +89,29 @@ test('video is disabled by default and requires the runtime', () => {
   assert.equal(resolveDsl4FeatureFlags({dsl4Runtime: true, dsl4Video: true}).dsl4Video, true);
 });
 
+test('keeps a video hidden over the stage until its first frame decodes', () => {
+  const f = fixture({readyState: 1});
+  f.show();
+  const video = f.videos[0]!;
+  const wrapper = f.wrappers.get(video)!;
+  // Without a frame the video is only a black box, which flashed between the title and the story.
+  assert.equal(wrapper.style.visibility, 'hidden');
+  video.readyState = 2;
+  video.dispatchEvent(new Event('loadeddata'));
+  assert.equal(wrapper.style.visibility, '');
+
+  const ready = fixture({readyState: 2});
+  ready.show();
+  assert.notEqual(ready.wrappers.get(ready.videos[0])!.style.visibility, 'hidden');
+
+  const released = fixture({readyState: 1});
+  released.show();
+  const pending = released.videos[0]!;
+  released.port.clear();
+  pending.dispatchEvent(new Event('loadeddata'));
+  assert.equal(released.overlays.size, 0);
+});
+
 test('shows independent named asset and URL rectangles without starting playback', () => {
   const f = fixture();
   f.show();

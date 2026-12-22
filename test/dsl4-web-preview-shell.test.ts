@@ -424,7 +424,7 @@ test('requires and owns the browser asset pipeline only behind its startup flag'
   const structuralFingerprint = sri('structure');
   const shell = enabledShell(
     createDsl4WebPreviewShell({
-      featureFlags: assetEnabledFlags,
+      featureFlags: enabledFlags,
       environment: 'development',
       document,
       mount: document.body,

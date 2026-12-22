@@ -600,3 +600,23 @@ test('matches a deterministic Iterator state and lease-count model', () => {
     assert.equal(store.debugSnapshot().counts.leases, 0);
   }
 });
+
+test('reclaims wrapper resources after core release records have been evicted', () => {
+  const {store, data} = fixture({storeLimits: {maxHandles: 6}, limits: {maxActiveIterators: 1}});
+  const source = ok(store.newEntry([1]));
+  const parent = ok(store.createScope());
+  const iterator = okRecord(data.newQueryIterator(source, '$[*]', parent), 'the first iterator');
+  ok(store.releaseScope(parent));
+  const other = ok(store.newEntry(1));
+  const next = okRecord(
+    data.newQueryIterator(source, '$[*]', store.rootScopeRef),
+    'the replacement iterator',
+  );
+  errorCode(data.iteratorNext(iterator.iterator), 'SD-ITERATOR-RELEASED', 'iteratorNext');
+  ok(store.free(next.iterator));
+  ok(store.newEntry(2));
+  errorCode(data.iteratorNext(next.iterator), 'SD-ITERATOR-RELEASED', 'iteratorNext');
+  assert.equal(store.debugSnapshot().counts.leases, 0);
+  assert.equal(store.debugSnapshot().counts.scopes, 1);
+  assert.equal(okRecord(store.readValue(other), 'the live entry').value, 1);
+});

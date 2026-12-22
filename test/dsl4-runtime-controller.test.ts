@@ -177,6 +177,55 @@ scenes:
   ]);
 });
 
+test('point follows the current line without changing the speech or authorizing any input', async () => {
+  const script = `
+kamishibai: '4.0'
+assets: {HeroIdle: 'costume:Hero'}
+actors: {Hero: HeroIdle}
+scenes:
+  opening:
+    - Hero.say: {text: search, waitFor: advance, point: project.search}
+    - Hero.say: {text: count, waitFor: advance, point: {block: call, input: count}}
+    - Hero.say: {text: done, waitFor: advance}
+`;
+  const calls: Record<string, unknown>[] = [];
+  const controller = createDsl4RuntimeController({
+    storyDocument: parseStory(script),
+    port: {
+      async say(payload: PortPayload) {
+        calls.push(payload);
+      },
+    },
+    speechAdvanceTypewriterEnabled: true,
+  });
+  await controller.start();
+  assert.deepEqual(
+    traceOf(controller)
+      .filter((event) => event.type === 'action.start')
+      .map((event) => event.details.point),
+    ['project.search', {block: 'call', input: 'count'}, undefined],
+  );
+  assert.deepEqual(
+    calls,
+    ['search', 'count', 'done'].map((text) => ({target: 'Hero', text, waitFor: 'advance'})),
+  );
+  controller.reposition('opening', {actionIndex: 1, textPreview: true});
+  controller.reposition('opening', {actionIndex: 2, textPreview: true});
+  assert.deepEqual(
+    traceOf(controller)
+      .filter((event) => event.type === 'navigation.reposition')
+      .map((event) => event.details.point),
+    [{block: 'call', input: 'count'}, undefined],
+  );
+  assert.equal(calls.length, 3);
+  for (const bad of ['"#untrusted"', '{input: count}', '{block: call, selector: body}']) {
+    assert.throws(() => parseStory(script.replace('project.search', bad)));
+  }
+  for (const command of ['Hero.think', 'narration']) {
+    assert.throws(() => parseStory(script.replace('Hero.say', command)));
+  }
+});
+
 test('resolves named Bubble close policies before dispatching speech', async () => {
   const storyDocument = parseStory(`
 kamishibai: '4.0'

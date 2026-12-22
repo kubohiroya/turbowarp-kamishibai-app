@@ -24,6 +24,7 @@ const namedDeclarationNamespaces = Object.freeze([
   'assets',
   'actors',
   'textStyles',
+  'inlineStyles',
   'bubbleStyles',
   'variables',
   'constants',
@@ -34,6 +35,7 @@ const namedDeclarationNamespaces = Object.freeze([
 const singletonDeclarationNames = Object.freeze([
   'titleScreen',
   'ending',
+  'stage',
   'presentation',
   'cover',
   'loading',

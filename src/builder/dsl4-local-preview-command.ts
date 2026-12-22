@@ -535,6 +535,7 @@ export async function runDsl4LocalPreviewCommand(
             maxAssetFiles,
             maxTotalAssetBytes,
             featureFlags,
+            historyNavigationAvailable: featureFlags.dsl4CompletedSceneNavigation,
             ...(featureFlags.dsl4PresentationEffects ||
             featureFlags.dsl4LocalizedStory ||
             featureFlags.dsl4PoseCycles

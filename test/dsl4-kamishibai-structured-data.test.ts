@@ -126,7 +126,7 @@ test('owns StoryDocument, scene, and ActionView in nested scopes with no orphan'
   assert.deepEqual(session.debugSnapshot().counts, {
     scopes: 2,
     entries: 1,
-    nodes: 28,
+    nodes: 4,
     leases: 0,
     handles: 3,
     tombstones: 0,
@@ -209,6 +209,40 @@ test('owns StoryDocument, scene, and ActionView in nested scopes with no orphan'
     tombstones: 0,
     referenceEdges: 0,
   });
+});
+
+test('plays a long story within the same ownership budget as a short one', () => {
+  const scenes = Array.from({length: 5000}, (_, index) => ({
+    id: String(index),
+    actions: [
+      {
+        id: `/scenes/${index}/actions/0`,
+        command: 'wait',
+        target: null,
+        args: {seconds: index},
+      },
+    ],
+  }));
+  const store = createDsl4ObjectStore();
+  const session = createDsl4KamishibaiStructuredDataSession({
+    storyDocument: {...story, scenes},
+    store,
+  });
+  session.beginStory();
+  assert.equal(store.debugSnapshot().counts.nodes, 4);
+  const last = requireDefined(scenes.at(-1), 'the last scene');
+  requireDefined(last.actions[0], 'the last action').args.seconds = 0;
+  for (const index of [0, 4999, 1]) {
+    const {scene, sceneIndex} = session.enterScene(String(index));
+    assert.equal(sceneIndex, index);
+    assert.deepEqual(scene.actions[0]?.args, {seconds: index});
+    const step = actionStep(session.beginNextAction(), 'the current action');
+    assert.equal(step.action.command, 'wait');
+    assert.equal(store.debugSnapshot().counts.entries, 2);
+  }
+  session.endStory();
+  assert.equal(store.debugSnapshot().counts.nodes, 0);
+  session.dispose();
 });
 
 test('rejects invalid typed positions without partially changing Store ownership', () => {
@@ -300,4 +334,22 @@ test('fails closed without a resumable partial Iterator when scoped Store creati
   assert.equal(requireRecord(failingSession.debugSnapshot().counts, 'the store counts').entries, 0);
   assert.equal(requireRecord(failingSession.debugSnapshot().counts, 'the store counts').nodes, 0);
   failingSession.dispose();
+});
+
+test('keeps long playback and repeated scene navigation within the handle budget', () => {
+  const store = createDsl4ObjectStore();
+  const session = createDsl4KamishibaiStructuredDataSession({storyDocument: story, store});
+  session.beginStory();
+  for (let i = 0; i < 900; i++) {
+    session.enterScene('opening');
+    assert.equal(session.beginNextAction().status, 'item');
+    assert.equal(session.beginNextAction().status, 'item');
+    assert.equal(session.beginNextAction().status, 'done');
+  }
+  session.enterScene('ending');
+  assert.equal(session.beginNextAction().status, 'done');
+  assert.equal(session.endStory(), true);
+  const {handles, tombstones} = store.debugSnapshot().counts;
+  assert.equal(handles - tombstones, 1);
+  assert.ok(handles < 128);
 });

@@ -479,9 +479,8 @@ function normalizeAction(
     args = {[argumentName]: sourceArguments};
   }
 
-  const stableId =
-    typeof argumentRecord?.stableId === 'string' ? argumentRecord.stableId : undefined;
-  delete args.stableId;
+  const anchor = typeof argumentRecord?.anchor === 'string' ? argumentRecord.anchor : undefined;
+  delete args.anchor;
   if (
     !customAction &&
     command === 'setText' &&
@@ -542,9 +541,9 @@ function normalizeAction(
       });
     }
   }
-  if (stableId) {
-    sourceMap[`${actionPath}/stableId`] = sourceRangeForNode(
-      asYamlNode(argumentNode?.get?.('stableId', true)),
+  if (anchor) {
+    sourceMap[`${actionPath}/anchor`] = sourceRangeForNode(
+      asYamlNode(argumentNode?.get?.('anchor', true)),
       lineCounter,
     );
   }
@@ -556,7 +555,7 @@ function normalizeAction(
     command,
     args,
     ...(customAction ? {handler: 'custom'} : {}),
-    ...(stableId ? {stableId} : {}),
+    ...(anchor ? {anchor} : {}),
     sourceRange: actionRange,
   };
 }
@@ -657,6 +656,7 @@ export function createStoryDocument(
   for (const [field, value] of [
     ['titleScreen', titleScreen],
     ['ending', ending],
+    ['stage', story.stage],
     ['presentation', presentation],
     ['audio', audio],
   ] as Array<[string, Record<string, unknown> | undefined]>) {
@@ -745,6 +745,7 @@ export function createStoryDocument(
     actors: cloneValue(story.actors ?? {}),
     cover: cloneValue(story.cover ?? null),
     textStyles: cloneValue(story.textStyles ?? {}),
+    ...(story.inlineStyles === undefined ? {} : {inlineStyles: cloneValue(story.inlineStyles)}),
     bubbleStyles,
     bubbleClosePolicies,
     variables: cloneValue(story.variables ?? {}),
@@ -752,6 +753,7 @@ export function createStoryDocument(
     recognition: normalizeRecognition(story.recognition ?? story.poseRecognition ?? null),
     controls: cloneValue(story.controls ?? null),
     branches: cloneValue(sourceBranches),
+    ...(story.stage === undefined ? {} : {stage: cloneValue(story.stage)}),
     ...(presentation === undefined ? {} : {presentation}),
     ...(audio === undefined ? {} : {audio}),
     scenes,

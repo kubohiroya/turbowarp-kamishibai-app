@@ -5,20 +5,20 @@
     "repositoryPath": "/kubohiroya/turbowarp-kamishibai-app",
     "series": "4.0",
     "channel": "latest",
-    "version": "4.0.103"
+    "version": "4.0.123"
   },
   "extensions": {
     "@kubohiroya/turbowarp-asset-cache": "0.10.3",
-    "@kubohiroya/turbowarp-kvs": "0.7.2",
-    "@kubohiroya/turbowarp-async-input": "0.15.1",
-    "@kubohiroya/turbowarp-bubble": "0.25.0",
+    "@kubohiroya/turbowarp-kvs": "0.7.3",
+    "@kubohiroya/turbowarp-async-input": "0.16.0",
+    "@kubohiroya/turbowarp-bubble": "0.26.0",
     "@kubohiroya/turbowarp-runtime-expression": "0.13.2",
-    "@kubohiroya/turbowarp-svg-text": "0.17.3",
-    "@kubohiroya/turbowarp-camera-source": "0.26.1",
+    "@kubohiroya/turbowarp-svg-text": "0.18.0",
+    "@kubohiroya/turbowarp-camera-source": "0.26.2",
     "@kubohiroya/turbowarp-teachable-machine": "4.6.1"
   },
   "devDependencies": {
-    "@kubohiroya/sb3-toolchain": "0.35.2"
+    "@kubohiroya/sb3-toolchain": "0.38.0"
   },
   "supportDependencies": {
     "@teachablemachine/pose": "0.8.6",
@@ -28,6 +28,6 @@
     "@kubohiroya/turbowarp-extension-loader": "0.19.2"
   },
   "artifactFingerprint": {
-    "expected": "sha256-l/nCfo1Aq5kiKFVmPfHZjTRxWufFEuxNUpMirJJTwoA="
+    "expected": "sha256-nFSLeYTltZuAkp/e6CkshXFm4L7D6CF2P/pPbyCNQCw="
   }
 }

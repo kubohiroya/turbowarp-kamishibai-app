@@ -15,10 +15,10 @@ const editorRoots = {
   textStyle: ['textStyle', '文字スタイル'],
   variable: ['variableValue', '変数の初期値'],
   constant: ['variableValue', '定数の値'],
-  titleScreen: ['titleScreen', '起動画面の作品情報'],
+  titleScreen: ['titleScreen', '表紙に出す題名と作者'],
   cover: ['cover', '表紙'],
   loading: ['loadingScreen', '読み込み画面'],
-  recognition: ['poseRecognition', 'ポーズ・画像認識'],
+  recognition: ['poseRecognition', 'カメラでポーズや画像を見分ける設定'],
 } as const;
 
 const titles: Record<string, string> = {
@@ -229,7 +229,7 @@ function actionMacroSchema(title: string, root: Schema): Schema {
             {type: 'boolean', title: '真偽値'},
             {...narrativeSchema.$defs.constant, title: '台本定数の参照'},
             {...narrativeSchema.$defs.reference, title: '各回の値参照'},
-            {...narrativeSchema.$defs.parameter, title: '呼び出し元マクロの引数'},
+            {...narrativeSchema.$defs.parameter, title: '呼び出し元の命令のまとまりの引数'},
           ],
         },
       },
@@ -247,7 +247,7 @@ function actionMacroEditorDefinitions(extensionId: string) {
       opcodes: [`${extensionId}_macro`],
       argument: 'VALUE',
       format: 'json',
-      schema: actionMacroSchema('命令マクロ', {
+      schema: actionMacroSchema('命令のまとまり', {
         type: 'object',
         additionalProperties: false,
         required: ['params', 'actions'],
@@ -277,7 +277,7 @@ function actionMacroEditorDefinitions(extensionId: string) {
       opcodes: [`${extensionId}_includeMacro`],
       argument: 'ARGS',
       format: 'json',
-      schema: actionMacroSchema('命令マクロに渡す引数', {
+      schema: actionMacroSchema('命令のまとまりに渡す引数', {
         type: 'object',
         propertyNames: {$ref: '#/definitions/macroIdentifier'},
         additionalProperties: {$ref: '#/definitions/macroArgument'},

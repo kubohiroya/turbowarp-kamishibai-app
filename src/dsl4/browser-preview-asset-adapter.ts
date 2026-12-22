@@ -127,6 +127,7 @@ interface Dsl4BrowserAssetLocalFile {
 
 interface Dsl4BrowserAssetProvider {
   readonly providerId: string;
+  readonly storyDocument: Dsl4BrowserAssetStoryDocument;
   readonly manifest: unknown;
   getFile(assetId: string, filePath: string): Uint8Array;
 }
@@ -629,6 +630,7 @@ export function createDsl4BrowserPreviewAssetAdapter(options: {
         providerId,
         Object.freeze({
           providerId,
+          storyDocument: context.storyDocument,
           manifest,
           getFile(assetId: string, filePath: string) {
             if (disposed || released) throw new TypeError('asset provider is released');

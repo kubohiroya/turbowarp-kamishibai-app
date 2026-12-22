@@ -17,6 +17,7 @@ interface Dsl4RuntimeUiElement {
   append?(...children: Dsl4RuntimeUiElement[]): unknown;
   replaceChildren?(...children: Dsl4RuntimeUiElement[]): unknown;
   remove(): void;
+  closest?(selector: string): Dsl4RuntimeUiElement | null;
   focus?(): void;
   click?(): void;
   getAttribute?(name: string): string | null;
@@ -56,7 +57,6 @@ const titlePreparingLabels = Object.freeze({en: 'Preparing…', ja: '準備し�
 const titleConfigLabels = Object.freeze({en: 'Config', ja: '設定'});
 /** With saves to offer, the start action says it begins again rather than continuing. */
 const titleRestartLabels = Object.freeze({en: 'Play from the beginning', ja: '最初から再生'});
-const titleOpenStoryFileLabels = Object.freeze({en: 'Open story file', ja: '台本ファイルを開く'});
 const titleSaveListLabels = Object.freeze({en: 'Saved games', ja: 'セーブデータ一覧'});
 const titleRightsLabels = {
   en: {script: 'Story script', materials: 'Story assets', showCredits: 'Show credits'},
@@ -145,7 +145,6 @@ export function createDsl4RuntimeTitleControls(options: {
   onClose: () => unknown | Promise<unknown>;
   /** Opens the playback settings. Without it the title has no settings action. */
   onConfig?: () => unknown | Promise<unknown>;
-  onOpenStoryFile?: () => unknown | Promise<unknown>;
   /**
    * Opens the saved games. Without it the title has no such action; with it the action shows
    * only after `setSaveListVisible(true)`, when the story has saves to offer.
@@ -155,7 +154,10 @@ export function createDsl4RuntimeTitleControls(options: {
 }) {
   if (!isRecord(options)) throw new TypeError('title control options are required');
   const document = requireDocument(options.document);
-  const mount = requireElement(options.mount, 'mount');
+  const canvasMount = requireElement(options.mount, 'mount');
+  // In Plus Editor the renderer overlays are siblings of the canvas mount. Append the
+  // controls after those siblings inside this Stage, below the host's startup overlay.
+  const mount = canvasMount.closest?.('[data-gui-stage]') ?? canvasMount;
   if (typeof options.onWebsite !== 'function') throw new TypeError('onWebsite must be a function');
   if (typeof options.onClose !== 'function') throw new TypeError('onClose must be a function');
   if (options.onStart !== undefined && typeof options.onStart !== 'function')
@@ -201,7 +203,6 @@ export function createDsl4RuntimeTitleControls(options: {
     ...(options.onError === undefined ? {} : {onError: options.onError}),
   });
 
-  // Keep title actions above the canvas, below the host's later startup overlay.
   controls.element.style.zIndex = '0';
   controls.element.style.containerType = 'size';
 
@@ -419,26 +420,6 @@ export function createDsl4RuntimeTitleControls(options: {
     root.appendChild(saveList);
   }
 
-  const openStoryFile = options.onOpenStoryFile && createElement.call(document, 'button');
-  let openStoryFileVisible = false;
-  const onOpenStoryFileClick = (event: {stopPropagation?: () => void}) => {
-    event?.stopPropagation?.();
-    try {
-      void Promise.resolve(options.onOpenStoryFile?.()).catch((error: unknown) =>
-        options.onError?.(error),
-      );
-    } catch (error) {
-      options.onError?.(error);
-    }
-  };
-  if (openStoryFile) {
-    openStoryFile.type = 'button';
-    openStoryFile.setAttribute('data-dsl4-title-action', 'open-story-file');
-    openStoryFile.style.cssText = titleSaveListButtonCss;
-    openStoryFile.addEventListener('click', onOpenStoryFileClick);
-    root.appendChild(openStoryFile);
-  }
-
   const renderStart = () => {
     const launching = mode === 'launch';
     const offered = launching && saveList !== null && saveListVisible;
@@ -454,12 +435,10 @@ export function createDsl4RuntimeTitleControls(options: {
     start.setAttribute('data-dsl4-title-start-mode', offered ? 'restart' : 'start');
     // With the saved games offered, the start action gives up the bottom of its band so the
     // two sit in the rows of the website and settings actions, clear of the licence text.
-    const showOpenStoryFile = Boolean(openStoryFile && openStoryFileVisible && !offered);
-    start.style.height = offered || showOpenStoryFile ? '7%' : '16%';
-    if (openStoryFile) {
-      openStoryFile.textContent = titleOpenStoryFileLabels[locale];
-      openStoryFile.hidden = !showOpenStoryFile;
-      openStoryFile.style.display = showOpenStoryFile ? 'flex' : 'none';
+    start.style.height = offered ? '7%' : '16%';
+    if (config) {
+      config.hidden = !launching;
+      config.style.display = launching ? 'flex' : 'none';
     }
     if (saveList) {
       const text = options.locales[locale].saveList ?? titleSaveListLabels[locale];
@@ -513,17 +492,11 @@ export function createDsl4RuntimeTitleControls(options: {
       saveListVisible = visible;
       renderStart();
     },
-    setOpenStoryFileVisible(visible: boolean) {
-      openStoryFileVisible = visible;
-      renderStart();
-    },
     dispose: () => {
       creditCard.clear();
       materialCreditsButton.removeEventListener('click', openCredits);
       rights.remove();
       setBusy(false);
-      openStoryFile?.removeEventListener('click', onOpenStoryFileClick);
-      openStoryFile?.remove();
       start.removeEventListener('click', onStartClick);
       start.remove();
       saveList?.removeEventListener('click', onSaveListClick);

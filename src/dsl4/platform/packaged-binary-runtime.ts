@@ -131,6 +131,7 @@ export async function createDsl4PackagedBinaryRuntimeBridge(options: {
   sourceFrontend: Dsl4SourceFrontend;
   maxSourceBytes: number;
   localizedStoryEnabled?: boolean;
+  historyNavigationAvailable?: boolean;
   maxAssetFiles: number;
   maxTotalAssetBytes: number;
   globalObject?: Record<PropertyKey, unknown>;
@@ -150,6 +151,7 @@ export async function createDsl4PackagedBinaryRuntimeBridge(options: {
       maxSourceBytes: positiveSafeInteger(options.maxSourceBytes, 'maxSourceBytes'),
       ...assetLimits,
       localizedStoryEnabled: options.localizedStoryEnabled ?? false,
+      historyNavigationAvailable: options.historyNavigationAvailable ?? false,
       subtleCrypto: options.subtleCrypto,
     },
   );

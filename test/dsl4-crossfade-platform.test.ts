@@ -403,7 +403,7 @@ test('crossfades a drawable with a noninteractive old-skin copy in the same laye
       requestRedraw: () => calls.push(['redraw']),
     }),
     scheduler: clock.scheduler,
-    frameMilliseconds: 500,
+    frameMilliseconds: 250,
   });
 
   const pending = platform.crossfadeActorSkin(target, () => calls.push(['apply']), {
@@ -428,14 +428,19 @@ test('crossfades a drawable with a noninteractive old-skin copy in the same laye
     },
   );
 
-  clock.advance(500);
-  assert.deepEqual(calls.filter(([type]) => type === 'targetEffect').at(-1), [
-    'targetEffect',
-    'ghost',
-    60,
-  ]);
-  assert.deepEqual(calls.filter(([type]) => type === 'effect').at(-1), ['effect', 2, 'ghost', 60]);
-  clock.advance(500);
+  // One of the two pictures stays opaque throughout, so the backdrop never shows through where
+  // they overlap: the new skin fades in under the old one, then the old one fades out over it.
+  const ghosts = () => [
+    calls.filter(([type]) => type === 'targetEffect').at(-1)?.[2],
+    calls.filter(([type]) => type === 'effect').at(-1)?.[3],
+  ];
+  clock.advance(250);
+  assert.deepEqual(ghosts(), [60, 20]);
+  clock.advance(250);
+  assert.deepEqual(ghosts(), [20, 20]);
+  clock.advance(250);
+  assert.deepEqual(ghosts(), [20, 60]);
+  clock.advance(250);
   await pending;
 
   assert.ok(calls.some((call) => call[0] === 'destroyDrawable'));

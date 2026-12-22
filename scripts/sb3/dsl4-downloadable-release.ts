@@ -58,12 +58,6 @@ const officialWebsiteFaviconPath = path.join(
   projectRoot,
   'scripts/sb3/assets/title-website-icon.png',
 );
-const applicationMenuIconPaths = Object.freeze({
-  open: path.join(projectRoot, 'scripts/sb3/assets/application-menu-open.svg'),
-  reload: path.join(projectRoot, 'scripts/sb3/assets/application-menu-reload.svg'),
-  about: path.join(projectRoot, 'scripts/sb3/assets/application-menu-about.svg'),
-  settings: path.join(projectRoot, 'scripts/sb3/assets/application-menu-settings.svg'),
-});
 const extensionId = 'kubohiroyakamishibai4';
 const runtimeExtensionId = dsl4RuntimeExtensionMetadata.id;
 const runtimeExtensionPath = `extensions/${runtimeExtensionId}.js`;
@@ -86,7 +80,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyaasyncinput',
       name: 'Async Input',
       package: '@kubohiroya/turbowarp-async-input',
-      version: '0.15.1',
+      version: '0.16.0',
       artifact: 'dist/async-input.js',
       sourcePath: path.join(
         path.dirname(
@@ -99,7 +93,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyabubble',
       name: 'Bubble',
       package: '@kubohiroya/turbowarp-bubble',
-      version: '0.25.0',
+      version: '0.26.0',
       artifact: 'dist/turbowarp-bubble.js',
       sourcePath: path.join(
         path.dirname(
@@ -112,7 +106,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyacamerasource',
       name: 'Camera Source',
       package: '@kubohiroya/turbowarp-camera-source',
-      version: '0.26.1',
+      version: '0.26.2',
       artifact: 'dist/camera-source.js',
       // The only member without a `./composition` export: nothing here imports its code. It is
       // bundled so that the Teachable Machine extension finds a camera owner to lease from, which
@@ -140,7 +134,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyasvgtext',
       name: 'SVG Text',
       package: '@kubohiroya/turbowarp-svg-text',
-      version: '0.17.3',
+      version: '0.18.0',
       artifact: 'dist/svg-text.js',
       sourcePath: path.join(
         path.dirname(
@@ -172,6 +166,9 @@ const extensionBundle = Object.freeze({
   members: [...bundleMemberIds],
   recoveryCapsule: false,
   blockEditorRegistrations: true,
+  // The loader disposes the extension before every project load. Not every member ends itself, and one left behind
+  // would keep its block editors and start the story a second time.
+  memberCleanup: true,
   // TurboWarp Plus shows each member, and each group the runtime declares, as a palette group of its own, drawn in
   // the member's colours. Other editors show one category.
   paletteGroups: 'members',
@@ -550,7 +547,7 @@ export async function createDsl4RuntimeExtensionSource({
   profile = 'authoring',
   narrativeControlEnabled = dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
   localizedStoryEnabled = dsl4StandardProductionFeatureFlags.dsl4LocalizedStory,
-  actionMacrosEnabled = false,
+  actionMacrosEnabled = dsl4StandardProductionFeatureFlags.dsl4ActionMacros,
 } = {}) {
   if (!runtimeProfiles.has(profile)) {
     throw new TypeError('DSL 4.0 runtime profile must be authoring or playback');
@@ -580,17 +577,7 @@ async function buildDsl4RuntimeExtensionSource(
   localizedStoryEnabled: boolean,
   actionMacrosEnabled: boolean,
 ) {
-  const [officialWebsiteFavicon, ...applicationMenuIconFiles] = await Promise.all([
-    readFile(officialWebsiteFaviconPath),
-    ...Object.values(applicationMenuIconPaths).map((filename) => readFile(filename)),
-  ]);
-  const applicationMenuIcons = Object.fromEntries(
-    Object.keys(applicationMenuIconPaths).map((action, index) => [
-      action,
-      // The icon files are read in the same order as their names.
-      `data:image/svg+xml;base64,${applicationMenuIconFiles[index]?.toString('base64')}`,
-    ]),
-  );
+  const officialWebsiteFavicon = await readFile(officialWebsiteFaviconPath);
   // A work built in the editor carries the playback runtime of the same release, so the authoring
   // runtime records which bytes that is.
   const playbackRuntime =
@@ -601,6 +588,7 @@ async function buildDsl4RuntimeExtensionSource(
             profile: 'playback',
             narrativeControlEnabled,
             localizedStoryEnabled,
+            actionMacrosEnabled,
           }),
         )
       : null;
@@ -610,7 +598,6 @@ async function buildDsl4RuntimeExtensionSource(
     configFile: false,
     logLevel: 'silent',
     define: {
-      DSL4_APPLICATION_MENU_ICONS: JSON.stringify(applicationMenuIcons),
       DSL4_OFFICIAL_WEBSITE_ICON: JSON.stringify(
         `data:image/png;base64,${officialWebsiteFavicon.toString('base64')}`,
       ),
@@ -697,7 +684,7 @@ export async function createDsl4RuntimeBundleSource({
   profile = 'authoring',
   narrativeControlEnabled = dsl4StandardProductionFeatureFlags.dsl4NarrativeControl,
   localizedStoryEnabled = dsl4StandardProductionFeatureFlags.dsl4LocalizedStory,
-  actionMacrosEnabled = false,
+  actionMacrosEnabled = dsl4StandardProductionFeatureFlags.dsl4ActionMacros,
 } = {}) {
   const [runtimeExtensionSource, externalExtensionSources] = await Promise.all([
     createDsl4RuntimeExtensionSource({

@@ -58,9 +58,23 @@ export function readDsl4StoryCredits(titleScreen: unknown): readonly StoryCredit
   });
 }
 
-export function readDsl4StoryEnding(story: unknown) {
+const nextWorkPattern =
+  /^(?:https:\/\/[^\s#?]+|[A-Za-z0-9._~%!$&'()*+,;=@-][A-Za-z0-9._~%!$&'()*+,;=@/-]*)\.sb3$/u;
+
+/** The next work named by `ending.next`, or null when it is absent or not a plain SB3 path. */
+export function readDsl4NextWork(value: unknown) {
+  return typeof value === 'string' && value.length <= 1024 && nextWorkPattern.test(value)
+    ? value
+    : null;
+}
+
+export function readDsl4StoryEnding(story: unknown): {
+  card: EndingCard | null;
+  credits: ReturnType<typeof readDsl4StoryCredits>;
+  next?: string;
+} | null {
   if (!isRecord(story) || !isRecord(story.ending)) return null;
-  const {card, returnToTitle} = story.ending;
+  const {card} = story.ending;
   const color = (value: unknown, fallback: string) =>
     typeof value === 'string' && /^#[0-9a-f]{6}$/iu.test(value) ? value : fallback;
   const seconds = isRecord(card) ? card.seconds : undefined;
@@ -74,11 +88,12 @@ export function readDsl4StoryEnding(story: unknown) {
         showCredits: card.showCredits !== false,
       }
     : null;
-  if (settings === null && returnToTitle !== true) return null;
+  const next = readDsl4NextWork(story.ending.next);
+  if (settings === null && next === null) return null;
   return {
     card: settings,
     credits: readDsl4StoryCredits(story.titleScreen),
-    returnToTitle: returnToTitle === true,
+    ...(next === null ? {} : {next}),
   };
 }
 

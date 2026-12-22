@@ -1027,6 +1027,61 @@ scenes:
   },
 );
 
+test('tutorial navigation can skip actions and scenes before a first viewing', async () => {
+  const storyDocument = parseStory(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    tutorial:
+      ArrowRight: navigation.nextAction
+      ArrowDown: navigation.nextScene
+scenes:
+  opening:
+    - wait: 1
+    - wait: 2
+  ending:
+    - wait: 3
+`);
+  let waits = 0;
+  let blocked = 0;
+  const completed: string[] = [];
+  const session = requireSession(
+    createDsl4NavigationSession({
+      storyDocument,
+      controlProfile: 'tutorial',
+      sceneProgress: {
+        hasCompleted: () => false,
+        complete: (id) => completed.push(id),
+        onBlocked: () => blocked++,
+      },
+      port: {
+        wait(_payload: unknown, {signal}: {signal: AbortSignal}) {
+          waits++;
+          return new Promise<void>((resolve) =>
+            signal.addEventListener('abort', () => resolve(), {once: true}),
+          );
+        },
+      },
+    }),
+  );
+  const run = session.start();
+  try {
+    await waitFor(() => waits === 1, 'opening did not start');
+    assert.equal(session.handleKeyDown(keyEvent('ArrowRight')), true);
+    await waitFor(() => waits === 2, 'first action was blocked');
+    assert.deepEqual(completed, []);
+    assert.equal(session.handleKeyDown(keyEvent('ArrowDown')), true);
+    await waitFor(() => waits === 3, 'next scene was blocked');
+    assert.equal(runtimeStateOf(session.getState()).sceneId, 'ending');
+    assert.equal(blocked, 0);
+    assert.deepEqual(completed, []);
+  } finally {
+    session.stop('test-cleanup');
+    await run;
+    await session.dispose();
+  }
+});
+
 test('default navigation keeps recent history without stopping playback at its bounds', async () => {
   const storyDocument = parseStory(`
 kamishibai: '4.0'
@@ -1856,3 +1911,38 @@ ${textNavigation ? '    - goto: opening' : ''}
     }
   },
 );
+
+test('a start at a later action replays its scene to that action and pauses before running it', async () => {
+  const calls: number[] = [];
+  const story = parseStory(`
+kamishibai: '4.0'
+${controls}
+scenes:
+  opening:
+    - wait: 1
+    - wait: 2
+    - wait: 3
+`);
+  const created = createDsl4NavigationSession({
+    storyDocument: story,
+    controlProfile: 'production',
+    port: {
+      wait: async (payload: {seconds: number}) => {
+        calls.push(payload.seconds);
+      },
+    },
+  });
+  assert.equal(created.ok, true, JSON.stringify(created.diagnostics));
+
+  const state = await requireSession(created).start({
+    sceneId: 'opening',
+    actionIndex: 2,
+    replayFromSceneStart: true,
+  });
+  assert.equal(state.status, 'paused');
+  const runtime = requireRecord(requireSession(created).getState().runtime, 'runtime');
+  assert.equal(runtime.actionIndex, 2);
+  assert.equal(runtime.sceneId, 'opening');
+  // The action before the target ran (the replay does not wait on timed actions), the target did not.
+  assert.equal(calls.includes(3), false);
+});

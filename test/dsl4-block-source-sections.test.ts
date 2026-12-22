@@ -88,12 +88,12 @@ function extensionInfo(sourceSections?: boolean) {
   return info!;
 }
 
-test('keeps the on/off section palette opt-in and exposes one C-shaped branch', () => {
+test('can hide the visible section palette and exposes one C-shaped branch', () => {
   assert.equal(
-    extensionInfo().blocks.find((b) => b.opcode === 'useSection')!.hideFromPalette,
+    extensionInfo(false).blocks.find((b) => b.opcode === 'useSection')!.hideFromPalette,
     true,
   );
-  const block = extensionInfo(true).blocks.find((b) => b.opcode === 'useSection')!;
+  const block = extensionInfo().blocks.find((b) => b.opcode === 'useSection')!;
   assert.equal(block.hideFromPalette, false);
   assert.equal(block.branchCount, 1);
   assert.equal(block.color1, '#6b7280');
@@ -231,7 +231,7 @@ test('rejects nonliteral choices and cycles even in disabled groups', () => {
   assert.throws(() => read(blocks), /cycle|invalid connections/);
 });
 
-test('accepts explicit CLI opt-in and rejects ambiguous section flag values', async () => {
+test('accepts explicit CLI opt-out and rejects ambiguous section flag values', async () => {
   const {parseCliArguments} = await import('../src/builder/cli.js');
   const base = [
     'author-block-dsl',
@@ -244,7 +244,9 @@ test('accepts explicit CLI opt-in and rejects ambiguous section flag values', as
   ];
   const defaults = parseCliArguments(base);
   assert.equal(defaults.action, 'author-block-dsl');
-  if (defaults.action === 'author-block-dsl') assert.equal(defaults.options.sourceSections, false);
+  if (defaults.action === 'author-block-dsl') assert.equal(defaults.options.sourceSections, true);
+  const disabled = parseCliArguments([...base, '--block-sections', 'false']);
+  if (disabled.action === 'author-block-dsl') assert.equal(disabled.options.sourceSections, false);
   const enabled = parseCliArguments([...base, '--block-sections', 'true']);
   if (enabled.action === 'author-block-dsl') assert.equal(enabled.options.sourceSections, true);
   else assert.fail('Expected author-block-dsl');

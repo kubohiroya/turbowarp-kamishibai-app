@@ -31,7 +31,7 @@ scenes:
   opening:
     - wait:
         seconds: 1
-        stableId: active-wait
+        anchor: active-wait
 `;
 
 async function sourceResult(source: string, marker: string) {

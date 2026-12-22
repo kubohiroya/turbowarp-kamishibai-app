@@ -307,8 +307,9 @@ Kamishibai Runtimeは任意JSONPathをactionごとに評価せず、型付き`St
 優先し、JSONPathを必須にしない。上級custom actionがJSONPathを使う場合だけ、action scopeへ結果とleaseを
 所有させ、complete、fail、goto、timeout、stop、scene遷移で自動解放する。
 
-内部統合は一runtime sessionにつき一つのObject Store realmを持つ。開始時に`StoryDocument`を
-`kamishibai.storyDocument` entryへ格納し、scene選択時にscene child scope、action取得時に
+内部統合は一runtime sessionにつき一つのObject Store realmを持つ。開始時に不変の場面列をIteratorが保持し、
+`kamishibai.storyDocument` entryには種別・版・場面数を格納する。台本の長さによらず開始時の
+所有コストは一定で、実行中の操作には通常の上限を適用する。scene選択時にscene child scope、action取得時に
 `kamishibai.actionView` entryを持つaction child scopeを作る。`ActionView`は`kind`、`version`、`name`、
 `target`、`arguments`、`storyPath`を持つ。controllerはaction dispatch中だけ`ActionContext.structuredData`へ
 `actionScopeRef`と`actionViewRef`を渡し、cleanup成功後にだけactionをcommitする。終了後のhistory
