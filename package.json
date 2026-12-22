@@ -292,7 +292,7 @@
     "base64-js": "1.5.1",
     "brfs": "2.0.2",
     "buffer": "6.0.3",
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "scratch-audio": "github:kubohiroya/scratch-audio#aba00cd02e36d95407effafa03f3678e4c669b30",
     "scratch-render": "github:kubohiroya/scratch-render#a67f7c9c07d459582c227d4fd3fae8f59d8fc9ce",
     "scratch-vm": "github:kubohiroya/scratch-vm#c4823421cb7c17d8d8a89878851ce1668c26a21f",
