@@ -70,6 +70,19 @@
   background: var(--twp-sub);
 }
 
+/* The disclosure controls the adjacent navigation. Keeping one set of links
+   lets the desktop menu stay available whatever the mobile disclosure state. */
+.twp-header__disclosure {
+  display: none;
+}
+
+.twp-header__disclosure summary {
+  padding: 12px 6px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 650;
+}
+
 .twp-header__menu {
   display: flex;
   flex: 1 1 auto;
@@ -96,6 +109,7 @@
   font-weight: 650;
 }
 
+.twp-header__disclosure summary:focus-visible,
 .twp-header__brand:focus-visible,
 .twp-header__item:focus-visible {
   outline: 2px solid var(--twp-current);
@@ -208,9 +222,7 @@
   flex: none;
 }
 
-/* The five items are short enough for one line of a phone, so they move to a
-   line of their own instead of behind a button. This asks for the header's own
-   width: many of these pages put it inside a padded or narrow body. */
+/* Measure the header itself, including when embedded in a narrow column. */
 @container (max-width: 760px) {
   .twp-header__brand {
     flex: 1 1 auto;
@@ -220,6 +232,15 @@
     flex: 1 0 100%;
     flex-wrap: wrap;
     margin: 0 -10px;
+  }
+}
+
+@container (max-width: 640px) {
+  .twp-header__disclosure {
+    display: block;
+  }
+  .twp-header__disclosure:not([open]) + .twp-header__menu {
+    display: none;
   }
 }
 
@@ -514,6 +535,21 @@ body.site-document > .site-footer {
 
   .site-footer__legal {
     text-align: left;
+  }
+}
+
+@media (max-width: 640px) {
+  /* A document may ask the app bar to slide away on scroll or fragment jumps. */
+  .site-header.site-header--hidden {
+    transform: none;
+  }
+
+  .site-nav {
+    flex-wrap: wrap;
+  }
+
+  .site-nav__link {
+    padding-inline: 5px;
   }
 }
 
