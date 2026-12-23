@@ -19,6 +19,7 @@ export interface Dsl4StageButtonPresentation {
 
 export interface Dsl4StageButton {
   readonly id: string;
+  readonly inspectData?: unknown;
   readonly key?: string;
   readonly label: () => readonly Dsl4ContentRun[];
 }

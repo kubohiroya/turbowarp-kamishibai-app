@@ -37,7 +37,9 @@ scenes:
             variables: [{setVariable: {name: route, value: stairs}}]
           door:
             scene: ending
-            button: {labelId: door}
+            button:
+              labelId: door
+              inspectData: {target: Practice, name: numbers, view: array, tab: values, focus: swap}
             variables: [{setVariable: {name: route, value: door}}]
           garden:
             scene: ending
@@ -105,11 +107,12 @@ export {createDsl4StageChoiceButtonPort} from './src/dsl4/platform/stage-choice-
         };
         const storyDocument = ${JSON.stringify(source.storyDocument)};
         window.localized = StageChoiceFixture.createDsl4LocalizedPlayback(storyDocument.localization);
+        window.requests = [];
         window.controller = StageChoiceFixture.createDsl4RuntimeController({
           storyDocument,
           localizedPlayback: window.localized,
           port: {
-            ...StageChoiceFixture.createDsl4StageChoiceButtonPort({renderer: stage}),
+            ...StageChoiceFixture.createDsl4StageChoiceButtonPort({renderer: stage, emit: (type, payload) => window.requests.push([type,payload])}),
             wait({seconds}, {signal}) {
               if (seconds !== 20) throw new Error('unexpected choice timeout');
               return new Promise((resolve, reject) => {
@@ -153,10 +156,22 @@ export {createDsl4StageChoiceButtonPort} from './src/dsl4/platform/stage-choice-
         await door.evaluate((button) => getComputedStyle(button).backgroundColor),
         'rgb(112, 70, 46)',
       );
+      assert.deepEqual(await page.evaluate('window.requests'), []);
       await choose();
       await page.evaluate('window.runChoice');
       await group.waitFor({state: 'detached'});
       assert.equal(await page.evaluate('window.controller.getState().variables.route'), route);
+      assert.deepEqual(
+        await page.evaluate('window.requests'),
+        route === 'door'
+          ? [
+              [
+                'TW_INSPECT_DATA',
+                {target: 'Practice', name: 'numbers', view: 'array', tab: 'values', focus: 'swap'},
+              ],
+            ]
+          : [],
+      );
       assert.equal(await page.evaluate('document.activeElement.id'), 'before');
     }
 

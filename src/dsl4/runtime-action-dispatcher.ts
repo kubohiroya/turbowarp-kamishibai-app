@@ -224,6 +224,7 @@ export function createDsl4RuntimeActionDispatcher(options: {
         ? [
             {
               id,
+              ...(label.inspectData === undefined ? {} : {inspectData: label.inspectData}),
               ...(typeof option.key === 'string' ? {key: option.key} : {}),
               label: () => {
                 if (resolveChoiceButton === undefined)

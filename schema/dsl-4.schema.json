@@ -2811,6 +2811,24 @@
         }
       }
     },
+    "inspectData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "name", "view", "tab", "focus"],
+      "properties": {
+        "target": {"type": "string", "pattern": "\\S", "maxLength": 128},
+        "name": {"type": "string", "pattern": "\\S", "maxLength": 128},
+        "view": {"enum": ["auto", "array"]},
+        "tab": {"enum": ["values", "events", "stats"]},
+        "focus": {
+          "oneOf": [
+            {"enum": ["read", "write", "swap", "insert", "delete", "compare"]},
+            {"type": "object", "additionalProperties": false, "required": ["from", "to"],
+             "properties": {"from": {"type": "integer", "minimum": 1}, "to": {"type": "integer", "minimum": 1}}}
+          ]
+        }
+      }
+    },
     "choiceButton": {
       "type": "object",
       "additionalProperties": false,
@@ -2820,6 +2838,7 @@
         {"required": ["labelId"], "properties": {"labelId": {}}}
       ],
       "properties": {
+        "inspectData": {"$ref": "#/$defs/inspectData"},
         "text": {"$ref": "#/$defs/bodyText"},
         "labelId": {"$ref": "#/$defs/localizedLineId"}
       }
