@@ -271,7 +271,7 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       loading: '読み込み画面 = JSON [VALUE]',
       recognition: 'カメラでポーズや画像を見分ける設定 = JSON [VALUE]',
       viewport: '表示領域 = JSON [VALUE]',
-      scene: 'シーン [SCENE] 追加の設定 JSON [PROPERTIES]',
+      scene: 'シーン [SCENE] 追加の設定 [PROPERTIES]',
       actionFragment: '命令の部品',
       includeActions: '命令の部品 [LABEL] を取り込む',
       useSection: 'この部分を使う [ENABLED]',
