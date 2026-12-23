@@ -1051,7 +1051,8 @@ class KamishibaiDsl4RuntimeExtension {
           if (startupGeneration !== this.projectStartupGeneration) return;
           if (project && readDsl4ProjectStartup(project) === 'story') {
             this.hideScratchTitle();
-            return this.restart({showTitle: false, forceStory: true});
+            // A work that skips the title also ends on its last screen, as startStory does.
+            return this.restart({showTitle: false, forceStory: true, returnToTitle: false});
           }
           if (this.status === 'ready') {
             this.setAppScreenBackdrop('title', this.titleLocale, {useCostumeFallback: false});
