@@ -549,7 +549,7 @@ describe('a settings hat in an embedded YAML work', () => {
       const work = place(structuredClone(shown), [title('題名')]);
       const {title: heading, recovery} = presented(() => assertKamishibaiDocumentSourceReady(work));
       assert.equal(heading, '「紙芝居の設定」が台本に入っていません');
-      assert.match(recovery, /「台本ブロック」の表示/u);
+      assert.match(recovery, /「ブロック表示」に切り替え/u);
       await assert.rejects(extractEmbeddedYamlDocumentSources(work, frontend), {
         code: 'K4-SETTINGS-HAT-VIEW-001',
       });
@@ -622,7 +622,7 @@ describe('a story hat and an include block from the palette', () => {
     assert.equal(visible.includes('kamishibaiConfig'), false);
     const texts = dsl4RuntimeTranslations.ja!.blocks!;
     assert.equal(texts.kamishibai, '紙芝居 [VERSION] [LABEL]');
-    assert.equal(texts.embeddedYaml, '組込YAML [DOCUMENT]');
+    assert.equal(texts.embeddedYaml, 'DSL文書 [DOCUMENT]');
   });
 
   test('starts a new block script on an empty stage', async () => {
@@ -701,7 +701,7 @@ describe('a story hat and an include block from the palette', () => {
     assert.deepEqual(Object.keys(story.scenes!), ['night']);
     assert.match(
       notes.join(),
-      /^「紙芝居 4\.0」の台本を上演します。「組込YAML」の台本は使っていません。/u,
+      /^「紙芝居 4\.0」の台本を上演します。「DSL文書」の台本は使っていません。/u,
     );
     // Without a script to start with, no release has played such a work.
     await assert.rejects(

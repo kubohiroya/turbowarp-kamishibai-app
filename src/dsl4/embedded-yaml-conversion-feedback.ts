@@ -56,8 +56,8 @@ async function withFeedback<T>(operation: () => Promise<T>): Promise<T> {
     const label = document.createElement('div');
     const language = document.documentElement.lang || view.navigator.language;
     label.textContent = /^ja(?:-|$)/iu.test(language)
-      ? '台本ブロックに変換しています…'
-      : 'Converting to script blocks…';
+      ? 'ブロック表示に切り替えています…'
+      : 'Switching to Block view…';
     label.setAttribute('role', 'status');
     const progress = document.createElement('progress');
     progress.setAttribute('aria-label', label.textContent);

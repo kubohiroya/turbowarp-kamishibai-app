@@ -36,22 +36,30 @@ export const dsl4EmbeddedYamlHatIconURI: string = embeddedYamlFileIconURI;
 export function createDsl4EmbeddedYamlHatDefinition(
   BlockType: Readonly<Record<string, string>>,
 ): ReturnType<typeof createEmbeddedYamlHatDefinition> {
-  return createEmbeddedYamlHatDefinition({
-    BlockType,
-    operation: dsl4EmbeddedYamlHatOperation,
-    menuName: 'embeddedYamlDocuments',
-    defaultReference: kamishibaiEmbeddedYamlReference,
+  return Object.freeze({
+    ...createEmbeddedYamlHatDefinition({
+      BlockType,
+      operation: dsl4EmbeddedYamlHatOperation,
+      menuName: 'embeddedYamlDocuments',
+      defaultReference: kamishibaiEmbeddedYamlReference,
+    }),
+    // The document may be shown as text or as blocks, so its name does not state a format.
+    text: 'DSL document [DOCUMENT]',
   });
 }
 
 /** A versioned entry reference whose registered ScratchBlocks shape has no connections. */
 export function createDsl4EmbeddedYamlRootDefinition(BlockType: Readonly<Record<string, string>>) {
-  return createEmbeddedYamlRootHatDefinition({
-    BlockType,
-    operation: dsl4EmbeddedYamlRootOperation,
-    menuName: 'embeddedYamlDocuments',
-    defaultReference: kamishibaiEmbeddedYamlReference,
-    defaultVersion: '4.0',
+  return Object.freeze({
+    ...createEmbeddedYamlRootHatDefinition({
+      BlockType,
+      operation: dsl4EmbeddedYamlRootOperation,
+      menuName: 'embeddedYamlDocuments',
+      defaultReference: kamishibaiEmbeddedYamlReference,
+      defaultVersion: '4.0',
+    }),
+    // VERSION is the version of this one DSL, so only the root names it.
+    text: 'Kamishibai script DSL root [VERSION] [DOCUMENT]',
   });
 }
 

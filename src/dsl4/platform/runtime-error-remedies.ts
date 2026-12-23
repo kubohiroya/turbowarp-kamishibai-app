@@ -372,8 +372,8 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'The settings hat holds only definitions such as the title, actors, assets and variables.',
     ],
     recovery: [
-      'シーンや「ブロックを取り込む」は「紙芝居の設定」から外し、「紙芝居 4.0」（組込YAMLの作品では「組込YAML」）の下につないでください。',
-      'Move scenes and includes from the settings hat to the story hat: Kamishibai 4.0, or the embedded YAML hat in such a work.',
+      'シーンや「ブロックを取り込む」は「紙芝居の設定」から外し、「紙芝居 4.0」（DSL文書で作った作品では「DSL文書」）の下につないでください。',
+      'Move scenes and includes from the settings hat to the story hat: Kamishibai 4.0, or the DSL document hat in a work made of DSL documents.',
     ],
   },
   {
@@ -462,8 +462,8 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     on: 'all',
     title: ['台本の始まりが2種類あります', 'The project has two kinds of story'],
     explanation: [
-      '「組込YAML」のブロックの台本と、「紙芝居 4.0」の台本が、同じ作品に置かれています。上演できるのは片方だけです。',
-      'The project has both a story made of embedded YAML blocks and one below a Kamishibai hat. Only one of them can be played.',
+      '「DSL文書」の台本と、「紙芝居 4.0」の台本が、同じ作品に置かれています。上演できるのは片方だけです。',
+      'The project has both a story made of DSL documents and one below a Kamishibai hat. Only one of them can be played.',
     ],
     recovery: [
       '使うほうを決め、もう一方のシーンをそこへ移してから、使わないハットを削除してください。',
@@ -478,8 +478,8 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'This include block belongs to the other kind of story',
     ],
     explanation: [
-      '「ブロックを取り込む」は「紙芝居 4.0」の台本で、「組込YAMLを取り込む」は「組込YAML」の台本で使います。',
-      'The plain include block is for Kamishibai hats, and the embedded YAML one is for embedded YAML hats.',
+      '「ブロックを取り込む」は「紙芝居 4.0」の台本で、「DSL文書を取り込む」は「DSL文書」の台本で使います。',
+      'The plain include block is for Kamishibai hats, and the DSL document one is for DSL document hats.',
     ],
     recovery: [
       'このブロックを外し、台本に合うほうの取り込みブロックをつないでください。',
@@ -491,8 +491,8 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     on: 'all',
     title: ['「紙芝居の設定」を使う台本がありません', 'There is no story to use the settings'],
     explanation: [
-      '「紙芝居の設定」は置かれていますが、台本の始まりのブロック（「紙芝居 4.0」または「組込YAML」）がありません。',
-      'The project has settings, but no block that starts a story: neither the Kamishibai hat nor the embedded YAML hat.',
+      '「紙芝居の設定」は置かれていますが、台本の始まりのブロック（「紙芝居 4.0」または「DSL文書」）がありません。',
+      'The project has settings, but no block that starts a story: neither the Kamishibai hat nor the DSL document hat.',
     ],
     recovery: [
       'ブロックパレットの「台本の骨組み」から「紙芝居 4.0」をステージに置き、シーンをつないでください。台本をまちがえて消したときは、元に戻してください。',
@@ -504,12 +504,12 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     on: 'all',
     title: ['「紙芝居の設定」が台本に入っていません', 'The settings are not part of the story yet'],
     explanation: [
-      '「紙芝居の設定」が指している台本は、いまYAMLで編集する形になっています。このままでは、つないだ設定が使われません。',
+      '「紙芝居の設定」が指している台本は、いまYAML表示になっています。このままでは、つないだ設定が使われません。',
       'The story these settings belong to is edited as YAML now, so the connected settings are not used.',
     ],
     recovery: [
-      '文書エディターでその台本を「台本ブロック」の表示に変え、内容を確かめて台本へ反映してください。YAMLで書き続けるときは、設定をYAMLに書き、「紙芝居の設定」を削除してください。',
-      'In the document editor, show that story as script blocks, check them and apply them to the story. To keep writing YAML, write the settings there and delete this settings hat.',
+      '文書エディターでその台本を「ブロック表示」に切り替えてください。YAMLで書き続けるときは、設定をYAMLに書き、「紙芝居の設定」を削除してください。',
+      'In the document editor, switch that story to Block view. To keep writing YAML, write the settings there and delete this settings hat.',
     ],
   },
   {
@@ -1312,8 +1312,8 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'The project has no root block to hold the script.',
     ],
     recovery: [
-      'ステージのコードエリアに紙芝居の台本ブロックを置き、そこから台本を開いてください。土台ごと消してしまった場合は、作品を保存前の状態に戻してください。',
-      'Place the Kamishibai script block on the Stage’s code area and open the script from it. If you deleted it, restore the project from before the deletion.',
+      'ステージのコードエリアに「紙芝居台本DSLの起点」と「DSL文書」のブロックを置き、そこから台本を開いてください。土台ごと消してしまった場合は、作品を保存前の状態に戻してください。',
+      'Place the Kamishibai script DSL root and a DSL document hat on the Stage’s code area and open the script from there. If you deleted it, restore the project from before the deletion.',
     ],
   },
   {
@@ -1360,7 +1360,7 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
       'The script blocks and the script stored in the project do not line up.',
     ],
     recovery: [
-      '文書エディターで台本を開き、開始ファイルを選び直して保存してください。台本ブロックを手で複製・削除した場合は、その変更を元に戻してください。',
+      '文書エディターで台本を開き、開始ファイルを選び直して保存してください。台本のブロックを手で複製・削除した場合は、その変更を元に戻してください。',
       'Open the script in the document editor, select the entry file again and save. If you duplicated or deleted script blocks by hand, undo that.',
     ],
   },
@@ -1747,9 +1747,9 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   {
     when: /^K4-BLOCK-SOURCE-(?:CYCLE|DUPLICATE)-001$/u,
     on: 'outer',
-    title: ['台本ブロックの取り込みを直してください', 'Fix how the script blocks are combined'],
+    title: ['台本の取り込みを直してください', 'Fix how the script blocks are combined'],
     explanation: [
-      '台本ブロックが互いを取り込んでいるか、同じ名前の台本や「紙芝居の設定」が2つあります。',
+      '台本のブロックが互いを取り込んでいるか、同じ名前の台本や「紙芝居の設定」が2つあります。',
       'The script blocks include each other, or two scripts or settings hats have the same name.',
     ],
     recovery: [
@@ -1760,9 +1760,9 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
   {
     when: /^K4-BLOCK-SOURCE-(?:MISSING|PATH|LABEL|PROJECT|FRAGMENT)-001$/u,
     on: 'outer',
-    title: ['台本ブロックの指定を直してください', 'Fix the script block’s reference'],
+    title: ['台本のブロックの指定を直してください', 'Fix the script block’s reference'],
     explanation: [
-      '台本ブロックが指しているファイル名か見出しを解決できませんでした。',
+      '台本のブロックが指しているファイル名か見出しを解決できませんでした。',
       'The file name or label the script block points at could not be resolved.',
     ],
     recovery: [

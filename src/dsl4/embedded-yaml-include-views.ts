@@ -62,7 +62,7 @@ export function createDsl4EmbeddedYamlIncludeDefinition({
     opcode: dsl4EmbeddedYamlIncludeOperation,
     blockIconURI: yamlBlockIconURI,
     blockType: BlockType.COMMAND,
-    text: 'embedded YAML include [DOCUMENT]',
+    text: 'include DSL document [DOCUMENT]',
     arguments: {DOCUMENT: {type: 'string', menu: menuName}},
   };
 }

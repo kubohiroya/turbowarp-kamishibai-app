@@ -1132,13 +1132,13 @@ it('edits split language documents and round-trips their scene-local line IDs th
     const subtitles = all.find(({filename}) => filename === 'tracks/en/opening.k4.yml');
     expect(subtitles?.schema?.id).toMatch(/localized-track/);
     expect(subtitles?.representations?.find(({kind}) => kind === 'schema-blocks')?.label).toBe(
-      '台詞モジュールブロック',
+      'ブロック表示',
     );
     expect(
       all
         .find(({filename}) => filename === 'tracks/en.k4.yml')
         ?.representations?.find(({kind}) => kind === 'schema-blocks')?.label,
-    ).toBe('言語稿ブロック');
+    ).toBe('ブロック表示');
   } finally {
     provider.dispose?.();
   }
