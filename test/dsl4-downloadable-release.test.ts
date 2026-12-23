@@ -757,6 +757,17 @@ test('builds the current DSL 4.0 runtime and leaves TensorFlow.js to the site ru
   assert.equal(bundleSource.includes(JSON.stringify(site.runtimeUrl)), true);
 });
 
+test('embeds the same runtime bytes in the Standard base as the npm package publishes', async () => {
+  // TurboWarp Plus opens an official extension without a question only when its bytes match a
+  // published file, so one differing comment here would ask everyone who opens the base.
+  const {archive} = await buildRelease();
+  const project = JSON.parse(
+    strFromU8(requireDefined(unzipSync(archive)['project.json'], 'project.json')),
+  );
+  const embedded = Buffer.from(extensionUrlOf(project).split(',')[1] ?? '', 'base64');
+  assert.ok(embedded.equals(await releaseFixtureFile('authoring.narrative.js')));
+});
+
 test('keeps the Bubble reveal entry and provenance aligned through sb3-toolchain', async () => {
   const [bubblePackageSource, toolchainPackageSource, reveal, extensionManifest, built] =
     await Promise.all([
