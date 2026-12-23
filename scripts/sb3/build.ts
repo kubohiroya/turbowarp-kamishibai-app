@@ -5,6 +5,7 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 import {buildSb3, createDeterministicSb3} from '@kubohiroya/sb3-toolchain';
 import type {BuildSb3Options} from '@kubohiroya/sb3-toolchain';
 
+import {embedPublishedRuntimeBundle} from './runtime-bundle-capabilities.ts';
 import {withTitleBuildMetadataSource} from './title-build-metadata.ts';
 
 /**
@@ -53,10 +54,14 @@ export async function createKamishibaiSb3(options: KamishibaiSb3Options = {}) {
   const create = options.create ?? createDeterministicSb3;
   return withTitleBuildMetadataSource(
     titleSourceOptions(options),
-    async ({metadata, sourceDirectory}: KamishibaiTitleSource) => ({
-      ...(await create(sourceDirectory)),
-      titleBuildMetadata: metadata,
-    }),
+    async ({metadata, sourceDirectory}: KamishibaiTitleSource) => {
+      const built = await create(sourceDirectory);
+      return {
+        ...built,
+        archive: embedPublishedRuntimeBundle(built.archive),
+        titleBuildMetadata: metadata,
+      };
+    },
   );
 }
 
