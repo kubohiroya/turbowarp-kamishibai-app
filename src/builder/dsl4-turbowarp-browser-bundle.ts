@@ -46,6 +46,7 @@ async function inlineBrowserifyFileReads(filename: string): Promise<string> {
 const textPrefix = '\0dsl4-turbowarp-text:';
 const base64Prefix = '\0dsl4-turbowarp-base64:';
 const browserifyPrefix = '\0dsl4-turbowarp-ify:';
+const storageWorkerPrefix = '\0dsl4-turbowarp-storage-worker:';
 const disabledWorkerId = '\0dsl4-turbowarp-disabled-worker';
 const disabledIframeId = '\0dsl4-turbowarp-disabled-iframe';
 
@@ -96,6 +97,15 @@ function turbowarpInlineLoaderPlugin() {
           path.resolve(resolveDir, loaderTarget(specifier, 'base64-loader!')),
         );
       }
+      if (
+        specifier ===
+        'worker-loader?{"inline":"fallback","esModule":false}!./FetchWorkerTool.worker'
+      ) {
+        return virtualId(
+          storageWorkerPrefix,
+          path.resolve(resolveDir, 'FetchWorkerTool.worker.js'),
+        );
+      }
       if (/worker-loader.*!.*extension-worker$/u.test(specifier)) return disabledWorkerId;
       if (specifier.includes('tw-load-script-as-plain-text!')) return disabledIframeId;
       if (specifier.includes('ify-loader!')) {
@@ -125,6 +135,11 @@ function turbowarpInlineLoaderPlugin() {
       }
       if (id.startsWith(browserifyPrefix)) {
         return inlineBrowserifyFileReads(virtualPaths.get(id) ?? '');
+      }
+      if (id.startsWith(storageWorkerPrefix)) {
+        // Keep Scratch Storage's CommonJS constructor and embed the worker in the preview module.
+        const worker = `${virtualPaths.get(id)}?worker&inline`;
+        return `module.exports = require(${JSON.stringify(worker)}).default;`;
       }
       if (id === disabledWorkerId) {
         return 'module.exports = class DisabledExternalExtensionWorker { constructor() { throw new Error("External extension workers are disabled in DSL 4.0 local preview"); } };';
