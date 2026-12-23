@@ -2607,6 +2607,97 @@ test('keeps the title up when the Stage click that ended the story runs after it
   }
 });
 
+async function loadBlockStoryVm(archive: unknown) {
+  const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
+  const vm = new VirtualMachine();
+  vm.setCompilerOptions({enabled: false});
+  vm.securityManager.canLoadExtensionFromProject = () => true;
+  vm.securityManager.getSandboxMode = () => 'unsandboxed';
+  await loadProjectQuietly(vm, archive);
+  let nextSkinId = 1;
+  for (const target of vm.runtime.targets) {
+    target.drawableID = nextSkinId++;
+    for (const costume of target.sprite?.costumes ?? []) costume.skinId = nextSkinId++;
+  }
+  vm.runtime.renderer = fakeRenderer(restoreGlobals.document);
+  async function waitForStatus(status: string) {
+    const deadline = Date.now() + 5_000;
+    do {
+      vm.runtime._step();
+      if ((await extensionReporter(vm, 'statusReporter')) === status) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    } while (Date.now() < deadline);
+    assert.fail(`Timed out in ${await extensionReporter(vm, 'statusReporter')}, not ${status}`);
+  }
+  async function stepFrames(count: number) {
+    for (let frame = 0; frame < count; frame++) {
+      vm.runtime._step();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  }
+  return {vm, restoreGlobals, waitForStatus, stepFrames};
+}
+
+test('leaves the last screen up when a story started without the title menu ends', async () => {
+  // A course page starts its story with startStory and keeps its own controls next to the
+  // finished last line. Going back to the title would take that line away.
+  const {vm, restoreGlobals, waitForStatus, stepFrames} = await loadBlockStoryVm(
+    await buildBlockStoryRelease({waits: [0.1]}),
+  );
+  try {
+    const run = extensionReporter(vm, 'startStory');
+    await waitForStatus('running');
+    await waitForStatus('finished');
+    await run;
+    // The Stage click that read the last line runs its "close title" script on a later frame.
+    vm.runtime.startHats('event_whenstageclicked');
+    await stepFrames(5);
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'finished');
+    assert.equal(await extensionReporter(vm, 'storyStatusReporter'), 'finished');
+    assert.equal(
+      shellBody(restoreGlobals).children.filter(
+        (element) => element.dataset.dsl4AppScreenBackdrop === 'title',
+      ).length,
+      0,
+      'The finished story must not put the title artwork back.',
+    );
+    for (const titleControls of findByAttribute(
+      shellBody(restoreGlobals),
+      'data-dsl4-title-controls',
+      'true',
+    )) {
+      assert.notEqual(titleControls.style.display, 'block');
+    }
+
+    // The block starts the story again from its beginning.
+    const again = extensionReporter(vm, 'startStory');
+    await waitForStatus('running');
+    await waitForStatus('finished');
+    await again;
+  } finally {
+    vm.quit();
+    restoreGlobals();
+  }
+});
+
+test('still returns a story started from the title menu to the title when it ends', async () => {
+  const {vm, restoreGlobals, waitForStatus} = await loadBlockStoryVm(
+    await buildBlockStoryRelease({waits: [0.1]}),
+  );
+  try {
+    await extensionReporter(vm, 'showTitle');
+    await waitForStatus('title');
+    const run = extensionReporter(vm, 'closeTitle');
+    await waitForStatus('running');
+    await waitForStatus('title');
+    await run;
+    assertAppScreenOverlay(restoreGlobals, 'title', 'en');
+  } finally {
+    vm.quit();
+    restoreGlobals();
+  }
+});
+
 test('consumes the packaged scene-skip key before the Editor can skip an unread scene', async () => {
   const archive = await buildEmbeddedStoryRelease({navigationFixture: true});
   const restoreGlobals = installUnsandboxedScriptDom({withTitleUi: true});
