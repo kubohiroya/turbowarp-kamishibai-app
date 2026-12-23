@@ -1,12 +1,8 @@
-import {cp, mkdir, readFile, readdir, rm, writeFile} from 'node:fs/promises';
+import {cp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {
-  NAVIGATION_CONTRACT_JSON_URL,
-  SITE_SHELL_CSS_URL,
-  replaceSiteHeader,
-} from '@kubohiroya/turbowarp-plus-site-header/kamishibai';
+import {findHtmlFiles, installSiteHeaders} from './site-headers.ts';
 
 import {renderSiteVersion} from './site-version.ts';
 import {buildReleasePlayer} from './build-release-player.ts';
@@ -26,21 +22,10 @@ const outputPath = fileURLToPath(output);
 const siteIndexPath = path.join(outputPath, 'index.html');
 const downloadIndexPath = path.join(outputPath, 'downloads', 'index.html');
 const faviconPath = path.join(outputPath, 'favicon.png');
-const siteShellCssPath = path.join(outputPath, 'site-shell.css');
-const navigationContractPath = path.join(outputPath, 'contracts', 'navigation-contract.json');
-
 async function prepareOutputDirectory() {
   await rm(output, {recursive: true, force: true});
   await mkdir(output, {recursive: true});
   await cp(source, output, {recursive: true});
-}
-
-async function copySharedSiteNavigationAssets() {
-  await mkdir(path.dirname(navigationContractPath), {recursive: true});
-  await Promise.all([
-    cp(SITE_SHELL_CSS_URL, siteShellCssPath),
-    cp(NAVIGATION_CONTRACT_JSON_URL, navigationContractPath),
-  ]);
 }
 
 async function renderSiteMetadata() {
@@ -52,46 +37,6 @@ async function renderSiteMetadata() {
     writeFile(siteIndexPath, renderSiteVersion(sourceHtml, recommendedDownload?.version)),
     writeFile(downloadIndexPath, renderDownloadCards(downloadHtml)),
   ]);
-}
-
-async function renderSiteNavigation() {
-  const htmlFiles = await findHtmlFiles(outputPath);
-  let updatedCount = 0;
-  for (const htmlFile of htmlFiles) {
-    const sourceHtml = await readFile(htmlFile, 'utf8');
-    const relativePath = path.relative(outputPath, htmlFile).split(path.sep).join('/');
-    const pathname =
-      relativePath === 'index.html'
-        ? '/turbowarp-kamishibai-app/'
-        : `/turbowarp-kamishibai-app/${relativePath.replace(/(?:index\.html)?$/u, '')}`;
-    const updatedHtml = replaceSiteHeader(sourceHtml, {
-      assetBase: '../'.repeat(relativePath.split('/').length - 1),
-      site: 'turbowarp-kamishibai-app',
-      pathname,
-    });
-    if (updatedHtml !== sourceHtml) {
-      await writeFile(htmlFile, updatedHtml);
-      updatedCount += 1;
-    }
-  }
-  console.log(
-    `Rendered the site navigation in ${updatedCount} of ${htmlFiles.length} HTML file(s).`,
-  );
-}
-
-/** @returns {Promise<string[]>} */
-async function findHtmlFiles(directory: string): Promise<string[]> {
-  const entries = await readdir(directory, {withFileTypes: true});
-  const nestedFiles = await Promise.all(
-    entries.map(async (entry) => {
-      const entryPath = path.join(directory, entry.name);
-      if (entry.isDirectory()) {
-        return findHtmlFiles(entryPath);
-      }
-      return entry.isFile() && entry.name.endsWith('.html') ? [entryPath] : [];
-    }),
-  );
-  return nestedFiles.flat();
 }
 
 async function addFaviconLinks() {
@@ -121,8 +66,7 @@ async function addFaviconLinks() {
 }
 
 await prepareOutputDirectory();
-await copySharedSiteNavigationAssets();
-await renderSiteNavigation();
+await installSiteHeaders(fileURLToPath(source), outputPath);
 await renderSiteMetadata();
 console.log(
   `Published PoseNet model files: ${JSON.stringify(await writePoseNetSiteAssets(outputPath))}`,
