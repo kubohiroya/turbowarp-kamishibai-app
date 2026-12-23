@@ -6,6 +6,9 @@ name: Publish Pages for a published release
 # but the newest published release, so it cannot bury a newer site. See docs/releases/README.md.
 
 on:
+  push:
+    branches: [main]
+    paths: ['scripts/site-headers.ts']
   workflow_dispatch:
     inputs:
       tag:
@@ -37,10 +40,18 @@ jobs:
           ref: ${{ github.workflow_sha }}
           path: tooling
           persist-credentials: false
+      - name: Select the release tag
+        id: target
+        working-directory: tooling
+        env:
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${REQUESTED_TAG:-v$(node -p 'require("./package.json").version')}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Check out the release source
         uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: refs/tags/${{ steps.target.outputs.tag }}
           path: release
           persist-credentials: false
           # The guard compares the tag's commit with main's history.
@@ -56,15 +67,23 @@ jobs:
       - name: Verify that this tag can be published
         env:
           GH_TOKEN: ${{ github.token }}
-          PAGES_RELEASE_TAG: ${{ inputs.tag }}
+          PAGES_RELEASE_TAG: ${{ steps.target.outputs.tag }}
         run: node ../tooling/scripts/assert-publishable-pages.ts
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build:lib
       - run: pnpm run build:site
+      - name: Apply current site navigation to the tagged documentation pages
+        working-directory: tooling
+        run: |
+          pnpm install --frozen-lockfile
+          node --input-type=module <<'NODE'
+          import {installSiteHeaders} from './scripts/site-headers.ts';
+          await installSiteHeaders('../release/site', '../release/site-dist');
+          NODE
       - name: Publish the published release's site
         env:
           GH_TOKEN: ${{ github.token }}
-          PAGES_RELEASE_TAG: ${{ inputs.tag }}
+          PAGES_RELEASE_TAG: ${{ steps.target.outputs.tag }}
         run: |
           set -euo pipefail
           git diff --exit-code

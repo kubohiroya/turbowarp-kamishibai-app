@@ -7,7 +7,7 @@ import {
   NAVIGATION_CONTRACT,
   NAVIGATION_CONTRACT_JSON_URL,
   SITE_SHELL_CSS_URL,
-} from '@kubohiroya/turbowarp-kamishibai-site-navigation';
+} from '@kubohiroya/turbowarp-plus-site-header/kamishibai';
 
 import {
   downloadCardsPlaceholder,
@@ -141,6 +141,11 @@ async function verifySiteHeaders() {
       (html.match(/<header class="site-header">/gu) ?? []).length === 1,
       `${path.relative(outputDirectory, htmlFile)} must contain exactly one site header.`,
     );
+    assert(
+      html.match(/class="twp-header__menu"/gu)?.length === 1,
+      `Missing family menu: ${htmlFile}`,
+    );
+    assert(html.match(/class="site-nav"/gu)?.length === 1, `Missing Kamishibai menu: ${htmlFile}`);
     assert(
       html.includes(`data-navigation-contract-version="${NAVIGATION_CONTRACT.contractVersion}"`),
       `${path.relative(outputDirectory, htmlFile)} must use the active navigation contract.`,

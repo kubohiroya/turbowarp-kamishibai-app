@@ -156,7 +156,7 @@ pnpm verify:quick
 | `pnpm sb3:check`    | Verify the frozen current DSL 4.0 release                              |
 | `pnpm pack:smoke`   | Verify the installable npm package contents                            |
 
-サイトナビゲーションは [`@kubohiroya/turbowarp-kamishibai-site-navigation`](https://github.com/kubohiroya/turbowarp-kamishibai-site-navigation) が所有します。このリポジトリでは同期済みの`scripts/site-navigation.mjs`をGit管理せず、 build scriptからpackageを利用します。共通ナビゲーションを変更するときはpackage側を変更し、 releaseまたはpinを更新してからこのリポジトリのdependencyを更新します。
+サイトナビゲーションは [`@kubohiroya/turbowarp-plus-site-header`](https://github.com/kubohiroya/turbowarp-plus-site-header) が所有します。このリポジトリでは同期済みの`scripts/site-navigation.mjs`をGit管理せず、 build scriptからpackageを利用します。共通ナビゲーションを変更するときはpackage側を変更し、 releaseまたはpinを更新してからこのリポジトリのdependencyを更新します。
 
 ## ドキュメント
 

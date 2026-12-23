@@ -12,7 +12,7 @@ minimumReleaseAgeExclude:
   - '@kubohiroya/turbowarp-sb3-save-format'
   - '@kubohiroya/turbowarp-named-data'
   - '@kubohiroya/vite-plugin-turbowarp-extension'
-  - '@kubohiroya/turbowarp-kamishibai-site-navigation'
+  - '@kubohiroya/turbowarp-plus-site-header'
   - '@kubohiroya/sb3-toolchain'
   - '@kubohiroya/turbowarp-teachable-machine'
   - '@kubohiroya/turbowarp-svg-text'

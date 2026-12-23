@@ -56,4 +56,4 @@ jobs:
           test ! -e scripts/site-navigation.d.mts
           test ! -e site/contracts/navigation-contract.json
           test ! -e site/site-shell.css
-          node --input-type=module -e "import('@kubohiroya/turbowarp-kamishibai-site-navigation').then((mod) => { if (mod.NAVIGATION_CONTRACT.contractVersion !== '2.0.0') throw new Error('Unexpected navigation contract version'); })"
+          node --input-type=module -e "import('@kubohiroya/turbowarp-plus-site-header/kamishibai').then((mod) => { if (mod.NAVIGATION_CONTRACT.contractVersion !== '2.0.0') throw new Error('Unexpected navigation contract version'); })"
