@@ -3881,6 +3881,74 @@
         }
       }
     },
+    "inspectData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "name",
+        "view",
+        "tab",
+        "focus"
+      ],
+      "properties": {
+        "target": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 128
+        },
+        "view": {
+          "enum": [
+            "auto",
+            "array"
+          ]
+        },
+        "tab": {
+          "enum": [
+            "values",
+            "events",
+            "stats"
+          ]
+        },
+        "focus": {
+          "oneOf": [
+            {
+              "enum": [
+                "read",
+                "write",
+                "swap",
+                "insert",
+                "delete",
+                "compare"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from",
+                "to"
+              ],
+              "properties": {
+                "from": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "to": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
     "choiceButton": {
       "type": "object",
       "additionalProperties": false,
@@ -3904,6 +3972,9 @@
         }
       ],
       "properties": {
+        "inspectData": {
+          "$ref": "#/$defs/inspectData"
+        },
         "text": {
           "$ref": "#/$defs/bodyText"
         },
@@ -14843,6 +14914,154 @@
         }
       }
     },
+    "editorAction_inspectData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "name",
+        "view",
+        "tab",
+        "focus"
+      ],
+      "properties": {
+        "target": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S",
+              "maxLength": 128
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "\\S",
+              "maxLength": 128
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "view": {
+          "anyOf": [
+            {
+              "enum": [
+                "auto",
+                "array"
+              ]
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "tab": {
+          "anyOf": [
+            {
+              "enum": [
+                "values",
+                "events",
+                "stats"
+              ]
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "focus": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "read",
+                        "write",
+                        "swap",
+                        "insert",
+                        "delete",
+                        "compare"
+                      ]
+                    },
+                    {
+                      "$ref": "#/$defs/editorScopedNarrative_reference"
+                    },
+                    {
+                      "$ref": "#/$defs/storyConstantReference"
+                    }
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "from",
+                    "to"
+                  ],
+                  "properties": {
+                    "from": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "$ref": "#/$defs/editorScopedNarrative_reference"
+                        },
+                        {
+                          "$ref": "#/$defs/storyConstantReference"
+                        }
+                      ]
+                    },
+                    "to": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        {
+                          "$ref": "#/$defs/editorScopedNarrative_reference"
+                        },
+                        {
+                          "$ref": "#/$defs/storyConstantReference"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        }
+      }
+    },
     "editorAction_choiceButton": {
       "type": "object",
       "additionalProperties": false,
@@ -14866,6 +15085,9 @@
         }
       ],
       "properties": {
+        "inspectData": {
+          "$ref": "#/$defs/editorAction_inspectData"
+        },
         "text": {
           "anyOf": [
             {
