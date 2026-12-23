@@ -2680,6 +2680,38 @@ test('leaves the last screen up when a story started without the title menu ends
   }
 });
 
+test('leaves the last screen up when a work set to skip the title ends', async () => {
+  // The project setting that starts the story on load skips the title as startStory does.
+  const files = unzipSync(await buildBlockStoryRelease({waits: [0.1]}));
+  const project = JSON.parse(strFromU8(requireDefined(files['project.json'], 'project.json')));
+  const component = componentStorageOf(project);
+  component.application = {
+    ...(component.application as Record<string, unknown> | undefined),
+    mode: 'story',
+    startup: 'story',
+  };
+  files['project.json'] = strToU8(JSON.stringify(project));
+  const {vm, restoreGlobals, waitForStatus, stepFrames} = await loadBlockStoryVm(zipSync(files));
+  try {
+    await waitForStatus('running');
+    await waitForStatus('finished');
+    vm.runtime.startHats('event_whenstageclicked');
+    await stepFrames(5);
+    assert.equal(await extensionReporter(vm, 'statusReporter'), 'finished');
+    assert.equal(await extensionReporter(vm, 'storyStatusReporter'), 'finished');
+    assert.equal(
+      shellBody(restoreGlobals).children.filter(
+        (element) => element.dataset.dsl4AppScreenBackdrop === 'title',
+      ).length,
+      0,
+      'The finished story must not put the title artwork back.',
+    );
+  } finally {
+    vm.quit();
+    restoreGlobals();
+  }
+});
+
 test('still returns a story started from the title menu to the title when it ends', async () => {
   const {vm, restoreGlobals, waitForStatus} = await loadBlockStoryVm(
     await buildBlockStoryRelease({waits: [0.1]}),
