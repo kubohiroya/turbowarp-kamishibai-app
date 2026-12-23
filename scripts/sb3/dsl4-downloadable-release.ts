@@ -15,6 +15,7 @@ import {
   readDsl4TeachableMachineRuntimeSite,
 } from './teachable-machine-runtime.ts';
 import {dsl4PlaybackRuntimeSite} from './playback-runtime-site.ts';
+import {addRuntimeBundleCapabilities} from './runtime-bundle-capabilities.ts';
 import {installDsl4PackagedRuntimeComponent} from '../../dist/builder/dsl4-source.js';
 import {createDsl4ProductionSourceFrontend} from '../../dist/builder/dsl4-source-frontend.js';
 import {dsl4StandardProductionFeatureFlags} from '../../dist/dsl4/feature-flags.js';
@@ -714,24 +715,7 @@ export async function createDsl4RuntimeBundleSource({
   });
   const source = bundled.extensionContents.get(extensionId);
   assert(source, 'The DSL 4.0 runtime bundle source was not generated.');
-  const text = String(source)
-    .replace(/^ +(?=\t)/gmu, '')
-    .replace(
-      '\n// ID:',
-      '\n// Kamishibai capabilities: simple-speech-v1\n// Kamishibai capabilities: direct-story-start-v1\n// ID:',
-    )
-    .replace(
-      '\n// ID:',
-      actionMacrosEnabled ? '\n// Kamishibai capabilities: action-macros-v1\n// ID:' : '\n// ID:',
-    );
-  return Buffer.from(
-    narrativeControlEnabled
-      ? text.replace(
-          '\n// ID:',
-          '\n// Kamishibai capabilities: narrative-control-v1\n// Kamishibai capabilities: invalidate-source-v1\n// Kamishibai capabilities: invalidate-model-preload-v1\n// ID:',
-        )
-      : text,
-  );
+  return addRuntimeBundleCapabilities(source, {narrativeControlEnabled, actionMacrosEnabled});
 }
 
 export async function createDsl4ReleaseSourceFiles() {
