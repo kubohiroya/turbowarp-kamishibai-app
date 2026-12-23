@@ -156,7 +156,7 @@ Common checks:
 | `pnpm sb3:check`    | Verify the frozen current DSL 4.0 release                              |
 | `pnpm pack:smoke`   | Verify the installable npm package contents                            |
 
-Site navigation is owned by [`@kubohiroya/turbowarp-kamishibai-site-navigation`](https://github.com/kubohiroya/turbowarp-kamishibai-site-navigation). This repository consumes that package from its build scripts instead of tracking a synchronized
+Site navigation is owned by [`@kubohiroya/turbowarp-plus-site-header`](https://github.com/kubohiroya/turbowarp-plus-site-header). This repository consumes that package from its build scripts instead of tracking a synchronized
 `scripts/site-navigation.mjs` artifact. Change shared navigation in the package repository, release
 or pin the updated package, then update this repository's dependency.
 

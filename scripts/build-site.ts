@@ -5,8 +5,8 @@ import {fileURLToPath} from 'node:url';
 import {
   NAVIGATION_CONTRACT_JSON_URL,
   SITE_SHELL_CSS_URL,
-  replaceSiteNavigation,
-} from '@kubohiroya/turbowarp-kamishibai-site-navigation';
+  replaceSiteHeader,
+} from '@kubohiroya/turbowarp-plus-site-header/kamishibai';
 
 import {renderSiteVersion} from './site-version.ts';
 import {buildReleasePlayer} from './build-release-player.ts';
@@ -64,7 +64,8 @@ async function renderSiteNavigation() {
       relativePath === 'index.html'
         ? '/turbowarp-kamishibai-app/'
         : `/turbowarp-kamishibai-app/${relativePath.replace(/(?:index\.html)?$/u, '')}`;
-    const updatedHtml = replaceSiteNavigation(sourceHtml, {
+    const updatedHtml = replaceSiteHeader(sourceHtml, {
+      assetBase: '../'.repeat(relativePath.split('/').length - 1),
       site: 'turbowarp-kamishibai-app',
       pathname,
     });

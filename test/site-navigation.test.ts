@@ -4,7 +4,7 @@ import path from 'node:path';
 import {test} from 'vitest';
 import {fileURLToPath} from 'node:url';
 
-import {SITE_SHELL_CSS_URL} from '@kubohiroya/turbowarp-kamishibai-site-navigation';
+import {SITE_SHELL_CSS_URL} from '@kubohiroya/turbowarp-plus-site-header/kamishibai';
 
 import {renderSiteHeaderState, updateSiteHeaderScrollState} from '../site/site-shell.js';
 
