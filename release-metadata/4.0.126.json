@@ -8,8 +8,8 @@
   "sourceIdentity": "sha256:93323cc5e5cb8385cf3aedc61a537af58dd0311796f52bfe4e99193a0053b68f",
   "artifact": {
     "filename": "kamishibai-4.0.126.sb3",
-    "sha256": "e70d198566e8719ab160ed7104a260d2cc3a2814ebefe31ab25274e8f38b93d2",
-    "size": 1815885,
+    "sha256": "99deae56348694b84c70b3be996dcc9cb6fe8efa985357f48043597b196abdef",
+    "size": 1816039,
     "url": "https://github.com/kubohiroya/turbowarp-kamishibai-app/releases/download/v4.0.126/kamishibai-4.0.126.sb3"
   },
   "publication": {
