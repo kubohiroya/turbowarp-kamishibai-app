@@ -29,14 +29,14 @@ importers:
         specifier: ^0.26.2
         version: 0.26.2
       '@kubohiroya/turbowarp-document-data':
-        specifier: 0.9.0
-        version: 0.9.0(@kubohiroya/turbowarp-named-data@0.9.1)(supports-color@7.2.0)
+        specifier: 0.9.1
+        version: 0.9.1(@kubohiroya/turbowarp-named-data@0.9.1)(supports-color@7.2.0)
       '@kubohiroya/turbowarp-document-source':
         specifier: 0.4.3
         version: 0.4.3
       '@kubohiroya/turbowarp-extension-loader':
-        specifier: 0.19.2
-        version: 0.19.2
+        specifier: 0.19.6
+        version: 0.19.6
       '@kubohiroya/turbowarp-extension-manifest':
         specifier: ^0.10.2
         version: 0.10.2
@@ -77,8 +77,8 @@ importers:
         specifier: 4.22.0
         version: 4.22.0(seedrandom@3.0.5)
       '@turbowarp/scratch-storage':
-        specifier: 2.2.0
-        version: 2.2.0(webpack@4.47.0(supports-color@7.2.0))
+        specifier: 3.0.0
+        version: 3.0.0(webpack@4.47.0(supports-color@7.2.0))
       '@turbowarp/scratch-svg-renderer':
         specifier: 1.1.0
         version: 1.1.0(scratch-render-fonts@https://codeload.github.com/kubohiroya/scratch-render-fonts/tar.gz/7b6768fc6dfef6b343a06f992587b74807043961)
@@ -117,8 +117,8 @@ importers:
         version: 2.9.1
     devDependencies:
       '@kubohiroya/sb3-toolchain':
-        specifier: ^0.38.0
-        version: 0.38.0(supports-color@7.2.0)
+        specifier: ^0.39.0
+        version: 0.39.0(supports-color@7.2.0)
       '@kubohiroya/turbowarp-kamishibai-site-navigation':
         specifier: ^0.4.1
         version: 0.4.1
@@ -193,10 +193,6 @@ importers:
         version: 5.1.2(@types/node@26.6.12)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
 
 packages:
-
-  '@babel/runtime@7.21.0':
-    resolution: {integrity: sha512-xwII0//EObnq89Ji5AKYQaRYiW/nZ3llSv29d49IuxPhKbtJoLP+9QUUZ4nVragQVtaVGeZrpB+ZtG/Pdy/POw==}
-    engines: {node: '>=6.9.0'}
 
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
@@ -457,8 +453,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@kubohiroya/sb3-toolchain@0.38.0':
-    resolution: {integrity: sha512-uaY61FFuf/ODd/1UheExCciKjIzLAlK0jQ85WabtrfYHBenBYqdTUdFA32X8yiJgyj54xYhGBVgQ6uUuanWcBw==}
+  '@kubohiroya/sb3-toolchain@0.39.0':
+    resolution: {integrity: sha512-OsSnTcNa6Em+siRI0x/TyrfUfxxAGBCrIMxJXw0niOy6M+wOkW8vg+xOEQN31V6hnuDA+YslV2oQWm8WdL6XRw==}
     engines: {node: ^22.18.0 || >=24}
     hasBin: true
 
@@ -503,8 +499,8 @@ packages:
     resolution: {integrity: sha512-2Xskx4CuwBl+vEEqbDLClgPo8Adwdlzrdi0qm0o/IV5g8J13c1J2ipWuZb+THRPfAY5HC4bbWzRlENW0WtQeCg==}
     engines: {node: ^22.18.0 || >=24}
 
-  '@kubohiroya/turbowarp-document-data@0.9.0':
-    resolution: {integrity: sha512-vRWGuBBO6bqKUxP+jPMtJfHMxpIoLmT+N8MRar9cBERhzbJOO702i9TKCY0nnSbNzLk/3xiI3fWZo2tV0ekssA==}
+  '@kubohiroya/turbowarp-document-data@0.9.1':
+    resolution: {integrity: sha512-DccSVXhHqpDs34pOPsXzQv2BqrKNb+noilnkILEuOTkm8qu9q77rYLM2xSZ5+xY7AmBn4DNfPDysaWW3M04B3w==}
     engines: {node: ^22.18.0 || >=24}
     peerDependencies:
       '@kubohiroya/turbowarp-named-data': 0.9.1
@@ -513,8 +509,8 @@ packages:
     resolution: {integrity: sha512-kOMTyPXB1AV4gJnm+pQ9rdF+EIqYOFinqA+RGWiCPUQ3Tjed1vIM+qjOuVn4ewkGBAdvhoD8zaIwjmSuCWazeA==}
     engines: {node: '>=22'}
 
-  '@kubohiroya/turbowarp-extension-loader@0.19.2':
-    resolution: {integrity: sha512-SaoeVctcDGupCs73X46Q/vhZLVCMNt+GztX2JYMwr7XSaV17/RuTu+FwCFynBWWtibF8OggGuHzfY74zWUojnw==}
+  '@kubohiroya/turbowarp-extension-loader@0.19.6':
+    resolution: {integrity: sha512-h6ANRpsujwdJ1YNNxL7eJ6pR0imDwd3zgGiYEiIfl5oULRwn56Cc0kptzDLG1G4mStL53ITymoaS+LYDLbid0g==}
     engines: {node: ^22.18.0 || >=24}
 
   '@kubohiroya/turbowarp-extension-manifest@0.10.2':
@@ -900,8 +896,8 @@ packages:
     resolution: {integrity: sha512-NBIiKHHxgBYkgm1npUBFcgzoUw/hMcoFHhFhcM2+C20jqnbRvZTPx3p63COuKPZnW48IZmpUe+hY8ZoBLXh6ZA==}
     hasBin: true
 
-  '@turbowarp/scratch-storage@2.2.0':
-    resolution: {integrity: sha512-GLWpOhxyk4XujNeM4kDpiX6GGKWa3a3kcSZd6oODbz6CIud826zwG4wz5oQGgT1PSAwbqa30909XUp5tDpItLg==}
+  '@turbowarp/scratch-storage@3.0.0':
+    resolution: {integrity: sha512-iQSKU3z5wK9IZxnqHw7TxV9v1mFhQfvioVyVg+1hNHaR46JWu76loH2RkQ/v1epSY03zmNbmLjfjzxyoo6LKNw==}
 
   '@turbowarp/scratch-svg-renderer@1.1.0':
     resolution: {integrity: sha512-UPSUNKfR9f73ZNgjYdxsz5yheZYO/EiKE3Wji31thRVDGzOJOROQXcFicl/1oDWkMII4FvSLylGAw6/MPpoXqg==}
@@ -1621,9 +1617,6 @@ packages:
 
   create-hmac@1.1.7:
     resolution: {integrity: sha512-MJG9liiZ+ogc4TzUwuvbER1JRdgvUFSB5+VR/g5h82fGaIRWMWddtKBHi7/sVhfjQZ6SehlyhvQYrcYkaUIpLg==}
-
-  cross-fetch@3.1.5:
-    resolution: {integrity: sha512-lvb1SBsI0Z7GDwmuid+mU3kWVBwTVUbe7S0H52yaaAdQOXq2YktTCZdlAcNKFzE6QtRz0snpw9bNiPeOIkkQvw==}
 
   cross-fetch@4.1.0:
     resolution: {integrity: sha512-uKm5PU+MHTootlWEY+mZ4vvXoCn4fLQxT9dSc1sXVMSFkINTJVN8cAQROpwcKm8bJ/c7rgZVIBWzH5T78sNZZw==}
@@ -2414,6 +2407,11 @@ packages:
     resolution: {integrity: sha512-g1MWMLBiz8FKi1e4w0UyVL3w+iJceWAFBAaBnnGKOpNa5f8TLktkbre1+s6oICydWAm+HRUGTmI+//xv2hvXYA==}
     hasBin: true
 
+  json5@2.2.3:
+    resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
+    engines: {node: '>=6'}
+    hasBin: true
+
   jsonc-parser@3.3.1:
     resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
 
@@ -2533,6 +2531,10 @@ packages:
   loader-utils@1.4.2:
     resolution: {integrity: sha512-I5d00Pd/jwMD2QCduo657+YM/6L3KZu++pmX9VFncxaxvHcru9jx1lBaFft+r4Mt2jK0Yhp41XlRAihzPxHNCg==}
     engines: {node: '>=4.0.0'}
+
+  loader-utils@2.0.4:
+    resolution: {integrity: sha512-xXqpXoINfFhgua9xiqD8fPFHgkoq1mmmpE92WlDbm9rNRd/EbRb+Gqf908T2DMfuHjjJlksiK2RbHVOdD/MqSw==}
+    engines: {node: '>=8.9.0'}
 
   locate-path@3.0.0:
     resolution: {integrity: sha512-7AO748wWnIhNqAuaty2ZWHkQHRSNfPVIsPIfwEOWO22AmaoVrWavlOcMR5nzTLNYvp36X220/maaRsrec1G65A==}
@@ -2789,15 +2791,6 @@ packages:
 
   node-fetch@2.6.13:
     resolution: {integrity: sha512-StxNAxh15zr77QvvkmveSQ8uCQ4+v5FkvNTj0OESmiHu+VRi/gXArXtkWMElOsOUNLtUEvI4yS+rdtOHZTwlQA==}
-    engines: {node: 4.x || >=6.0.0}
-    peerDependencies:
-      encoding: ^0.1.0
-    peerDependenciesMeta:
-      encoding:
-        optional: true
-
-  node-fetch@2.6.7:
-    resolution: {integrity: sha512-ZjMPFEfVx5j+y2yF35Kzx5sF7kDzxuDj6ziH4FFbOp87zKDZNx8yExJIb05OGF4Nlt9IHFIMBkRl41VdvcNdbQ==}
     engines: {node: 4.x || >=6.0.0}
     peerDependencies:
       encoding: ^0.1.0
@@ -3187,6 +3180,10 @@ packages:
   schema-utils@1.0.0:
     resolution: {integrity: sha512-i27Mic4KovM/lnGsy8whRCHhc7VicJajAjTrYg11K9zfZXnYIt4k5F+kZkwjnrhKzLic/HLU4j11mjsz2G/75g==}
     engines: {node: '>= 4'}
+
+  schema-utils@3.3.0:
+    resolution: {integrity: sha512-pN/yOAvcC+5rQ5nERGuwrjLlYvLTbCibnZ1I7B1LaiAz9BRBlE9GMgE/eqV30P7aJQUf7Ddimy/RsbYO/GrVGg==}
+    engines: {node: '>= 10.13.0'}
 
   scope-analyzer@2.1.2:
     resolution: {integrity: sha512-5cfCmsTYV/wPaRIItNxatw02ua/MThdIUNnUOCYp+3LSEJvnG804ANw2VLaavNILIfWXF1D1G2KNANkBBvInwQ==}
@@ -3768,6 +3765,12 @@ packages:
     peerDependencies:
       webpack: ^3.0.0 || ^4.0.0-alpha.0 || ^4.0.0
 
+  worker-loader@3.0.8:
+    resolution: {integrity: sha512-XQyQkIFeRVC7f7uRhFdNMe/iJOdO6zxAaR3EWbDp45v3mDhrTi+++oswKNxShUNjPC/1xUp5DB29YKLhFo129g==}
+    engines: {node: '>= 10.13.0'}
+    peerDependencies:
+      webpack: ^4.0.0 || ^5.0.0
+
   wrap-ansi@7.0.0:
     resolution: {integrity: sha512-YVGIj2kamLSTxw6NsZjoBxfSwsn0ycdesmc4p+Q21c5zPuZ1pl+NfxVdxPtdHvmNVOQ6XSYG4AUtyt/Fi7D16Q==}
     engines: {node: '>=10'}
@@ -3810,10 +3813,6 @@ packages:
     resolution: {integrity: sha512-bXE4cR/kVZhKZX/RjPEflHaKVhUVl85noU3v6b8apfQEc1x4A+zBxjZ4lN8LqGd6WZ3dl98pY4o717VFmoPp+A==}
 
 snapshots:
-
-  '@babel/runtime@7.21.0':
-    dependencies:
-      regenerator-runtime: 0.13.11
 
   '@borewit/text-codec@0.2.3': {}
 
@@ -3997,9 +3996,9 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@kubohiroya/sb3-toolchain@0.38.0(supports-color@7.2.0)':
+  '@kubohiroya/sb3-toolchain@0.39.0(supports-color@7.2.0)':
     dependencies:
-      '@kubohiroya/turbowarp-extension-loader': 0.19.2
+      '@kubohiroya/turbowarp-extension-loader': 0.19.6
       '@kubohiroya/turbowarp-extension-manifest': 0.10.2
       '@kubohiroya/turbowarp-plus-editor-test': 0.6.4
       '@kubohiroya/turbowarp-sb3-save-format': 0.8.6
@@ -4034,7 +4033,7 @@ snapshots:
 
   '@kubohiroya/turbowarp-camera-source@0.26.2': {}
 
-  '@kubohiroya/turbowarp-document-data@0.9.0(@kubohiroya/turbowarp-named-data@0.9.1)(supports-color@7.2.0)':
+  '@kubohiroya/turbowarp-document-data@0.9.1(@kubohiroya/turbowarp-named-data@0.9.1)(supports-color@7.2.0)':
     dependencies:
       '@kubohiroya/turbowarp-document-source': 0.4.3
       '@kubohiroya/turbowarp-named-data': 0.9.1
@@ -4047,7 +4046,7 @@ snapshots:
 
   '@kubohiroya/turbowarp-document-source@0.4.3': {}
 
-  '@kubohiroya/turbowarp-extension-loader@0.19.2': {}
+  '@kubohiroya/turbowarp-extension-loader@0.19.6': {}
 
   '@kubohiroya/turbowarp-extension-manifest@0.10.2': {}
 
@@ -4069,7 +4068,7 @@ snapshots:
 
   '@kubohiroya/turbowarp-sb3-save-format@0.8.6':
     dependencies:
-      '@kubohiroya/turbowarp-extension-loader': 0.19.2
+      '@kubohiroya/turbowarp-extension-loader': 0.19.6
       '@turbowarp/jszip': 3.12.0
 
   '@kubohiroya/turbowarp-svg-text@0.18.0': {}
@@ -4341,16 +4340,12 @@ snapshots:
       '@turbowarp/json': 0.1.2
       '@turbowarp/jszip': 3.12.0
 
-  '@turbowarp/scratch-storage@2.2.0(webpack@4.47.0(supports-color@7.2.0))':
+  '@turbowarp/scratch-storage@3.0.0(webpack@4.47.0(supports-color@7.2.0))':
     dependencies:
-      '@babel/runtime': 7.21.0
       '@turbowarp/nanolog': 0.2.0
-      arraybuffer-loader: 1.0.8
-      base64-js: 1.3.0
-      cross-fetch: 3.1.5
-      worker-loader: 2.0.0(webpack@4.47.0(supports-color@7.2.0))
+      base64-js: 1.5.1
+      worker-loader: 3.0.8(webpack@4.47.0(supports-color@7.2.0))
     transitivePeerDependencies:
-      - encoding
       - webpack
 
   '@turbowarp/scratch-svg-renderer@1.1.0(scratch-render-fonts@https://codeload.github.com/kubohiroya/scratch-render-fonts/tar.gz/7b6768fc6dfef6b343a06f992587b74807043961)':
@@ -5152,12 +5147,6 @@ snapshots:
       ripemd160: 2.0.3
       safe-buffer: 5.2.1
       sha.js: 2.4.12
-
-  cross-fetch@3.1.5:
-    dependencies:
-      node-fetch: 2.6.7
-    transitivePeerDependencies:
-      - encoding
 
   cross-fetch@4.1.0:
     dependencies:
@@ -6068,6 +6057,8 @@ snapshots:
     dependencies:
       minimist: 1.2.8
 
+  json5@2.2.3: {}
+
   jsonc-parser@3.3.1: {}
 
   jsonfile@6.2.1:
@@ -6173,6 +6164,12 @@ snapshots:
       big.js: 5.2.2
       emojis-list: 3.0.0
       json5: 1.0.2
+
+  loader-utils@2.0.4:
+    dependencies:
+      big.js: 5.2.2
+      emojis-list: 3.0.0
+      json5: 2.2.3
 
   locate-path@3.0.0:
     dependencies:
@@ -6571,10 +6568,6 @@ snapshots:
   next-tick@1.1.0: {}
 
   node-fetch@2.6.13:
-    dependencies:
-      whatwg-url: 5.0.0
-
-  node-fetch@2.6.7:
     dependencies:
       whatwg-url: 5.0.0
 
@@ -7009,6 +7002,12 @@ snapshots:
     dependencies:
       ajv: 6.15.0
       ajv-errors: 1.0.1(ajv@6.15.0)
+      ajv-keywords: 3.5.2(ajv@6.15.0)
+
+  schema-utils@3.3.0:
+    dependencies:
+      '@types/json-schema': 7.0.15
+      ajv: 6.15.0
       ajv-keywords: 3.5.2(ajv@6.15.0)
 
   scope-analyzer@2.1.2:
@@ -7705,6 +7704,12 @@ snapshots:
     dependencies:
       loader-utils: 1.4.2
       schema-utils: 0.4.7
+      webpack: 4.47.0(supports-color@7.2.0)
+
+  worker-loader@3.0.8(webpack@4.47.0(supports-color@7.2.0)):
+    dependencies:
+      loader-utils: 2.0.4
+      schema-utils: 3.3.0
       webpack: 4.47.0(supports-color@7.2.0)
 
   wrap-ansi@7.0.0:
