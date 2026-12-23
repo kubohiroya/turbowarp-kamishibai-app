@@ -43,6 +43,19 @@ export function createDsl4StageChoiceButtonPort(runtime: unknown) {
           onActivate(id) {
             close();
             resolve(id);
+            // Only the button activation path may request a panel. A timeout,
+            // history replay or restoring a scene must never open the editor.
+            const request = buttons.find((button) => button.id === id)?.inspectData;
+            if (request !== undefined && !signal.aborted) {
+              try {
+                (runtime as {emit?: (event: string, value: unknown) => void}).emit?.(
+                  'TW_INSPECT_DATA',
+                  request,
+                );
+              } catch {
+                // The next scene gives manual instructions even without an editor.
+              }
+            }
           },
         });
         function close() {
