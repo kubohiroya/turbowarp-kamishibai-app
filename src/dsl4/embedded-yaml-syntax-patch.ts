@@ -4,6 +4,7 @@ import {
   type SourceSyntaxNode,
   type SourceSyntaxPair,
 } from '@kubohiroya/turbowarp-yaml-json/source-syntax';
+import {keepUntouchedSourceLines} from './embedded-yaml-line-merge.js';
 const record = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const same = (left: unknown, right: unknown): boolean =>
@@ -125,5 +126,8 @@ export function patchKamishibaiSourceValue(
     return replacement;
   };
   const tree = update(parsed.tree, baselineValue, nextValue);
-  return applySourceSyntaxEdits(parsed.baseline, [{op: 'replace-tree', tree}]).source;
+  return keepUntouchedSourceLines(
+    source,
+    applySourceSyntaxEdits(parsed.baseline, [{op: 'replace-tree', tree}]).source,
+  );
 }
