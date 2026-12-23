@@ -8,7 +8,7 @@ name: Publish Pages for a published release
 on:
   push:
     branches: [main]
-    paths: ['scripts/site-headers.ts']
+    paths: ['scripts/site-headers.ts', 'package.json']
   workflow_dispatch:
     inputs:
       tag:
@@ -18,13 +18,46 @@ on:
 
 permissions: {}
 
-concurrency:
-  # A release run publishes the same branch; never both at once.
-  group: release-${{ github.repository }}
-  cancel-in-progress: false
-
 jobs:
+  select:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.changes.outputs.publish }}
+    steps:
+      - if: github.event_name == 'push'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Select site-only navigation changes
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          publish=false
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            publish=true
+          elif git diff --quiet "$BEFORE" HEAD -- .github/release-request.json; then
+            # A normal application release publishes its own site.
+            if ! git diff --quiet "$BEFORE" HEAD -- scripts/site-headers.ts; then
+              publish=true
+            else
+              manifest_diff="$(git diff -U0 "$BEFORE" HEAD -- package.json)"
+              if grep -Eq '^[-+] +"@kubohiroya/turbowarp-plus-site-header":' <<< "$manifest_diff"; then
+                publish=true
+              fi
+            fi
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
   site:
+    needs: select
+    if: needs.select.outputs.publish == 'true'
+    concurrency:
+      group: release-${{ github.repository }}
+      cancel-in-progress: false
     permissions:
       contents: write
       pages: write
