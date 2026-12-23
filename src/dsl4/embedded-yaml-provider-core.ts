@@ -520,7 +520,7 @@ function createSingleFileKamishibaiEmbeddedYamlProvider(
                 representations: [
                   {
                     kind: 'yaml-blocks',
-                    label: '共通YAMLブロック',
+                    label: 'YAML構造表示',
                     fromSource: true,
                     fromRepresentations: ['schema-blocks', 'yaml-blocks'],
                     toSource: true,
@@ -531,7 +531,7 @@ function createSingleFileKamishibaiEmbeddedYamlProvider(
                   },
                   {
                     kind: 'schema-blocks',
-                    label: '台本ブロック',
+                    label: 'ブロック表示',
                     fromSource: true,
                     fromRepresentations: ['yaml-blocks', 'schema-blocks'],
                     toSource: true,

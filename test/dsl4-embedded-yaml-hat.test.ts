@@ -55,7 +55,7 @@ test('the declaration has a dedicated YAML file icon and no source argument or e
   const definition = createDsl4EmbeddedYamlHatDefinition({HAT: 'hat'});
   assert.equal(definition.opcode, 'embeddedYaml');
   assert.equal(definition.blockType, 'hat');
-  assert.equal(definition.text, 'embedded YAML [DOCUMENT]');
+  assert.equal(definition.text, 'DSL document [DOCUMENT]');
   assert.equal(definition.isEdgeActivated, false);
   assert.deepEqual(definition.arguments.DOCUMENT, {
     type: 'string',

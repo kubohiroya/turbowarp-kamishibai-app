@@ -587,7 +587,7 @@ export function createKamishibaiGraphDocumentProvider(
                   representations: [
                     {
                       kind: 'yaml-blocks',
-                      label: '共通YAMLブロック',
+                      label: 'YAML構造表示',
                       fromSource: true,
                       fromRepresentations: ['schema-blocks', 'yaml-blocks'],
                       toSource: true,
@@ -595,12 +595,7 @@ export function createKamishibaiGraphDocumentProvider(
                     },
                     {
                       kind: 'schema-blocks',
-                      label:
-                        localized === 'track'
-                          ? '言語稿ブロック'
-                          : localized === 'lines'
-                            ? '台詞モジュールブロック'
-                            : '台本ブロック',
+                      label: 'ブロック表示',
                       fromSource: true,
                       fromRepresentations: ['yaml-blocks', 'schema-blocks'],
                       toSource: true,
@@ -610,7 +605,7 @@ export function createKamishibaiGraphDocumentProvider(
                       ? [
                           {
                             kind: kamishibaiProjectSchemaRepresentation,
-                            label: 'プロジェクトの台本ブロック',
+                            label: 'プロジェクト全体のブロック表示',
                             fromSource: true,
                             fromRepresentations: ['yaml-blocks'],
                             toSource: false,

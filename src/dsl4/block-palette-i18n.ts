@@ -544,10 +544,10 @@ export const dsl4RuntimeTranslations: Dsl4BlockTranslations = Object.freeze({
     blocks: {
       // The declarations keep the texts they had in the retired Block Script extension.
       ...dsl4AuthoringTranslations.ja!.blocks,
-      embeddedYamlRoot: '組込YAMLの起点 [VERSION] [DOCUMENT]',
-      embeddedYaml: '組込YAML [DOCUMENT]',
+      embeddedYamlRoot: '紙芝居台本DSLの起点 [VERSION] [DOCUMENT]',
+      embeddedYaml: 'DSL文書 [DOCUMENT]',
       embeddedYamlConfig: '紙芝居の設定 [DOCUMENT]',
-      embeddedYamlInclude: '組込YAMLを取り込む [DOCUMENT]',
+      embeddedYamlInclude: 'DSL文書を取り込む [DOCUMENT]',
       stage: '背景を [BACKDROP] にする',
       bgm: 'BGM [SOUND] を流す',
       stopBgm: 'BGM を [SECONDS] 秒かけて止める',

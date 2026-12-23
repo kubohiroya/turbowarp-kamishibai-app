@@ -28,7 +28,7 @@ test('YAML conversion paints indeterminate progress and restores the Editor afte
   const browser = await chromium.launch(executablePath ? {executablePath} : {});
   try {
     const page = await browser.newPage();
-    await page.setContent('<html lang="ja"><dialog><button>台本ブロック</button></dialog></html>');
+    await page.setContent('<html lang="ja"><dialog><button>ブロック表示</button></dialog></html>');
     await page.addScriptTag({content: bundle.outputFiles[0]!.text});
     const outcome = await page.evaluate(async () => {
       const {createKamishibaiDocumentRepresentationAdapter} = (
@@ -90,7 +90,7 @@ test('YAML conversion paints indeterminate progress and restores the Editor afte
       return {duringPreview, startedAfterFrame, afterPreview, duringCommit, error, afterCommit};
     });
     assert.deepEqual(outcome, {
-      duringPreview: {label: '台本ブロックに変換しています…', cursor: 'wait', focused: true},
+      duringPreview: {label: 'ブロック表示に切り替えています…', cursor: 'wait', focused: true},
       startedAfterFrame: true,
       afterPreview: {progress: false, cursor: 'default'},
       duringCommit: {progress: true, cursor: 'wait'},

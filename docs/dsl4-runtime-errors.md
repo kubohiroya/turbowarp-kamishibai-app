@@ -62,7 +62,7 @@ Schema検証はカメラの利用許可や実行中の素材読込成功を保�
 | `K4-STORY-HAT-UNNAMED-001`     | 名前の空な台本が2つある、またはSpriteにある      |
 | `K4-STORY-HAT-NAME-001`        | 同じ名前の台本が2つある                          |
 | `K4-STORY-HAT-START-001`       | 始まりの台本（Stage上の空名）がない              |
-| `K4-STORY-HAT-MIXED-001`       | 組込YAMLの台本と「紙芝居 4.0」の台本が両方ある   |
+| `K4-STORY-HAT-MIXED-001`       | 「DSL文書」の台本と「紙芝居 4.0」の台本が両方ある   |
 | `K4-STORY-INCLUDE-BLANK-001`   | 取り込む名前が空                                 |
 | `K4-STORY-INCLUDE-NAME-001`    | 取り込む名前の台本がない                         |
 | `K4-STORY-INCLUDE-CYCLE-001`   | 取り込みが輪になっている                         |

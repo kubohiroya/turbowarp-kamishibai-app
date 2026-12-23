@@ -4,8 +4,8 @@ const effects: readonly (readonly [RegExp, readonly [string, string]])[] = [
   [
     /^K4-STORY-HAT-MIXED-001$/u,
     [
-      '「紙芝居 4.0」の台本を上演します。「組込YAML」の台本は使っていません。',
-      'The story below the Kamishibai hat is played. The embedded YAML story is not used.',
+      '「紙芝居 4.0」の台本を上演します。「DSL文書」の台本は使っていません。',
+      'The story below the Kamishibai hat is played. The DSL document story is not used.',
     ],
   ],
   [
