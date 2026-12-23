@@ -21,7 +21,7 @@ test('TurboWarp browser bundle translates pinned webpack loader imports into one
     'base64-loader!',
     'raw-loader!',
     'ify-loader!',
-    'worker-loader?name=',
+    'worker-loader?',
     'tw-load-script-as-plain-text!',
   ]) {
     assert.equal(bundle.includes(unresolved), false, unresolved);
