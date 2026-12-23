@@ -1,3 +1,252 @@
+:host {
+  /* The host page's styles must not reach in, and ours must not leak out.
+     "all" comes first: it would otherwise undo the display below. */
+  all: initial;
+  display: block;
+  contain: layout style;
+}
+
+.twp-header {
+  --twp-from: #6d28e0;
+  --twp-mid: #3b55e0;
+  --twp-to: #11a3d8;
+  --twp-bg: #ffffff;
+  --twp-fg: #1a1d26;
+  --twp-muted: #5b647c;
+  --twp-line: #e2e6f0;
+
+  --twp-sub: #f4f6fb;
+  --twp-current: #2f47cf;
+
+  container-type: inline-size;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--twp-line);
+  background: var(--twp-bg);
+  color: var(--twp-fg);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", "Hiragino Sans",
+    "Noto Sans JP", sans-serif;
+}
+
+.twp-header[data-theme="dark"] {
+  --twp-bg: #14161d;
+  --twp-fg: #e7eaf2;
+  --twp-muted: #959ec0;
+  --twp-line: #272c38;
+  --twp-sub: #1b1e28;
+  --twp-current: #9dacff;
+}
+
+/* Only when nobody told us which way the page goes. */
+@media (prefers-color-scheme: dark) {
+  .twp-header[data-theme="auto"] {
+    --twp-bg: #14161d;
+    --twp-fg: #e7eaf2;
+    --twp-muted: #959ec0;
+    --twp-line: #272c38;
+    --twp-sub: #1b1e28;
+    --twp-current: #9dacff;
+  }
+}
+
+.twp-header * {
+  box-sizing: border-box;
+}
+
+/* The family's row: the way home, the menu, and the other language. */
+.twp-header__family,
+.twp-header__package {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 14px;
+  padding: 0 16px;
+}
+
+/* The page's own row: which package this is, and where it comes from. */
+.twp-header__package {
+  min-height: 36px;
+  padding-block: 4px;
+  border-top: 1px solid var(--twp-line);
+  background: var(--twp-sub);
+}
+
+.twp-header__menu {
+  display: flex;
+  flex: 1 1 auto;
+}
+
+.twp-header__item {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 3px 10px 0;
+  border-bottom: 3px solid transparent;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.twp-header__item:hover {
+  border-bottom-color: var(--twp-line);
+}
+
+.twp-header__item[aria-current] {
+  border-bottom-color: var(--twp-current);
+  color: var(--twp-current);
+  font-weight: 650;
+}
+
+.twp-header__brand:focus-visible,
+.twp-header__item:focus-visible {
+  outline: 2px solid var(--twp-current);
+  outline-offset: -2px;
+}
+
+.twp-header__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 650;
+  letter-spacing: -0.1px;
+}
+
+.twp-header__brand:hover .twp-header__brand-name {
+  text-decoration: underline;
+}
+
+.twp-header__mark {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: block;
+}
+
+.twp-header__site {
+  font: 500 13.5px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow-wrap: anywhere;
+}
+
+.twp-header__links {
+  margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+.twp-header__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--twp-muted);
+  text-decoration: none;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.twp-header__link:hover,
+.twp-header__link:focus-visible {
+  background: color-mix(in srgb, var(--twp-mid) 12%, transparent);
+  color: var(--twp-fg);
+}
+
+.twp-header__link:focus-visible {
+  outline: 2px solid var(--twp-mid);
+  outline-offset: 1px;
+}
+
+.twp-header__try,
+.twp-header__try:hover,
+.twp-header__try:focus-visible {
+  background: var(--twp-mid);
+  color: #fff;
+  font-weight: 650;
+}
+
+.twp-header__try:hover {
+  text-decoration: underline;
+}
+
+.twp-header__langs {
+  display: inline-flex;
+  border: 1px solid var(--twp-line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.twp-header__lang {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 4px 11px;
+  border: 0;
+  background: transparent;
+  color: var(--twp-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.twp-header__lang[aria-pressed="true"] {
+  background: var(--twp-mid);
+  color: #fff;
+}
+
+.twp-header__lang:focus-visible {
+  outline: 2px solid var(--twp-mid);
+  outline-offset: -2px;
+}
+
+.twp-header__icon {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+  flex: none;
+}
+
+/* The five items are short enough for one line of a phone, so they move to a
+   line of their own instead of behind a button. This asks for the header's own
+   width: many of these pages put it inside a padded or narrow body. */
+@container (max-width: 760px) {
+  .twp-header__brand {
+    flex: 1 1 auto;
+  }
+  .twp-header__menu {
+    order: 1;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    margin: 0 -10px;
+  }
+}
+
+@container (max-width: 460px) {
+  .twp-header__menu {
+    justify-content: space-between;
+    margin: 0 -6px;
+  }
+  .twp-header__item {
+    padding-inline: 6px;
+  }
+  .twp-header__menu:lang(en) {
+    font-size: 13px;
+  }
+}
+
+@container (max-width: 360px) {
+  .twp-header__menu {
+    margin: 0 -10px;
+  }
+  .twp-header__item {
+    padding-inline: 3px;
+  }
+  .twp-header__menu:lang(en) {
+    font-size: 12px;
+  }
+}
 :root {
   --site-ink: #3f302b;
   --site-muted: #756960;

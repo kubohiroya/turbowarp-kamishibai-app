@@ -1,115 +1,115 @@
 {
-  "formatVersion": 1,
-  "contractVersion": "2.0.0",
-  "status": "active",
-  "siteSettings": {
-    "turbowarp-kamishibai-app": {
-      "repository": "https://github.com/kubohiroya/turbowarp-kamishibai-app",
-      "repositoryLabel": "turbowarp-kamishibai-app"
+    "formatVersion": 1,
+    "contractVersion": "2.0.0",
+    "status": "active",
+    "siteSettings": {
+        "turbowarp-kamishibai-app": {
+            "repository": "https://github.com/kubohiroya/turbowarp-kamishibai-app",
+            "repositoryLabel": "turbowarp-kamishibai-app"
+        },
+        "turbowarp-kamishibai-docs": {
+            "repository": "https://github.com/kubohiroya/turbowarp-kamishibai-docs",
+            "repositoryLabel": "turbowarp-kamishibai-docs"
+        },
+        "turbowarp-kamishibai-samples": {
+            "repository": "https://github.com/kubohiroya/turbowarp-kamishibai-samples",
+            "repositoryLabel": "turbowarp-kamishibai-samples"
+        }
     },
-    "turbowarp-kamishibai-docs": {
-      "repository": "https://github.com/kubohiroya/turbowarp-kamishibai-docs",
-      "repositoryLabel": "turbowarp-kamishibai-docs"
-    },
-    "turbowarp-kamishibai-samples": {
-      "repository": "https://github.com/kubohiroya/turbowarp-kamishibai-samples",
-      "repositoryLabel": "turbowarp-kamishibai-samples"
-    }
-  },
-  "items": [
-    {
-      "id": "home",
-      "label": "トップ",
-      "href": "https://kubohiroya.github.io/turbowarp-kamishibai-app/"
-    },
-    {
-      "id": "documents",
-      "label": "ドキュメント",
-      "href": "https://kubohiroya.github.io/turbowarp-kamishibai-docs/"
-    },
-    {
-      "id": "workshops",
-      "label": "ワークショップ",
-      "href": "https://kubohiroya.github.io/turbowarp-kamishibai-docs/workshops/"
-    },
-    {
-      "id": "samples",
-      "label": "作品",
-      "href": "https://kubohiroya.github.io/turbowarp-kamishibai-samples/"
-    },
-    {
-      "id": "downloads",
-      "label": "ダウンロード",
-      "href": "https://kubohiroya.github.io/turbowarp-kamishibai-app/downloads/"
-    }
-  ],
-  "currentSectionRules": [
-    {
-      "site": "turbowarp-kamishibai-app",
-      "pathPrefix": "/turbowarp-kamishibai-app/downloads/",
-      "current": "downloads"
-    },
-    {
-      "site": "turbowarp-kamishibai-app",
-      "pathPrefix": "/turbowarp-kamishibai-app/docs/",
-      "current": "documents"
-    },
-    {
-      "site": "turbowarp-kamishibai-app",
-      "pathPrefix": "/turbowarp-kamishibai-app/",
-      "current": "home"
-    },
-    {
-      "site": "turbowarp-kamishibai-docs",
-      "pathPrefix": "/turbowarp-kamishibai-docs/workshops/",
-      "current": "workshops"
-    },
-    {
-      "site": "turbowarp-kamishibai-docs",
-      "pathPrefix": "/turbowarp-kamishibai-docs/",
-      "current": "documents"
-    },
-    {
-      "site": "turbowarp-kamishibai-samples",
-      "pathPrefix": "/turbowarp-kamishibai-samples/",
-      "current": "samples"
-    }
-  ],
-  "changeLocations": [
-    {
-      "repository": "kubohiroya/turbowarp-kamishibai-app",
-      "paths": [
-        "package.json",
-        "scripts/build-site.ts",
-        "scripts/verify-build.ts",
-        "README.md",
-        "README.ja.md"
-      ]
-    },
-    {
-      "repository": "kubohiroya/turbowarp-kamishibai-docs",
-      "paths": ["package.json", "scripts/verify-build.mjs", "README.md"]
-    },
-    {
-      "repository": "kubohiroya/turbowarp-kamishibai-samples",
-      "paths": [
-        "package.json",
-        "scripts/build-site.ts",
-        "scripts/verify-site.ts",
-        "README.md"
-      ]
-    }
-  ],
-  "qualityChecks": [
-    "exactly one aria-current page link per rendered page",
-    "desktop and narrow viewport layout with five links",
-    "horizontal navigation remains keyboard reachable",
-    "focus indication remains visible",
-    "all five destinations resolve before publication"
-  ],
-  "publicationGate": [
-    "all five destinations resolve before publication",
-    "DSL 4.0 release version is fixed",
-    "cross-repository navigation changes are ready to deploy"
-  ]
+    "items": [
+        {
+            "id": "home",
+            "label": "トップ",
+            "href": "https://kubohiroya.github.io/turbowarp-kamishibai-app/"
+        },
+        {
+            "id": "documents",
+            "label": "ドキュメント",
+            "href": "https://kubohiroya.github.io/turbowarp-kamishibai-docs/"
+        },
+        {
+            "id": "workshops",
+            "label": "ワークショップ",
+            "href": "https://kubohiroya.github.io/turbowarp-kamishibai-docs/workshops/"
+        },
+        {
+            "id": "samples",
+            "label": "作品",
+            "href": "https://kubohiroya.github.io/turbowarp-kamishibai-samples/"
+        },
+        {
+            "id": "downloads",
+            "label": "ダウンロード",
+            "href": "https://kubohiroya.github.io/turbowarp-kamishibai-app/downloads/"
+        }
+    ],
+    "currentSectionRules": [
+        {
+            "site": "turbowarp-kamishibai-app",
+            "pathPrefix": "/turbowarp-kamishibai-app/downloads/",
+            "current": "downloads"
+        },
+        {
+            "site": "turbowarp-kamishibai-app",
+            "pathPrefix": "/turbowarp-kamishibai-app/docs/",
+            "current": "documents"
+        },
+        {
+            "site": "turbowarp-kamishibai-app",
+            "pathPrefix": "/turbowarp-kamishibai-app/",
+            "current": "home"
+        },
+        {
+            "site": "turbowarp-kamishibai-docs",
+            "pathPrefix": "/turbowarp-kamishibai-docs/workshops/",
+            "current": "workshops"
+        },
+        {
+            "site": "turbowarp-kamishibai-docs",
+            "pathPrefix": "/turbowarp-kamishibai-docs/",
+            "current": "documents"
+        },
+        {
+            "site": "turbowarp-kamishibai-samples",
+            "pathPrefix": "/turbowarp-kamishibai-samples/",
+            "current": "samples"
+        }
+    ],
+    "changeLocations": [
+        {
+            "repository": "kubohiroya/turbowarp-kamishibai-app",
+            "paths": [
+                "package.json",
+                "scripts/build-site.ts",
+                "scripts/verify-build.ts",
+                "README.md",
+                "README.ja.md"
+            ]
+        },
+        {
+            "repository": "kubohiroya/turbowarp-kamishibai-docs",
+            "paths": ["package.json", "scripts/verify-build.mjs", "README.md"]
+        },
+        {
+            "repository": "kubohiroya/turbowarp-kamishibai-samples",
+            "paths": [
+                "package.json",
+                "scripts/build-site.ts",
+                "scripts/verify-site.ts",
+                "README.md"
+            ]
+        }
+    ],
+    "qualityChecks": [
+        "exactly one aria-current page link per rendered page",
+        "desktop and narrow viewport layout with five links",
+        "horizontal navigation remains keyboard reachable",
+        "focus indication remains visible",
+        "all five destinations resolve before publication"
+    ],
+    "publicationGate": [
+        "all five destinations resolve before publication",
+        "DSL 4.0 release version is fixed",
+        "cross-repository navigation changes are ready to deploy"
+    ]
 }
