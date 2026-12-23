@@ -10,7 +10,7 @@
 // Description[ja]: TurboWarp紙芝居 DSL 4.0の作品を実行する、自己完結した機能拡張です。
 // By: Hiroya Kubo
 // Author URL: https://github.com/kubohiroya
-// Version: 4.0.124
+// Version: 4.0.125
 // Repository: https://github.com/kubohiroya/turbowarp-kamishibai-app
 // Docs URL: https://kubohiroya.github.io/turbowarp-kamishibai-app/
 // Banner: data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20x%3D%222%22%20y%3D%222%22%20width%3D%2260%22%20height%3D%2260%22%20rx%3D%2210%22%20fill%3D%22%23805731%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%228%22%20y%3D%2210%22%20width%3D%2248%22%20height%3D%2244%22%20rx%3D%224%22%2F%3E%3Cpath%20d%3D%22M8%2021h48%22%2F%3E%3C%2Fg%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22m27%2029%2015%208-15%208Z%22%2F%3E%3C%2Fsvg%3E
