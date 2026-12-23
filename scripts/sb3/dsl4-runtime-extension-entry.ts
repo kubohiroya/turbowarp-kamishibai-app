@@ -811,6 +811,12 @@ class KamishibaiDsl4RuntimeExtension {
    * that read the last line started one of them; it must not close the title it ran into.
    */
   private threadsBeforeTitle: WeakSet<object> | null = null;
+  /**
+   * Whether the story now playing goes back to the title when it ends. A story started without
+   * the title menu (the startStory block) leaves its last screen up instead, for a host such as a
+   * course page that keeps its own controls next to it.
+   */
+  private storyReturnsToTitle = true;
   status: string;
   // Keep the capability marker when a static bundle strips its member Gallery headers.
   readonly localizedStoryCapability = DSL4_LOCALIZED_STORY
@@ -1045,7 +1051,8 @@ class KamishibaiDsl4RuntimeExtension {
           if (startupGeneration !== this.projectStartupGeneration) return;
           if (project && readDsl4ProjectStartup(project) === 'story') {
             this.hideScratchTitle();
-            return this.restart({showTitle: false, forceStory: true});
+            // A work that skips the title also ends on its last screen, as startStory does.
+            return this.restart({showTitle: false, forceStory: true, returnToTitle: false});
           }
           if (this.status === 'ready') {
             this.setAppScreenBackdrop('title', this.titleLocale, {useCostumeFallback: false});
@@ -1564,7 +1571,10 @@ class KamishibaiDsl4RuntimeExtension {
   }
 
   startStory() {
-    return this.enqueue(() => this.restart({showTitle: false, forceStory: true}), 'direct-start');
+    return this.enqueue(
+      () => this.restart({showTitle: false, forceStory: true, returnToTitle: false}),
+      'direct-start',
+    );
   }
 
   showTitle() {
@@ -1919,6 +1929,7 @@ class KamishibaiDsl4RuntimeExtension {
                 projectOverride: project,
                 showTitle: false,
                 forceStory: true,
+                returnToTitle: this.storyReturnsToTitle,
                 previousLocalization,
                 previousCaptionMode,
               }),
@@ -3161,6 +3172,7 @@ class KamishibaiDsl4RuntimeExtension {
     projectOverride = null,
     showTitle = true,
     forceStory = false,
+    returnToTitle = true,
     resume,
     previousLocalization,
     previousCaptionMode,
@@ -3169,6 +3181,8 @@ class KamishibaiDsl4RuntimeExtension {
     projectOverride?: Readonly<Record<string, unknown>> | null;
     showTitle?: boolean;
     forceStory?: boolean;
+    /** Go back to the title when the story ends. False leaves its last screen up. */
+    returnToTitle?: boolean;
     resume?: {save: unknown; slot: string} | undefined;
     previousLocalization?: Dsl4PlaybackFeatures['localization'];
     previousCaptionMode?: Dsl4CaptionMode | undefined;
@@ -3181,6 +3195,7 @@ class KamishibaiDsl4RuntimeExtension {
     this.hideAllDisplayTargets();
     this.status = 'starting';
     this.lastError = '';
+    this.storyReturnsToTitle = returnToTitle;
 
     const Scratch = this.Scratch;
     const turboWarpHost = this.turboWarpHost;
@@ -3311,6 +3326,12 @@ class KamishibaiDsl4RuntimeExtension {
           // next work has started. Without such a host, or if that start fails, go to the title.
           if (ending?.next && (await this.handOffToNextWork(ending.next))) return;
           if (this.shell !== shell) return;
+          // A story started without the title menu keeps its last screen and reports 'finished'.
+          // The green flag starts it again.
+          if (result.status === 'finished' && !returnToTitle) {
+            this.status = 'finished';
+            return;
+          }
           // Clear the stage but retain the finished session for saving and title settings.
           await shell.runtimeHost.prepareMenu();
           if (this.shell !== shell) return;
