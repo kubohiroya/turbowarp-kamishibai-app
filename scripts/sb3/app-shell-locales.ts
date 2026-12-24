@@ -167,6 +167,22 @@ export const appShellCameraPermissionLabels = Object.freeze({
   }),
 });
 
+/** The title's on/off button of a story that can also be played without a camera. */
+export const appShellCameraParticipationLabels = Object.freeze({
+  en: Object.freeze({
+    join: 'Join in with your camera: off',
+    starting: 'Starting the camera… (press to cancel)',
+    joined: 'Join in with your camera: on',
+    unavailable: 'The camera is not available. You can still watch the story.',
+  }),
+  ja: Object.freeze({
+    join: 'カメラでポーズ参加：オフ',
+    starting: 'カメラを準備しています…（押すと中止）',
+    joined: 'カメラでポーズ参加：オン',
+    unavailable: 'カメラを使えません。このまま上演できます。',
+  }),
+});
+
 export const appShellLanguageNames = Object.freeze({
   en: 'English',
   ja: '日本語',

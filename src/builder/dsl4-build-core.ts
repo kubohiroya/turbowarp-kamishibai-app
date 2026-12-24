@@ -52,6 +52,10 @@ import {deepFreeze, dsl4RequiredTitleScreenRuntimeCapability} from '../dsl4/stor
 import {
   dsl4InvalidatedRecognitionPreloadCapability,
   hasDsl4InvalidatedRecognitionMetadata,
+  dsl4OptionalCameraRuntimeCapability,
+  dsl4OptionalCameraRuntimeCode,
+  dsl4OptionalCameraRuntimeMessage,
+  isDsl4CameraOptional,
 } from '../dsl4/recognition-actions.js';
 import type {Dsl4SubtleCrypto} from '../dsl4/subtle-crypto.js';
 import {
@@ -565,6 +569,7 @@ export async function buildDsl4RuntimeComponent(options: {
   const needsPresentationEffects = dsl4FirstPresentationEffectStoryPath(storyDocument) !== null;
   const textInterpolationCapability = dsl4RequiredTextInterpolationRuntimeCapability(storyDocument);
   const titleScreenCapability = dsl4RequiredTitleScreenRuntimeCapability(storyDocument.titleScreen);
+  const needsOptionalCamera = isDsl4CameraOptional(storyDocument);
   const needsMacroSource = parsed.usesActionMacros && distributionProfile === 'source';
   if (
     (needsPoseCycles ||
@@ -573,6 +578,7 @@ export async function buildDsl4RuntimeComponent(options: {
       needsPresentationEffects ||
       textInterpolationCapability ||
       titleScreenCapability ||
+      needsOptionalCamera ||
       needsMacroSource) &&
     !localPreviewRuntime
   ) {
@@ -643,6 +649,19 @@ export async function buildDsl4RuntimeComponent(options: {
         'Text interpolation requires a current Kamishibai playback runtime.',
         {stage: 'dsl4-runtime-capability', code: 'K4-TEXT-INTERPOLATION-RUNTIME-001'},
       );
+    }
+    if (
+      needsOptionalCamera &&
+      !dsl4HasRuntimeCapability(
+        runtimeExtensionSource,
+        runtimeUrl,
+        dsl4OptionalCameraRuntimeCapability,
+      )
+    ) {
+      throw new Dsl4BuildError(dsl4OptionalCameraRuntimeMessage, {
+        stage: 'dsl4-runtime-capability',
+        code: dsl4OptionalCameraRuntimeCode,
+      });
     }
     if (
       titleScreenCapability &&
@@ -966,6 +985,7 @@ export async function buildDsl4RuntimeComponent(options: {
       needsPresentationEffects && dsl4PresentationEffectsRuntimeCapability,
       textInterpolationCapability,
       titleScreenCapability,
+      needsOptionalCamera && dsl4OptionalCameraRuntimeCapability,
       needsMacroSource && dsl4ActionMacrosRuntimeCapability,
       storyDocument.localization && 'localized-story-v1',
       usesLabels && 'localized-labels-v1',

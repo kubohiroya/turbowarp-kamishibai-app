@@ -7,6 +7,7 @@ import {
 import {rebindDsl4AssetBundleReferences} from '../asset-bundle-references.js';
 import {Dsl4BlockSourceError} from '../block-source-shared.js';
 import {locateDsl4BlockDiagnostic} from '../block-source-diagnostic-location.js';
+import {isDsl4CameraOptional} from '../recognition-actions.js';
 import {createDsl4EmbeddedAssetBundle} from '../asset-bundle-descriptor.js';
 import {createDsl4BlockSourceGraph} from '../block-source-export.js';
 import {createDsl4RuntimeArtifactDescriptor} from '../runtime-artifact-descriptor.js';
@@ -154,7 +155,8 @@ async function parseEmbeddedBlockStory(
   return {parsed, blockSources};
 }
 
-export async function readDsl4EmbeddedBlockTitleScreen(
+/** What the title needs to know about a block story before playback prepares it. */
+export async function readDsl4EmbeddedBlockTitle(
   project: Record<string, unknown>,
   sourceFrontend: Dsl4SourceFrontend,
   maxSourceBytes: number,
@@ -176,7 +178,11 @@ export async function readDsl4EmbeddedBlockTitleScreen(
             locateDsl4BlockDiagnostic(diagnostic, blockSources),
           ),
         );
-      return isRecord(parsed.storyDocument) ? parsed.storyDocument.titleScreen : undefined;
+      const story = parsed.storyDocument;
+      return {
+        titleScreen: isRecord(story) ? story.titleScreen : undefined,
+        offersCameraChoice: isDsl4CameraOptional(story),
+      };
     },
   );
 }

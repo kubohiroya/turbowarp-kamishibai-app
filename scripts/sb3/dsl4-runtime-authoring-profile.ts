@@ -278,6 +278,7 @@ export function installDsl4RuntimeAuthoringProfile(
         cameraPreviewControls: this.cameraPreviewControlOptions(),
         audioMixer: this.audioMixer,
         skipOverride: () => this.playbackPreferences.getSkipOverride(),
+        readCameraParticipation: () => this.cameraChoice,
         // Keys go to the document, like the packaged story: the stage canvas cannot take focus, so
         // a keymap on it never saw Space, ArrowRight or ArrowDown (#1183). Pointer advance stays on
         // the stage. The adapter already ignores keys typed into inputs and editors.

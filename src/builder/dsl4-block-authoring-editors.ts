@@ -45,6 +45,7 @@ const titles: Record<string, string> = {
   costumes: 'コスチュームのアセットID',
   size: '大きさ',
   color: '色',
+  camera: 'カメラの使い方',
   idleSound: '認識待ちの音',
   chargeSound: '認識完了の音',
   preview: 'カメラプレビュー',

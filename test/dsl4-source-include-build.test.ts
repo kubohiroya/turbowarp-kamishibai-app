@@ -731,3 +731,30 @@ test('refreshes a localized choice during its wait in source and compiled SB3s',
     await session.dispose();
   }
 });
+
+test('builds a camera-optional story only with a runtime that keeps the camera off', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'dsl4-optional-camera-build-'));
+  try {
+    const story = (camera: string) => `kamishibai: '4.0'
+recognition: {camera: ${camera}}
+controls: {keymaps: {production: {Space: navigation.nextAction}}}
+scenes: {opening: [{wait: 1}]}
+`;
+    const build = (marker: string, distributionProfile: 'source' | 'compiled') =>
+      buildDsl4RuntimeComponent({
+        ...buildOptions(directory, {channel: 'bundled', baseSb3Bytes: baseSb3(marker)}),
+        distributionProfile,
+      });
+    const current = '// Kamishibai capabilities: optional-camera-v1\n';
+    const older = '// Kamishibai capabilities: title-screen-v1\n';
+    for (const profile of ['source', 'compiled'] as const) {
+      await writeFile(path.join(directory, 'story.k4.yml'), story('optional'));
+      await assert.rejects(build(older, profile), {code: 'K4-CAMERA-OPTIONAL-RUNTIME-001'});
+      await build(current, profile);
+      await writeFile(path.join(directory, 'story.k4.yml'), story('required'));
+      await build(older, profile);
+    }
+  } finally {
+    await rm(directory, {recursive: true, force: true});
+  }
+});

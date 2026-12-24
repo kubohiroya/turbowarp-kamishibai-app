@@ -104,6 +104,7 @@ import {
   createDsl4SessionBackingWarningDiagnostic,
 } from '../../dist/dsl4/platform/session-backing-diagnostic.js';
 import {dsl4NarrationRuntimeCapability} from '../../dist/dsl4/narration-capability.js';
+import {dsl4OptionalCameraRuntimeCapability} from '../../dist/dsl4/recognition-actions.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../../dist/dsl4/presentation-effects-gate.js';
 import {dsl4ActionFragmentsRuntimeCapability} from '../../dist/dsl4/action-fragments.js';
 import {
@@ -133,10 +134,11 @@ import {createDsl4StandardAppShell} from '../../dist/dsl4/platform/standard-app-
 import {
   hasDsl4EmbeddedBlockStory,
   prepareDsl4EmbeddedBlockStoryProject,
-  readDsl4EmbeddedBlockTitleScreen,
+  readDsl4EmbeddedBlockTitle,
 } from '../../dist/dsl4/platform/embedded-block-story.js';
 import {
   createDsl4CameraProjectContext,
+  packagedStoryOffersCameraChoice,
   packagedStoryUsesPoseRecognition,
   readDsl4PackagedTitleScreen,
 } from '../../dist/dsl4/platform/packaged-story-camera.js';
@@ -150,6 +152,8 @@ import type {
   createDsl4StoryCardPresenter,
   Dsl4StoryEnding,
 } from '../../dist/dsl4/platform/story-ending.js';
+import {createDsl4CameraParticipationButton} from '../../dist/dsl4/platform/camera-participation-button.js';
+import {readDsl4SharedPoseCameraRunning} from '../../dist/dsl4/platform/camera-participation.js';
 import {
   createDsl4UserMediaGate,
   supportsDsl4UserMediaGate,
@@ -181,6 +185,7 @@ import {
   kamishibaiEmbeddedYamlReference,
 } from '../../dist/dsl4/embedded-yaml-identity.js';
 import {
+  appShellCameraParticipationLabels,
   appShellCameraPermissionLabels,
   appShellCameraPreviewControlLabels,
   appShellCommon,
@@ -331,6 +336,7 @@ interface RuntimeEntryRuntimeInvoker {
   getRuntimeVariableSnapshot?(): unknown;
   getPlaybackFeatures?(): Dsl4PlaybackFeatures | undefined;
   getTitleScreen?(): unknown;
+  offersCameraChoice?(): boolean;
   getState?(): unknown;
   invokeAction?(action: unknown): unknown;
   rejectActionInvocation?(error: unknown): unknown;
@@ -840,6 +846,7 @@ class KamishibaiDsl4RuntimeExtension {
   readonly poseCyclesCapability = productionFeatureFlags.dsl4PoseCycles
     ? dsl4PoseCycleRuntimeCapability
     : undefined;
+  readonly optionalCameraCapability = dsl4OptionalCameraRuntimeCapability;
   readonly presentationEffectsCapability = dsl4PresentationEffectsRuntimeCapability;
   /** Block scripts may keep a scene's actions in action fragment documents. */
   readonly actionFragmentsCapability = dsl4ActionFragmentsRuntimeCapability;
@@ -932,7 +939,14 @@ class KamishibaiDsl4RuntimeExtension {
   sourceChooser: RuntimeEntrySourceChooser | null;
   /** The camera the person granted on the title, held for as long as the story runs. */
   cameraPermission: ReturnType<typeof createCameraPermissionOwner>;
-  cameraPermissionGate: ReturnType<typeof createDsl4UserMediaGate> | null;
+  cameraPermissionGate:
+    | ReturnType<typeof createDsl4UserMediaGate>
+    | ReturnType<typeof createDsl4CameraParticipationButton>
+    | null;
+  /** Whether the viewer last started a story with the camera on (`recognition.camera: optional`). */
+  cameraChoice = false;
+  /** Whether the project's block story offers that choice, once its blocks have been read. */
+  blockStoryOffersCameraChoice = false;
   cameraPermissionContainer: {remove(): void} | null;
   cameraControls: Dsl4CameraControlsController | null;
   stageCameraRotation: ReturnType<typeof connectDsl4StageCameraRotation> = null;
@@ -1019,6 +1033,8 @@ class KamishibaiDsl4RuntimeExtension {
       this.cameraTitleGeneration += 1;
       const previousCameraControls = this.cameraControls;
       this.cameraControls = null;
+      this.cameraChoice = false;
+      this.blockStoryOffersCameraChoice = false;
       for (const dispose of [
         () => previousCameraControls?.dispose(),
         () => this.disposeCameraPermissionGate(),
@@ -1571,6 +1587,7 @@ class KamishibaiDsl4RuntimeExtension {
   }
 
   startStory() {
+    this.noteCameraChoice();
     return this.enqueue(
       () => this.restart({showTitle: false, forceStory: true, returnToTitle: false}),
       'direct-start',
@@ -1591,6 +1608,7 @@ class KamishibaiDsl4RuntimeExtension {
     if (typeof thread === 'object' && thread !== null && this.threadsBeforeTitle?.has(thread))
       return undefined;
     if (this.initialTitleStart) return this.initialTitleStart;
+    this.noteCameraChoice();
     const pendingStart = this.pendingStart;
     if (!pendingStart || pendingStart.shell !== this.shell) {
       if (this.status === 'title') this.hideScratchTitle();
@@ -2508,6 +2526,7 @@ class KamishibaiDsl4RuntimeExtension {
         throw new Error('The story is not ready to start.');
       this.saveList?.hide();
       this.playbackSettings?.hide();
+      this.noteCameraChoice();
       // The story runs on that promise until it ends; its failures go to the error indicator.
       this.startStoryOutsideOperations(() => pending.startFromSave?.(save, slot));
       return;
@@ -2679,17 +2698,15 @@ class KamishibaiDsl4RuntimeExtension {
     controls.setStoryTitleScreen(
       readDsl4PackagedTitleScreen(this.frontend, this.packagedTitleProject()),
     );
-    if (!this.hasAuthoringBlock('titleScreen')) return;
+    if (!this.hasAuthoringBlock('titleScreen') && !this.hasAuthoringBlock('recognition')) return;
     const stage = this.turboWarpHost.getStageTarget();
     try {
       const project = normalizeDsl4VmProjectSnapshot(JSON.parse(this.Scratch.vm.toJSON()));
-      const credits = await readDsl4EmbeddedBlockTitleScreen(
-        project,
-        this.frontend,
-        limits.maxSourceBytes,
-      );
+      const title = await readDsl4EmbeddedBlockTitle(project, this.frontend, limits.maxSourceBytes);
       if (this.status === 'ready' && stage === this.turboWarpHost.getStageTarget()) {
-        controls.setStoryTitleScreen(credits);
+        if (title.titleScreen !== undefined) controls.setStoryTitleScreen(title.titleScreen);
+        this.blockStoryOffersCameraChoice = title.offersCameraChoice;
+        if (title.offersCameraChoice) this.ensureCameraPermissionGate(this.titleLocale);
       }
     } catch {
       // Playback reports source errors with their block locations when it starts.
@@ -2788,6 +2805,10 @@ class KamishibaiDsl4RuntimeExtension {
     const document = globalThis.document;
     const mount = resolveRuntimeMount(this.Scratch);
     if (!document || !mount) return;
+    if (this.offersCameraChoice()) {
+      this.ensureCameraParticipationButton(locale, document, mount as Element);
+      return;
+    }
     if (!packagedStoryUsesPoseRecognition(this.frontend, this.packagedTitleProject())) return;
     this.ensureStageCameraRotation();
     const source = this.cameraControlsSource();
@@ -2823,6 +2844,60 @@ class KamishibaiDsl4RuntimeExtension {
       },
     });
     this.cameraPermissionContainer = container;
+  }
+
+  /** Whether the story on the title can be played with or without a camera. */
+  offersCameraChoice() {
+    const prepared = this.shell?.runtimeHost ?? this.previewLiveReload;
+    return (
+      prepared?.offersCameraChoice?.() ??
+      (this.blockStoryOffersCameraChoice ||
+        packagedStoryOffersCameraChoice(this.frontend, this.packagedTitleProject()))
+    );
+  }
+
+  ensureCameraParticipationButton(locale: RuntimeEntryLocale, document: Document, mount: Element) {
+    if (this.cameraPermissionGate) return;
+    this.ensureStageCameraRotation();
+    // Each title asks again, so a camera left over from the last performance goes off here.
+    this.cameraPermission.release();
+    const container = createCameraPermissionMount(document, mount);
+    // As wide as the Stage, so the button can take its size from it. Only the button takes clicks.
+    Object.assign(container.style, {
+      left: '0',
+      right: '0',
+      bottom: '1.5%',
+      transform: 'none',
+      display: 'block',
+      containerType: 'inline-size',
+      pointerEvents: 'none',
+    });
+    this.cameraPermissionGate = createDsl4CameraParticipationButton({
+      document,
+      container,
+      labels: appShellCameraParticipationLabels[locale],
+      openCamera: async () => {
+        const {mediaDevices} = globalThis.navigator;
+        if (typeof mediaDevices?.getUserMedia !== 'function') {
+          throw new Error('This page cannot open a camera.');
+        }
+        return mediaDevices.getUserMedia({audio: false, ...cameraPermissionConstraints});
+      },
+      adopt: (stream) => this.cameraPermission.adopt(stream),
+      release: () => this.cameraPermission.release(),
+      onError: (error) => {
+        kamishibaiLog.warn('camera participation unavailable.', loggedError(error));
+      },
+    });
+    this.cameraPermissionContainer = container;
+  }
+
+  /**
+   * Remember whether the camera is on as the viewer starts the story. Preparing the story closes
+   * the title's camera, so by the time the run begins the camera itself no longer tells.
+   */
+  noteCameraChoice() {
+    this.cameraChoice = readDsl4SharedPoseCameraRunning(this.turboWarpHost.runtime) === true;
   }
 
   packagedTitleProject() {
@@ -3500,6 +3575,7 @@ class KamishibaiDsl4RuntimeExtension {
               }
             : {}),
           skipOverride: () => this.playbackPreferences.getSkipOverride(),
+          readCameraParticipation: () => this.cameraChoice,
           onInputError(error: unknown, {command}: {command: string}) {
             kamishibaiLog.warn(`playback command ${command} failed.`, loggedError(error));
           },

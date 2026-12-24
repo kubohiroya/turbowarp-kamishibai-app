@@ -411,6 +411,8 @@ export function validateDsl4Semantics(
   }
 
   const recognition = story.recognition as Record<string, unknown> | undefined;
+  // A viewer may play this story without a camera, so no route may depend on a pose alone.
+  const cameraOptional = recognition?.camera === 'optional';
   if (recognition) {
     const recognitionPath = '$.recognition';
     for (const key of ['idleSound', 'chargeSound']) {
@@ -610,6 +612,13 @@ export function validateDsl4Semantics(
         }
         if (key === 'poseInputToChangeScene' || key === 'imageInputToChangeScene') {
           usesPoseRecognition = true;
+          if (cameraOptional) {
+            issues.push({
+              code: 'K4-CAMERA-OPTIONAL-001',
+              path: actionPath,
+              message: `${key} has no input for a viewer without a camera; use choice with a key, touch, or button while recognition.camera is optional`,
+            });
+          }
         }
       } else if (key === 'choice') {
         const options = ((value as Record<string, unknown>).options ?? {}) as Record<

@@ -1,6 +1,7 @@
 import {parse as parseYaml} from 'yaml';
 
 import type {Dsl4SourceFrontend} from '../source-frontend.js';
+import {isDsl4CameraOptional} from '../recognition-actions.js';
 import {storyUsesPoseRecognition} from './story-camera-lifecycle.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -69,6 +70,14 @@ function parsePackagedStory(frontend: Dsl4SourceFrontend, project: unknown) {
   return parsed.ok ? parsed.storyDocument : undefined;
 }
 
+/** The root document of a story whose only problem is that its language documents are elsewhere. */
+function readLocalizedRoot(diagnostics: ReadonlyArray<{code?: unknown}>, text: string) {
+  if (diagnostics.length !== 1 || diagnostics[0]?.code !== 'K4-LOCALIZATION-SOURCE-GRAPH')
+    return undefined;
+  const root: unknown = parseYaml(text);
+  return isRecord(root) ? root : undefined;
+}
+
 /** Read the display text while the project is ready, before playback validates and opens it. */
 export function readDsl4PackagedTitleScreen(frontend: Dsl4SourceFrontend, project: unknown) {
   try {
@@ -82,13 +91,7 @@ export function readDsl4PackagedTitleScreen(frontend: Dsl4SourceFrontend, projec
     // A story with language documents is parsed only through its Source Graph, which the title
     // cannot wait for. The frontend says so after the root document has passed the schema, so the
     // title the root declares is the one playback will show.
-    if (
-      parsed.diagnostics.length !== 1 ||
-      parsed.diagnostics[0]?.code !== 'K4-LOCALIZATION-SOURCE-GRAPH'
-    )
-      return undefined;
-    const root: unknown = parseYaml(text);
-    return isRecord(root) ? root.titleScreen : undefined;
+    return readLocalizedRoot(parsed.diagnostics, text)?.titleScreen;
   } catch {
     return undefined;
   }
@@ -107,6 +110,29 @@ export function readDsl4PackagedTitleScreen(frontend: Dsl4SourceFrontend, projec
 export function packagedStoryUsesPoseRecognition(frontend: Dsl4SourceFrontend, project: unknown) {
   try {
     return storyUsesPoseRecognition(parsePackagedStory(frontend, project));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the title should let the viewer choose to take part with a camera.
+ *
+ * A story with language documents cannot be parsed here, so its root document has to carry the
+ * `recognition` declaration itself.
+ */
+export function packagedStoryOffersCameraChoice(frontend: Dsl4SourceFrontend, project: unknown) {
+  try {
+    const compiled = packagedRuntimeComponent(project)?.compiled;
+    if (isRecord(compiled) && isRecord(compiled.story)) {
+      return isDsl4CameraOptional(compiled.story);
+    }
+    const text = packagedSourceText(project);
+    if (text === undefined) return false;
+    const parsed = frontend.parse(text, {project});
+    return isDsl4CameraOptional(
+      parsed.ok ? parsed.storyDocument : readLocalizedRoot(parsed.diagnostics, text),
+    );
   } catch {
     return false;
   }

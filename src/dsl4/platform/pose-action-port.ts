@@ -1,4 +1,5 @@
 import {createDsl4PoseCycle, isDsl4PoseCycle} from '../pose-cycle.js';
+import type {Dsl4CameraParticipation} from './camera-participation.js';
 import {validateCompositionMethods} from './composition-contract.js';
 import {createDsl4PoseStateEvent, type Dsl4StagePoseState} from '../pose-feedback-policy.js';
 import {
@@ -275,6 +276,8 @@ export function createDsl4PoseActionPort(options: {
     payload: Readonly<{visible: boolean; source: string; cursor: string}>,
   ) => unknown | Promise<unknown>;
   ensureCameraStarted?: () => Promise<unknown>;
+  /** Given for `recognition.camera: optional`: whether this run can recognise poses at all. */
+  cameraParticipation?: Pick<Dsl4CameraParticipation, 'getUnavailableReason'>;
   /** Where `recognition.preview.position` puts the preview; the DSL 3.2 full stage by default. */
   previewPosition?: Dsl4PosePreviewPosition;
   onPoseState?: (
@@ -304,6 +307,7 @@ export function createDsl4PoseActionPort(options: {
   const setBusy = options.setBusy;
   const setCursor = options.setCursor;
   const ensureCameraStarted = options.ensureCameraStarted;
+  const cameraParticipation = options.cameraParticipation;
   const onPoseState = options.onPoseState;
   const readPoseStateBinding = options.readPoseStateBinding;
   const schedule = options.schedule ?? defaultSchedule;
@@ -697,6 +701,8 @@ export function createDsl4PoseActionPort(options: {
       if (externalSignal.aborted || actionSignal.aborted) {
         throw abortError('pose sequence was cancelled');
       }
+      const unavailableReason = cameraParticipation?.getUnavailableReason();
+      if (unavailableReason) return {outcome: 'unavailable', reason: unavailableReason};
       const labels = requireKnownPoses(input.recognitionModel, input.cycle?.poses ?? [input.pose]);
       if (activeSequence) {
         throw portError('K4-POSE-PORT-006', 'another Actor pose sequence is already active');
@@ -741,7 +747,16 @@ export function createDsl4PoseActionPort(options: {
         statePublished = true;
         notifyPoseCursor(true, 'pose-sequence');
         if (displacedSelection) await displacedSelection.done;
-        await ensureRecognition(input.recognitionModel, operation.controller.signal);
+        try {
+          await ensureRecognition(input.recognitionModel, operation.controller.signal);
+        } catch (error) {
+          if (!cameraParticipation || operation.controller.signal.aborted) throw error;
+          return {
+            outcome: 'unavailable',
+            reason: cameraParticipation.getUnavailableReason() ?? 'recognition',
+            message: error instanceof Error ? error.message : String(error),
+          };
+        }
         showClaimedPreview(previewOwner);
         if (input.idleSound) startBackgroundSound(input.idleSound);
         if (operation.controller.signal.aborted) throw abortError('pose sequence was cancelled');
@@ -759,6 +774,8 @@ export function createDsl4PoseActionPort(options: {
         let previousMatch = false;
         while (progress < 1) {
           const timestamp = (await waitForTick(operation.controller.signal)) as number;
+          const lostReason = cameraParticipation?.getUnavailableReason();
+          if (lostReason) return {outcome: 'unavailable', reason: lostReason};
           if (deadline !== undefined && timestamp >= deadline) {
             timedOut = true;
             return {outcome: 'timeout'};
@@ -863,6 +880,11 @@ export function createDsl4PoseActionPort(options: {
       const input = validateSelectionPayload(payload);
       const {signal: externalSignal} = validateContext(context);
       if (externalSignal.aborted) throw abortError('pose candidate wait was cancelled');
+      const unavailableReason = cameraParticipation?.getUnavailableReason();
+      if (unavailableReason) {
+        // The other inputs of the choice carry on; the validator requires every option to have one.
+        throw portError('K4-POSE-PORT-009', `The camera is not in use: ${unavailableReason}`);
+      }
       requireKnownPoses(input.recognitionModel, input.labels);
 
       const operation = Object.assign(createOperation(externalSignal), {wake: null}) as ReturnType<

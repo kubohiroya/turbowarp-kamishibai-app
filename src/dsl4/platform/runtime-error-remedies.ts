@@ -135,6 +135,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-CAMERA-OPTIONAL-001$/u,
+    title: ['カメラなしでは選べない分岐があります', 'A route cannot be taken without a camera'],
+    explanation: [
+      'カメラ参加を任意にした台本では、ポーズや画像の認識だけに頼る分岐を使えません。',
+      'While taking part with a camera is optional, no route may depend on recognition alone.',
+    ],
+    recovery: [
+      'choice に書き換え、選択肢ごとに pose と、key・touch・button のいずれかを指定してください。',
+      'Use choice instead, and give each option a key, touch, or button besides its pose.',
+    ],
+  },
+  {
     when: /^K4-POSE-MODEL-001$/u,
     title: ['場面に認識モデルの指定がありません', 'The scene does not declare a recognition model'],
     explanation: [
@@ -1110,6 +1122,21 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     recovery: [
       'これらの機能を含む紙芝居AppのSB3を使い、再度書き出してください。',
       'Export the story again with a Kamishibai App SB3 that supports these features.',
+    ],
+  },
+  {
+    when: /^K4-CAMERA-OPTIONAL-RUNTIME-001$/u,
+    title: [
+      '実行環境が古く、カメラなしの上演に対応していません',
+      'The runtime is too old to play without a camera',
+    ],
+    explanation: [
+      'この実行環境は、カメラを使わないと選んだ観客の上演でもカメラを起動してしまいます。',
+      'This runtime would open the camera even for a viewer who chose to play without it.',
+    ],
+    recovery: [
+      '最新の紙芝居アプリの実行環境で作品を作り直してください。',
+      'Build the story again with a current Kamishibai runtime.',
     ],
   },
   {

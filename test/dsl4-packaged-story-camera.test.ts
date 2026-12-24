@@ -4,6 +4,7 @@ import {test} from 'vitest';
 
 import {
   createDsl4CameraProjectContext,
+  packagedStoryOffersCameraChoice,
   packagedStoryUsesPoseRecognition,
   readDsl4PackagedTitleScreen,
 } from '../src/dsl4/platform/packaged-story-camera.js';
@@ -253,4 +254,30 @@ scenes:
     ),
     undefined,
   );
+});
+
+test('offers the camera choice for camera-optional stories only', () => {
+  const optional = {...poseDocument, recognition: {camera: 'optional'}};
+  const source = packaged('kamishibai: "4.0"');
+  assert.equal(packagedStoryOffersCameraChoice(frontendFor(optional), source), true);
+  assert.equal(packagedStoryOffersCameraChoice(frontendFor(poseDocument), source), false);
+  assert.equal(packagedStoryOffersCameraChoice(frontendFor(optional, false), source), false);
+  assert.equal(packagedStoryOffersCameraChoice(frontendFor(optional), null), false);
+  const compiled = {
+    extensionStorage: {kubohiroyakamishibairuntime4: {compiled: {story: optional}}},
+  };
+  assert.equal(packagedStoryOffersCameraChoice(frontendFor(poseDocument), compiled), true);
+  // The root document alone answers for a story whose lines are in language documents.
+  const localized = `kamishibai: '4.0'
+localization:
+  default: ja
+  tracks:
+    ja: tracks/ja.k4.yml
+recognition:
+  camera: optional
+scenes:
+  opening:
+    - wait: 0.1
+`;
+  assert.equal(packagedStoryOffersCameraChoice(realFrontend, packaged(localized)), true);
 });

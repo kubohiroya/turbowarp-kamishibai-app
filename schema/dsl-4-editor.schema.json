@@ -2785,6 +2785,15 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "camera": {
+          "type": "string",
+          "enum": [
+            "required",
+            "optional"
+          ],
+          "default": "required",
+          "title": "カメラの使い方"
+        },
         "idleSound": {
           "$ref": "#/$defs/assetId"
         },
@@ -12368,6 +12377,25 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "camera": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "required",
+                "optional"
+              ],
+              "default": "required",
+              "title": "カメラの使い方"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
         "idleSound": {
           "anyOf": [
             {

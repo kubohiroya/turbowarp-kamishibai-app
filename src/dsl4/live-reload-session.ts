@@ -1,3 +1,4 @@
+import {isDsl4CameraOptional} from './recognition-actions.js';
 import type {Dsl4PlaybackFeatures} from './playback-features.js';
 import {createDsl4RetryableCleanup} from './retryable-cleanup.js';
 import {
@@ -883,6 +884,7 @@ export function createDsl4LiveReloadSession({
     getRuntimeVariableSnapshot,
     getPlaybackFeatures: () => current?.session.getPlaybackFeatures?.(),
     getTitleScreen: () => current?.storyDocument.titleScreen,
+    offersCameraChoice: () => isDsl4CameraOptional(current?.storyDocument),
     rejectActionInvocation,
     dispose,
     hasPendingCleanup: () =>

@@ -1,3 +1,4 @@
+import {isDsl4CameraOptional} from '../recognition-actions.js';
 import {createDsl4BubblePlaybackState} from './bubble-playback-state.js';
 import {collectDsl4DeepLinkTargets} from '../deep-link.js';
 import {createDsl4StageChoiceButtonPort} from './stage-choice-button-port.js';
@@ -166,6 +167,11 @@ interface TurboWarpRuntimeHostOptions extends SessionBackingHostOptions {
   readonly audioMixer?: Dsl4AudioMixer;
   /** The playback settings' skip choice; `null` follows the story. */
   readonly skipOverride?: () => boolean | null;
+  /**
+   * For `recognition.camera: optional`, whether the viewer chose to take part with a camera, read
+   * when a run starts. Without it, a shared pose camera that is already open counts as the choice.
+   */
+  readonly readCameraParticipation?: () => boolean;
   readonly sceneProgress?: Dsl4SceneProgress;
   readonly createBubbleComposition?: Dsl4ForwardedFactory;
   readonly createFile?: Dsl4ForwardedFactory;
@@ -963,6 +969,16 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       ...(options.compute === undefined ? {} : {compute: options.compute}),
       ...(options.computeMode === undefined ? {} : {computeMode: options.computeMode}),
       onCameraCleanupError: (error) => reportStoryCameraFailure(error, 'CLEANUP'),
+      ...(options.readCameraParticipation === undefined
+        ? {}
+        : {readCameraParticipation: options.readCameraParticipation}),
+      onCameraUnavailable: (error) => {
+        reportStoryCameraFailure(error, 'UNAVAILABLE');
+        cameraPreviewControls?.stop();
+        void assetSession?.storyCameraLifecycle
+          ?.stop()
+          .catch((stopError) => reportStoryCameraFailure(stopError, 'STOP'));
+      },
       setLoading,
       ...(options.setBusy === undefined ? {} : {setBusy: options.setBusy}),
       ...(options.setCursor === undefined ? {} : {setCursor: options.setCursor}),
@@ -1673,6 +1689,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       }),
     );
     const baseAssetLifecycle = activeAssetSession.lifecycle;
+    const {cameraParticipation} = activeAssetSession;
     const previewControls = configuredPreviewControls;
     const controlAssetIds = hasConfiguredPreviewControls
       ? [
@@ -1756,7 +1773,8 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
               assetUrls: Object.freeze(assetUrls),
               port: activeAssetSession.cameraPreviewControlsPort,
             });
-            cameraPreviewControls.start();
+            // Joining later is not offered, so the controls stay away with the camera.
+            if (!cameraParticipation?.getUnavailableReason()) cameraPreviewControls.start();
           },
           setLoading(payload: LoadingPayload, context: LoadingContext) {
             return setLoadingWithResources(payload, context);
@@ -1882,8 +1900,9 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         activeStageOverlay.clear();
         presentationSave.discardNavigationMedia();
         latestPoseState = null;
-        void storyCameraLifecycle
-          ?.start()
+        cameraParticipation?.begin();
+        void activeAssetSession
+          .startStoryCamera?.()
           .catch((error) => reportStoryCameraFailure(error, 'START'));
         return;
       }
@@ -1915,9 +1934,10 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         videoPort?.pauseForNavigation();
       }
       if (event.type === 'navigation.reposition' || event.type === 'runtime.resume') {
-        if (hasConfiguredPreviewControls) cameraPreviewControls?.start();
-        void storyCameraLifecycle
-          ?.start()
+        if (hasConfiguredPreviewControls && !cameraParticipation?.getUnavailableReason())
+          cameraPreviewControls?.start();
+        void activeAssetSession
+          .startStoryCamera?.()
           .catch((error) => reportStoryCameraFailure(error, 'RESUME'));
       }
     });
@@ -2445,6 +2465,10 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
     getTitleScreen() {
       const story = successfulStartup.runtimeComponent.storyDocument;
       return isRecord(story) ? story.titleScreen : undefined;
+    },
+    /** Whether the title lets the viewer choose to take part with a camera. */
+    offersCameraChoice() {
+      return isDsl4CameraOptional(successfulStartup.runtimeComponent.storyDocument);
     },
     /** Stable-id links to actions, for the title's direct-link check. */
     getDeepLinkTargets() {
