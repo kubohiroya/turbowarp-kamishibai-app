@@ -310,6 +310,9 @@ export function collectDsl4PoseNames(story: unknown): ReadonlySet<string> {
     if (!isRecord(value)) return;
     for (const [key, child] of Object.entries(value)) {
       if (key === 'pose' && typeof child === 'string') names.add(child);
+      // A cycle lists the poses it repeats.
+      if (key === 'poses' && Array.isArray(child))
+        for (const pose of child) if (typeof pose === 'string') names.add(pose);
       if (key === 'poseInputToChangeScene' && isRecord(child))
         for (const pose of Object.keys(isRecord(child.routes) ? child.routes : child))
           names.add(pose);

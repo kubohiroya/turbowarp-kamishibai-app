@@ -184,3 +184,19 @@ test('redraws the visible guide in the language chosen during a wait', () => {
   assert.equal(root.getAttribute('aria-label'), 'ポーズ案内');
   presenter.dispose();
 });
+
+test('the poses of a cycle can be translated too', async () => {
+  const cycle = story.replace(
+    '{steps: [{pose: help}, {pose: stand}]}',
+    '{cycle: {poses: [left, right], count: 2, maxGapSeconds: 4}}',
+  );
+  assert.notEqual(cycle, story);
+  const files = {'story.k4.yml': cycle, 'ja.k4.yml': 'poseGuides: {left: {title: 左}}\n'};
+  const parsed = await load({...files, 'en.k4.yml': 'poseGuides: {right: {title: Right}}\n'});
+  assert.equal(parsed.ok, true, JSON.stringify(parsed.diagnostics));
+  const unknown = await load({...files, 'en.k4.yml': 'poseGuides: {jump: {title: Jump}}\n'});
+  assert.deepEqual(
+    unknown.diagnostics.map(({code}) => code),
+    ['K4-LOCALIZATION-POSE-GUIDE-UNKNOWN'],
+  );
+});
