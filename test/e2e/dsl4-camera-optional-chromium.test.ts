@@ -218,6 +218,16 @@ scenes:
         const button = page.locator('[data-dsl4-camera-participation] button');
         await button.waitFor({timeout: 60_000});
         assert.equal(await button.getAttribute('aria-pressed'), 'false');
+        // The title's credits end at nine tenths of the Stage, whatever its size.
+        const desktop = page.viewportSize()!;
+        for (const viewport of [{width: 390, height: 700}, {width: 667, height: 375}, desktop]) {
+          await page.setViewportSize(viewport);
+          await page.waitForTimeout(300);
+          const stage = (await page.locator('.sc-layers').boundingBox())!;
+          const box = (await button.boundingBox())!;
+          assert.ok(box.y >= stage.y + stage.height * 0.9, JSON.stringify({viewport, stage, box}));
+          assert.ok(box.y + box.height <= stage.y + stage.height);
+        }
         const remoteBeforeStart = remote.length;
         if (joined) {
           await button.click();

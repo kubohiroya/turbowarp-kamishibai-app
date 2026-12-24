@@ -29,21 +29,30 @@ export function createDsl4CameraParticipationButton(options: {
   const {document, labels} = options;
   const root = document.createElement('div');
   root.dataset.dsl4CameraParticipation = 'off';
-  root.style.textAlign = 'center';
+  // Sized from the Stage like the title's other buttons, so it stays below the credits on a phone.
+  Object.assign(root.style, {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    columnGap: '.6em',
+    fontSize: 'clamp(10px, 2.3cqw, 16px)',
+  });
   const button = document.createElement('button');
   button.type = 'button';
   Object.assign(button.style, {
-    minHeight: '44px',
-    padding: '8px 18px',
+    minHeight: 'min(44px, 5.2cqw)',
+    padding: '.2em 1.1em',
     border: '2px solid #00614f',
     borderRadius: '22px',
-    font: '600 16px/1.3 system-ui, sans-serif',
+    font: '600 1em/1.3 system-ui, sans-serif',
+    whiteSpace: 'nowrap',
+    pointerEvents: 'auto',
     cursor: 'pointer',
   });
   const status = document.createElement('div');
   status.setAttribute('role', 'status');
   Object.assign(status.style, {
-    font: '14px/1.4 system-ui, sans-serif',
+    font: '.9em/1.3 system-ui, sans-serif',
     color: '#1f2d2a',
     background: '#f6fffc',
   });
