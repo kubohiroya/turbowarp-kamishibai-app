@@ -5,11 +5,11 @@
   "channel": "latest",
   "buildDate": "2026-12-25",
   "state": "frozen",
-  "sourceIdentity": "sha256:e31ca2ad876aa403c57650c6b9b49fe9dae970d9ba42d85709619cb7cdfd8caf",
+  "sourceIdentity": "sha256:d914bb198f19b2fb2459a47f451133b40366ce4a6828d4df31ba9b5e108c60a7",
   "artifact": {
     "filename": "kamishibai-4.0.131.sb3",
-    "sha256": "64972bb87d22b701ea80018c29f56f4fc766044878a252110e8369da42b20f2c",
-    "size": 1822273,
+    "sha256": "8c1c73a091ce570a22d3884b3bab5587f449a7aabd862b46fca2489c07f941ae",
+    "size": 1822930,
     "url": "https://github.com/kubohiroya/turbowarp-kamishibai-app/releases/download/v4.0.131/kamishibai-4.0.131.sb3"
   },
   "publication": {
