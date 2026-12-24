@@ -1,3 +1,4 @@
+import type {Dsl4LocalizedPlayback} from '../localized-playback.js';
 import {isDsl4CameraOptional} from '../recognition-actions.js';
 import {createDsl4BubblePlaybackState} from './bubble-playback-state.js';
 import {collectDsl4DeepLinkTargets} from '../deep-link.js';
@@ -732,6 +733,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
   let cameraPreviewControls: ReturnType<typeof createDsl4CameraPreviewControls> | null = null;
   let broadcastActionPort: ReturnType<typeof createTurboWarpBroadcastPort> | null = null;
   let latestPoseState: Readonly<Record<string, unknown>> | null = null;
+  let localization: Dsl4LocalizedPlayback | null = null;
   const inputArbitration = createDsl4InputArbitration();
   const featureFlags = resolveDsl4FeatureFlags(options.featureFlags);
   const audioMixer = readAudioMixer(options.audioMixer);
@@ -879,7 +881,10 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
           const stageOptions = options.poseFeedbackPresenter;
           const stagePresenter = createDsl4StagePoseFeedbackPresenter({
             container: presenterOptions.container as HTMLElement,
-            ...(typeof stageOptions.locale === 'string' ? {locale: stageOptions.locale} : {}),
+            // A story in several languages keeps the panel's own words in the story's language.
+            locale: () =>
+              localization?.getFormattingLocale() ??
+              (typeof stageOptions.locale === 'string' ? stageOptions.locale : undefined),
             ...(Array.isArray(feedback.classes)
               ? {classes: feedback.classes as {pose: string; label: string}[]}
               : {}),
@@ -887,8 +892,11 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
             guide(pose) {
               const guides = feedback.guides as
                 Record<string, Dsl4StagePoseGuide & {image?: string}> | undefined;
-              const guide = guides && Object.hasOwn(guides, pose) ? guides[pose] : undefined;
-              if (!guide?.image) return guide;
+              const guide = {
+                ...(guides && Object.hasOwn(guides, pose) ? guides[pose] : undefined),
+                ...localization?.resolvePoseGuide(pose),
+              };
+              if (!guide.image) return guide;
               const source = assetSession?.getAssetResource(guide.image);
               return isRecord(source) && typeof source.objectUrl === 'string'
                 ? {...guide, imageUrl: source.objectUrl}
@@ -1599,6 +1607,9 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         'pose preview port',
       );
     }
+    port.bindLocalization = (playback) => {
+      localization = playback as unknown as Dsl4LocalizedPlayback;
+    };
     const stageButtons = createDsl4StageChoiceButtonPort(options.runtime);
     if (stageButtons) {
       addPortMethods(

@@ -1,3 +1,5 @@
+import type {Dsl4LocalizedPlayback} from './localized-playback.js';
+
 /**
  * The runtime port: what the runtime controller calls on the platform for each story action.
  *
@@ -38,6 +40,8 @@ export interface Dsl4RuntimePort {
     transition: Readonly<Record<string, unknown>>,
     options: Readonly<{from: unknown; to: unknown; reason: string}>,
   ): unknown;
+  /** Give the platform the story's language selection, for texts the platform itself presents. */
+  bindLocalization?(playback: Dsl4LocalizedPlayback): unknown;
   /** Present when pose preview mirroring is enabled. */
   setPosePreviewMirroring?(mode: string): unknown;
 }

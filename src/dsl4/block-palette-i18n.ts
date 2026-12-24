@@ -284,6 +284,7 @@ export const dsl4AuthoringTranslations: Dsl4BlockTranslations = Object.freeze({
       localizedLine: '台詞 [LINE] 字幕 [SUBTITLE] 表示モード [MODE] 音声素材 [VOICE]',
       localizedSceneLabels: 'シーン [SCENE] の表示ラベル',
       localizedLabel: 'ラベル [LABEL] 表示文 [TEXT]',
+      localizedPoseGuide: 'ポーズ [NAME] の案内文 = JSON [VALUE]',
       setTextLabel:
         '文字の登場人物 [TARGET] をラベルID [LABEL] にする 書式 [STYLE] アンカー [ANCHOR]',
       sayLine: '登場人物 [TARGET] が台詞ID [LINE] を言う 送り [WAIT] 追加設定 JSON [OPTIONS]',
@@ -358,6 +359,7 @@ export const dsl4RuntimePaletteGroups: readonly Dsl4PaletteGroup[] = Object.free
       'localizedLine',
       'localizedSceneLabels',
       'localizedLabel',
+      'localizedPoseGuide',
       'setTextLabel',
       'sayLine',
       'actionOptions',

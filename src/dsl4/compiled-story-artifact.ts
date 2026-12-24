@@ -3,7 +3,12 @@ import {validateDsl4CacheIdentity} from './cache-identity.js';
 import {computeDsl4Sha256Integrity} from './source-descriptor.js';
 import {deepFreeze} from './story-document.js';
 import type {Dsl4SubtleCrypto} from './subtle-crypto.js';
-import {canonicalizeDsl4LocalizedLocale, isDsl4LocalizedLineId} from './localized-story.js';
+import {
+  canonicalizeDsl4LocalizedLocale,
+  isDsl4LocalizedLineId,
+  isDsl4LocalizedPoseGuideField,
+  isDsl4LocalizedPoseName,
+} from './localized-story.js';
 import {resolveDsl4Viewport} from './viewport.js';
 
 /**
@@ -116,7 +121,7 @@ function assertLocalizationShape(value: unknown, sceneIds: ReadonlySet<string>, 
     if (
       canonicalizeDsl4LocalizedLocale(locale) !== locale ||
       !isRecord(track) ||
-      Object.keys(track).some((key) => key !== 'lines' && key !== 'labels') ||
+      Object.keys(track).some((key) => !['lines', 'labels', 'poseGuides'].includes(key)) ||
       !isRecord(track.lines)
     )
       return invalid();
@@ -126,6 +131,16 @@ function assertLocalizationShape(value: unknown, sceneIds: ReadonlySet<string>, 
         if (!sceneIds.has(scene) || !isRecord(labels)) return invalid();
         for (const [id, text] of Object.entries(labels)) {
           if (!isDsl4LocalizedLineId(id) || typeof text !== 'string' || !text.trim())
+            return invalid();
+        }
+      }
+    }
+    if (Object.hasOwn(track, 'poseGuides')) {
+      if (!isRecord(track.poseGuides)) return invalid();
+      for (const [pose, guide] of Object.entries(track.poseGuides)) {
+        if (!isDsl4LocalizedPoseName(pose) || !isRecord(guide)) return invalid();
+        for (const [field, text] of Object.entries(guide)) {
+          if (!isDsl4LocalizedPoseGuideField(field) || typeof text !== 'string' || !text.trim())
             return invalid();
         }
       }

@@ -125,6 +125,13 @@ const definitionSpecs: readonly DefinitionSpec[] = [
     path: ['viewport'],
     defaultValue: '{"width":480,"height":360,"fit":"contain"}',
   },
+  {
+    // Belongs to a language document, beside its lines and labels.
+    opcode: 'localizedPoseGuide',
+    path: ['poseGuides'],
+    defaultName: 'pose',
+    defaultValue: '{"title":"Copy the pose"}',
+  },
 ];
 const definitionByOpcode = new Map(
   definitionSpecs.map((spec) => [`${prefix}${spec.opcode}`, spec]),
@@ -385,7 +392,11 @@ export function createDsl4BlockAuthoringInfo({
       arguments: {PATH: stringArgument('["kamishibai"]'), VALUE: stringArgument('"4.0"')},
     },
     ...definitionSpecs
-      .filter((spec) => spec.opcode !== 'macro' || actionMacrosEnabled)
+      .filter(
+        (spec) =>
+          (spec.opcode !== 'macro' || actionMacrosEnabled) &&
+          (spec.opcode !== 'localizedPoseGuide' || localizedStoryEnabled),
+      )
       .map((spec) => ({
         opcode: spec.opcode,
         blockType: 'command',
@@ -2152,7 +2163,8 @@ export function readDsl4StructuredBlockSource(
           if (
             !name.length ||
             forbiddenKeys.has(name) ||
-            (definition.opcode !== 'asset' && !/^[\p{L}_][\p{L}\p{N}_-]*$/u.test(name))
+            (!['asset', 'localizedPoseGuide'].includes(definition.opcode) &&
+              !/^[\p{L}_][\p{L}\p{N}_-]*$/u.test(name))
           )
             fail(`Invalid ${definition.opcode} name`, id);
           path.push(name);

@@ -661,7 +661,11 @@ function projectDiagnostics(
       : jsonPathSegments(value.path ?? '$');
     const section = segments[0];
     // Track diagnostics already use the original source path and range.
-    if (graph.localization && (section === 'lines' || section === 'labels')) return value;
+    if (
+      graph.localization &&
+      (section === 'lines' || section === 'labels' || section === 'poseGuides')
+    )
+      return value;
     const fragment = fragmentOrigins.locate(segments);
     if (fragment) {
       const parsed = parsedNodes.get(fragment.sourceId);

@@ -744,6 +744,19 @@ recognition:
       density: comfortable
 ```
 
+言語別の文書を使う作品では、`guides`の`title`、`hint`、`imageAlt`と`classes`の`label`を言語稿の`poseGuides`で翻訳できます。キーは認識モデルのポーズ名です。
+
+```yaml
+# tracks/en.k4.yml
+poseGuides:
+  Hachi:
+    label: Hachi
+    title: Copy Hachi's pose
+    hint: Touch your neck with one hand. Sweep the other over your head.
+```
+
+文言は項目ごとに、字幕の言語、既定の言語、親の台本の順に探します。字幕の言語を変えると、表示中の案内も次の更新で切り替わります。「次へ」や残り時間などパネル自体の文言は、字幕の言語（字幕がなしなら既定の言語）が日本語なら日本語、それ以外は英語です。見本絵の`image`は言語で切り替わりません。台本の`guides`、`classes`、ポーズを待つactionのどれにも出てこないポーズ名は`K4-LOCALIZATION-POSE-GUIDE-UNKNOWN`で拒否します。
+
 `theme`では `background`、`text`、`secondaryText`、`border`、`waiting`、`matching`、`inactive`、`button` に6桁または8桁の16進色を指定できます。`cornerRadius` は0〜40px、`density` は `compact` または `comfortable` です。各作品が配色や余白を変更しても、認識条件は `sequence` の指定に従います。
 
 `requireTopMatch: true` のときは、対象が最上位で信頼度がしきい値以上の間に進捗が貯まります。同点ではモデルのクラス順を使用します。期限はカメラと認識の準備後に始まります。`timeoutSeconds` を指定したパネルは円弧で残り時間を表示します。期限切れは成立音を鳴らさず次のステップへ進みます。

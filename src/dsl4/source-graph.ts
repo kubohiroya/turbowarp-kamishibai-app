@@ -1,8 +1,18 @@
 import {isAlias, isMap, isPair, isScalar, isSeq, LineCounter, parseAllDocuments, visit} from 'yaml';
 
 import {Dsl4ActionFragmentError, forEachDsl4ActionFragmentInclude} from './action-fragments.js';
-import {canonicalizeDsl4LocalizedLocale, isDsl4LocalizedLineId} from './localized-story.js';
-import type {Dsl4LocalizedLabels, Dsl4LocalizedLine} from './localized-story.js';
+import {
+  canonicalizeDsl4LocalizedLocale,
+  dsl4LocalizedPoseGuideFields,
+  isDsl4LocalizedLineId,
+  isDsl4LocalizedPoseGuideField,
+  isDsl4LocalizedPoseName,
+} from './localized-story.js';
+import type {
+  Dsl4LocalizedLabels,
+  Dsl4LocalizedLine,
+  Dsl4LocalizedPoseGuides,
+} from './localized-story.js';
 import {canonicalizeDsl4Source} from './source-canonicalizer.js';
 import {dsl4SourceFilenameSuffixes, hasDsl4SourceFilenameSuffix} from './source-filename.js';
 import {deepFreeze, sourceRangeForNode} from './story-document.js';
@@ -236,12 +246,12 @@ function failDuplicateLocalizedEntry(
   locale: string,
   sceneId: string,
   id: string,
-  kind: 'line' | 'label',
+  kind: 'line' | 'label' | 'pose guide',
   current: Pick<Dsl4LocalizedLineOrigin, 'sourceId' | 'range'>,
   previous: Pick<Dsl4LocalizedLineOrigin, 'sourceId' | 'range'>,
 ): never {
   fail(
-    `K4-LOCALIZATION-${kind.toUpperCase()}-DUPLICATE`,
+    `K4-LOCALIZATION-${kind.toUpperCase().replace(' ', '-')}-DUPLICATE`,
     `Language ${locale}: ${kind} ${encodeDsl4StoryPathSegment(sceneId)}/${id} is declared more than once`,
     {
       sourceId: current.sourceId,
@@ -618,12 +628,19 @@ function inspectLocalizedLines(
     });
   if (!isMap(document.contents)) return invalid('Track must be a mapping', document.contents);
   for (const {key} of document.contents.items) {
-    if (!isScalar(key) || !['include', 'lines', 'labels'].includes(String(key.value))) {
-      invalid('Track documents accept only include, lines and labels', key);
+    if (
+      !isScalar(key) ||
+      !['include', 'lines', 'labels', 'poseGuides'].includes(String(key.value))
+    ) {
+      invalid('Track documents accept only include, lines, labels and poseGuides', key);
     }
   }
   const lines = document.get('lines', true);
-  if (lines === undefined && (document.has('include') || document.has('labels'))) return [];
+  if (
+    lines === undefined &&
+    ['include', 'labels', 'poseGuides'].some((section) => document.has(section))
+  )
+    return [];
   if (!isMap(lines))
     return invalid('Track lines must be a mapping of scene IDs', lines ?? document.contents);
   const inspected: {
@@ -719,6 +736,53 @@ function inspectLocalizedLabels(
         );
       inspected.push({
         sceneId,
+        id,
+        value: value.value,
+        origin: {sourceId: sourcePath, range: sourceRangeForNode(key, lineCounter)},
+      });
+    }
+  }
+  return inspected;
+}
+
+/** Each entry is one text of one pose: the pose takes the scene's place, the field the ID's. */
+function inspectLocalizedPoseGuides(
+  {document, lineCounter}: ReturnType<typeof parseSourceDocument>,
+  sourcePath: string,
+  locale: string,
+) {
+  const invalid = (message: string, node: unknown): never =>
+    fail('K4-LOCALIZATION-POSE-GUIDE-INVALID', `Language ${locale}: ${message}`, {
+      sourceId: sourcePath,
+      sourcePath,
+      range: sourceRangeForNode(node, lineCounter),
+    });
+  const guides = document.get('poseGuides', true);
+  const inspected: {
+    sceneId: string;
+    id: string;
+    value: string;
+    origin: {sourceId: string; range: SourceRange};
+  }[] = [];
+  if (guides === undefined) return inspected;
+  if (!isMap(guides)) return invalid('Track poseGuides must be a mapping of pose names', guides);
+  for (const {key: pose, value: entries} of guides.items) {
+    if (!isScalar(pose) || typeof pose.value !== 'string' || !isDsl4LocalizedPoseName(pose.value))
+      return invalid('Expected a literal pose name', pose ?? guides);
+    const name = JSON.stringify(pose.value);
+    if (!isMap(entries) || entries.items.length === 0)
+      return invalid(`Pose ${name} must contain a mapping of guide texts`, entries ?? pose);
+    for (const {key, value} of entries.items) {
+      if (!isScalar(key) || !isDsl4LocalizedPoseGuideField(String(key.value)))
+        return invalid(
+          `Pose ${name} accepts only ${dsl4LocalizedPoseGuideFields.join(', ')}`,
+          key ?? entries,
+        );
+      const id = String(key.value);
+      if (!isScalar(value) || typeof value.value !== 'string' || !value.value.trim())
+        return invalid(`Pose ${name} requires non-empty text for ${id}`, value ?? key);
+      inspected.push({
+        sceneId: pose.value,
         id,
         value: value.value,
         origin: {sourceId: sourcePath, range: sourceRangeForNode(key, lineCounter)},
@@ -857,6 +921,11 @@ export interface Dsl4LocalizedTrackGraph {
   readonly labelOrigins?: Readonly<
     Record<string, Readonly<Record<string, Pick<Dsl4LocalizedLineOrigin, 'sourceId' | 'range'>>>>
   >;
+  readonly poseGuides?: Dsl4LocalizedPoseGuides;
+  /** Where each text of a pose's guide was written. */
+  readonly poseGuideOrigins?: Readonly<
+    Record<string, Readonly<Record<string, Pick<Dsl4LocalizedLineOrigin, 'sourceId' | 'range'>>>>
+  >;
 }
 
 export interface Dsl4LocalizationGraph {
@@ -920,7 +989,7 @@ function orderSources(
 
 function mergeLocalizedEntries<V, O extends {sourceId: string; range: SourceRange}>(
   locale: string,
-  kind: 'line' | 'label',
+  kind: 'line' | 'label' | 'pose guide',
   sourcePaths: readonly string[],
   getEntries: (path: string) => readonly {sceneId: string; id: string; value: V; origin: O}[],
 ) {
@@ -1198,6 +1267,7 @@ export async function createDsl4SourceGraph(
     const trackNodes = new Map<string, Dsl4SourceGraphNode>();
     const linesByPath = new Map<string, ReturnType<typeof inspectLocalizedLines>>();
     const labelsByPath = new Map<string, ReturnType<typeof inspectLocalizedLabels>>();
+    const poseGuidesByPath = new Map<string, ReturnType<typeof inspectLocalizedPoseGuides>>();
     for (const [locale, edge] of localizationDeclaration.tracks) {
       const sourcePaths = await discoverSources(edge.path, {
         sourcePath: entry,
@@ -1222,6 +1292,13 @@ export async function createDsl4SourceGraph(
         labelsByPath.set(path, entries);
         return entries;
       });
+      const poseGuides = mergeLocalizedEntries(locale, 'pose guide', sourcePaths, (path) => {
+        const cached = poseGuidesByPath.get(path);
+        if (cached) return cached;
+        const entries = inspectLocalizedPoseGuides(loadedSources.get(path)!.parsed, path, locale);
+        poseGuidesByPath.set(path, entries);
+        return entries;
+      });
       tracks.set(locale, {
         entryPath: edge.path,
         entryRange: sourceRangeForNode(trackEntry.document.contents, trackEntry.lineCounter),
@@ -1231,6 +1308,9 @@ export async function createDsl4SourceGraph(
         origins: merged.origins,
         ...(Object.keys(labels.values).length
           ? {labels: labels.values, labelOrigins: labels.origins}
+          : {}),
+        ...(Object.keys(poseGuides.values).length
+          ? {poseGuides: poseGuides.values, poseGuideOrigins: poseGuides.origins}
           : {}),
       });
     }

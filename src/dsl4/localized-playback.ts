@@ -1,4 +1,8 @@
-import type {Dsl4LocalizedStory} from './localized-story.js';
+import {
+  dsl4LocalizedPoseGuideFields,
+  type Dsl4LocalizedPoseGuideField,
+  type Dsl4LocalizedStory,
+} from './localized-story.js';
 
 function localeBaseName(language: string) {
   try {
@@ -51,7 +55,8 @@ export function createDsl4LocalizedPlayback(
       if (
         lines.some((line) => line[channel] !== null) ||
         (channel === 'subtitle' &&
-          Object.values(track.labels ?? {}).some((scene) => Object.keys(scene).length > 0))
+          (Object.values(track.labels ?? {}).some((scene) => Object.keys(scene).length > 0) ||
+            Object.keys(track.poseGuides ?? {}).length > 0))
       )
         languages[channel].push(locale);
     }
@@ -85,6 +90,19 @@ export function createDsl4LocalizedPlayback(
         return scene && Object.hasOwn(scene, labelId) ? scene[labelId] : undefined;
       };
       return resolve(selection.subtitle) ?? resolve(story.default);
+    },
+    /** The pose guide's translated texts, each from the subtitle language or else the default. */
+    resolvePoseGuide(pose: string) {
+      const guides = [selection.subtitle, story.default].map((locale) => {
+        const track = locale === null ? undefined : story.tracks[locale]?.poseGuides;
+        return track && Object.hasOwn(track, pose) ? track[pose] : undefined;
+      });
+      const resolved: Partial<Record<Dsl4LocalizedPoseGuideField, string>> = {};
+      for (const field of dsl4LocalizedPoseGuideFields) {
+        const text = guides[0]?.[field] ?? guides[1]?.[field];
+        if (text !== undefined) resolved[field] = text;
+      }
+      return resolved;
     },
     resolveLine(sceneId: string, lineId: string) {
       const current = selection;

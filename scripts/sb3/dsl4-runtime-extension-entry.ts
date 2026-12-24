@@ -831,6 +831,9 @@ class KamishibaiDsl4RuntimeExtension {
   readonly localizedLabelCapability = DSL4_LOCALIZED_STORY
     ? '// Kamishibai capabilities: localized-labels-v1'
     : undefined;
+  readonly localizedPoseGuideCapability = DSL4_LOCALIZED_STORY
+    ? '// Kamishibai capabilities: localized-pose-guides-v1'
+    : undefined;
   readonly narrativeControlCapability = DSL4_NARRATIVE_CONTROL
     ? '// Kamishibai capabilities: narrative-control-v1'
     : undefined;

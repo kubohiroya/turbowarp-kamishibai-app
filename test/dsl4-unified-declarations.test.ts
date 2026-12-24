@@ -49,6 +49,7 @@ test('the declaration list matches the Block Script and both optional sets are o
     'localizationTrack',
     'localizedLabel',
     'localizedLine',
+    'localizedPoseGuide',
     'localizedSceneLabels',
     'localizedSceneLines',
     'sayLine',

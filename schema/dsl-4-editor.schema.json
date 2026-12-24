@@ -320,6 +320,22 @@
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
+        "poseGuides": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "not": {
+              "enum": [
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/localizedPoseGuide"
+          }
+        },
         "include": {
           "oneOf": [
             {
@@ -362,6 +378,25 @@
               "$ref": "#/$defs/localizedLabel"
             }
           }
+        }
+      }
+    },
+    "localizedPoseGuide": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "label": {
+          "$ref": "#/$defs/localizedLabel"
+        },
+        "title": {
+          "$ref": "#/$defs/localizedLabel"
+        },
+        "hint": {
+          "$ref": "#/$defs/localizedLabel"
+        },
+        "imageAlt": {
+          "$ref": "#/$defs/localizedLabel"
         }
       }
     },
@@ -6712,6 +6747,32 @@
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
+        "poseGuides": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "not": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "__proto__",
+                    "constructor",
+                    "prototype"
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            }
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/editorAction_localizedPoseGuide"
+          }
+        },
         "include": {
           "anyOf": [
             {
@@ -6814,6 +6875,65 @@
               ]
             }
           }
+        }
+      }
+    },
+    "editorAction_localizedPoseGuide": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_localizedLabel"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_localizedLabel"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "hint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_localizedLabel"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
+        },
+        "imageAlt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/editorAction_localizedLabel"
+            },
+            {
+              "$ref": "#/$defs/editorScopedNarrative_reference"
+            },
+            {
+              "$ref": "#/$defs/storyConstantReference"
+            }
+          ]
         }
       }
     },

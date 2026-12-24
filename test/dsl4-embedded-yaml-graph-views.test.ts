@@ -1386,6 +1386,58 @@ it('preserves the localized choice IDs and edited labels through SB3 and YAML ex
     await rm(location, {recursive: true, force: true});
   }
 });
+it('pose guides of a language document survive the trip through blocks', async () => {
+  const sources: Record<string, string> = {
+    'main.k4.yml': [
+      "kamishibai: '4.0'",
+      'assets: {NarratorSkin: "costume:Narrator", ArrivalVoice: sound}',
+      'controls: {keymaps: {production: {Space: navigation.nextAction}}}',
+      'actors: {Narrator: NarratorSkin}',
+      'localization: {default: ja, tracks: {ja: ja.k4.yml}}',
+      'recognition:',
+      '  feedback:',
+      '    mode: presenter',
+      '    style: stage-overlay',
+      '    guides: {Class 1: {title: Pose}}',
+      'scenes: {opening: [{wait: 1}]}',
+      '',
+    ].join('\n'),
+    'ja.k4.yml': 'poseGuides:\n  Class 1:\n    title: まねてみよう\n    hint: 両手を上げる\n',
+  };
+  const {project, options} = await fixture(sources, true);
+  const {project: converted} = await run(
+    project,
+    options,
+    'schema-blocks',
+    'from-source',
+    'file:ja.k4.yml',
+  );
+  const guide = Object.values(converted.targets[0].blocks).find((block) =>
+    block.opcode.endsWith('__localizedPoseGuide'),
+  );
+  expect(guide).toBeDefined();
+  expect(literalValue(guide!, 'NAME')).toBe('Class 1');
+  setLiteral(guide!, 'VALUE', '{"title":"まねしよう","hint":"両手を上げる"}');
+  const location = await mkdtemp(join(tmpdir(), 'localized-pose-guide-roundtrip-'));
+  try {
+    const input = join(location, 'edited.sb3');
+    await writeFile(input, serializeSb3({'project.json': new Uint8Array()}, converted));
+    const result = await exportDsl4BlockSourcesToYaml({
+      input,
+      outputDir: location,
+      name: 'edited',
+      sourceFrontend: options.frontend,
+      localizedStoryEnabled: true,
+      maxSourceBytes: 32768,
+    });
+    const files = unzipSync(await readFile(result.outputPath));
+    expect(strFromU8(files['edited-k4/ja.k4.yml']!)).toBe(
+      sources['ja.k4.yml']!.replace('まねてみよう', 'まねしよう'),
+    );
+  } finally {
+    await rm(location, {recursive: true, force: true});
+  }
+});
 describe('"use this part" around includes in the editor', () => {
   const sectionFiles = {
     'main.k4.yml':
