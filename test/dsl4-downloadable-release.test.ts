@@ -1933,6 +1933,7 @@ test('registers the standard DSL 4.0 runtime blocks as visible VM primitives', a
       'localizedLine',
       'localizedSceneLabels',
       'localizedLabel',
+      'localizedPoseGuide',
       'setTextLabel',
       'sayLine',
       'actionOptions',

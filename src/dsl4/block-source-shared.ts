@@ -77,6 +77,7 @@ export const dsl4AuthoringBlockNames: ReadonlySet<string> = new Set([
   'localizedLine',
   'localizedSceneLabels',
   'localizedLabel',
+  'localizedPoseGuide',
   'setTextLabel',
   'sayLine',
   'narrativeIf',

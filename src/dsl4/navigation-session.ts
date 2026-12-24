@@ -377,6 +377,10 @@ export function createDsl4NavigationSession({
         )
       : undefined;
 
+  // Presentation the port owns, such as the pose guide, follows the same language selection.
+  if (localizedPlayback && typeof port.bindLocalization === 'function')
+    port.bindLocalization(localizedPlayback);
+
   const captionSelection = createDsl4CaptionSelection(storyDocument);
   let historyReducer: HistoryReducer | null = null;
   let historyState: HistoryState | null = null;

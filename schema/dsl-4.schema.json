@@ -145,6 +145,14 @@
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
+        "poseGuides": {
+          "type": "object",
+          "propertyNames": {
+            "minLength": 1,
+            "not": {"enum": ["__proto__", "constructor", "prototype"]}
+          },
+          "additionalProperties": {"$ref": "#/$defs/localizedPoseGuide"}
+        },
         "include": {
           "oneOf": [
             {"$ref": "#/$defs/localizedSourcePath"},
@@ -169,6 +177,17 @@
             "additionalProperties": {"$ref": "#/$defs/localizedLabel"}
           }
         }
+      }
+    },
+    "localizedPoseGuide": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "label": {"$ref": "#/$defs/localizedLabel"},
+        "title": {"$ref": "#/$defs/localizedLabel"},
+        "hint": {"$ref": "#/$defs/localizedLabel"},
+        "imageAlt": {"$ref": "#/$defs/localizedLabel"}
       }
     },
     "localizedLabel": {"type": "string", "pattern": "\\S"},

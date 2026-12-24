@@ -31,7 +31,9 @@ import {normalizeDsl4LocalizedStory} from './localized-story.js';
 import {
   collectDsl4LocalizedSayLines,
   validateDsl4LocalizedTracks,
+  collectDsl4PoseNames,
   validateDsl4LocalizedLabels,
+  validateDsl4LocalizedPoseGuides,
 } from './localized-story-validation.js';
 import type {Dsl4LocalizationGraph} from './source-graph.js';
 
@@ -1435,14 +1437,23 @@ export function createDsl4SourceFrontend(
                 story.assets,
                 limits.maxDiagnostics + 1,
               ),
+              ...validateDsl4LocalizedPoseGuides(
+                localizedStory,
+                collectDsl4PoseNames(story),
+                limits.maxDiagnostics + 1,
+              ),
             ].map((issue) => {
               const track = localization.tracks[issue.locale]!;
               const sceneId = issue.path[1]!;
-              const id = issue.path[2]!;
+              const id = issue.path[2] ?? '';
               const lineOrigin =
                 issue.path[0] === 'lines' ? track.origins[sceneId]?.[id] : undefined;
               const origin =
-                issue.path[0] === 'labels' ? track.labelOrigins?.[sceneId]?.[id] : lineOrigin;
+                issue.path[0] === 'labels'
+                  ? track.labelOrigins?.[sceneId]?.[id]
+                  : issue.path[0] === 'poseGuides'
+                    ? Object.values(track.poseGuideOrigins?.[sceneId] ?? {})[0]
+                    : lineOrigin;
               const range =
                 issue.path[3] === 'voiceAsset' ? lineOrigin?.voiceAssetRange : origin?.range;
               return {

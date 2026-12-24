@@ -5,11 +5,15 @@ import {createDsl4AudioMixer} from '../src/dsl4/platform/audio-mixer.js';
 import {createDsl4PlaybackPreferences} from '../src/dsl4/platform/playback-preferences.js';
 import {creationCleanup} from './helpers/creation-cleanup.ts';
 import {createHash, webcrypto} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {strToU8, zipSync} from 'fflate';
 import {test} from 'vitest';
 import {fileURLToPath} from 'node:url';
 
+import {buildDsl4RuntimeComponent} from '../src/builder/dsl4-build.js';
+import {readSb3} from '../src/builder/sb3.js';
 import {installDsl4PackagedRuntimeComponent} from '../src/builder/index.js';
 import {createDsl4ProductionSourceFrontend} from '../src/builder/dsl4-source-frontend.js';
 import {
@@ -6056,6 +6060,157 @@ scenes:
   assert.equal(panel.hidden, true);
   await host.dispose('stage-pose-complete');
   assert.equal(document.body.children.length, 0);
+});
+
+test('the stage panel follows the subtitle language chosen while a pose is awaited', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'dsl4-localized-pose-guide-'));
+  try {
+    await mkdir(path.join(directory, 'pose'));
+    for (const [name, content] of [
+      ['pose/metadata.json', '{"labels":["help"]}'],
+      ['pose/model.json', '{"modelTopology":{}}'],
+      ['pose/weights.bin', '1'],
+      ['ja.k4.yml', 'poseGuides: {help: {title: 助けのポーズ}}\n'],
+      ['en.k4.yml', 'poseGuides: {help: {title: Call for help, label: Help}}\n'],
+      [
+        'story.k4.yml',
+        `kamishibai: '4.0'
+localization: {default: ja, tracks: {ja: ja.k4.yml, en: en.k4.yml}}
+assets:
+  HeroIdle: costume:Hero
+  RescuePose: {kind: recognitionModel, file: pose}
+actors: {Hero: HeroIdle}
+controls: {keymaps: {production: {Space: navigation.nextAction}}}
+recognition:
+  feedback:
+    mode: presenter
+    style: stage-overlay
+    guides: {help: {hint: 両手を広げよう}}
+scenes:
+  rescue:
+    recognitionModel: RescuePose
+    actions:
+      - Hero.pose: {steps: [{pose: help}]}
+`,
+      ],
+    ] as const)
+      await writeFile(path.join(directory, name), content);
+    const sourceFrontend = createDsl4ProductionSourceFrontend(schema, {
+      localizedStoryEnabled: true,
+    });
+    const build = (capabilities: readonly string[]) =>
+      buildDsl4RuntimeComponent({
+        baseSb3Bytes: Buffer.from(
+          zipSync({
+            'project.json': strToU8(
+              JSON.stringify({
+                targets: [
+                  {
+                    isStage: true,
+                    name: 'Stage',
+                    variables: {},
+                    lists: {},
+                    broadcasts: {},
+                    blocks: {},
+                  },
+                ],
+                monitors: [],
+                extensions: ['kubohiroyakamishibairuntime4'],
+                extensionURLs: {
+                  kubohiroyakamishibairuntime4: `data:text/javascript;base64,${Buffer.from(
+                    capabilities.map((name) => `// Kamishibai capabilities: ${name}\n`).join(''),
+                  ).toString('base64')}`,
+                },
+              }),
+            ),
+          }),
+        ),
+        projectRoot: directory,
+        sourceManifest: {
+          formatVersion: 1,
+          mode: 'external',
+          sourceId: 'main',
+          path: 'story.k4.yml',
+        },
+        sourceFrontend,
+        controlProfile: 'production',
+        channel: 'unbundled',
+        featureFlags: {dsl4LocalizedStory: true},
+        distributionProfile: 'compiled',
+        maxSourceBytes: 16 * 1024,
+        maxSourceFiles: 8,
+        maxTotalSourceBytes: 16 * 1024,
+        maxIncludeDepth: 4,
+        maxAssetFileBytes: 4096,
+        maxAssetFiles: 8,
+        maxTotalAssetBytes: 16 * 1024,
+        subtleCrypto,
+      } as unknown as Parameters<typeof buildDsl4RuntimeComponent>[0]);
+    await assert.rejects(build(['localized-story-v1']), {code: 'K4-LOCALIZATION-RUNTIME'});
+    const built = await build(['localized-story-v1', 'localized-pose-guides-v1']);
+
+    const fixture = platformFixture([]);
+    fixture.tmComposition.registerPoseModel = ({name}: {name: unknown}) => ({
+      name,
+      labels: ['help'],
+    });
+    const document = createFakeDocument();
+    Object.assign(document.body, {closest: () => null});
+    const createElement = document.createElement;
+    document.createElement = (tag) => {
+      const node = createElement(tag);
+      const style = node.style;
+      Object.defineProperties(style, {
+        setProperty: {value: (key: string, value: string) => (style[key] = value)},
+        removeProperty: {value: (key: string) => delete style[key]},
+      });
+      return node;
+    };
+    let tick: (() => void) | undefined;
+    const result = await createDsl4TurboWarpRuntimeHost(
+      enabledOptions(readSb3(built.bytes).project, fixture, {
+        featureFlags: {dsl4Runtime: true, dsl4PoseFeedbackModes: true, dsl4LocalizedStory: true},
+        sourceFrontend,
+        preferredStoryLanguages: ['en'],
+        poseFeedbackPresenter: {container: document.body, locale: 'ja'},
+        poseNow: () => 0,
+        poseSchedule(callback: () => void) {
+          tick = callback;
+          return () => {
+            tick = undefined;
+          };
+        },
+      }),
+    );
+    assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+    const host = hostOf(result) as ReturnType<typeof hostOf> & {
+      getPlaybackFeatures(): {localization?: {setSelection(channel: string, locale: string): void}};
+    };
+    const panel = presented(
+      findByDataset(document.body, 'dsl4StagePoseGuide', 'true'),
+      'stage panel',
+    );
+    const texts = (node: FakeElement): string[] => [
+      ...(node.textContent ? [node.textContent] : []),
+      ...(node.children ?? []).flatMap(texts),
+    ];
+    const playing = host.start();
+    for (let attempts = 0; attempts < 200 && tick === undefined; attempts += 1)
+      await new Promise((resolve) => setImmediate(resolve));
+    const english = texts(panel);
+    for (const text of ['Call for help', 'Help', '両手を広げよう'])
+      assert.ok(english.includes(text), `${text} in ${english.join('|')}`);
+    assert.equal(panel.getAttribute('aria-label'), 'Pose guide');
+    host.getPlaybackFeatures().localization!.setSelection('subtitle', 'ja');
+    requireDefined<() => void>(tick, 'the scheduled pose tick')();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.ok(texts(panel).includes('助けのポーズ'), texts(panel).join('|'));
+    assert.equal(panel.getAttribute('aria-label'), 'ポーズ案内');
+    await host.dispose('localized-pose-guide');
+    await playing.catch(() => {});
+  } finally {
+    await rm(directory, {recursive: true, force: true});
+  }
 });
 
 for (const pauseKind of ['key', 'settings', 'vm'] as const) {

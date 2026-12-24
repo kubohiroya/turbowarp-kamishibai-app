@@ -18,6 +18,7 @@ const editorRoots = {
   titleScreen: ['titleScreen', '表紙に出す題名と作者'],
   cover: ['cover', '表紙'],
   loading: ['loadingScreen', '読み込み画面'],
+  localizedPoseGuide: ['localizedPoseGuide', 'ポーズの案内文'],
   recognition: ['poseRecognition', 'カメラでポーズや画像を見分ける設定'],
 } as const;
 
@@ -180,6 +181,17 @@ function editorSchema(root: string | Schema, title: string, preserveConst = fals
         : {$ref: `#/$defs/${root}`}
       : root,
   ) as Schema;
+  if (root === 'localizedPoseGuide') {
+    // `title` names a work everywhere else, so this form titles its own fields.
+    const fields = selected.localizedPoseGuide!.properties as Record<string, Schema>;
+    for (const [name, title] of Object.entries({
+      label: '信頼度の一覧に出す名前',
+      title: '見出し',
+      hint: '補足',
+      imageAlt: '見本絵の説明',
+    }))
+      fields[name] = {...fields[name], title};
+  }
   if (root === 'variableValue') {
     const variants = selected.variableValue!.oneOf as Schema[];
     ['文字列', '数値', '真偽値'].forEach((label, index) => (variants[index]!.title = label));

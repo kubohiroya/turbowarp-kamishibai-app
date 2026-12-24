@@ -86,6 +86,8 @@ export type Dsl4StagePoseTheme = Partial<Record<keyof typeof themeColors, string
 };
 
 export interface Dsl4StagePoseGuide {
+  /** Names the pose in the list of scores, instead of its entry in `classes`. */
+  label?: string;
   title?: string;
   hint?: string;
   imageUrl?: string;
@@ -95,7 +97,8 @@ export interface Dsl4StagePoseGuide {
 /** Render the built-in stage overlay from the same pose events used by the App runtime. */
 export function createDsl4StagePoseFeedbackPresenter(options: {
   container: HTMLElement;
-  locale?: string;
+  /** A function is read for every pose event, so a language chosen during a wait shows at once. */
+  locale?: string | (() => string | undefined);
   classes?: readonly {pose: string; label: string}[];
   guide?: (pose: string) => Dsl4StagePoseGuide | undefined;
   theme?: Dsl4StagePoseTheme;
@@ -105,7 +108,11 @@ export function createDsl4StagePoseFeedbackPresenter(options: {
   const document = container.ownerDocument;
   const stage = (container.closest('[data-dsl4-app-shell]')?.parentElement ??
     container) as HTMLElement;
-  const copy = options.locale?.split('-')[0] === 'ja' ? labels.ja : labels.en;
+  const readCopy = () => {
+    const locale = typeof options.locale === 'function' ? options.locale() : options.locale;
+    return locale?.split('-')[0] === 'ja' ? labels.ja : labels.en;
+  };
+  let copy: typeof labels.ja | typeof labels.en = readCopy();
   const position = stage.style.position;
   const adjustedMount = document.defaultView?.getComputedStyle(stage).position === 'static';
   if (adjustedMount) stage.style.position = 'relative';
@@ -156,7 +163,8 @@ export function createDsl4StagePoseFeedbackPresenter(options: {
   const scores = element('div', 'pose-scores');
   scores.setAttribute('role', 'group');
   scores.setAttribute('aria-label', copy.scores);
-  content.append(prompt, summary, progress, element('div', '', copy.scores), scores);
+  const scoresHeading = element('div', '', copy.scores);
+  content.append(prompt, summary, progress, scoresHeading, scores);
   const time = element('div', 'pose-time');
   const ring = element('div', 'pose-ring');
   const skip = element('button', '', copy.next);
@@ -174,6 +182,17 @@ export function createDsl4StagePoseFeedbackPresenter(options: {
   let lastVisible = false;
   let meters: {pose: string; value: HTMLElement; bar: HTMLProgressElement}[] = [];
 
+  function applyCopy() {
+    const next = readCopy();
+    if (next === copy) return;
+    copy = next;
+    root.setAttribute('aria-label', copy.region);
+    progress.setAttribute('aria-label', copy.progress);
+    scores.setAttribute('aria-label', copy.scores);
+    setText(scoresHeading, copy.scores);
+    setText(skip, copy.next);
+    skip.setAttribute('aria-label', copy.skip);
+  }
   function setText(node: HTMLElement, text: string) {
     if (node.textContent !== text) node.textContent = text;
   }
@@ -190,6 +209,7 @@ export function createDsl4StagePoseFeedbackPresenter(options: {
         hide();
         return;
       }
+      applyCopy();
       const panel = event.panel;
       const modelClasses = Object.keys(panel?.scores ?? {[event.pose]: 0});
       const configuredClasses = options.classes ?? [];
@@ -198,11 +218,18 @@ export function createDsl4StagePoseFeedbackPresenter(options: {
         ...modelClasses
           .filter((pose) => !configuredClasses.some((entry) => entry.pose === pose))
           .map((pose) => ({pose, label: pose})),
-      ];
-      const key = JSON.stringify([event.target, event.pose, event.stepIndex, classes]);
+      ].map(({pose, label}) => ({pose, label: options.guide?.(pose)?.label ?? label}));
+      const guide = options.guide?.(event.pose);
+      const key = JSON.stringify([
+        event.target,
+        event.pose,
+        event.stepIndex,
+        classes,
+        guide,
+        copy.region,
+      ]);
       if (active !== key) {
         active = key;
-        const guide = options.guide?.(event.pose);
         title.textContent = guide?.title ?? copy.title(event.target);
         hint.textContent = guide?.hint ?? '';
         picture.hidden = !guide?.imageUrl;

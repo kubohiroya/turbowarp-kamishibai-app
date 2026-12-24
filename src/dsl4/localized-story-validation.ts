@@ -294,3 +294,51 @@ export function validateDsl4LocalizedLabels(
   }
   return issues;
 }
+
+/** Every pose the common script names: in its guide, its class list, or an action that waits. */
+export function collectDsl4PoseNames(story: unknown): ReadonlySet<string> {
+  const names = new Set<string>();
+  if (!isRecord(story)) return names;
+  const feedback = isRecord(story.recognition) ? story.recognition.feedback : undefined;
+  if (isRecord(feedback) && isRecord(feedback.guides))
+    for (const pose of Object.keys(feedback.guides)) names.add(pose);
+  function visit(value: unknown) {
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item);
+      return;
+    }
+    if (!isRecord(value)) return;
+    for (const [key, child] of Object.entries(value)) {
+      if (key === 'pose' && typeof child === 'string') names.add(child);
+      if (key === 'poseInputToChangeScene' && isRecord(child))
+        for (const pose of Object.keys(isRecord(child.routes) ? child.routes : child))
+          names.add(pose);
+      visit(child);
+    }
+  }
+  if (isRecord(feedback)) visit(feedback.classes);
+  visit(story.scenes);
+  return names;
+}
+
+/** A translated pose must be one the common script names; a missing translation is allowed. */
+export function validateDsl4LocalizedPoseGuides(
+  localization: Dsl4LocalizedStory,
+  poses: ReadonlySet<string>,
+  maxIssues: number,
+): Dsl4LocalizedTrackIssue[] {
+  const issues: Dsl4LocalizedTrackIssue[] = [];
+  for (const [locale, track] of Object.entries(localization.tracks)) {
+    for (const pose of Object.keys(track.poseGuides ?? {})) {
+      if (poses.has(pose)) continue;
+      if (issues.length >= maxIssues) return issues;
+      issues.push({
+        code: 'K4-LOCALIZATION-POSE-GUIDE-UNKNOWN',
+        message: `Track ${locale} translates the guide of pose ${JSON.stringify(pose)}, which the common script never names`,
+        locale,
+        path: ['poseGuides', pose],
+      });
+    }
+  }
+  return issues;
+}

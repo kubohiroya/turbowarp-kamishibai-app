@@ -22,7 +22,7 @@ test('projects the canonical schema into self-contained draft-07 VALUE editors',
   const valueEditors = definitions.filter(
     ({argument, editorId}) => argument === 'VALUE' && editorId !== 'definition-macro',
   );
-  assert.equal(valueEditors.length, 10);
+  assert.equal(valueEditors.length, 11);
   const roots = [
     'asset',
     'keymap',
@@ -34,6 +34,7 @@ test('projects the canonical schema into self-contained draft-07 VALUE editors',
     'titleScreen',
     'cover',
     'loadingScreen',
+    'localizedPoseGuide',
     'poseRecognition',
   ];
   const samples: unknown[][] = [
@@ -63,6 +64,7 @@ test('projects the canonical schema into self-contained draft-07 VALUE editors',
     [{}, {title: '作品', subtitle: '副題', author: '作者'}, {title: 1}, {unknown: true}],
     [{backdrop: 'Beach'}, {backdrop: 'Beach', bgm: 'Music'}, {}, {backdrop: 1}],
     [{backdrop: 'Beach', costumes: ['Loading']}, {backdrop: 'Beach', costumes: []}, {}],
+    [{title: '題'}, {label: '名', hint: '補足', imageAlt: '絵'}, {}, {title: ' '}, {image: 'A'}],
     [{}, {preview: {mirroring: 'mirrored'}}, {preview: {mirroring: 'invalid'}}, {unknown: 1}],
   ];
   const canonical = new Ajv2020({strict: false, allErrors: true});
@@ -324,7 +326,7 @@ test('registers and releases definition, scene and all core action forms togethe
       },
     },
   });
-  assert.equal(recorded.length, 18);
+  assert.equal(recorded.length, 19);
   assert.deepEqual(JSON.parse(JSON.stringify(recorded)), expected);
   extension!.dispose();
   assert.equal(removed, recorded.length);

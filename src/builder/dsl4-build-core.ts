@@ -532,6 +532,7 @@ export async function buildDsl4RuntimeComponent(options: {
     });
   }
   let usesLabels = false;
+  let usesPoseGuides = false;
   if (storyDocument.localization) {
     const base = readSb3(baseSb3Bytes).project;
     const extensionId =
@@ -553,10 +554,20 @@ export async function buildDsl4RuntimeComponent(options: {
     const supportsLabels = (runtimeExtensionSource ?? baseRuntime).includes(
       '// Kamishibai capabilities: localized-labels-v1',
     );
+    usesPoseGuides =
+      isRecord(tracks) &&
+      Object.values(tracks).some(
+        (track) =>
+          isRecord(track) && isRecord(track.poseGuides) && Object.keys(track.poseGuides).length > 0,
+      );
+    const supportsPoseGuides = (runtimeExtensionSource ?? baseRuntime).includes(
+      '// Kamishibai capabilities: localized-pose-guides-v1',
+    );
     if (
       !sourceDocuments ||
       !featureFlags.dsl4LocalizedStory ||
-      (!localPreviewRuntime && (!capable || (usesLabels && !supportsLabels)))
+      (!localPreviewRuntime &&
+        (!capable || (usesLabels && !supportsLabels) || (usesPoseGuides && !supportsPoseGuides)))
     ) {
       throw new Dsl4BuildError(
         'Localized playback requires embedded language documents and a matching opt-in runtime.',
@@ -989,6 +1000,7 @@ export async function buildDsl4RuntimeComponent(options: {
       needsMacroSource && dsl4ActionMacrosRuntimeCapability,
       storyDocument.localization && 'localized-story-v1',
       usesLabels && 'localized-labels-v1',
+      usesPoseGuides && 'localized-pose-guides-v1',
       needsNarrativeControl && 'narrative-control-v1',
       needsInvalidateSource && 'invalidate-source-v1',
       needsInvalidatedRecognition && dsl4InvalidatedRecognitionPreloadCapability,
