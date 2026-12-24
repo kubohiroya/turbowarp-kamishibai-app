@@ -135,6 +135,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-CAMERA-OPTIONAL-001$/u,
+    title: ['カメラなしでは選べない分岐があります', 'A route cannot be taken without a camera'],
+    explanation: [
+      'カメラ参加を任意にした台本では、ポーズや画像の認識だけに頼る分岐を使えません。',
+      'While taking part with a camera is optional, no route may depend on recognition alone.',
+    ],
+    recovery: [
+      'choice に書き換え、選択肢ごとに pose と、key・touch・button のいずれかを指定してください。',
+      'Use choice instead, and give each option a key, touch, or button besides its pose.',
+    ],
+  },
+  {
     when: /^K4-POSE-MODEL-001$/u,
     title: ['場面に認識モデルの指定がありません', 'The scene does not declare a recognition model'],
     explanation: [

@@ -512,6 +512,7 @@ export function createDsl4RuntimeController({
   >;
   const captions = captionSelection ?? createDsl4CaptionSelection(storyDocument);
   const recognition = (storyDocument.recognition ?? {}) as Readonly<Record<string, unknown>>;
+  const cameraOptional = recognition.camera === 'optional';
   const poseSequenceRecognition = deepFreeze({
     ...defaultPoseSequenceRecognition,
     ...((recognition.sequence ?? {}) as Readonly<Record<string, number>>),
@@ -1567,6 +1568,7 @@ export function createDsl4RuntimeController({
       };
       let skipped = false;
       let timedOut = false;
+      let unavailable: Readonly<{reason: string; message?: string}> | null = null;
       try {
         if (typeof step.skin === 'string') {
           await invokePort('setSkin', {target, skin: step.skin}, stepContext);
@@ -1576,27 +1578,44 @@ export function createDsl4RuntimeController({
         // The model loads in the background from scene entry; wait only while it still loads.
         const modelReady = waitForRecognitionModel(stepContext);
         if (modelReady) {
-          await modelReady;
+          try {
+            await modelReady;
+          } catch (error) {
+            // A story that plays without a camera also plays without its recognition model.
+            if (!cameraOptional || stepController.signal.aborted) throw error;
+            unavailable = {
+              reason: 'model',
+              message: error instanceof Error ? error.message : String(error),
+            };
+          }
           ensureActive(context);
         }
-        const result = await invokePort(
-          'waitForPose',
-          {
-            target,
-            pose: step.pose,
-            stepIndex,
-            stepCount: steps.length,
-            recognitionModel,
-            recognitionMode: 'pose',
-            recognition: cloneValue({
-              ...poseSequenceRecognition,
-              navigation: {allowSkip: allowSkip()},
-            }),
-            ...(cycle === undefined ? {} : {cycle}),
-          },
-          stepContext,
-        );
-        timedOut = isRecord(result) && result.outcome === 'timeout';
+        if (unavailable === null) {
+          const result = await invokePort(
+            'waitForPose',
+            {
+              target,
+              pose: step.pose,
+              stepIndex,
+              stepCount: steps.length,
+              recognitionModel,
+              recognitionMode: 'pose',
+              recognition: cloneValue({
+                ...poseSequenceRecognition,
+                navigation: {allowSkip: allowSkip()},
+              }),
+              ...(cycle === undefined ? {} : {cycle}),
+            },
+            stepContext,
+          );
+          timedOut = isRecord(result) && result.outcome === 'timeout';
+          if (cameraOptional && isRecord(result) && result.outcome === 'unavailable') {
+            unavailable = {
+              reason: String(result.reason),
+              ...(typeof result.message === 'string' ? {message: result.message} : {}),
+            };
+          }
+        }
         if (poseWait.skipRequested && !context.signal.aborted && isCurrent(context.generation)) {
           skipped = true;
         }
@@ -1626,6 +1645,11 @@ export function createDsl4RuntimeController({
       ensureActive(context);
       if (timedOut) {
         emit('pose.step.timeout', {stepIndex, reason: 'deadline'});
+        continue;
+      }
+      if (unavailable) {
+        // Not a success, so the step's sound stays silent; the skin was already applied.
+        emit('pose.step.unavailable', {stepIndex, ...unavailable});
         continue;
       }
       if (typeof step.sound === 'string') {

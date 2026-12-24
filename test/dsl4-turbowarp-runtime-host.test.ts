@@ -2092,6 +2092,118 @@ scenes:
   await hostOf(result).dispose('story-camera-finished');
 });
 
+const optionalCameraStory = `
+kamishibai: '4.0'
+assets:
+  HeroIdle: costume:Hero
+  RescuePose:
+    kind: recognitionModel
+    file: pose-models/rescue
+actors:
+  Hero: HeroIdle
+recognition:
+  camera: optional
+scenes:
+  first:
+    recognitionModel: RescuePose
+    actions:
+      - Hero.pose:
+          steps:
+            - pose: help
+`;
+
+for (const [name, joined, startError, reason] of [
+  ['the viewer declined the camera', false, null, 'declined'],
+  ['the camera cannot be opened', true, new Error('no camera'), 'camera'],
+] as const) {
+  test(`plays a camera-optional story to the end when ${name}`, async () => {
+    const project = await packagedPoseProject(optionalCameraStory);
+    const log: LogEntry[] = [];
+    const fixture = platformFixture(log);
+    fixture.tmComposition.registerPoseModel = ({name: model}: {name: unknown}) => {
+      log.push(['model.register', model]);
+      return {name: model, labels: ['help']};
+    };
+    fixture.tmComposition.startCamera = async () => {
+      log.push(['camera.start']);
+      if (startError) throw startError;
+    };
+    const events: Readonly<Record<string, unknown>>[] = [];
+    const failures: unknown[] = [];
+    const result = await createDsl4TurboWarpRuntimeHost(
+      enabledOptions(project, fixture, {
+        readCameraParticipation: () => joined,
+        onBackgroundActionError: (_error: unknown, detail: {code?: unknown}) =>
+          failures.push(detail.code),
+        onEvent: (event: Readonly<Record<string, unknown>>) => events.push(event),
+      }),
+    );
+    assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+    assert.equal(reported(await hostOf(result).start(), 'the runtime state').status, 'finished');
+    const skipped = events.filter(({type}) => type === 'pose.step.unavailable');
+    assert.deepEqual(
+      skipped.map(({details}) => (details as {reason: unknown}).reason),
+      [reason],
+    );
+    assert.equal(
+      log.some(([event]) => event === 'camera.start'),
+      joined,
+    );
+    if (!joined) {
+      assert.equal(
+        log.some(([event]) => event === 'model.register'),
+        false,
+        'a declined camera must not fetch the model',
+      );
+    }
+    assert.equal(failures.includes('K4-STORY-CAMERA-UNAVAILABLE'), joined);
+    await hostOf(result).dispose('camera-optional');
+  });
+}
+
+test('recognises the pose of a camera-optional story for a viewer who joined', async () => {
+  const project = await packagedPoseProject(optionalCameraStory);
+  const log: LogEntry[] = [];
+  const fixture = platformFixture(log);
+  let cameraRunning = false;
+  fixture.tmComposition.registerPoseModel = ({name}: {name: unknown}) => ({name, labels: ['help']});
+  fixture.tmComposition.startCamera = async () => {
+    log.push(['camera.start']);
+    cameraRunning = true;
+  };
+  fixture.tmComposition.stopCamera = () => {
+    log.push(['camera.stop']);
+    cameraRunning = false;
+  };
+  fixture.tmComposition.isCameraRunning = () => cameraRunning;
+  fixture.tmComposition.confidenceOf = () => 1;
+  let now = 0;
+  const events: unknown[] = [];
+  const result = await createDsl4TurboWarpRuntimeHost(
+    enabledOptions(project, fixture, {
+      readCameraParticipation: () => true,
+      poseNow: () => now,
+      poseSchedule(callback: () => void) {
+        const timer = setImmediate(() => {
+          now += 500;
+          callback();
+        });
+        return () => clearImmediate(timer);
+      },
+      onEvent: (event: Readonly<Record<string, unknown>>) => events.push(event.type),
+    }),
+  );
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+  assert.equal(reported(await hostOf(result).start(), 'the runtime state').status, 'finished');
+  assert.equal(events.includes('pose.step.unavailable'), false);
+  assert.ok(now >= 1000, 'the pose was held until it charged');
+  assert.deepEqual(
+    log.filter(([event]) => String(event).startsWith('camera.')),
+    [['camera.start'], ['camera.stop']],
+  );
+  await hostOf(result).dispose('camera-optional-joined');
+});
+
 test('does not request a camera for a story without a pose recognition action', async () => {
   const project = await packagedProject(waitStory);
   const log: LogEntry[] = [];

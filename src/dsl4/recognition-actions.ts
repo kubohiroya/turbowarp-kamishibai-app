@@ -23,3 +23,14 @@ export function isDsl4RecognitionCommand(command: unknown): boolean {
 export function isDsl4RecognitionSourceCommand(command: string): boolean {
   return isDsl4RecognitionCommand(command) || command.endsWith('.pose');
 }
+
+/** Whether the story lets a viewer play it without a camera (`recognition.camera: optional`). */
+export function isDsl4CameraOptional(storyDocument: unknown) {
+  if (typeof storyDocument !== 'object' || storyDocument === null) return false;
+  const {recognition} = storyDocument as {recognition?: unknown};
+  return (
+    typeof recognition === 'object' &&
+    recognition !== null &&
+    (recognition as {camera?: unknown}).camera === 'optional'
+  );
+}

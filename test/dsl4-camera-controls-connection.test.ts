@@ -9,11 +9,18 @@ import {
   type Dsl4CameraControlsSource,
 } from '../src/dsl4/platform/camera-controls-connection.js';
 import type {Dsl4CameraControlsController} from '../src/dsl4/platform/camera-preview-controls.js';
-import {createFakeDocument, findByAttribute} from './helpers/fake-dom.ts';
+import {createFakeDocument, type FakeElement, findByAttribute} from './helpers/fake-dom.ts';
 
 const require = createRequire(import.meta.url);
 const VirtualMachine = require('scratch-vm');
 let entrySource: Promise<Buffer> | undefined;
+
+function collectButtons(root: FakeElement): FakeElement[] {
+  return [
+    ...(root.tagName === 'BUTTON' ? [root] : []),
+    ...root.children.flatMap((child) => collectButtons(child)),
+  ];
+}
 
 function controls() {
   return {
@@ -30,6 +37,8 @@ interface Entry {
   status: string;
   cameraControls: Dsl4CameraControlsController | null;
   cameraPermissionGate: unknown;
+  cameraChoice: boolean;
+  noteCameraChoice(): void;
   ensureCameraPermissionGate(locale: 'ja' | 'en'): void;
   hideScratchTitle(): void;
   stop(reason: string): Promise<void>;
@@ -45,7 +54,8 @@ interface Entry {
 async function createEntry({
   supported = true,
   stageCameraRotation,
-}: {supported?: boolean; stageCameraRotation?: boolean} = {}) {
+  navigator,
+}: {supported?: boolean; stageCameraRotation?: boolean; navigator?: unknown} = {}) {
   entrySource ??= releaseFixtureFile('playback.js');
   const source = await entrySource;
   const vm = new VirtualMachine();
@@ -79,6 +89,7 @@ async function createEntry({
     document,
     queueMicrotask: (callback: () => void) => microtasks.push(callback),
     ...(supported ? {HTMLUserMediaElement: class {}} : {}),
+    ...(navigator ? {navigator} : {}),
     console: {
       warn: (...items: unknown[]) => errors.push(items),
       error: (...items: unknown[]) => errors.push(items),
@@ -362,6 +373,74 @@ test('contains a late fallback failure inside the queued dependency retry', asyn
     assert.doesNotThrow(() => fixture.flush());
     assert.equal(fixture.errors.length, 1);
   } finally {
+    fixture.vm.quit();
+  }
+});
+
+test('lets the viewer switch the camera of a camera-optional story on and off on any browser', async () => {
+  const track = {stop: vi.fn()};
+  const getUserMedia = vi.fn(async () => ({getTracks: () => [track]}));
+  const fixture = await createEntry({
+    supported: false,
+    navigator: {language: 'ja', mediaDevices: {getUserMedia}},
+  });
+  let running = false;
+  const register = vi.fn(() => controls());
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  try {
+    fixture.entry.frontend = {
+      parse: () => ({
+        ok: true,
+        storyDocument: {
+          recognition: {camera: 'optional'},
+          scenes: [{id: 'pose', actions: [{command: 'pose'}]}],
+        },
+      }),
+    };
+    fixture.vm.runtime.ext_kubohiroyacamerasource = {
+      registerCameraControls: register,
+      isCameraRunning: ({CAMERA_ID}: {CAMERA_ID: string}) => CAMERA_ID === 'pose' && running,
+      adoptCamera: async () => {
+        running = true;
+        return {
+          release: () => {
+            running = false;
+          },
+        };
+      },
+    };
+    fixture.entry.hideScratchTitle();
+    fixture.entry.ensureCameraPermissionGate('ja');
+    assert.equal(register.mock.calls.length, 0, 'one title must not offer two camera controls');
+    const button = () => {
+      const found = collectButtons(fixture.document.body).filter(({textContent}) =>
+        textContent.startsWith('カメラでポーズ参加'),
+      );
+      assert.equal(found.length, 1);
+      return found[0]!;
+    };
+    assert.equal(button().getAttribute('aria-pressed'), 'false');
+    fixture.entry.noteCameraChoice();
+    assert.equal(fixture.entry.cameraChoice, false);
+    assert.equal(getUserMedia.mock.calls.length, 0, 'the title must not ask by itself');
+
+    button().click();
+    await settle();
+    assert.equal(button().getAttribute('aria-pressed'), 'true');
+    button().click();
+    assert.equal(button().getAttribute('aria-pressed'), 'false');
+    assert.equal(track.stop.mock.calls.length, 1, 'switching off stops the camera');
+
+    button().click();
+    await settle();
+    fixture.entry.noteCameraChoice();
+    await fixture.entry.stop('project-restart');
+    assert.equal(running, false, 'preparing the story closes the title camera');
+    assert.equal(fixture.entry.cameraChoice, true, 'the choice outlives the title camera');
+    fixture.vm.runtime.emit('PROJECT_LOADED');
+    assert.equal(fixture.entry.cameraChoice, false, 'another project starts without a choice');
+  } finally {
+    await fixture.entry.stop('test-cleanup');
     fixture.vm.quit();
   }
 });

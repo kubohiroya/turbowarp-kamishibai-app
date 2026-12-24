@@ -296,6 +296,7 @@ function mapPoseRecognitionSource(
   if (!recognitionNode) return;
   sourceMap['/recognition'] = sourceRangeForNode(recognitionNode, lineCounter);
   for (const field of [
+    'camera',
     'idleSound',
     'chargeSound',
     'modelInitialization',

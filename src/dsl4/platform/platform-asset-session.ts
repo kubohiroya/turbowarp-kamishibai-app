@@ -33,6 +33,11 @@ import {
   isDsl4RemotePoseArchiveUrl,
 } from './pose-archive-extractor.js';
 import {createDsl4TMPlatform} from './tm-model-adapter.js';
+import {isDsl4CameraOptional} from '../recognition-actions.js';
+import {
+  createDsl4CameraParticipation,
+  readDsl4SharedPoseCameraRunning,
+} from './camera-participation.js';
 import {
   createDsl4StoryCameraLifecycle,
   storyUsesPoseRecognition,
@@ -276,6 +281,10 @@ export function createDsl4PlatformAssetSession(options: {
   createObjectURL?: (blob: Blob) => string;
   revokeObjectURL?: (url: string) => void;
   onCameraCleanupError?: (error: unknown) => unknown;
+  /** The viewer's choice when a run starts, for `recognition.camera: optional`. */
+  readCameraParticipation?: () => boolean;
+  /** A camera the viewer chose to use stopped being usable; the story goes on without it. */
+  onCameraUnavailable?: (error: unknown) => void;
   onPreviewMirroringChange?: (mode: 'mirrored' | 'unmirrored') => void;
 }) {
   if (!isRecord(options)) throw new TypeError('platform asset session options must be an object');
@@ -287,6 +296,12 @@ export function createDsl4PlatformAssetSession(options: {
     typeof options.onCameraCleanupError !== 'function'
   ) {
     throw new TypeError('onCameraCleanupError must be a function');
+  }
+  if (
+    options.readCameraParticipation !== undefined &&
+    typeof options.readCameraParticipation !== 'function'
+  ) {
+    throw new TypeError('readCameraParticipation must be a function');
   }
   if (typeof options.setLoading !== 'function') {
     throw new TypeError('setLoading must be a function');
@@ -695,6 +710,27 @@ export function createDsl4PlatformAssetSession(options: {
           ...(options.setBusy === undefined ? {} : {setBusy: options.setBusy}),
         })
       : null;
+    const isSharedCameraRunning = () =>
+      readDsl4SharedPoseCameraRunning(
+        (options.runtimeHost as {runtime?: unknown} | undefined)?.runtime,
+      );
+    const cameraParticipation = isDsl4CameraOptional(runtimeComponent.storyDocument)
+      ? createDsl4CameraParticipation({
+          readJoined: options.readCameraParticipation ?? (() => isSharedCameraRunning() === true),
+          isCameraRunning: isSharedCameraRunning,
+          ...(options.onCameraUnavailable === undefined
+            ? {}
+            : {onUnavailable: options.onCameraUnavailable}),
+          ...(options.poseNow === undefined ? {} : {now: options.poseNow as () => number}),
+        })
+      : null;
+    const startStoryCamera =
+      storyCameraLifecycle === null
+        ? null
+        : () =>
+            cameraParticipation === null
+              ? storyCameraLifecycle.start()
+              : cameraParticipation.startCamera(() => storyCameraLifecycle.start());
     // Two declarations disagree without disagreeing on any key: `validateCompositionMethods` keys
     // the composition by the names it checked, and the package declares its optional sources
     // without `| undefined`, which `exactOptionalPropertyTypes` reads as a mismatch.
@@ -729,9 +765,8 @@ export function createDsl4PlatformAssetSession(options: {
       ...(options.poseNow === undefined ? {} : {now: options.poseNow as () => number}),
       ...(options.setBusy === undefined ? {} : {setBusy: options.setBusy}),
       ...(options.setCursor === undefined ? {} : {setCursor: options.setCursor}),
-      ...(storyCameraLifecycle === null
-        ? {}
-        : {ensureCameraStarted: () => storyCameraLifecycle.start()}),
+      ...(startStoryCamera === null ? {} : {ensureCameraStarted: startStoryCamera}),
+      ...(cameraParticipation === null ? {} : {cameraParticipation}),
       ...(poseFeedbackEnabled ? {onPoseState: options.onPoseState} : {}),
       ...(poseFeedbackEnabled && options.readPoseStateBinding !== undefined
         ? {readPoseStateBinding: options.readPoseStateBinding}
@@ -948,12 +983,30 @@ export function createDsl4PlatformAssetSession(options: {
           },
         })
       : null;
+    const isRecognitionModel = (assetId: unknown) => {
+      const asset =
+        typeof assetId === 'string' && Object.hasOwn(storyAssets, assetId)
+          ? storyAssets[assetId]
+          : undefined;
+      return isRecord(asset) && asset.kind === 'recognitionModel';
+    };
     const lifecycle = Object.freeze({
       prepare(
         payload: Readonly<Record<string, unknown>>,
         context: Readonly<Record<string, unknown>>,
       ) {
         if (cleanup.requested) throw disposedError();
+        if (
+          cameraParticipation?.getUnavailableReason() &&
+          Array.isArray(payload.assetIds) &&
+          payload.assetIds.some(isRecognitionModel)
+        ) {
+          // Without a camera nothing recognises, so the models are never fetched.
+          const assetIds = payload.assetIds.filter((assetId) => !isRecognitionModel(assetId));
+          return assetIds.length === 0
+            ? Promise.resolve()
+            : assetLifecycle.prepare(Object.freeze({...payload, assetIds}), context);
+        }
         return assetLifecycle.prepare(payload, context);
       },
       setLoading(
@@ -984,6 +1037,9 @@ export function createDsl4PlatformAssetSession(options: {
       asyncInputComposition,
       poseActionPort,
       storyCameraLifecycle,
+      /** Whether the viewer takes part; null for a story that requires the camera. */
+      cameraParticipation,
+      startStoryCamera,
       posePreviewPort,
       cameraPreviewControlsPort,
       getAssetResource(assetId: unknown) {

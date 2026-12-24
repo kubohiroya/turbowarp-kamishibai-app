@@ -2084,6 +2084,12 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "camera": {
+          "type": "string",
+          "enum": ["required", "optional"],
+          "default": "required",
+          "title": "カメラの使い方"
+        },
         "idleSound": {"$ref": "#/$defs/assetId"},
         "chargeSound": {"$ref": "#/$defs/assetId"},
         "modelInitialization": {"$ref": "#/$defs/poseModelInitialization"},

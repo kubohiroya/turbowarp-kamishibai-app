@@ -502,6 +502,42 @@ bubbleClosePolicies:
 3.2互換設定、両方を指定した設定を受理します。音を指定しなくても`sequence`、`selection`、`feedback`、
 `navigation`、`preview`は独立して設定できます。
 
+### 4.0 カメラ参加の任意化
+
+`recognition.camera`は、上演にカメラが要るかどうかを`required | optional`で指定します。省略時は`required`です。
+`optional`の作品は、カメラを使わない観客も最後まで上演できます。
+
+```yaml
+recognition:
+  camera: optional
+```
+
+`optional`では次のように動きます。
+
+- タイトル画面に「カメラでポーズ参加」のオン・オフボタンを出します。初期値はオフで、タイトルに戻るたびにオフへ戻ります
+- 参加するかどうかは上演を始めた時点のボタンで決まり、その上演の間は変わりません
+- オフのまま始めると、カメラの起動も認識モデルの取得もしません。タイトル画面を出さずに始めた作品も、カメラなしで上演します。ただし、Camera Sourceの共有カメラ`pose`を先に起動していれば参加として扱います
+- `Actor.pose`は、カメラなしでは認識を待たずに次のstepへ進みます。`skin`は適用し、stepの`sound`は鳴らしません
+- 参加を選んだ後でも、カメラの起動の失敗、2秒以上続く切断、認識モデルの取得や認識処理の失敗があれば、カメラなしとして続けます
+
+飛ばしたstepは`pose.step.unavailable`で通知します。`details.reason`は次のいずれかで、時間切れの
+`pose.step.timeout`、スキップの`pose.step.skip`とは別のeventです。
+
+| `reason`      | 意味                                             |
+| ------------- | ------------------------------------------------ |
+| `declined`    | 観客がカメラを使わずに始めた                     |
+| `camera`      | カメラを起動できなかった、または途中で切断された |
+| `model`       | 認識モデルを取得できなかった                     |
+| `recognition` | 認識処理を始められなかった                       |
+
+認識だけに頼る分岐があると、カメラなしの観客が先へ進めません。そのため`optional`の台本では
+`poseInputToChangeScene`と`imageInputToChangeScene`を`K4-CAMERA-OPTIONAL-001`で拒否します。代わりに`choice`を
+使ってください。`choice`はどのoptionにも`key`、`touch`、`button`のいずれかが必須なので、`pose`を併記しても
+カメラなしで選べます。
+
+言語別の文書（`localization.tracks`）を使う作品では、`recognition`を親の台本に直接書いてください。
+タイトル画面は親の台本だけを読むため、`include`先に書くと、最初のタイトル画面にボタンが出ません。
+
 ### 4.1 Poseモデル初期化
 
 `poseRecognition.modelInitialization`は、scene遷移で不要になったPoseモデルの初期化を止め、直近で
@@ -1711,6 +1747,7 @@ JSON Schemaは型、必須項目、未知key、actionの引数形を検証しま
 | `K4-BRANCH-001`          | branchの末尾が`else`ではない                   |
 | `K4-ANCHOR-001`          | `anchor`が文書内で重複                         |
 | `K4-KEY-001`             | navigation keymapと作品内key inputが衝突       |
+| `K4-CAMERA-OPTIONAL-001` | カメラが任意の台本に認識だけの分岐actionがある |
 | `K4-CHOICE-001`          | `choice`の複数optionが同じ入力を使う           |
 | `K4-CHOICE-002`          | `choice`の`timeout.option`がoptionsにない      |
 | `K4-CHOICE-003`          | `choice`のoptionの`label`を描く登場人物がない  |
