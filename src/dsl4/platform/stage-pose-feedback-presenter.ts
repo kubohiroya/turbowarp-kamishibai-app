@@ -169,7 +169,9 @@ export function createDsl4StagePoseFeedbackPresenter(options: {
   time.append(ring, timer);
   card.append(picture, content, time);
   root.append(style, card);
-  container.append(root);
+  // The app shell has no size of its own, and Packager positions it (`.sc-layers > *`). Inside it the
+  // guide would measure itself against an empty box and collapse.
+  stage.append(root);
   let active: string | undefined;
   let lastVisible = false;
   let meters: {pose: string; value: HTMLElement; bar: HTMLProgressElement}[] = [];
