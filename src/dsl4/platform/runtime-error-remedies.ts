@@ -1125,6 +1125,21 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-CAMERA-OPTIONAL-RUNTIME-001$/u,
+    title: [
+      '実行環境が古く、カメラなしの上演に対応していません',
+      'The runtime is too old to play without a camera',
+    ],
+    explanation: [
+      'この実行環境は、カメラを使わないと選んだ観客の上演でもカメラを起動してしまいます。',
+      'This runtime would open the camera even for a viewer who chose to play without it.',
+    ],
+    recovery: [
+      '最新の紙芝居アプリの実行環境で作品を作り直してください。',
+      'Build the story again with a current Kamishibai runtime.',
+    ],
+  },
+  {
     when: /^K4-TITLE-SCREEN-RUNTIME-001$/u,
     title: [
       '表紙に題名と作者を出せない実行環境です',

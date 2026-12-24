@@ -32,6 +32,12 @@ import {
 import {createDsl4RuntimeArtifactDescriptor} from '../runtime-artifact-descriptor.js';
 import {loadDsl4RuntimeComponent} from '../runtime-artifact-loader.js';
 import type {Dsl4SourceFrontend} from '../source-frontend.js';
+import {
+  dsl4OptionalCameraRuntimeCapability,
+  dsl4OptionalCameraRuntimeCode,
+  dsl4OptionalCameraRuntimeMessage,
+  isDsl4CameraOptional,
+} from '../recognition-actions.js';
 import {dsl4RequiredTitleScreenRuntimeCapability} from '../story-document.js';
 import type {Dsl4SubtleCrypto} from '../subtle-crypto.js';
 import {dsl4ScratchPoseFeedbackVariableNames} from './scratch-pose-feedback-adapter.js';
@@ -519,6 +525,18 @@ export async function createDsl4BrowserDistributionSb3(options: {
       'K4-NARRATION-RUNTIME-001',
       'Narration requires a compatible Kamishibai playback runtime.',
     );
+  }
+  if (
+    isDsl4CameraOptional(component.storyDocument) &&
+    !dsl4HasRuntimeCapability(
+      options.runtimeExtensionSource,
+      isRecord(outputProject.extensionURLs)
+        ? outputProject.extensionURLs.kubohiroyakamishibai4
+        : undefined,
+      dsl4OptionalCameraRuntimeCapability,
+    )
+  ) {
+    fail(dsl4OptionalCameraRuntimeCode, dsl4OptionalCameraRuntimeMessage);
   }
   const titleScreenCapability = dsl4RequiredTitleScreenRuntimeCapability(
     component.storyDocument.titleScreen,

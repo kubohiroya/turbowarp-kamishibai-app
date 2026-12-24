@@ -104,6 +104,7 @@ import {
   createDsl4SessionBackingWarningDiagnostic,
 } from '../../dist/dsl4/platform/session-backing-diagnostic.js';
 import {dsl4NarrationRuntimeCapability} from '../../dist/dsl4/narration-capability.js';
+import {dsl4OptionalCameraRuntimeCapability} from '../../dist/dsl4/recognition-actions.js';
 import {dsl4PresentationEffectsRuntimeCapability} from '../../dist/dsl4/presentation-effects-gate.js';
 import {dsl4ActionFragmentsRuntimeCapability} from '../../dist/dsl4/action-fragments.js';
 import {
@@ -845,6 +846,7 @@ class KamishibaiDsl4RuntimeExtension {
   readonly poseCyclesCapability = productionFeatureFlags.dsl4PoseCycles
     ? dsl4PoseCycleRuntimeCapability
     : undefined;
+  readonly optionalCameraCapability = dsl4OptionalCameraRuntimeCapability;
   readonly presentationEffectsCapability = dsl4PresentationEffectsRuntimeCapability;
   /** Block scripts may keep a scene's actions in action fragment documents. */
   readonly actionFragmentsCapability = dsl4ActionFragmentsRuntimeCapability;

@@ -24,6 +24,12 @@ export function isDsl4RecognitionSourceCommand(command: string): boolean {
   return isDsl4RecognitionCommand(command) || command.endsWith('.pose');
 }
 
+/** An older runner opens the camera even for a viewer who declined, so it must not play the story. */
+export const dsl4OptionalCameraRuntimeCapability = '// Kamishibai capabilities: optional-camera-v1';
+export const dsl4OptionalCameraRuntimeCode = 'K4-CAMERA-OPTIONAL-RUNTIME-001';
+export const dsl4OptionalCameraRuntimeMessage =
+  'recognition.camera: optional requires a current Kamishibai playback runtime.';
+
 /** Whether the story lets a viewer play it without a camera (`recognition.camera: optional`). */
 export function isDsl4CameraOptional(storyDocument: unknown) {
   if (typeof storyDocument !== 'object' || storyDocument === null) return false;
