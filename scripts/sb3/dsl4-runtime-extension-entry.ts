@@ -2862,6 +2862,16 @@ class KamishibaiDsl4RuntimeExtension {
     // Each title asks again, so a camera left over from the last performance goes off here.
     this.cameraPermission.release();
     const container = createCameraPermissionMount(document, mount);
+    // As wide as the Stage, so the button can take its size from it. Only the button takes clicks.
+    Object.assign(container.style, {
+      left: '0',
+      right: '0',
+      bottom: '1.5%',
+      transform: 'none',
+      display: 'block',
+      containerType: 'inline-size',
+      pointerEvents: 'none',
+    });
     this.cameraPermissionGate = createDsl4CameraParticipationButton({
       document,
       container,
