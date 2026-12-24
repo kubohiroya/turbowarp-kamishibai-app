@@ -1,5 +1,7 @@
 import {strToU8, unzipSync, zipSync} from 'fflate';
 
+const maxZipEntries = 0xffff;
+
 /** Pack the project's stage (targets without scripts) and its original assets into a VM-loadable archive. */
 export function createDsl4StageArchive(
   project: Readonly<Record<string, unknown>>,
@@ -28,8 +30,7 @@ export function createDsl4StageArchive(
             : null;
     if (!bytes) throw new TypeError('Invalid Standard project file');
     total += bytes.length;
-    if (total > 64 * 1024 * 1024 || Object.keys(archive).length >= 4096)
-      throw new TypeError('Stage assets exceed limit');
+    if (total > 64 * 1024 * 1024) throw new TypeError('Stage assets exceed limit');
     archive[name] = bytes;
   }
   const scratchProject = structuredClone(project) as {
@@ -55,6 +56,10 @@ export function createDsl4StageArchive(
         throw new TypeError(`Stage archive requires original project asset: ${asset.md5ext}`);
     }
   }
+  // The ZIP writer stores the central directory entry count in a 16-bit field.
+  if (Object.keys(archive).length >= maxZipEntries) {
+    throw new TypeError('Stage archive exceeds the ZIP entry limit');
+  }
   const bytes = zipSync({...archive, 'project.json': strToU8(JSON.stringify(scratchProject))});
   if (bytes.length > 64 * 1024 * 1024) throw new TypeError('Stage archive exceeds limit');
   unpackDsl4StageArchive(bytes);
@@ -62,15 +67,10 @@ export function createDsl4StageArchive(
 }
 /** Check entry metadata before inflation to keep copied originals within the same memory bound. */
 export function unpackDsl4StageArchive(bytes: Uint8Array) {
-  let total = 0,
-    count = 0;
+  let total = 0;
   return unzipSync(bytes, {
     filter(entry) {
-      if (
-        ++count > 4096 ||
-        entry.originalSize > 64 * 1024 * 1024 ||
-        (total += entry.originalSize) > 64 * 1024 * 1024
-      )
+      if (entry.originalSize > 64 * 1024 * 1024 || (total += entry.originalSize) > 64 * 1024 * 1024)
         throw new TypeError('Expanded stage archive exceeds limit');
       if (
         entry.name.startsWith('/') ||

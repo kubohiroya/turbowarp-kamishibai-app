@@ -19,6 +19,7 @@ import {addRuntimeBundleCapabilities} from './runtime-bundle-capabilities.ts';
 import {installDsl4PackagedRuntimeComponent} from '../../dist/builder/dsl4-source.js';
 import {createDsl4ProductionSourceFrontend} from '../../dist/builder/dsl4-source-frontend.js';
 import {dsl4StandardProductionFeatureFlags} from '../../dist/dsl4/feature-flags.js';
+import {dsl4UnlimitedAssetCount} from '../../dist/dsl4/asset-count-limit.js';
 import {createDsl4EmbeddedAssetBundle} from '../../dist/dsl4/asset-bundle-descriptor.js';
 import {createDsl4RuntimeArtifactDescriptor} from '../../dist/dsl4/runtime-artifact-descriptor.js';
 import type {RuntimeArtifactSuccess} from '../../dist/dsl4/runtime-artifact-descriptor.js';
@@ -237,7 +238,7 @@ scenes:
 `;
 const limits = Object.freeze({
   maxSourceBytes: 1024 * 1024,
-  maxAssetFiles: 64,
+  maxAssetFiles: dsl4UnlimitedAssetCount,
   maxTotalAssetBytes: 64 * 1024 * 1024,
 });
 const runtimeProfiles = new Set(['authoring', 'playback']);

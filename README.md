@@ -28,7 +28,7 @@ This repository contains the runtime, DSL, CLI and JavaScript APIs, distributabl
 
 ## Choose a Version
 
-|                 | 3.2.3                                           | 4.0.130                                            |
+|                 | 3.2.3                                           | 4.0.131                                            |
 | --------------- | ----------------------------------------------- | -------------------------------------------------- |
 | Status          | Stable for existing 3.1/3.2 stories             | See [release status][current-release]              |
 | Best for        | Workshops, stable use, existing 3.1/3.2 stories | YAML authoring, browser workflows, and the CLI/API |
@@ -36,7 +36,7 @@ This repository contains the runtime, DSL, CLI and JavaScript APIs, distributabl
 | Get it          | [Downloads][downloads]                          | [Downloads][downloads] (SB3)                       |
 | Read on updates | [Published documentation][docs]                 | [4.0 release status][current-release]              |
 
-Version 4.0.130 is a frozen build for YAML authoring and the 4.0 APIs. Check its [release status][current-release] or choose a published build from the downloads page. Use 3.2.3 for existing 3.1/3.2 stories. Published 3.1 and 3.2 stories continue to work without migrating to 4.0.
+Version 4.0.131 is a frozen build for YAML authoring and the 4.0 APIs. Check its [release status][current-release] or choose a published build from the downloads page. Use 3.2.3 for existing 3.1/3.2 stories. Published 3.1 and 3.2 stories continue to work without migrating to 4.0.
 
 ## Try It First
 
@@ -52,11 +52,11 @@ Use 3.2.3 when you need the stable path for an event or an existing 3.1/3.2 stor
 
 ### Use 4.0 for YAML projects
 
-Version 4.0.130 names the document blocks "DSL document" and the entry block "Kamishibai script DSL root", because a document can be shown as YAML or as blocks. Version 4.0.129 keeps the lines you did not change exactly as written when a block edit is saved back to the YAML script. Version 4.0.128 labels the extra-settings scene block "scene [SCENE] extra settings [PROPERTIES]" instead of showing the word JSON. Version 4.0.126 keeps the last screen up when a story that skipped the title menu ends, whether it was started by the "start story without the title menu" block or by the project's startup setting, so a course page can keep its own controls next to the last line. Stories started from the title menu still return to the title. Version 4.0.125 lets learners open the Data Structure Inspector from a choice button in a lesson. Recording starts only when the learner requests it.
+Version 4.0.131 removes the default asset file count limits while retaining byte limits and explicit CLI limits. It also adds optional camera participation and localized pose guidance. Version 4.0.130 names the document blocks "DSL document" and the entry block "Kamishibai script DSL root", because a document can be shown as YAML or as blocks. Version 4.0.129 keeps the lines you did not change exactly as written when a block edit is saved back to the YAML script. Version 4.0.128 labels the extra-settings scene block "scene [SCENE] extra settings [PROPERTIES]" instead of showing the word JSON. Version 4.0.126 keeps the last screen up when a story that skipped the title menu ends, whether it was started by the "start story without the title menu" block or by the project's startup setting, so a course page can keep its own controls next to the last line. Stories started from the title menu still return to the title. Version 4.0.125 lets learners open the Data Structure Inspector from a choice button in a lesson. Recording starts only when the learner requests it.
 
 Version 4.0.124 shows the title of a work whose lines are in language tracks on its title screen, and no longer restarts the story when the click that read its last line reaches the title. Version 4.0.123 makes the settings hat of the palette work in block scripts as well as embedded YAML works, and adds the Kamishibai 4.0 hat and the include block to the palette. Version 4.0.122 also ends the previous runtime when a story made from the downloadable base SB3 is loaded again, so its blocks no longer drop out. Version 4.0.121 keeps one of the two pictures opaque throughout a costume or backdrop crossfade, so a dark sprite no longer looks as if it vanished halfway. Version 4.0.120 lets a scene preview move freely to any action in the scene. Version 4.0.119 keeps the settings of an embedded YAML document under their own settings hat in the script block view. Version 4.0.118 lets actors sit under the settings hat and rewords the Japanese block labels for beginners; a work with actors under the settings hat needs 4.0.118 or later. Version 4.0.117 keeps a video hidden until its first frame is ready, so a work that opens with a video no longer flashes black between the title and the first scene. Version 4.0.116 reads a `stableId` inside a macro body, `repeat` or `forEach` by ignoring it with a warning, and reads the former `STABLEID` input of Block Script blocks. Version 4.0.115 renames the action key `stableId` to `anchor` and uses it for direct links into a story (the old key is still read as a deprecated alias, with a warning), adds `ending.next` to hand a split story on to its next work, warns at 90% of a source limit, and raises the YAML node limit to 65,536. Version 4.0.114 supports named inline text styles and interactive SVG figures in chat and ordinary speech bubbles. See the [authoring guide](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-inline-styles-figures.ja.md).
 
-Version 4.0.111 lets a lesson use [`point`](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-guide-point.ja.md) on a `say` action to identify a control or a block input in Plus Editor. Version 4.0.110 fixes a playback error that could stop long stories when changing scenes. Rebuild existing SB3 files with this version to apply the fix. Version 4.0.109 returns to the title screen when the story ends. In the authoring app, open Settings → Manage story to select a script or build a distribution SB3. Version 4.0.103 lets a long scene take its actions from separate fragment documents with `include: {actions: ...}`. Version 4.0.102 adds `fillColor` and `borderColor` to bubble styles, so each speaker's lines can have their own bubble colour. Version 4.0.101 keeps the title artwork up while a web player loads a work, so the backdrop the work was saved with no longer flashes before the title. Version 4.0.100 can map Teachable Machine pose classes by order. Compatible hosts can still select a runtime at playback; the default build embeds it ([4.0.130 release notes][stable4]).
+Version 4.0.111 lets a lesson use [`point`](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-guide-point.ja.md) on a `say` action to identify a control or a block input in Plus Editor. Version 4.0.110 fixes a playback error that could stop long stories when changing scenes. Rebuild existing SB3 files with this version to apply the fix. Version 4.0.109 returns to the title screen when the story ends. In the authoring app, open Settings → Manage story to select a script or build a distribution SB3. Version 4.0.103 lets a long scene take its actions from separate fragment documents with `include: {actions: ...}`. Version 4.0.102 adds `fillColor` and `borderColor` to bubble styles, so each speaker's lines can have their own bubble colour. Version 4.0.101 keeps the title artwork up while a web player loads a work, so the backdrop the work was saved with no longer flashes before the title. Version 4.0.100 can map Teachable Machine pose classes by order. Compatible hosts can still select a runtime at playback; the default build embeds it ([4.0.131 release notes][stable4]).
 
 ```yaml
 kamishibai: '4.0'
@@ -79,10 +79,10 @@ For practical scripts, asset references, pose models, branches, speech bubbles, 
 
 rc.64 fixes the initial language of the recognition backend settings, following the TurboWarp language or the browser language when the host has no preference. The panel supports English and Japanese, including its accessible labels. Teachable Machine 4.0.2 and backend selection were added in rc.63. The earlier rc.58 fixed preview cleanup for the client’s own stream abort. Stories sealed with rc.51 through rc.55 remain unsupported; rebuild them as source or compiled distributions. Run the following package-install example only after 4.0.46 is available on npm; confirm the [release status][current-release] first.
 
-The [`@kubohiroya/turbowarp-kamishibai-app`](https://www.npmjs.com/package/@kubohiroya/turbowarp-kamishibai-app/v/4.0.130) CLI is intended for CI, reproducible builds, larger projects, and distribution-profile management. Use Node.js 22.18.0 or later (Node.js 24 or later recommended) and pnpm 11, and install the exact version you have validated. The CLI command is `turbowarp-kamishibai`, and `tm-kamishibai` stays as a deprecated alias.
+The [`@kubohiroya/turbowarp-kamishibai-app`](https://www.npmjs.com/package/@kubohiroya/turbowarp-kamishibai-app/v/4.0.131) CLI is intended for CI, reproducible builds, larger projects, and distribution-profile management. Use Node.js 22.18.0 or later (Node.js 24 or later recommended) and pnpm 11, and install the exact version you have validated. The CLI command is `turbowarp-kamishibai`, and `tm-kamishibai` stays as a deprecated alias.
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-kamishibai-app@4.0.130
+pnpm add --save-exact @kubohiroya/turbowarp-kamishibai-app@4.0.131
 pnpm exec turbowarp-kamishibai --help
 pnpm exec turbowarp-kamishibai validate-dsl4 --input opening.k4.yml --format pretty
 pnpm exec turbowarp-kamishibai preview-dsl4 --watch --base kamishibai-4-base.sb3 --project-root . --control-profile production --channel bundled
@@ -107,7 +107,7 @@ YAML + assets → source validation → build-dsl4
     └─ remote-cacheable → SB3 with contract → Runtime Adapter → TurboWarp
 ```
 
-For direct playback in TurboWarp, embed the runtime as in the 4.0.130 example above. On a CLI that supports `--runtime-binding remote-cacheable`, this option requires a host with the Runtime Adapter to select a compatible release before playback.
+For direct playback in TurboWarp, embed the runtime as in the 4.0.131 example above. On a CLI that supports `--runtime-binding remote-cacheable`, this option requires a host with the Runtime Adapter to select a compatible release before playback.
 
 Preview, validation, build, and runtime loading use the same StoryDocument and diagnostics. Local assets are embedded in the story SB3; remote assets declare integrity and a distribution profile; failed builds preserve existing output and replace it only with a validated candidate.
 
@@ -189,5 +189,5 @@ Software and assets copyrighted by this project are licensed under MPL-2.0 unles
 [rc81]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.0-rc.81.md
 [rc82]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.0-rc.82.md
 [rc88]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.0-rc.88.md
-[current-release]: https://github.com/kubohiroya/turbowarp-kamishibai-app/releases/tag/v4.0.130
-[stable4]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.130.md
+[current-release]: https://github.com/kubohiroya/turbowarp-kamishibai-app/releases/tag/v4.0.131
+[stable4]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.131.md

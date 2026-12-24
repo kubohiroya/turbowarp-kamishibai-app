@@ -1,3 +1,4 @@
+import {dsl4CliDefaultLimits} from './dsl4-cli-default-limits.js';
 import {createHash, randomBytes, timingSafeEqual} from 'node:crypto';
 import {watch} from 'node:fs';
 import {readFile} from 'node:fs/promises';
@@ -490,7 +491,11 @@ export function createDsl4LocalPreviewHost(options: {
       `maxProjectJsonBytes must be <= ${dsl4BrowserPreviewArtifactLimits.absoluteMaximums.maxProjectJsonBytes}`,
     );
   }
-  const runtimeMaxAssetFiles = safeInteger(options.maxAssetFiles ?? 64, 'maxAssetFiles', 1);
+  const runtimeMaxAssetFiles = safeInteger(
+    options.maxAssetFiles ?? dsl4CliDefaultLimits.maxAssetFiles,
+    'maxAssetFiles',
+    1,
+  );
   const runtimeMaxTotalAssetBytes = safeInteger(
     options.maxTotalAssetBytes ?? dsl4BrowserPreviewArtifactLimits.defaults.maxTotalAssetBytes,
     'maxTotalAssetBytes',

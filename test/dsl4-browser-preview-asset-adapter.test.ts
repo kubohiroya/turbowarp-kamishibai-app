@@ -254,6 +254,32 @@ test('reads only allowlisted local assets and owns immutable providers until ack
   assert.equal(releases.length > 0, true);
 });
 
+test('previews more than 128 local asset files with the default options', async () => {
+  const events: Record<string, unknown>[] = [];
+  const adapter = createAdapter(events);
+  const svg = encoder.encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
+  const files = Array.from({length: 129}, (_, index) => 'image' + index + '.svg');
+  const definitions = files.map((file, index) => `  Image${index}: {kind: image, file: ${file}}`);
+  const sourceText = [
+    "kamishibai: '4.0'",
+    'assets:',
+    ...definitions,
+    'scenes:',
+    '  opening: []',
+    '',
+  ].join('\n');
+  const assets = project(Object.fromEntries(files.map((file) => [file, svg])));
+  try {
+    await adapter.start(assets.root, context(sourceText));
+    const event = candidateEvent(events);
+    assert.equal(event.validations.length, files.length);
+    const provider = candidateProvider(adapter.getCandidateProvider(event.revision));
+    assert.deepEqual(provider.getFile('Image128', 'image128.svg'), svg);
+  } finally {
+    await adapter.dispose();
+  }
+});
+
 test('extracts a local pose zip before publishing the preview asset provider', async () => {
   const events: Record<string, unknown>[] = [];
   const assets = project({

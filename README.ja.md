@@ -28,7 +28,7 @@ TurboWarp紙芝居は、カメラの前で取ったポーズをきっかけに�
 
 ## どの版を使うか
 
-|                      | 3.2.3                                | 4.0.130                                |
+|                      | 3.2.3                                | 4.0.131                                |
 | -------------------- | ------------------------------------ | -------------------------------------- |
 | 状態                 | 既存3.1／3.2作品向け安定版           | [4.0公開状況][current-release]         |
 | 向いている用途       | 体験会、安定運用、既存の3.1／3.2作品 | YAML台本、ブラウザ制作、CLI／API       |
@@ -36,7 +36,7 @@ TurboWarp紙芝居は、カメラの前で取ったポーズをきっかけに�
 | 入手先               | [ダウンロードページ][downloads]      | [ダウンロードページ][downloads]（SB3） |
 | 変更時に確認する文書 | [公開ドキュメント][docs]             | [4.0公開状況][current-release]         |
 
-4.0.130はYAML制作フローと4.0 APIの凍結済みビルドです。[公開状況][current-release]を確認するか、ダウンロードページの公開済みビルドを使用してください。既存の3.1／3.2作品には引き続き3.2.3を使えます。公開済みの3.1／3.2作品は、4.0へ移行しなくても引き続き利用できます。
+4.0.131はYAML制作フローと4.0 APIの凍結済みビルドです。[公開状況][current-release]を確認するか、ダウンロードページの公開済みビルドを使用してください。既存の3.1／3.2作品には引き続き3.2.3を使えます。公開済みの3.1／3.2作品は、4.0へ移行しなくても引き続き利用できます。
 
 ## まず体験する
 
@@ -52,7 +52,7 @@ TurboWarp紙芝居は、カメラの前で取ったポーズをきっかけに�
 
 ### YAML projectには4.0を使う
 
-4.0.130では、文書のブロック名を「DSL文書」、起点のブロック名を「紙芝居台本DSLの起点」に改めました。文書はYAMLでもブロックでも表示できます。4.0.129では、ブロックで値を変えてYAMLの台本に戻したとき、変えていない行の書き方を元のまま残します。4.0.128では、シーンの設定をまとめて書くブロックの表示名を「シーン [SCENE] 追加の設定 [PROPERTIES]」に改め、「JSON」という語を外しました。4.0.126では、タイトルメニューなしで始めた台本（「タイトルメニューを省略して紙芝居を始める」ブロックや起動設定 story）が終わってもタイトルに戻らず、最後のセリフの画面を残します。タイトルメニューから始めた台本は今までどおりタイトルに戻ります。 4.0.125では教材の選択肢からデータ構造の観察パネルを開けます。記録は学習者が開始します。 4.0.124では、言語ごとの台本を分けた作品でもタイトル画面に作品名が出て、最後のセリフを読んだクリックでタイトルから紙芝居が始まり直さなくなりました。4.0.123では、パレットの「紙芝居の設定」がブロック台本でも組込YAMLでも効くようになり、「紙芝居 4.0」と「ブロックを取り込む」もパレットから取り出せます。4.0.122では、配布用のベースSB3から作った作品でも、読み込み直すとき前のランタイムを片付けるようにし、紙芝居のブロックが外れることがある問題を直しました。4.0.121では、見た目や背景のクロスフェードの途中でも2つの絵のどちらかを不透明に保つため、暗いスプライトが切り替えの途中で一瞬消えたように見えません。4.0.120では、場面のプレビューで、場面内のどの動作の画面へも自由に移れます。4.0.119では、組込YAMLの台本ブロックでも「紙芝居の設定」を使い、設定と話の流れを分けて並べます。4.0.118では、「紙芝居の設定」の下に登場人物を置けるようになり、ブロックの見出しを初心者にもわかる言葉に替えました。登場人物を「紙芝居の設定」に置いた作品を開くには4.0.118以降が必要です。4.0.117では、動画の最初のコマが用意できるまで動画を表示しないため、動画で始まる作品でタイトルから最初の場面に移るときに一瞬真っ黒になりません。4.0.116では、マクロ・`repeat`・`forEach` の中の旧名 `stableId` を警告付きで読み飛ばし、Block Script の旧入力名 `STABLEID` も読みます。4.0.115では、作品の途中の操作から再生を始める直リンクの `anchor`（旧名 `stableId` は非推奨として引き続き読み込み、警告を出します）、分けて配った長編を次の作品へ自動で引き継ぐ `ending.next`、上限の9割で出す警告に対応し、YAMLの項目数の上限を65,536に上げました。4.0.114では、通常の吹き出しと対話形式で名前付き文字スタイルと操作可能なSVG図版に対応します。[台本記述ガイド](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-inline-styles-figures.ja.md)を参照してください。4.0.111では、`say` に [`point`](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-guide-point.ja.md) を付けて、Plus Editor の操作場所を指せます。4.0.110では、長い作品の場面移動で再生が止まる問題を修正しました。既存の配布用SB3には、この版で再生成すると修正が反映されます。4.0.109では、台本の終わりに到達するとタイトル画面に戻ります。作者用アプリでは「設定」→「作品の管理」から台本を開いたり、配布用SB3を作成したりできます。4.0.103では、長い場面の命令列を `include: {actions: ...}` で別文書の断片に分けて取り込めます。4.0.102では、吹き出しのstyleに塗り色`fillColor`と枠色`borderColor`を指定でき、話者ごとに吹き出しの色を変えられます。4.0.101では、Web版のプレーヤーで作品を開いた直後に、保存時のStage背景がタイトルより先に一瞬見えないようにしました。4.0.100では、Teachable Machineのポーズクラスを順番で対応付けられます。対応ホストでは引き続き上演時にランタイムを選べます。既定のビルドは埋め込み方式です（[4.0.130のリリースノート][stable4]）。
+4.0.131では、素材の容量制限とCLIで明示した件数制限を保ち、既定の素材数制限を撤廃しました。カメラを使わずに参加できる設定と、字幕の言語に合わせたポーズ案内も加えました。4.0.130では、文書のブロック名を「DSL文書」、起点のブロック名を「紙芝居台本DSLの起点」に改めました。文書はYAMLでもブロックでも表示できます。4.0.129では、ブロックで値を変えてYAMLの台本に戻したとき、変えていない行の書き方を元のまま残します。4.0.128では、シーンの設定をまとめて書くブロックの表示名を「シーン [SCENE] 追加の設定 [PROPERTIES]」に改め、「JSON」という語を外しました。4.0.126では、タイトルメニューなしで始めた台本（「タイトルメニューを省略して紙芝居を始める」ブロックや起動設定 story）が終わってもタイトルに戻らず、最後のセリフの画面を残します。タイトルメニューから始めた台本は今までどおりタイトルに戻ります。 4.0.125では教材の選択肢からデータ構造の観察パネルを開けます。記録は学習者が開始します。 4.0.124では、言語ごとの台本を分けた作品でもタイトル画面に作品名が出て、最後のセリフを読んだクリックでタイトルから紙芝居が始まり直さなくなりました。4.0.123では、パレットの「紙芝居の設定」がブロック台本でも組込YAMLでも効くようになり、「紙芝居 4.0」と「ブロックを取り込む」もパレットから取り出せます。4.0.122では、配布用のベースSB3から作った作品でも、読み込み直すとき前のランタイムを片付けるようにし、紙芝居のブロックが外れることがある問題を直しました。4.0.121では、見た目や背景のクロスフェードの途中でも2つの絵のどちらかを不透明に保つため、暗いスプライトが切り替えの途中で一瞬消えたように見えません。4.0.120では、場面のプレビューで、場面内のどの動作の画面へも自由に移れます。4.0.119では、組込YAMLの台本ブロックでも「紙芝居の設定」を使い、設定と話の流れを分けて並べます。4.0.118では、「紙芝居の設定」の下に登場人物を置けるようになり、ブロックの見出しを初心者にもわかる言葉に替えました。登場人物を「紙芝居の設定」に置いた作品を開くには4.0.118以降が必要です。4.0.117では、動画の最初のコマが用意できるまで動画を表示しないため、動画で始まる作品でタイトルから最初の場面に移るときに一瞬真っ黒になりません。4.0.116では、マクロ・`repeat`・`forEach` の中の旧名 `stableId` を警告付きで読み飛ばし、Block Script の旧入力名 `STABLEID` も読みます。4.0.115では、作品の途中の操作から再生を始める直リンクの `anchor`（旧名 `stableId` は非推奨として引き続き読み込み、警告を出します）、分けて配った長編を次の作品へ自動で引き継ぐ `ending.next`、上限の9割で出す警告に対応し、YAMLの項目数の上限を65,536に上げました。4.0.114では、通常の吹き出しと対話形式で名前付き文字スタイルと操作可能なSVG図版に対応します。[台本記述ガイド](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-inline-styles-figures.ja.md)を参照してください。4.0.111では、`say` に [`point`](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-guide-point.ja.md) を付けて、Plus Editor の操作場所を指せます。4.0.110では、長い作品の場面移動で再生が止まる問題を修正しました。既存の配布用SB3には、この版で再生成すると修正が反映されます。4.0.109では、台本の終わりに到達するとタイトル画面に戻ります。作者用アプリでは「設定」→「作品の管理」から台本を開いたり、配布用SB3を作成したりできます。4.0.103では、長い場面の命令列を `include: {actions: ...}` で別文書の断片に分けて取り込めます。4.0.102では、吹き出しのstyleに塗り色`fillColor`と枠色`borderColor`を指定でき、話者ごとに吹き出しの色を変えられます。4.0.101では、Web版のプレーヤーで作品を開いた直後に、保存時のStage背景がタイトルより先に一瞬見えないようにしました。4.0.100では、Teachable Machineのポーズクラスを順番で対応付けられます。対応ホストでは引き続き上演時にランタイムを選べます。既定のビルドは埋め込み方式です（[4.0.131のリリースノート][stable4]）。
 
 ```yaml
 kamishibai: '4.0'
@@ -77,10 +77,10 @@ scenes:
 
 rc.64では認識の計算方式画面の初期言語を修正し、TurboWarpの表示言語、未指定ならブラウザ言語を使用します。タイトル・説明・操作ボタン・読み上げ用の名前は英語・日本語に対応し。Teachable Machine 4.0.2と計算方式選択はrc.63で追加しました。以前のrc.58ではpreview終了時の自己abort処理を修正しました。rc.51からrc.55でsealed保存した作品は引き続き利用できないため、元の台本からsourceまたはcompiled配布として再生成してください。以下のnpm例は4.0.46がnpmに公開された後に実行し、事前に[公開状況][current-release]を確認してください。
 
-[`@kubohiroya/turbowarp-kamishibai-app`](https://www.npmjs.com/package/@kubohiroya/turbowarp-kamishibai-app/v/4.0.130)のCLIは、CI、再現可能なbuild、大規模project、配布profileの管理に向いています。Node.js 22.18.0以上（推奨はNode.js 24以上）とpnpm 11を使用し、検証するversionを固定して導入します。CLIコマンド名は`turbowarp-kamishibai`です。`tm-kamishibai`は非推奨の互換aliasとして残ります。
+[`@kubohiroya/turbowarp-kamishibai-app`](https://www.npmjs.com/package/@kubohiroya/turbowarp-kamishibai-app/v/4.0.131)のCLIは、CI、再現可能なbuild、大規模project、配布profileの管理に向いています。Node.js 22.18.0以上（推奨はNode.js 24以上）とpnpm 11を使用し、検証するversionを固定して導入します。CLIコマンド名は`turbowarp-kamishibai`です。`tm-kamishibai`は非推奨の互換aliasとして残ります。
 
 ```bash
-pnpm add --save-exact @kubohiroya/turbowarp-kamishibai-app@4.0.130
+pnpm add --save-exact @kubohiroya/turbowarp-kamishibai-app@4.0.131
 pnpm exec turbowarp-kamishibai --help
 pnpm exec turbowarp-kamishibai validate-dsl4 --input opening.k4.yml --format pretty
 pnpm exec turbowarp-kamishibai preview-dsl4 --watch --base kamishibai-4-base.sb3 --project-root . --control-profile production --channel bundled
@@ -108,7 +108,7 @@ YAML + 素材 → 台本の検証 → build-dsl4
     └─ remote-cacheable → 実行契約入りのSB3 → Runtime Adapter → TurboWarp
 ```
 
-TurboWarpで直接開く場合は、上の4.0.130の例のようにランタイムを埋め込みます。対応CLIで `--runtime-binding remote-cacheable` を指定した作品は、[Runtime Adapter](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-runtime-binding.ja.md) が再生時に互換版を選びます。
+TurboWarpで直接開く場合は、上の4.0.131の例のようにランタイムを埋め込みます。対応CLIで `--runtime-binding remote-cacheable` を指定した作品は、[Runtime Adapter](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/dsl4-runtime-binding.ja.md) が再生時に互換版を選びます。
 
 preview、validator、builder、runtime loaderは同じStoryDocumentと診断を使います。local assetは作品SB3へ埋め込み、remote assetはintegrityと配布profileを明示します。build失敗時は既存成果物を保持し、検証済みcandidateだけを置き換えます。
 
@@ -189,5 +189,5 @@ pnpm verify:quick
 [rc81]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.0-rc.81.md
 [rc82]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.0-rc.82.md
 [rc88]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.0-rc.88.md
-[current-release]: https://github.com/kubohiroya/turbowarp-kamishibai-app/releases/tag/v4.0.130
-[stable4]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.130.md
+[current-release]: https://github.com/kubohiroya/turbowarp-kamishibai-app/releases/tag/v4.0.131
+[stable4]: https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/releases/v4.0.131.md

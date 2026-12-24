@@ -1,3 +1,4 @@
+import {dsl4UnlimitedAssetCount} from '../asset-count-limit.js';
 import {createDsl4BrowserTurboWarpPlatform} from '../browser-turbowarp-components.js';
 import {composeBubbleStyles} from '../bubble-style.js';
 import {createTurboWarpBubbleComposition} from '@kubohiroya/turbowarp-bubble/turbowarp-adapter';
@@ -469,7 +470,7 @@ export function createDsl4BlockIconPreviewRuntime(options: {
   const host = options.vm as PreviewVm;
   const limits = {
     maxSourceBytes: options.limits?.maxSourceBytes ?? 1024 * 1024,
-    maxAssetFiles: options.limits?.maxAssetFiles ?? 64,
+    maxAssetFiles: options.limits?.maxAssetFiles ?? dsl4UnlimitedAssetCount,
     maxTotalAssetBytes: options.limits?.maxTotalAssetBytes ?? 64 * 1024 * 1024,
     // Playback allows the back commands, so a story whose keymap uses them must preview too.
     historyNavigationAvailable: true,
