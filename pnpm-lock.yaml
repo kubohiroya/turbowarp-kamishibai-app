@@ -120,8 +120,8 @@ importers:
         specifier: ^0.39.0
         version: 0.39.0(supports-color@7.2.0)
       '@kubohiroya/turbowarp-plus-site-header':
-        specifier: 0.3.0
-        version: 0.3.0
+        specifier: 0.4.0
+        version: 0.4.0
       '@kubohiroya/vite-plugin-turbowarp-extension':
         specifier: ^1.0.2
         version: 1.0.2(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(terser@5.51.4)(yaml@2.9.1))
@@ -517,8 +517,8 @@ packages:
     resolution: {integrity: sha512-EnCeCZOUzMxSZQcWH1JTgDcvehRy5VtQ/GZYQfTZuSbMorwStfcb+26dMPUQSzSnWsSIAsOECUMZARAxFrQ+hg==}
     engines: {node: ^22.18.0 || >=24}
 
-  '@kubohiroya/turbowarp-plus-site-header@0.3.0':
-    resolution: {integrity: sha512-GA5SjhWkBRUaB5sgOdAo/lUZDMww52MCK/AyWAFzquVYQqhBdxrbOvq7/yrEtCKR2BBsVoZTS65hgnQ55NE3Kw==}
+  '@kubohiroya/turbowarp-plus-site-header@0.4.0':
+    resolution: {integrity: sha512-dyCz/EfQ+TWHjqrwNv/YtEMvNvlwBk2wYjU603AfFvbTjYMUCLOgdgNU+5raqrZMozWIzDKy+75try/70POblQ==}
     engines: {node: '>=22.18.0'}
 
   '@kubohiroya/turbowarp-kvs@0.7.3':
@@ -4050,7 +4050,7 @@ snapshots:
 
   '@kubohiroya/turbowarp-extension-manifest@0.10.2': {}
 
-  '@kubohiroya/turbowarp-plus-site-header@0.3.0': {}
+  '@kubohiroya/turbowarp-plus-site-header@0.4.0': {}
 
   '@kubohiroya/turbowarp-kvs@0.7.3': {}
 
