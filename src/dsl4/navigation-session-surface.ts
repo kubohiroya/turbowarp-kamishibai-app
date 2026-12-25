@@ -52,6 +52,8 @@ export interface Dsl4NavigationSessionSurface {
   detachStagePointer(): unknown;
   dispatchCommand(command: string): unknown;
   resumePlayback?(): Promise<void>;
+  /** Finish the active pose step if the story allows it; preview doubles may omit it. */
+  skipPose?(): boolean;
   handleKeyDown(event: Readonly<Record<string, unknown>>): boolean;
   handlePointerUp(event: Readonly<Record<string, unknown>>): unknown;
   whenInputIdle(): Promise<unknown>;

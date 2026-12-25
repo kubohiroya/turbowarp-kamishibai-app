@@ -48,7 +48,7 @@ interface StandardRuntimeHost {
   dispose(reason: string): unknown;
   hasPendingCleanup?(): boolean;
   resumePlayback?(): unknown;
-  dispatchCommand?(command: string): unknown;
+  skipPose?(): unknown;
 }
 
 /**
@@ -593,9 +593,7 @@ export async function createDsl4StandardAppShell(
   const poseFeedbackPresenter: Record<string, unknown> = {
     onSkip() {
       try {
-        void Promise.resolve(runtimeOwner?.dispatchCommand?.('navigation.nextAction')).catch(
-          () => {},
-        );
+        runtimeOwner?.skipPose?.();
       } catch {
         // The panel may be clicked as the owning session is stopping.
       }

@@ -1638,6 +1638,17 @@ export function createDsl4NavigationSession({
       return controller.rejectActionInvocation(error);
     },
     dispatchCommand,
+    /**
+     * Finish the active pose step from the guide panel's own button. The button only shows where the
+     * story allows skipping, so unlike a key it also works while a scene is seen for the first time.
+     */
+    skipPose() {
+      if (disposed || persistence.isBusy() || navigationOperation || sessionDiagnostic)
+        return false;
+      if (!controller.canRehearsalSkip('rehearsal.skipPose')) return false;
+      void controller.skipPose();
+      return true;
+    },
     resumePlayback,
     attach: inputAdapter.attach,
     attachStagePointer: inputAdapter.attachPointer,
