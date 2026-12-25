@@ -2443,6 +2443,10 @@ export async function createDsl4TurboWarpRuntimeHost(options: TurboWarpRuntimeHo
       ensureActive();
       return session.dispatchCommand(command);
     },
+    skipPose() {
+      ensureActive();
+      return session.skipPose?.() ?? false;
+    },
     resumePlayback() {
       ensureActive();
       return session.resumePlayback?.();

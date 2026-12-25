@@ -1946,3 +1946,74 @@ scenes:
   // The action before the target ran (the replay does not wait on timed actions), the target did not.
   assert.equal(calls.includes(3), false);
 });
+
+test.each([true, false])(
+  'the guide panel button skips a pose in an unseen scene only when the story allows it (%s)',
+  async (allowSkip) => {
+    const storyDocument = parseStory(`
+kamishibai: '4.0'
+controls: {keymaps: {production: {Space: navigation.nextAction}}}
+assets:
+  HeroIdle: costume:Hero
+  RescuePose: {kind: recognitionModel, file: pose-models/rescue}
+actors: {Hero: HeroIdle}
+recognition:
+  navigation: {allowSkip: ${allowSkip}}
+scenes:
+  rescue:
+    recognitionModel: RescuePose
+    actions:
+      - Hero.pose: {steps: [{pose: first}, {pose: second}]}
+      - wait: 30
+`);
+    const poses: string[] = [];
+    let waits = 0;
+    let blocked = 0;
+    const untilAbort = (signal: AbortSignal) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener(
+          'abort',
+          () => reject(Object.assign(new Error('cancelled'), {name: 'AbortError'})),
+          {once: true},
+        );
+      });
+    const session = requireSession(
+      createDsl4NavigationSession({
+        storyDocument,
+        controlProfile: 'production',
+        poseNavigationPolicyEnabled: true,
+        sceneProgress: {hasCompleted: () => false, complete() {}, onBlocked: () => blocked++},
+        port: {
+          waitForPose({pose}: {pose: string}, {signal}: {signal: AbortSignal}) {
+            poses.push(pose);
+            return untilAbort(signal);
+          },
+          wait(_payload: unknown, {signal}: {signal: AbortSignal}) {
+            waits += 1;
+            return untilAbort(signal);
+          },
+        },
+      }),
+    ) as RuntimeSessionMembers & {skipPose(): boolean};
+    const run = session.start();
+    await waitFor(() => poses.length === 1, 'the first pose did not start');
+
+    session.handleKeyDown(keyEvent('Space'));
+    await session.whenInputIdle();
+    assert.equal(blocked, 1, 'a key still cannot rush a first viewing');
+    assert.deepEqual(poses, ['first']);
+
+    assert.equal(session.skipPose(), allowSkip);
+    if (allowSkip) {
+      await waitFor(() => poses.length === 2, 'the second pose did not start');
+      assert.equal(session.skipPose(), true);
+      await waitFor(() => waits === 1, 'the action after the poses did not start');
+      assert.equal(session.skipPose(), false, 'the button does nothing outside a pose');
+      assert.equal(waits, 1);
+    }
+    session.stop('test-cleanup');
+    await run;
+    await session.dispose();
+    assert.equal(session.skipPose(), false);
+  },
+);
