@@ -1,3 +1,4 @@
+import {dsl4UnlimitedAssetCount} from './asset-count-limit.js';
 import {isDsl4BlockStoryProject} from './settings-hats.js';
 import {validateKamishibaiEmbeddedYamlRoot} from './embedded-yaml-root-validation.js';
 import {createKamishibaiGraphDocumentProvider} from './embedded-yaml-graph-provider.js';
@@ -73,7 +74,7 @@ const BUNDLE = 'kubohiroyakamishibai4';
 const COMPONENT = 'kubohiroyakamishibairuntime4';
 const limits = Object.freeze({
   maxSourceBytes: 1024 * 1024,
-  maxAssetFiles: 4096,
+  maxAssetFiles: dsl4UnlimitedAssetCount,
   maxTotalAssetBytes: 128 * 1024 * 1024,
 });
 const record = (value: unknown): value is JsonObject =>

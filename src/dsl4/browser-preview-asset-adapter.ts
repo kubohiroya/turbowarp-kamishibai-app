@@ -1,3 +1,4 @@
+import {dsl4UnlimitedAssetCount} from './asset-count-limit.js';
 import {validateDsl4AssetCandidate} from './asset-candidate-validator.js';
 import {classifyDsl4AssetReload, createDsl4AssetReloadSnapshot} from './asset-reload-policy.js';
 import {createDsl4AssetSnapshotWatch} from './asset-snapshot-watch.js';
@@ -17,7 +18,7 @@ import {createDsl4RetryableCleanup} from './retryable-cleanup.js';
 const sha256SRI = /^sha256-[A-Za-z0-9+/]{43}=$/u;
 
 export const dsl4BrowserPreviewAssetDefaults = deepFreeze({
-  maxFiles: 128,
+  maxFiles: dsl4UnlimitedAssetCount,
   maxFileBytes: 20_971_520,
   maxTotalBytes: 67_108_864,
   maxImagePixels: 16_777_216,

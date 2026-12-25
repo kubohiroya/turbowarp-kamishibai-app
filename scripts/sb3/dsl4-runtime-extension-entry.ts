@@ -16,6 +16,7 @@ import {
   localizeDsl4ExtensionInfo,
   withDsl4PaletteGroups,
 } from '../../dist/dsl4/block-palette-i18n.js';
+import {dsl4UnlimitedAssetCount} from '../../dist/dsl4/asset-count-limit.js';
 import {assertKamishibaiDocumentSourceReady} from '../../dist/dsl4/embedded-yaml-view-state.js';
 import {
   createEmbeddedYamlDocumentMenu,
@@ -208,9 +209,9 @@ const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
 const stopAllScreenBackdropGraceMs = 500;
 const limits = Object.freeze({
   maxSourceBytes: 1024 * 1024,
-  maxAssetFiles: 64,
+  maxAssetFiles: dsl4UnlimitedAssetCount,
   maxTotalAssetBytes: 64 * 1024 * 1024,
-  maxSelectedEntries: 1024,
+  maxSelectedEntries: dsl4UnlimitedAssetCount,
   maxSelectedDirectoryDepth: 32,
 });
 const runtimeErrorTitles = Object.freeze({

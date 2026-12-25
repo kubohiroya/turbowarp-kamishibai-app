@@ -105,7 +105,7 @@
         "maxScenes": 512,
         "maxActionsPerScene": 1024,
         "maxTotalActions": 4096,
-        "maxAssets": 1024,
+        "maxAssets": 9007199254740991,
         "maxDiagnostics": 100,
         "maxRelatedLocations": 8
       }
@@ -140,7 +140,7 @@
       "maxScenes": 512,
       "maxActionsPerScene": 1024,
       "maxTotalActions": 4096,
-      "maxAssets": 1024
+      "maxAssets": 9007199254740991
     }
   },
   "diagnosticProjectionPolicy": {

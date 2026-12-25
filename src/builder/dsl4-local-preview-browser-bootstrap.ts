@@ -7,7 +7,7 @@ import {createDsl4LocalPreviewBrowserClient} from './dsl4-local-preview-browser-
 
 export const dsl4LocalPreviewBrowserBootstrapDefaults = deepFreeze({
   maxSourceBytes: dsl4CliDefaultLimits.maxSourceBytes,
-  maxAssetFiles: 64,
+  maxAssetFiles: dsl4CliDefaultLimits.maxAssetFiles,
   maxTotalAssetBytes: dsl4BrowserPreviewArtifactLimits.defaults.maxTotalAssetBytes,
 });
 

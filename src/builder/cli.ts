@@ -333,12 +333,12 @@ DSL 4.0 preview-dsl4 options:
 DSL 4.0 common limit options (when supported):
   --max-source-bytes N       Maximum source bytes (default: 1048576)
   --max-asset-file-bytes N   Maximum bytes per asset file (default: 16777216)
-  --max-asset-files N        Maximum asset files/pose entries (default: 256)
+  --max-asset-files N        Optional maximum asset files/pose entries (default: no count limit)
   --max-total-asset-bytes N  Maximum total asset bytes (default: 134217728)
 
 Omit these four options for normal projects. The source limit is the current fixed
 canonical maximum. Review memory, disk, and network impact before raising asset limits;
-browser preview currently caps source bytes and asset files at their defaults.
+browser preview currently caps source bytes at their default.
 
 DSL 4.0 project source options (when supported):
   --source FILE             Override the root-level entry source
