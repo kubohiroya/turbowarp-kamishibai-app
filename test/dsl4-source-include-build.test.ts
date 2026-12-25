@@ -758,3 +758,30 @@ scenes: {opening: [{wait: 1}]}
     await rm(directory, {recursive: true, force: true});
   }
 });
+
+test('builds a story that darkens the other actors only with a runtime that can', async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'dsl4-pose-dim-others-build-'));
+  try {
+    await writeFile(
+      path.join(directory, 'story.k4.yml'),
+      `kamishibai: '4.0'
+assets: {HeroIdle: costume:Hero}
+actors: {Hero: HeroIdle}
+recognition: {feedback: {mode: presenter, dimOthers: {actors: [Hero]}}}
+controls: {keymaps: {production: {Space: navigation.nextAction}}}
+scenes: {opening: [{wait: 1}]}
+`,
+    );
+    const build = (capability: string) =>
+      buildDsl4RuntimeComponent(
+        buildOptions(directory, {
+          channel: 'bundled',
+          baseSb3Bytes: baseSb3(`// Kamishibai capabilities: ${capability}\n`),
+        }),
+      );
+    await assert.rejects(build('optional-camera-v1'), {code: 'K4-POSE-DIM-OTHERS-RUNTIME-001'});
+    await build('pose-dim-others-v1');
+  } finally {
+    await rm(directory, {recursive: true, force: true});
+  }
+});

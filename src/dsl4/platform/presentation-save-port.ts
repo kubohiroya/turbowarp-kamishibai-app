@@ -42,7 +42,10 @@ export function createDsl4PresentationSavePort({
   stageOverlay,
   media,
   finalizePrevious,
+  readEffects = (target) => ({...(target as Target).effects}),
 }: {
+  /** An actor's own effects, without what is only shown for the moment. */
+  readEffects?: (target: unknown) => Record<string, number>;
   targets: () => readonly {key: string; target: unknown}[];
   video: () => Dsl4VideoActionPort | null;
   finalizePrevious?: () => unknown | Promise<unknown>;
@@ -85,7 +88,7 @@ export function createDsl4PresentationSavePort({
         direction: target.direction ?? 90,
         visible: target.visible ?? true,
         costume,
-        effects: {...target.effects},
+        effects: readEffects(target),
         layer: target.getLayerOrder?.() ?? index,
       };
     });

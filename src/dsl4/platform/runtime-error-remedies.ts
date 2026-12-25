@@ -1125,6 +1125,21 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     ],
   },
   {
+    when: /^K4-POSE-DIM-OTHERS-RUNTIME-001$/u,
+    title: [
+      '実行環境が古く、ほかの登場人物を暗くする指定に対応していません',
+      'The runtime is too old to darken the other actors',
+    ],
+    explanation: [
+      'この実行環境は、台本の dimOthers の指定を読めません。',
+      'This runtime cannot read the dimOthers declaration of the story.',
+    ],
+    recovery: [
+      '最新の紙芝居アプリの実行環境で作品を作り直してください。',
+      'Build the story again with a current Kamishibai runtime.',
+    ],
+  },
+  {
     when: /^K4-CAMERA-OPTIONAL-RUNTIME-001$/u,
     title: [
       '実行環境が古く、カメラなしの上演に対応していません',
@@ -1983,6 +1998,18 @@ const remedies: readonly Dsl4ErrorRemedyEntry[] = [
     recovery: [
       'presentation.captions.default には modes に含まれる表示形式を指定してください。',
       'Set presentation.captions.default to a layout listed in modes.',
+    ],
+  },
+  {
+    when: /^K4-POSE-FEEDBACK-ACTOR-001$/u,
+    title: ['暗くする登場人物が見つかりません', 'An actor to darken does not exist'],
+    explanation: [
+      'dimOthers の actors に、台本にない登場人物の名前があります。',
+      'The actors of dimOthers include a name the story does not declare.',
+    ],
+    recovery: [
+      '台本の actors にある名前に直してください。',
+      'Use a name that is declared in the actors of the story.',
     ],
   },
   {

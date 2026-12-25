@@ -431,6 +431,15 @@ export function validateDsl4Semantics(
         });
       seenClasses.add(pose);
     }
+    const dimOthers = feedback.dimOthers as {actors: string[]} | undefined;
+    for (const [index, actor] of (dimOthers?.actors ?? []).entries()) {
+      if (Object.hasOwn((story.actors ?? {}) as object, actor)) continue;
+      issues.push({
+        code: 'K4-POSE-FEEDBACK-ACTOR-001',
+        path: `${recognitionPath}.feedback.dimOthers.actors[${index}]`,
+        message: `Unknown actor ${diagnosticValue(actor)}`,
+      });
+    }
     const guides = (feedback.guides ?? {}) as Record<string, {image?: string}>;
     for (const [pose, guide] of Object.entries(guides)) {
       if (guide.image === undefined) continue;

@@ -3161,6 +3161,32 @@
           ],
           "title": "ポーズ案内パネル"
         },
+        "dimOthers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "actors"
+          ],
+          "title": "ポーズ中に、ほかの登場人物を暗くする",
+          "properties": {
+            "actors": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/id"
+              },
+              "title": "暗くする登場人物"
+            },
+            "brightness": {
+              "type": "number",
+              "minimum": -100,
+              "maximum": 0,
+              "default": -50,
+              "title": "明るさの変化"
+            }
+          }
+        },
         "theme": {
           "$ref": "#/$defs/stagePoseTheme"
         },
@@ -13177,6 +13203,52 @@
               "$ref": "#/$defs/storyConstantReference"
             }
           ]
+        },
+        "dimOthers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "actors"
+          ],
+          "title": "ポーズ中に、ほかの登場人物を暗くする",
+          "properties": {
+            "actors": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/editorAction_id"
+                  },
+                  {
+                    "$ref": "#/$defs/editorScopedNarrative_reference"
+                  },
+                  {
+                    "$ref": "#/$defs/storyConstantReference"
+                  }
+                ]
+              },
+              "title": "暗くする登場人物"
+            },
+            "brightness": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": -100,
+                  "maximum": 0,
+                  "default": -50,
+                  "title": "明るさの変化"
+                },
+                {
+                  "$ref": "#/$defs/editorScopedNarrative_reference"
+                },
+                {
+                  "$ref": "#/$defs/storyConstantReference"
+                }
+              ]
+            }
+          }
         },
         "theme": {
           "$ref": "#/$defs/editorAction_stagePoseTheme"
