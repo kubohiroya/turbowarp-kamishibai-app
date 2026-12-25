@@ -36,7 +36,7 @@ const runtimeLimits = Object.freeze({
 });
 const packagerLimits = Object.freeze({
   maxArchiveBytes: 1024 * 1024 * 1024,
-  maxArchiveEntries: 16_384,
+  maxArchiveEntries: 65_534,
   maxArchiveEntryBytes: 512 * 1024 * 1024,
   maxArchiveExpandedBytes: 1024 * 1024 * 1024,
   ...runtimeLimits,

@@ -1,5 +1,6 @@
 import {unzipSync} from 'fflate';
 
+import {dsl4MaxZipEntries} from '../dsl4/asset-count-limit.js';
 import {
   dsl4BrowserTurboWarpStageDefaults,
   dsl4BrowserTurboWarpStageMaximumProjectBytes,
@@ -25,13 +26,13 @@ const standardRuntimeExtensionId = 'kubohiroyakamishibai4';
 
 export const dsl4BrowserRuntimeComponentDefaults = deepFreeze({
   maxProjectBytes: dsl4BrowserTurboWarpStageDefaults.maxProjectBytes,
-  maxArchiveEntries: 4096,
+  maxArchiveEntries: dsl4MaxZipEntries,
   maxProjectJsonBytes: dsl4BrowserPreviewArtifactLimits.defaults.maxProjectJsonBytes,
 });
 
 export const dsl4BrowserRuntimeComponentMaximums = deepFreeze({
   maxProjectBytes: dsl4BrowserTurboWarpStageMaximumProjectBytes,
-  maxArchiveEntries: 16_384,
+  maxArchiveEntries: dsl4MaxZipEntries,
   maxProjectJsonBytes: dsl4BrowserPreviewArtifactLimits.absoluteMaximums.maxProjectJsonBytes,
 });
 

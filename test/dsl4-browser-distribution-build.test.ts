@@ -306,6 +306,26 @@ test('builds the same verified distribution without its YAML under the compiled 
   );
 });
 
+test('builds an open project with more than 4096 files and still honors an explicit limit', async () => {
+  const files = Object.fromEntries(
+    Array.from({length: 4097}, (_, index) => [`asset-${index}.svg`, Uint8Array.of(1)]),
+  );
+  const options = {
+    projectFiles: {'project.json': strToU8(JSON.stringify(menuProject())), ...files},
+    runtimeComponent: await runtimeComponent(),
+    sourceFrontend: frontend,
+    maxSourceBytes,
+    maxAssetFiles,
+    maxTotalAssetBytes,
+    subtleCrypto: webcrypto.subtle,
+  };
+  const result = await createDsl4BrowserDistributionSb3(options);
+  assert.ok(Object.keys(unzipSync(result.bytes)).length >= 4098);
+  await assert.rejects(createDsl4BrowserDistributionSb3({...options, maxArchiveEntries: 4097}), {
+    code: 'K4-BROWSER-BUILD-ARCHIVE-LIMIT',
+  });
+});
+
 test('rejects unsafe or over-limit open-project archives before building', async () => {
   const component = await runtimeComponent();
   const options = {

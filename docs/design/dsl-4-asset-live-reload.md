@@ -70,9 +70,9 @@ not call `loadProject()` and therefore does not remove editor-added assets.
 
 The browser uses non-overlapping 500 ms foreground polling, a 5 s hidden-page interval, a 100 ms quiet
 window, 50 ms retry, and a 2 s stability timeout. A stable candidate requires two reads with the same
-file set, bytes, and SHA-256 integrity. The initial limits are 128 files, 20 MiB per file, 64 MiB total,
+file set, bytes, and SHA-256 integrity. The default limits are 20 MiB per file, 64 MiB total,
 16,777,216 image pixels, 1,800 audio seconds, 8 channels, 192 kHz, and two concurrent decode tasks.
-Callers may select lower positive limits but may not omit limits.
+The file count has no default limit. Callers may select lower positive limits.
 
 YAML-first and file-first additions converge on the same candidate. Missing, partial, unstable,
 permission-denied, or invalid inputs retain the last-known-good generation and keep watching the exact
@@ -133,7 +133,7 @@ two reads. Hidden pages use a 5 s interval. An unstable save retries every 50 ms
 current generation remains active throughout. The implementation serializes reads and validation, so
 the effective decode concurrency is one and stays below the contract ceiling of two.
 
-The initial finite ceilings are 128 files, 20 MiB per file, 64 MiB total, 16,777,216 image pixels,
+The default ceilings are 20 MiB per file, 64 MiB total, 16,777,216 image pixels,
 1,800 audio seconds, 8 channels, and 192 kHz. A pose bundle is currently an unpacked directory with
 exactly `model.json`, `metadata.json`, and one weights `.bin`. The adapter does not persist directory
 handles, scan for undeclared files, or watch VM-owned project asset mutation as an independent

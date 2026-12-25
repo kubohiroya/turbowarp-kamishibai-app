@@ -174,8 +174,8 @@ config／lockはproject内のsymlinkでない`.json`通常file、source manifest
 二回読み取った内容とfile状態が一致した場合だけ採用する。JSON／pretty出力にはURL、providerのlocal
 path、source本文、machine-local absolute pathを含めない。
 
-主要4上限はCLIの有限デフォルト（source 256 KiB、単一asset 16 MiB、256 files、asset合計
-128 MiB）を使用する。通常のcommand例では省略し、asset規模がデフォルトを超える場合だけ確認後に
+主要4上限はCLIのデフォルト（source 1 MiB、単一asset 16 MiB、asset合計128 MiB、file件数は
+制限なし）を使用する。SB3全体のfile数はZIP形式の都合で65,534件までである。通常のcommand例では省略し、asset規模がデフォルトを超える場合だけ確認後に
 対応する上限をoverrideする。
 
 ## 6. lock generation

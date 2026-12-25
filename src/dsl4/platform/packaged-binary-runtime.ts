@@ -1,4 +1,4 @@
-import {dsl4UnlimitedAssetCount} from '../asset-count-limit.js';
+import {dsl4MaxZipEntries, dsl4UnlimitedAssetCount} from '../asset-count-limit.js';
 import {
   claimDsl4PackagerEntrySource,
   createDsl4BinaryEntryProviderFromPackagerSource,
@@ -14,7 +14,7 @@ const directSurfaces = new Set(['zip', 'electron']);
 
 export const dsl4PackagedBinaryRuntimeMaximums = deepFreeze({
   maxArchiveBytes: 1024 * 1024 * 1024,
-  maxArchiveEntries: 16_384,
+  maxArchiveEntries: dsl4MaxZipEntries,
   maxArchiveEntryBytes: 512 * 1024 * 1024,
   maxArchiveExpandedBytes: 1024 * 1024 * 1024,
   maxAssetFiles: dsl4UnlimitedAssetCount,

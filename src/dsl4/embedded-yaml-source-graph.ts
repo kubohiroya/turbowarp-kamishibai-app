@@ -1,3 +1,4 @@
+import {dsl4UnlimitedAssetCount} from './asset-count-limit.js';
 import {rebindDsl4AssetBundleReferences} from './asset-bundle-references.js';
 import {createDsl4SourceGraph, dsl4SourceGraphDefaultLimits} from './source-graph.js';
 import {createDsl4SourceGraphFrontend} from './source-graph-frontend.js';
@@ -424,7 +425,7 @@ export async function composeGraphComponentFromProjection<T extends ObjectRecord
     ? metadata.implicitProjectAssets.filter((id): id is string => typeof id === 'string')
     : [];
   await rebindDsl4AssetBundleReferences(built.story, assets, {
-    maxFiles: 4096,
+    maxFiles: dsl4UnlimitedAssetCount,
     maxFileBytes: 128 * 1024 * 1024,
     maxTotalBytes: 128 * 1024 * 1024,
     subtleCrypto: options.subtleCrypto,

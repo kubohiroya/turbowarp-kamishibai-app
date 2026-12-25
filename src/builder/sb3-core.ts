@@ -1,5 +1,6 @@
 import {strFromU8, strToU8, unzipSync, zipSync} from 'fflate';
 
+import {dsl4MaxZipEntries} from '../dsl4/asset-count-limit.js';
 import {fixedZipTimestamp} from './constants.js';
 import {Sb3BuilderError} from './errors.js';
 
@@ -70,6 +71,10 @@ export function serializeSb3(
         if (right === 'project.json') return 1;
         return left.localeCompare(right, 'en');
       }),
+  );
+  assert(
+    Object.keys(orderedEntries).length <= dsl4MaxZipEntries,
+    `An SB3 can contain at most ${dsl4MaxZipEntries} files.`,
   );
   return zipSync(orderedEntries, {level: 6, mtime: fixedZipTimestamp});
 }

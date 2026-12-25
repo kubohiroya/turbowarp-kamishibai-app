@@ -16,7 +16,7 @@ import {
   localizeDsl4ExtensionInfo,
   withDsl4PaletteGroups,
 } from '../../dist/dsl4/block-palette-i18n.js';
-import {dsl4UnlimitedAssetCount} from '../../dist/dsl4/asset-count-limit.js';
+import {dsl4MaxZipEntries, dsl4UnlimitedAssetCount} from '../../dist/dsl4/asset-count-limit.js';
 import {assertKamishibaiDocumentSourceReady} from '../../dist/dsl4/embedded-yaml-view-state.js';
 import {
   createEmbeddedYamlDocumentMenu,
@@ -211,7 +211,7 @@ const limits = Object.freeze({
   maxSourceBytes: 1024 * 1024,
   maxAssetFiles: dsl4UnlimitedAssetCount,
   maxTotalAssetBytes: 64 * 1024 * 1024,
-  maxSelectedEntries: dsl4UnlimitedAssetCount,
+  maxSelectedEntries: dsl4MaxZipEntries,
   maxSelectedDirectoryDepth: 32,
 });
 const runtimeErrorTitles = Object.freeze({
