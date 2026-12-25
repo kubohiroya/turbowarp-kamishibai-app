@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {test} from 'vitest';
 import {createDsl4SourceFrontend} from '../src/dsl4/source-frontend.js';
@@ -24,9 +25,21 @@ const main =
   controls.replaceAll('\n', '\r\n') +
   'scenes:\r\n  opening:\r\n    - wait: 1\r\n    - goto: next\r\n';
 const moduleSource = '# module exact\r\nscenes:\r\n  next:\r\n    - wait: 2\r\n';
+const imageId = (index: number) => `Image${String(index).padStart(5, '0')}`;
+const imageAssets = (count: number) =>
+  count === 0
+    ? ''
+    : 'assets:\n' +
+      Array.from(
+        {length: count},
+        (_, i) => `  ${imageId(i)}: {kind: image, file: ${i}.svg}\n`,
+      ).join('');
 const files = {'main.k4.yml': main, 'parts/next.k4.yml': moduleSource};
-async function fixture() {
-  const text = "kamishibai: '4.0'\n" + controls + 'scenes:\n  opening:\n    - wait: 1\n';
+const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
+const svgIntegrity = `sha256-${createHash('sha256').update(svg).digest('base64')}`;
+async function fixture(images = 0) {
+  const text =
+    "kamishibai: '4.0'\n" + controls + imageAssets(images) + 'scenes:\n  opening:\n    - wait: 1\n';
   const parsed = frontend.parse(text, {sourceId: 'owner-main'});
   assert.equal(parsed.ok, true, JSON.stringify(parsed.diagnostics));
   const story = (parsed as unknown as {storyDocument: Record<string, unknown>}).storyDocument;
@@ -47,12 +60,26 @@ async function fixture() {
   const assets = await createDsl4EmbeddedAssetBundle(
     story,
     {
-      manifest: {formatVersion: 1, assets: []},
+      manifest: {
+        formatVersion: 1,
+        assets: Array.from({length: images}, (_, index) => ({
+          id: imageId(index),
+          kind: 'image',
+          loading: 'eager',
+          source: {
+            type: 'file',
+            inputPath: `${index}.svg`,
+            mode: 'file',
+            files: [{path: `${index}.svg`, size: svg.length, integrity: svgIntegrity}],
+          },
+        })),
+      },
       getFile() {
-        throw Error('No asset expected');
+        if (images === 0) throw Error('No asset expected');
+        return svg;
       },
     },
-    {maxFiles: 4096, maxTotalBytes: 128 * 1024 * 1024},
+    {maxFiles: Math.max(images, 1), maxTotalBytes: 128 * 1024 * 1024},
   );
   return {
     source,
@@ -237,6 +264,15 @@ test('rejects per-file, file-count, and aggregate limits before composition', as
     }),
     {code: 'K4-SOURCE-DOCUMENTS-LIMIT'},
   );
+});
+test('composes a story split into documents with more than 4096 asset files', async () => {
+  const count = 4097;
+  const record = await create({
+    entryPath: 'main.k4.yml',
+    files: {...files, 'main.k4.yml': main + imageAssets(count)},
+  });
+  const composed = await composeGraphComponent(await fixture(count), record, frontend);
+  assert.equal((composed.assets as unknown as {files: unknown[]}).files.length, count);
 });
 test('does not add asset definitions absent from the existing strict asset bundle', async () => {
   const added = main.replace(

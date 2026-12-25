@@ -1,6 +1,5 @@
+import {dsl4MaxZipEntries} from '../asset-count-limit.js';
 import {strToU8, unzipSync, zipSync} from 'fflate';
-
-const maxZipEntries = 0xffff;
 
 /** Pack the project's stage (targets without scripts) and its original assets into a VM-loadable archive. */
 export function createDsl4StageArchive(
@@ -56,8 +55,8 @@ export function createDsl4StageArchive(
         throw new TypeError(`Stage archive requires original project asset: ${asset.md5ext}`);
     }
   }
-  // The ZIP writer stores the central directory entry count in a 16-bit field.
-  if (Object.keys(archive).length >= maxZipEntries) {
+  // project.json is added below.
+  if (Object.keys(archive).length >= dsl4MaxZipEntries) {
     throw new TypeError('Stage archive exceeds the ZIP entry limit');
   }
   const bytes = zipSync({...archive, 'project.json': strToU8(JSON.stringify(scratchProject))});

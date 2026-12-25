@@ -1,4 +1,4 @@
-import {dsl4UnlimitedAssetCount} from '../asset-count-limit.js';
+import {dsl4MaxZipEntries} from '../asset-count-limit.js';
 import {createDsl4EmbeddedAssetBundle} from '../asset-bundle-descriptor.js';
 import {createDsl4RuntimeArtifactDescriptor} from '../runtime-artifact-descriptor.js';
 import {loadDsl4RuntimeComponent} from '../runtime-artifact-loader.js';
@@ -15,7 +15,8 @@ import {extractDsl4PoseArchive, isDsl4PoseArchivePath} from './pose-archive-extr
 const storyFilenamePattern = /\.(?:k4|kamishibai)\.ya?ml$/iu;
 
 export const dsl4BrowserStorySelectionDefaults = Object.freeze({
-  maxEntries: dsl4UnlimitedAssetCount,
+  // No story can hold more files, and a wrongly dropped folder has to stop somewhere.
+  maxEntries: dsl4MaxZipEntries,
   maxDepth: 32,
 });
 

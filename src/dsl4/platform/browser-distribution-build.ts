@@ -1,3 +1,4 @@
+import {dsl4MaxZipEntries} from '../asset-count-limit.js';
 import {
   dsl4StoryUsesPoseCycles,
   dsl4PoseCycleRuntimeCapability,
@@ -47,7 +48,7 @@ import type {Dsl4SubtleCrypto} from '../subtle-crypto.js';
 import {dsl4ScratchPoseFeedbackVariableNames} from './scratch-pose-feedback-adapter.js';
 
 export const dsl4BrowserDistributionBuildDefaults = Object.freeze({
-  maxArchiveEntries: 4096,
+  maxArchiveEntries: dsl4MaxZipEntries,
   maxArchiveBytes: 256 * 1024 * 1024,
   maxProjectBytes: 16 * 1024 * 1024,
 });
@@ -663,6 +664,12 @@ export async function createDsl4BrowserDistributionSb3(options: {
     fail(
       'K4-BROWSER-BUILD-ARCHIVE-LIMIT',
       `Generated SB3 entries exceed the ${maxArchiveBytes}-byte build limit`,
+    );
+  }
+  if (Object.keys(orderedArchive).length > maxArchiveEntries) {
+    fail(
+      'K4-BROWSER-BUILD-ARCHIVE-LIMIT',
+      `Generated SB3 must contain at most ${maxArchiveEntries} files`,
     );
   }
   const bytes = new Uint8Array(zipSync(orderedArchive, {level: 6}));
