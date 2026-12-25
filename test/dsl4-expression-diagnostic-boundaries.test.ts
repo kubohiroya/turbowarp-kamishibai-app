@@ -122,6 +122,15 @@ scenes:
   assert.doesNotMatch(JSON.stringify(result.diagnostics), /score = 1/u);
 });
 
+test('parses a story with more than 1024 asset definitions by default', () => {
+  const assets = Array.from({length: 1025}, (_, index) => `  Image${index}: backdrop`);
+  const source = ["kamishibai: '4.0'", 'assets:', ...assets, 'scenes: {opening: []}', ''].join(
+    '\n',
+  );
+  const result = frontend().parse(source);
+  assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+});
+
 test('enforces adopted source, YAML, scene, action, and asset limits with stable diagnostics', () => {
   assert.deepEqual(dsl4SourceFrontendDefaultLimits, {
     maxCanonicalSourceBytes: 1_048_576,
@@ -131,7 +140,7 @@ test('enforces adopted source, YAML, scene, action, and asset limits with stable
     maxScenes: 512,
     maxActionsPerScene: 1_024,
     maxTotalActions: 4_096,
-    maxAssets: 1_024,
+    maxAssets: Number.MAX_SAFE_INTEGER,
     maxDiagnostics: 100,
     maxRelatedLocations: 8,
   });

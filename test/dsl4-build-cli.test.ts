@@ -390,6 +390,65 @@ test('builds one deterministic self-contained SB3 and revalidates the installed 
   });
 });
 
+test('builds more than 256 asset files by default and still enforces explicit limits', async () => {
+  await withFixture(async (fixture) => {
+    const assets = Array.from(
+      {length: 257},
+      (_, index) => ['Image' + index, index + '.svg'] as const,
+    );
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+    for (const [, file] of assets) {
+      await writeFile(path.join(fixture.directory, file), svg);
+    }
+    const definitions = assets.map(([id, file]) => `  ${id}: {kind: backdrop, file: ${file}}`);
+    await writeFile(
+      fixture.sourcePath,
+      [
+        "kamishibai: '4.0'",
+        'assets:',
+        ...definitions,
+        'controls:',
+        '  keymaps:',
+        '    production:',
+        '      Space: navigation.nextAction',
+        'scenes:',
+        '  opening:',
+        '    - stage: Image256',
+        '',
+      ].join('\n'),
+    );
+
+    const args = withoutDefaultLimitOptions(cliArguments(fixture));
+    const result = await runCli(args, {stdout: captureWrites()});
+    const {project} = readSb3(await readFile(outputPathOf(result, 'the many-asset build')));
+    const loaded = loadedComponent(
+      await loadDsl4RuntimeComponent(project, frontend, dsl4CliDefaultLimits),
+      'the many-asset component',
+    );
+    assert.equal(loaded.ok, true, JSON.stringify(loaded.diagnostics));
+    assert.deepEqual(loaded.getAssetFile('Image256', '256.svg'), new TextEncoder().encode(svg));
+
+    const exact = await runCli([...args, '--max-asset-files', '257'], {stdout: captureWrites()});
+    assert.equal(
+      outputPathOf(exact, 'the exact file limit'),
+      outputPathOf(result, 'default limit'),
+    );
+
+    await assert.rejects(
+      runCli([...args, '--max-asset-files', '256'], {stdout: captureWrites()}),
+      /Asset snapshot exceeds maxFiles/u,
+    );
+    await assert.rejects(
+      runCli([...args, '--max-asset-file-bytes', '24'], {stdout: captureWrites()}),
+      /exceeds maxFileBytes/u,
+    );
+    await assert.rejects(
+      runCli([...args, '--max-total-asset-bytes', '2000'], {stdout: captureWrites()}),
+      /Asset snapshot exceeds maxTotalBytes/u,
+    );
+  });
+});
+
 test('builds the only root .k4.yml without a manifest and does not create one', async () => {
   await withFixture(async (fixture) => {
     await rm(fixture.sourceManifestPath);

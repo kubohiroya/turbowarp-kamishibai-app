@@ -28,6 +28,17 @@ test('stage archive keeps original assets, drops scripts and extensions, and rej
   assert.equal(project.targets[0]!.blocks.hat.opcode, 'event_whenflagclicked');
 });
 
+test('preserves more than 4096 original files within the byte budget', () => {
+  const contents = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+  const files = Object.fromEntries(
+    Array.from({length: 4097}, (_, index) => [`asset-${index}.svg`, contents]),
+  );
+  const archive = createDsl4StageArchive({targets: []}, files);
+  const unpacked = unpackDsl4StageArchive(archive.bytes);
+  assert.equal(Object.keys(unpacked).length, 4098);
+  assert.equal(strFromU8(unpacked['asset-4096.svg']!), contents);
+});
+
 test('stage archive rejects oversized entry metadata before inflation', () => {
   // A stored entry: fflate 0.8.4 rejects a deflated entry that claims an impossible
   // expansion ratio before the filter runs, so only a stored entry reaches our own limit.

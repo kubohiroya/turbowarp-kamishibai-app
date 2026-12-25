@@ -1,3 +1,4 @@
+import {dsl4UnlimitedAssetCount} from '../asset-count-limit.js';
 import {
   claimDsl4PackagerEntrySource,
   createDsl4BinaryEntryProviderFromPackagerSource,
@@ -16,7 +17,7 @@ export const dsl4PackagedBinaryRuntimeMaximums = deepFreeze({
   maxArchiveEntries: 16_384,
   maxArchiveEntryBytes: 512 * 1024 * 1024,
   maxArchiveExpandedBytes: 1024 * 1024 * 1024,
-  maxAssetFiles: 4096,
+  maxAssetFiles: dsl4UnlimitedAssetCount,
   maxAssetFileBytes: 512 * 1024 * 1024,
   maxTotalAssetBytes: 512 * 1024 * 1024,
   maxCompressionRatio: 200,
@@ -75,8 +76,7 @@ export function resolveDsl4PackagerSessionPolicy(surface: string) {
 
 /**
  * A successful build has already enforced the author-selected CLI limits. At runtime, raise the
- * normal release defaults only as far as the signed descriptor requires, while retaining a fixed
- * browser safety ceiling.
+ * normal release defaults as far as the signed descriptor requires, subject to browser byte limits.
  */
 function resolveAssetLimits(
   descriptor: Record<string, unknown>,
@@ -93,10 +93,7 @@ function resolveAssetLimits(
     declaredFileBytes = Math.max(declaredFileBytes, Number(file.size));
   }
   return deepFreeze({
-    maxAssetFiles: Math.min(
-      Math.max(defaultFiles, files.length),
-      dsl4PackagedBinaryRuntimeMaximums.maxAssetFiles,
-    ),
+    maxAssetFiles: Math.max(defaultFiles, files.length),
     maxAssetFileBytes: Math.min(
       Math.max(defaultBytes, declaredFileBytes),
       dsl4PackagedBinaryRuntimeMaximums.maxAssetFileBytes,

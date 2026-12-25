@@ -1,3 +1,4 @@
+import {dsl4UnlimitedAssetCount} from './asset-count-limit.js';
 import {Dsl4StoryConstantError, resolveDsl4StoryConstants} from './story-constants.js';
 import {Dsl4ActionMacroError, findDsl4ActionMacroPath} from './action-macros.js';
 import {forEachDsl4ActionFragmentInclude} from './action-fragments.js';
@@ -51,7 +52,7 @@ export const dsl4SourceFrontendDefaultLimits = Object.freeze({
   maxScenes: 512,
   maxActionsPerScene: 1_024,
   maxTotalActions: 4_096,
-  maxAssets: 1_024,
+  maxAssets: dsl4UnlimitedAssetCount,
   maxDiagnostics: 100,
   maxRelatedLocations: 8,
 });

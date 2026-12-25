@@ -1,3 +1,4 @@
+import {dsl4UnlimitedAssetCount} from '../asset-count-limit.js';
 import {createDsl4EmbeddedAssetBundle} from '../asset-bundle-descriptor.js';
 import {createDsl4RuntimeArtifactDescriptor} from '../runtime-artifact-descriptor.js';
 import {loadDsl4RuntimeComponent} from '../runtime-artifact-loader.js';
@@ -14,7 +15,7 @@ import {extractDsl4PoseArchive, isDsl4PoseArchivePath} from './pose-archive-extr
 const storyFilenamePattern = /\.(?:k4|kamishibai)\.ya?ml$/iu;
 
 export const dsl4BrowserStorySelectionDefaults = Object.freeze({
-  maxEntries: 1024,
+  maxEntries: dsl4UnlimitedAssetCount,
   maxDepth: 32,
 });
 
