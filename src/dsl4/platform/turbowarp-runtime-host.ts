@@ -19,6 +19,7 @@ import {
   createDsl4PresentationEffectPort,
   type Dsl4PresentationEffectSurface,
 } from './presentation-effect-port.js';
+import {createDsl4PoseDimOthers, readDsl4PoseDimOthers} from './pose-dim-others.js';
 import {createDsl4PresentationSavePort} from './presentation-save-port.js';
 import {createDsl4StageOverlayTransitionPort} from './turbowarp-transition-port.js';
 import {
@@ -726,6 +727,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
   let stageOverlay: ReturnType<typeof createDsl4StageOverlayTransitionPort> | null = null;
   let svgTextPlatform: ReturnType<typeof createDsl4SvgTextPlatform> | null = null;
   let bubblePlatform: ReturnType<typeof createDsl4BubblePlatform> | null = null;
+  let poseDimOthers: ReturnType<typeof createDsl4PoseDimOthers> | null = null;
   let scratchPoseFeedbackAdapter: ReturnType<typeof createDsl4ScratchPoseFeedbackAdapter> | null =
     null;
   let poseFeedbackPresenter: ReturnType<typeof createDsl4PoseFeedbackPresenter> | null = null;
@@ -870,6 +872,16 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     }
     if (scratchPoseFeedbackAdapter) {
       poseStateObservers.push(scratchPoseFeedbackAdapter.onPoseState);
+    }
+    const dimOthers = readDsl4PoseDimOthers(
+      (component.storyDocument.recognition as {feedback?: unknown} | undefined)?.feedback,
+    );
+    if (dimOthers && featureFlags.dsl4PoseFeedbackModes) {
+      poseDimOthers = createDsl4PoseDimOthers({
+        ...dimOthers,
+        resolveActor: (actorId) => actorPlatform?.resolveActor(actorId),
+      });
+      poseStateObservers.push(poseDimOthers.onPoseState);
     }
     if (feedbackMode === 'presenter') {
       if (options.poseFeedbackPresenter !== undefined) {
@@ -1470,6 +1482,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
           target: activeActorPlatform.resolveActor(key),
         })),
       ],
+      ...(poseDimOthers === null ? {} : {readEffects: poseDimOthers.readOwnEffects}),
       video: () => videoPort,
       stageOverlay: activeStageOverlay,
       media: createDsl4PresentationMediaSave({
@@ -1974,6 +1987,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         () => actorPlatform?.dispose(),
         () => scratchPoseFeedbackAdapter?.dispose(),
         () => poseFeedbackPresenter?.dispose(),
+        () => poseDimOthers?.dispose(),
         () => cameraPreviewControls?.dispose(),
         () => hostPort.dispose?.(),
         () => runtimeExpressionComposition?.releaseAll(),
@@ -2026,6 +2040,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
         () => actorPlatform?.dispose(),
         () => scratchPoseFeedbackAdapter?.dispose(),
         () => poseFeedbackPresenter?.dispose(),
+        () => poseDimOthers?.dispose(),
         () => cameraPreviewControls?.dispose(),
         () => {
           if (isRecord(hostPortCandidate) && typeof hostPortCandidate.dispose === 'function')

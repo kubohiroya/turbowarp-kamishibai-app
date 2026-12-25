@@ -759,6 +759,19 @@ poseGuides:
 
 `theme`では `background`、`text`、`secondaryText`、`border`、`waiting`、`matching`、`inactive`、`button` に6桁または8桁の16進色を指定できます。`cornerRadius` は0〜40px、`density` は `compact` または `comfortable` です。各作品が配色や余白を変更しても、認識条件は `sequence` の指定に従います。
 
+`dimOthers` を指定すると、ポーズを待つ間だけ、だれのポーズをまねるかが目立つように、ほかの登場人物を暗くします。案内パネルを使わない `mode` でも使えます。
+
+```yaml
+recognition:
+  feedback:
+    mode: presenter
+    dimOthers:
+      actors: [Kichi, Hachi, Kuma, Matsu]
+      brightness: -50   # 省略時は -50。0〜-100
+```
+
+`actors` には、暗くしたい登場人物を並べます。いまポーズを待っている登場人物は自動で除くので、全員を書いてかまいません。背景と、ここに書かない小物や字幕は変わりません。ポーズが成立したとき、飛ばしたとき、時間切れのときに、元の明るさへ戻します。カメラを使わない上演では暗くしません。暗い間に保存しても、元の明るさで保存します。台本にない名前は `K4-POSE-FEEDBACK-ACTOR-001`、この指定に対応していない実行環境への組み込みは `K4-POSE-DIM-OTHERS-RUNTIME-001` で拒否します。
+
 `requireTopMatch: true` のときは、対象が最上位で信頼度がしきい値以上の間に進捗が貯まります。同点ではモデルのクラス順を使用します。期限はカメラと認識の準備後に始まります。`timeoutSeconds` を指定したパネルは円弧で残り時間を表示します。期限切れは成立音を鳴らさず次のステップへ進みます。
 
 `waiting`／`charging`の間だけ表示し、`completed`／`cancelled`では値を0へ戻して領域を隠します。terminal
@@ -1764,6 +1777,7 @@ JSON Schemaは型、必須項目、未知key、actionの引数形を検証しま
 | `K4-ANCHOR-001`          | `anchor`が文書内で重複                         |
 | `K4-KEY-001`             | navigation keymapと作品内key inputが衝突       |
 | `K4-CAMERA-OPTIONAL-001` | カメラが任意の台本に認識だけの分岐actionがある |
+| `K4-POSE-FEEDBACK-ACTOR-001` | `dimOthers`の`actors`に台本にない登場人物がある |
 | `K4-CHOICE-001`          | `choice`の複数optionが同じ入力を使う           |
 | `K4-CHOICE-002`          | `choice`の`timeout.option`がoptionsにない      |
 | `K4-CHOICE-003`          | `choice`のoptionの`label`を描く登場人物がない  |
