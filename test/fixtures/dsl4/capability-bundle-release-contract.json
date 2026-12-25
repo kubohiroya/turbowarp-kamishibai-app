@@ -3,7 +3,7 @@
   "issue": 266,
   "standardArtifact": {
     "series": "4.0",
-    "version": "4.0.132",
+    "version": "4.0.133",
     "extensionId": "kubohiroyakamishibai4",
     "runtimeComponentId": "kubohiroyakamishibairuntime4",
     "integration": "static-extension-bundle",
@@ -311,7 +311,7 @@
     "immutableStates": ["frozen", "published"],
     "npmDistTag": "latest",
     "githubPrerelease": false,
-    "recommendedStableVersion": "4.0.132"
+    "recommendedStableVersion": "4.0.133"
   },
   "rollbackOrder": [
     "disable-default-off-feature-surface",
