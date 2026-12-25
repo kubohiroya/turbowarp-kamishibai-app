@@ -37,6 +37,10 @@ import {
   dsl4OptionalCameraRuntimeCode,
   dsl4OptionalCameraRuntimeMessage,
   isDsl4CameraOptional,
+  dsl4PoseDimOthersRuntimeCapability,
+  dsl4PoseDimOthersRuntimeCode,
+  dsl4PoseDimOthersRuntimeMessage,
+  usesDsl4PoseDimOthers,
 } from '../recognition-actions.js';
 import {dsl4RequiredTitleScreenRuntimeCapability} from '../story-document.js';
 import type {Dsl4SubtleCrypto} from '../subtle-crypto.js';
@@ -537,6 +541,18 @@ export async function createDsl4BrowserDistributionSb3(options: {
     )
   ) {
     fail(dsl4OptionalCameraRuntimeCode, dsl4OptionalCameraRuntimeMessage);
+  }
+  if (
+    usesDsl4PoseDimOthers(component.storyDocument) &&
+    !dsl4HasRuntimeCapability(
+      options.runtimeExtensionSource,
+      isRecord(outputProject.extensionURLs)
+        ? outputProject.extensionURLs.kubohiroyakamishibai4
+        : undefined,
+      dsl4PoseDimOthersRuntimeCapability,
+    )
+  ) {
+    fail(dsl4PoseDimOthersRuntimeCode, dsl4PoseDimOthersRuntimeMessage);
   }
   const titleScreenCapability = dsl4RequiredTitleScreenRuntimeCapability(
     component.storyDocument.titleScreen,

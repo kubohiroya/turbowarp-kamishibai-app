@@ -56,6 +56,10 @@ import {
   dsl4OptionalCameraRuntimeCode,
   dsl4OptionalCameraRuntimeMessage,
   isDsl4CameraOptional,
+  dsl4PoseDimOthersRuntimeCapability,
+  dsl4PoseDimOthersRuntimeCode,
+  dsl4PoseDimOthersRuntimeMessage,
+  usesDsl4PoseDimOthers,
 } from '../dsl4/recognition-actions.js';
 import type {Dsl4SubtleCrypto} from '../dsl4/subtle-crypto.js';
 import {
@@ -581,6 +585,7 @@ export async function buildDsl4RuntimeComponent(options: {
   const textInterpolationCapability = dsl4RequiredTextInterpolationRuntimeCapability(storyDocument);
   const titleScreenCapability = dsl4RequiredTitleScreenRuntimeCapability(storyDocument.titleScreen);
   const needsOptionalCamera = isDsl4CameraOptional(storyDocument);
+  const needsPoseDimOthers = usesDsl4PoseDimOthers(storyDocument);
   const needsMacroSource = parsed.usesActionMacros && distributionProfile === 'source';
   if (
     (needsPoseCycles ||
@@ -590,6 +595,7 @@ export async function buildDsl4RuntimeComponent(options: {
       textInterpolationCapability ||
       titleScreenCapability ||
       needsOptionalCamera ||
+      needsPoseDimOthers ||
       needsMacroSource) &&
     !localPreviewRuntime
   ) {
@@ -672,6 +678,19 @@ export async function buildDsl4RuntimeComponent(options: {
       throw new Dsl4BuildError(dsl4OptionalCameraRuntimeMessage, {
         stage: 'dsl4-runtime-capability',
         code: dsl4OptionalCameraRuntimeCode,
+      });
+    }
+    if (
+      needsPoseDimOthers &&
+      !dsl4HasRuntimeCapability(
+        runtimeExtensionSource,
+        runtimeUrl,
+        dsl4PoseDimOthersRuntimeCapability,
+      )
+    ) {
+      throw new Dsl4BuildError(dsl4PoseDimOthersRuntimeMessage, {
+        stage: 'dsl4-runtime-capability',
+        code: dsl4PoseDimOthersRuntimeCode,
       });
     }
     if (
@@ -997,6 +1016,7 @@ export async function buildDsl4RuntimeComponent(options: {
       textInterpolationCapability,
       titleScreenCapability,
       needsOptionalCamera && dsl4OptionalCameraRuntimeCapability,
+      needsPoseDimOthers && dsl4PoseDimOthersRuntimeCapability,
       needsMacroSource && dsl4ActionMacrosRuntimeCapability,
       storyDocument.localization && 'localized-story-v1',
       usesLabels && 'localized-labels-v1',
