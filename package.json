@@ -303,7 +303,7 @@
   },
   "devDependencies": {
     "@kubohiroya/sb3-toolchain": "^0.39.0",
-    "@kubohiroya/turbowarp-plus-site-header": "0.3.0",
+    "@kubohiroya/turbowarp-plus-site-header": "0.4.0",
     "@kubohiroya/vite-plugin-turbowarp-extension": "^1.0.2",
     "@turbowarp/packager": "3.14.0",
     "@turbowarp/sbdl": "7.0.0",
