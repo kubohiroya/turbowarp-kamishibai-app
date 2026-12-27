@@ -605,6 +605,11 @@ export function createDsl4BlockAuthoringInfo({
   );
 }
 
+function hasLineBreak(value: unknown): boolean {
+  if (typeof value === 'string') return /[\r\n]/u.test(value);
+  return typeof value === 'object' && value !== null && Object.values(value).some(hasLineBreak);
+}
+
 /** Convert validated source into scene substacks containing the existing runtime action blocks. */
 export function createDsl4StructuredBlockSourceDeclaration({
   source,
@@ -787,9 +792,16 @@ export function createDsl4StructuredBlockSourceDeclaration({
       if (isRecord(value.style)) attachNode(id, 'STYLE', value.style);
       return id;
     }
+    // A block's text input cannot hold line breaks, so such an expression stays whole as JSON.
+    const multilineText =
+      textSafeLiterals &&
+      isRecord(value) &&
+      isDsl4TextInterpolation(value.text) &&
+      hasLineBreak(value.text);
     const blockCommand =
       (command === 'say' || command === 'think') &&
       isRecord(value) &&
+      !multilineText &&
       (simpleSpeech || isDsl4TextInterpolation(value.text)) &&
       (typeof value.text === 'string' || isDsl4TextInterpolation(value.text)) &&
       typeof value.seconds === 'number' &&
@@ -881,7 +893,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
       } else if (command === 'pose' && name === 'STEPS' && Object.hasOwn(args, 'cycle')) {
         inputs[name] = json({cycle: args.cycle});
         delete extras.cycle;
-      } else if (name === 'TEXT' && isDsl4TextInterpolation(args.text)) {
+      } else if (name === 'TEXT' && isDsl4TextInterpolation(args.text) && !multilineText) {
         inputs[name] = '';
       } else if (jsonInputs.has(name)) inputs[name] = json(args[field]);
       else if (
@@ -900,7 +912,7 @@ export function createDsl4StructuredBlockSourceDeclaration({
     for (const [name] of references)
       inputs[name] = spec.arguments.find((argument) => argument.name === name)?.defaultValue ?? '';
     const id = add(`${runtimePrefix}${blockCommand}`, inputs);
-    if (Object.hasOwn(inputs, 'TEXT') && isDsl4TextInterpolation(args.text)) {
+    if (Object.hasOwn(inputs, 'TEXT') && isDsl4TextInterpolation(args.text) && !multilineText) {
       // Formatting nodes need typed values, which only source validation has; it ran before this.
       if (!dsl4TextInterpolationFormats(args.text))
         evaluateDsl4TextInterpolation(

@@ -109,6 +109,39 @@ test('schema view keeps exact original source, storage and unrelated blocks; roo
     ),
   );
 });
+test('interpolated text with line breaks survives the block view and its exact round trip', () => {
+  const multiline = `kamishibai: '4.0'
+assets:
+  Title: {kind: costume, target: Title, name: Title}
+actors: {Title: Title}
+variables: {title: Story, part: Beginning}
+textStyles: {heading: {size: 100}}
+scenes:
+  opening:
+    - Title.setText: {style: heading, text: {interpolate: {join: [{variable: title}, {join: ["\\n1 ", {variable: part}]}]}}}
+    - Title.say: {text: {interpolate: {join: ["one\\ntwo ", {variable: part}]}}, seconds: 1}
+`;
+  const built = buildKamishibaiSchemaBlockView(project(), {
+    reference,
+    source: multiline,
+    sourceId: 'main',
+    form: 'bundled',
+    sourceFrontend: frontend,
+  });
+  assert.equal(
+    sourceFromKamishibaiSchemaBlockView(built.project, built.descriptor, multiline, frontend),
+    multiline,
+  );
+  const blocks = (built.project.targets as ReturnType<typeof project>['targets'])[0]!.blocks;
+  const literals = Object.values(blocks as Record<string, {inputs?: Record<string, unknown[]>}>)
+    .flatMap((block) => Object.values(block.inputs ?? {}))
+    .map(([, literal]) => (Array.isArray(literal) ? String(literal[1]) : ''));
+  assert.ok(literals.some((literal) => literal.includes('interpolate')));
+  assert.equal(
+    literals.some((literal) => /[\r\n]/u.test(literal)),
+    false,
+  );
+});
 test('standard save ID optimization cannot break story/config discovery or the exact raw round trip', () => {
   const built = buildKamishibaiSchemaBlockView(project(), {
     reference,
