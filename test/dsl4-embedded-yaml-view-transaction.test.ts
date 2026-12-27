@@ -698,6 +698,18 @@ test('single-file preview retains an immutable shared-payload Save candidate and
     });
     const saved = displayed.candidate!.project as FixtureProject;
     assert.equal(component(saved).assets, component(project).assets);
+    const texts = async (language?: string) =>
+      (
+        await buildKamishibaiDocumentPreviewArtifact(
+          {project, source, reference, kind},
+          {...options, displayLanguage: () => language},
+        )
+      ).preview.blockDefinitions!.map((definition) => String(definition.text));
+    assert.ok((await texts('ja')).every((text) => /[ぁ-んァ-ヶ一-龠]/u.test(text)));
+    assert.deepEqual(
+      await texts('en'),
+      displayed.preview.blockDefinitions!.map((definition) => String(definition.text)),
+    );
     assert.equal(component(saved).source, component(project).source);
     assert.equal(displayed.preview.source, displayed.candidate!.source);
     for (const [id, block] of Object.entries(displayed.preview.blocks!))

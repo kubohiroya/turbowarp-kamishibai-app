@@ -443,10 +443,12 @@ export function createKamishibaiGraphDocumentProvider(
     documentViewsEnabled: viewsEnabled,
     editorSchema = null,
     localizedStoryEnabled = false,
+    displayLanguage,
   }: {
     sourceFrontend: Dsl4SourceFrontend;
     documentViewsEnabled: boolean;
     localizedStoryEnabled?: boolean;
+    displayLanguage?: (() => string | undefined) | undefined;
     /** Without it the documents carry no schema; see `KamishibaiEmbeddedYamlProviderOptions`. */
     editorSchema?: Readonly<Record<string, unknown>> | null;
   },
@@ -635,6 +637,7 @@ export function createKamishibaiGraphDocumentProvider(
       sourceGraphDocumentPath(value.graph, documentId);
       const base = createDocument(vm, frontend, documentId, localizedStoryEnabled);
       const options = {
+        displayLanguage,
         frontend,
         replaceSource: (
           project: ObjectRecord,

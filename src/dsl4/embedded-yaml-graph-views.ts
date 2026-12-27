@@ -1,3 +1,4 @@
+import {dsl4RuntimeTranslations, localizeDsl4ExtensionInfo} from './block-palette-i18n.js';
 import {cloneKamishibaiDocumentProject} from './embedded-yaml-project-clone.js';
 import {
   Dsl4IncludeEntriesError,
@@ -837,6 +838,8 @@ interface Options {
     source: string,
     relatedSources?: Readonly<Record<string, string>>,
   ) => Promise<{project: ObjectRecord; component: ObjectRecord}>;
+  /** The editor's language, read when a preview is drawn. Previews are in English without it. */
+  displayLanguage?: (() => string | undefined) | undefined;
 }
 
 function validateViewDescriptor(
@@ -1352,20 +1355,27 @@ export async function buildKamishibaiGraphDocumentPreviewArtifact(
   const localizedStoryEnabled = record(
     parsed(current.graph.files[current.graph.entryPath]!.source).localization,
   );
-  const info = createDsl4BlockAuthoringInfo({
-      narrativeControlEnabled: true,
-      referenceViews: true,
-      localizedStoryEnabled,
-    }),
-    prefix = known.story.slice(0, -'embeddedYaml'.length),
-    runtimeDefinitions = [
-      createDsl4EmbeddedYamlHatDefinition({HAT: 'hat'}),
-      createDsl4EmbeddedYamlConfigHatDefinition({HAT: 'hat'}),
-      createDsl4EmbeddedYamlIncludeDefinition({
-        BlockType: {COMMAND: 'command'},
+  // The preview shows the texts that the installed blocks will have in the editor's language.
+  const localize = <T>(info: T) =>
+    localizeDsl4ExtensionInfo(info, dsl4RuntimeTranslations, options.displayLanguage?.());
+  const info = localize(
+      createDsl4BlockAuthoringInfo({
+        narrativeControlEnabled: true,
+        referenceViews: true,
+        localizedStoryEnabled,
       }),
-      ...createYamlBlockDefinitions(),
-    ];
+    ),
+    prefix = known.story.slice(0, -'embeddedYaml'.length),
+    runtimeDefinitions = localize({
+      blocks: [
+        createDsl4EmbeddedYamlHatDefinition({HAT: 'hat'}),
+        createDsl4EmbeddedYamlConfigHatDefinition({HAT: 'hat'}),
+        createDsl4EmbeddedYamlIncludeDefinition({
+          BlockType: {COMMAND: 'command'},
+        }),
+        ...createYamlBlockDefinitions(),
+      ],
+    }).blocks;
   const used = new Set(
     Object.values(blocks)
       .filter(record)
@@ -1411,7 +1421,7 @@ export async function buildKamishibaiGraphDocumentPreviewArtifact(
           },
         }
       : {}),
-    ...createYamlBlockMenus(),
+    ...localize({menus: createYamlBlockMenus()}).menus,
     embeddedYamlDocuments: documentMenu,
     embeddedYamlSettingsDocuments: documentMenu,
     embeddedYamlIncludeDocuments: {

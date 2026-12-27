@@ -1131,6 +1131,7 @@ class KamishibaiDsl4RuntimeExtension {
       // Editing happens in the authoring runtime; playback keeps editable documents without hints.
       editorSchema: DSL4_AUTHORING_PROFILE ? editorSchema : null,
       localizedStoryEnabled: productionFeatureFlags.dsl4LocalizedStory,
+      displayLanguage: () => this.Scratch.translate?.language,
       // Explicit Editor requests use the host's fetch; playback keeps the extension's own.
       ...(typeof globalThis.fetch === 'function' ? {fetch: globalThis.fetch.bind(globalThis)} : {}),
     });
