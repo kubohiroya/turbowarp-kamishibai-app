@@ -293,7 +293,15 @@ function preferredAnchor(value: unknown) {
 }
 
 export interface Dsl4PreviewStageControls {
-  addButton(options: {id: string; label: string; text?: string; icon?: string; onClick(): void}): {
+  addButton(options: {
+    id: string;
+    label: string;
+    text?: string;
+    icon?: string;
+    /** The extension whose settings this opens. Plus Editor lists it in Extensions, others show a button. */
+    settingsFor?: string;
+    onClick(): void;
+  }): {
     update(state: {label?: string; text?: string; visible?: boolean; expanded?: boolean}): void;
     focus(): void;
     dispose(): void;

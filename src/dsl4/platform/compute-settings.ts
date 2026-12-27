@@ -89,6 +89,8 @@ export const dsl4ComputeSettingsThemeCss = [
 export function createDsl4ComputeSettings(options: {
   document: Document;
   stageControls: Dsl4PreviewStageControls;
+  /** With it, Plus Editor offers the settings in Project Settings → Extensions, not on its menu bar. */
+  extensionId?: string;
   getLocale?: () => 'en' | 'ja';
   preferences: ReturnType<typeof createDsl4ComputePreferences>;
   getSelection: () => {backend: string; fallback: boolean} | null;
@@ -175,6 +177,7 @@ export function createDsl4ComputeSettings(options: {
     label: controlLabel(),
     text: 'Teachable Machine',
     icon: '🧠',
+    ...(options.extensionId === undefined ? {} : {settingsFor: options.extensionId}),
     onClick: () => {
       if (applying) return;
       if (open) hide(true);

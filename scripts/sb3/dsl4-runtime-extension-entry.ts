@@ -1925,6 +1925,7 @@ class KamishibaiDsl4RuntimeExtension {
     this.computeSettings = createDsl4ComputeSettings({
       document,
       stageControls,
+      extensionId,
       getLocale: () => this.titleLocale,
       preferences: this.computePreferences,
       getSelection: () => this.tmComputeOptions().compute.getSelection(),
