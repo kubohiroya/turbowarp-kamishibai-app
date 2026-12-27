@@ -129,6 +129,7 @@ test.each(['en', 'ja'] as const)(
         addButton(options) {
           assert.equal(options.id, 'kamishibai-recognition-compute');
           assert.equal(options.text, 'Teachable Machine');
+          assert.equal(options.settingsFor, 'story');
           assert.match(options.label, /Teachable Machine.*Auto/u);
           click = options.onClick;
           return {
@@ -147,6 +148,7 @@ test.each(['en', 'ja'] as const)(
           };
         },
       },
+      extensionId: 'story',
       getLocale: () => currentLocale,
       preferences,
       getSelection: () => selection,

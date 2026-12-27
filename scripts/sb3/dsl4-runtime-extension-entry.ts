@@ -206,6 +206,8 @@ import {
 } from '../../dist/dsl4/block-icon-preview-feature-flags.js';
 
 const extensionId = 'kubohiroyakamishibairuntime4';
+/** The bundle that projects load this runtime in, and so the id the Editor lists it under. */
+const bundleExtensionId = 'kubohiroyakamishibai4';
 const blockIconURI = dsl4RuntimeBlockIconURI;
 const officialWebsiteIcon = DSL4_OFFICIAL_WEBSITE_ICON;
 /** How long a stop-all keeps the title artwork for the green flag's scripts to restart. */
@@ -1925,6 +1927,7 @@ class KamishibaiDsl4RuntimeExtension {
     this.computeSettings = createDsl4ComputeSettings({
       document,
       stageControls,
+      extensionId: bundleExtensionId,
       getLocale: () => this.titleLocale,
       preferences: this.computePreferences,
       getSelection: () => this.tmComputeOptions().compute.getSelection(),
