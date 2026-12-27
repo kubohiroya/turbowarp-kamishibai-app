@@ -419,6 +419,8 @@ export interface KamishibaiEmbeddedYamlProviderOptions {
   readonly documentSourceEnabled?: boolean;
   /** The host's own network capability, used only for explicit Editor source requests. */
   readonly fetch?: typeof globalThis.fetch | undefined;
+  /** The editor's language for the texts of block previews, read whenever one is drawn. */
+  readonly displayLanguage?: (() => string | undefined) | undefined;
 }
 
 /** Register this provider with the shared VM registry; the Editor need not import the App. */
@@ -567,12 +569,14 @@ function createSingleFileKamishibaiEmbeddedYamlProvider(
               reference: {providerId: kamishibaiEmbeddedYamlProviderId, documentId},
               buildPreviewArtifact: (input) =>
                 buildKamishibaiDocumentPreviewArtifact(input, {
+                  displayLanguage: options.displayLanguage,
                   frontend,
                   replaceSource: (project, source) =>
                     buildSourceReplacement(project, source, frontend),
                 }),
               buildPreview: (input) =>
                 buildKamishibaiDocumentPreview(input, {
+                  displayLanguage: options.displayLanguage,
                   frontend,
                   replaceSource: (project, source) =>
                     buildSourceReplacement(project, source, frontend),
@@ -638,6 +642,7 @@ export function createKamishibaiEmbeddedYamlProvider(
     documentViewsEnabled: options.documentViewsEnabled ?? documentViewsEnabledAtStartup,
     editorSchema: options.editorSchema ?? null,
     localizedStoryEnabled: options.localizedStoryEnabled ?? false,
+    displayLanguage: options.displayLanguage,
   });
   const vm = vmInput as Vm;
   let disposed = false;

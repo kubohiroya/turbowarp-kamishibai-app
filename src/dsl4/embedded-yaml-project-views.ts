@@ -1,3 +1,4 @@
+import {dsl4RuntimeTranslations, localizeDsl4ExtensionInfo} from './block-palette-i18n.js';
 import {removeKamishibaiSettingsHat} from './embedded-yaml-settings-hat.js';
 import {appendKamishibaiSettingsRows, joinKamishibaiDocumentSettingsHats} from './settings-hats.js';
 import {cloneKamishibaiDocumentProject} from './embedded-yaml-project-clone.js';
@@ -387,7 +388,10 @@ function previewGraph(project: JsonObject, reference: SourceDocumentReference) {
 /** Pure preview construction, including unreflected edits in the current block graph. */
 export async function buildKamishibaiDocumentPreviewArtifact(
   input: Omit<KamishibaiViewBuildInput, 'request'> & {kind: string},
-  options: Parameters<typeof buildKamishibaiDocumentViewCandidate>[1],
+  options: Parameters<typeof buildKamishibaiDocumentViewCandidate>[1] & {
+    /** The editor's language, read when a preview is drawn. Previews are in English without it. */
+    displayLanguage?: (() => string | undefined) | undefined;
+  },
 ) {
   const {reference, kind} = input;
   const project = joinKamishibaiDocumentSettingsHats(input.project);
@@ -430,10 +434,15 @@ export async function buildKamishibaiDocumentPreviewArtifact(
       ...(candidate ? {candidate} : {}),
     };
   const graph = previewGraph(previewProject, reference);
-  const info = createDsl4BlockAuthoringInfo({
-    narrativeControlEnabled: true,
-    referenceViews: true,
-  });
+  // The preview shows the texts that the installed blocks will have in the editor's language.
+  const localize = <T>(info: T) =>
+    localizeDsl4ExtensionInfo(info, dsl4RuntimeTranslations, options.displayLanguage?.());
+  const info = localize(
+    createDsl4BlockAuthoringInfo({
+      narrativeControlEnabled: true,
+      referenceViews: true,
+    }),
+  );
   const used = new Set(
     Object.values(graph.blocks)
       .filter(record)
@@ -450,7 +459,7 @@ export async function buildKamishibaiDocumentPreviewArtifact(
         blockIconURI: 'blockIconURI' in definition ? definition.blockIconURI : info.blockIconURI,
       })),
     ),
-    ...createYamlBlockDefinitions().map((definition) => ({
+    ...localize({blocks: createYamlBlockDefinitions()}).blocks.map((definition) => ({
       ...definition,
       opcode: runtimePrefix + definition.opcode,
       colour: '#6b49a8',
@@ -463,7 +472,7 @@ export async function buildKamishibaiDocumentPreviewArtifact(
         source: previewSource,
         ...graph,
         blockDefinitions,
-        menus: {...info.menus, ...createYamlBlockMenus()},
+        menus: {...info.menus, ...localize({menus: createYamlBlockMenus()}).menus},
       },
       kind,
     ),

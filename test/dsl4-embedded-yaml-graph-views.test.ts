@@ -1195,6 +1195,15 @@ it('edits split language documents and round-trips their scene-local line IDs th
   ).toEqual({
     references: [{channel: 'kubohiroya.kamishibai4.embeddedYamlDocument', argument: 'DOCUMENT'}],
   });
+  const japanese = await previewArtifact(
+    {project: p, source: sources['main.k4.yml'], reference: trackReference, kind: 'schema-blocks'},
+    {...options, displayLanguage: () => 'ja'},
+  );
+  expect(
+    (japanese.preview.blockDefinitions as readonly {opcode: string; text: string}[]).find((d) =>
+      d.opcode.endsWith('__localizationTrack'),
+    )?.text,
+  ).toBe('言語 [LOCALE] の台本 [DOCUMENT]');
 
   const location = await mkdtemp(join(tmpdir(), 'localized-block-roundtrip-'));
   try {

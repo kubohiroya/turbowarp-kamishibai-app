@@ -8,6 +8,10 @@ import {
   localizeDsl4ExtensionInfo,
   withDsl4PaletteGroups,
 } from '../src/dsl4/block-palette-i18n.js';
+import {
+  createYamlBlockDefinitions,
+  createYamlBlockMenus,
+} from '@kubohiroya/turbowarp-yaml-json/yaml-blocks';
 import {createDsl4BlockAuthoringInfo} from '../src/dsl4/structured-block-source-codec.js';
 import {createDsl4BlockAuthoringExtensionSource} from '../src/dsl4/structured-block-source.js';
 import {createDsl4TurboWarpCoreActionBlockSurface} from '../src/dsl4/platform/turbowarp-core-action-block.js';
@@ -134,6 +138,7 @@ describe('Japanese texts', () => {
     for (const [blocks, translations] of [
       [authoring, dsl4AuthoringTranslations],
       [runtimeBlocks(), dsl4RuntimeTranslations],
+      [createYamlBlockDefinitions(), dsl4RuntimeTranslations],
     ] as const) {
       const texts = translations.ja!.blocks!;
       for (const block of blocks) {
@@ -186,6 +191,21 @@ describe('Japanese texts', () => {
     expect(ja.menus.dynamic).toEqual({items: 'menuFunction'});
     expect(localizeDsl4ExtensionInfo(info, dsl4RuntimeTranslations, 'en')).toBe(info);
     expect(localizeDsl4ExtensionInfo(info, dsl4RuntimeTranslations, undefined)).toBe(info);
+  });
+
+  test('YAML menu choices are Japanese and keep their stored values', () => {
+    const english = createYamlBlockMenus();
+    const {menus} = localizeDsl4ExtensionInfo({menus: english}, dsl4RuntimeTranslations, 'ja');
+    expect(menus.yamlLineCommentPlacements.items).toEqual([
+      {text: '前', value: 'before'},
+      {text: '後', value: 'after'},
+    ]);
+    for (const [name, menu] of Object.entries(english))
+      expect(
+        (menus[name as keyof typeof menus].items as unknown[]).map((item) =>
+          typeof item === 'string' ? item : (item as {value: string}).value,
+        ),
+      ).toEqual(menu.items);
   });
 
   test('the inert authoring extension shows the editor language', () => {
