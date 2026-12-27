@@ -5,8 +5,8 @@ kamishibaiは `@kubohiroya/turbowarp-teachable-machine` 4.0.2のランタイム�
 
 ## 利用者の選択
 
-緑の旗・停止ボタンと同じ操作列にある「Teachable Machine」ボタンから開き、「保存して最初から再生」を押します。
-ボタンは `Scratch.gui.stageControls.addButton()` で登録し、作品のステージ内には置きません。操作列APIのない単独HTML等では、Camera Sourceと同じ `getRuntimeControlsDock()` の共通Dockを使います。設定パネルはボタンを押したときだけ開きます。
+TurboWarp Plus Editor では、ファイルメニューの「作品の設定」→「機能拡張…」を開き、紙芝居の欄の「設定: Teachable Machine: 認識の計算方式」を押します（Workbench 0.90.0以降）。それより前の版では、メニューバーの🧠ボタンから開きます。方式を選び、「保存して最初から再生」を押します。
+操作は `Scratch.gui.stageControls.addButton()` で登録し、作品のステージ内には置きません。操作列APIのない単独HTML等では、Camera Sourceと同じ `getRuntimeControlsDock()` の共通Dockを使います。設定パネルはボタンを押したときだけ開きます。
 
 共通Dockでは、初回は下辺の「ツール」にホバーまたはタップすると、カメラなどと並んで「Teachable Machine」ボタンが現れます。Dockの設定で表示位置を上・下・左・右から選べ、自動的に隠す設定も端末に保存されます。「Teachable Machine」ボタンを押して4つの計算方式を選びます。設定パネルを開いている間はDockを表示したままにし、カメラやDock設定のボタンへ切り替えると計算方式のパネルを閉じます。
 
