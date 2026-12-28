@@ -19,6 +19,7 @@ import {
   composeGraphComponent,
   sourceGraphDocumentId,
   sourceGraphDocumentPath,
+  type GraphProjectionCache,
 } from './embedded-yaml-source-graph.js';
 import {
   buildKamishibaiGraphDocumentViewCandidate,
@@ -126,6 +127,7 @@ export async function replaceGraphDocumentSource(
   frontend: Dsl4SourceFrontend,
   localizedStoryEnabled = false,
   relatedSources: Readonly<Record<string, string>> = {},
+  projections?: GraphProjectionCache,
 ) {
   const root = validateKamishibaiEmbeddedYamlRoot(project, {
     allowEntryMismatch: true,
@@ -137,7 +139,7 @@ export async function replaceGraphDocumentSource(
   const entryChanged = entryPath !== current.graph.entryPath;
   if (entryChanged && activeDocuments(current.component).length)
     fail('DOCUMENT_VIEW_ACTIVE', 'Reflect every active block view before changing the root file.');
-  const graphOptions = {project, localizedStoryEnabled};
+  const graphOptions = {project, localizedStoryEnabled, ...(projections ? {projections} : {})};
   const validated = await verifyGraphProjection(
     current.component,
     current.component.sourceDocuments,
@@ -264,6 +266,7 @@ function createDocument(
   frontend: Dsl4SourceFrontend,
   documentId: string,
   localizedStoryEnabled: boolean,
+  projections: GraphProjectionCache,
 ) {
   const runtime = vm.runtime;
   let disposed = false,
@@ -388,6 +391,8 @@ function createDocument(
         source,
         frontend,
         localizedStoryEnabled,
+        {},
+        projections,
       );
       baseline(snapshot);
       const prepared = Object.freeze({source, summary: built.summary});
@@ -635,7 +640,9 @@ export function createKamishibaiGraphDocumentProvider(
       if (disposed) fail('DOCUMENT_DISPOSED', 'This source document provider has ended.');
       const value = current();
       sourceGraphDocumentPath(value.graph, documentId);
-      const base = createDocument(vm, frontend, documentId, localizedStoryEnabled);
+      // The preview, its check and the conversion read the same files; closing the document drops it.
+      const projections: GraphProjectionCache = {};
+      const base = createDocument(vm, frontend, documentId, localizedStoryEnabled, projections);
       const options = {
         displayLanguage,
         frontend,
@@ -652,6 +659,7 @@ export function createKamishibaiGraphDocumentProvider(
             frontend,
             localizedStoryEnabled,
             relatedSources,
+            projections,
           ),
       };
       const adapter =

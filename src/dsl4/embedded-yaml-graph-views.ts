@@ -227,9 +227,24 @@ function uniquePrefix(project: ObjectRecord) {
   while (ids.some((id) => id.startsWith(prefix))) prefix = `graphYaml${++serial}_`;
   return prefix;
 }
+/** One conversion reads the same files many times; their values are kept only until it ends. */
+let conversions = 0;
+const sourceValues = new Map<string, ObjectRecord>();
+async function duringConversion<T>(operation: () => Promise<T>): Promise<T> {
+  conversions++;
+  try {
+    return await operation();
+  } finally {
+    if (--conversions === 0) sourceValues.clear();
+  }
+}
+/** The caller owns the returned value and may change it. */
 function parsed(source: string): ObjectRecord {
+  const known = sourceValues.get(source);
+  if (known) return structuredClone(known);
   const value = parse(source) as unknown;
   if (!record(value)) fail('VIEW_SOURCE_INVALID', 'A source module must be a YAML mapping.');
+  if (conversions) sourceValues.set(source, structuredClone(value));
   return value;
 }
 function includeValues(value: ObjectRecord): Dsl4IncludeEntry[] {
@@ -1042,7 +1057,13 @@ export function canConvertKamishibaiModuleToSchema(kind: string) {
 }
 
 /** Prepare the complete batch before a single project patch reaches the VM. */
-export async function buildKamishibaiGraphProjectViewCandidate(
+export function buildKamishibaiGraphProjectViewCandidate(
+  input: KamishibaiGraphDocumentViewInput,
+  options: Options,
+) {
+  return duringConversion(() => buildProjectViewCandidate(input, options));
+}
+async function buildProjectViewCandidate(
   {project, source, reference, request}: KamishibaiGraphDocumentViewInput,
   options: Options,
 ) {
@@ -1120,7 +1141,13 @@ export async function buildKamishibaiGraphProjectViewCandidate(
 }
 
 /** Module raw files stay canonical; every candidate owns a caller-created project copy. */
-export async function buildKamishibaiGraphDocumentViewCandidate(
+export function buildKamishibaiGraphDocumentViewCandidate(
+  input: KamishibaiGraphDocumentViewInput,
+  options: Options,
+): Promise<{project: ObjectRecord; source: string; summary: string}> {
+  return duringConversion(() => buildDocumentViewCandidate(input, options));
+}
+async function buildDocumentViewCandidate(
   input: KamishibaiGraphDocumentViewInput,
   options: Options,
 ): Promise<{project: ObjectRecord; source: string; summary: string}> {
@@ -1297,7 +1324,13 @@ export async function buildKamishibaiGraphDocumentViewCandidate(
   };
 }
 /** Preview only the selected document subtree, without copying archive assets or loading extensions. */
-export async function buildKamishibaiGraphDocumentPreviewArtifact(
+export function buildKamishibaiGraphDocumentPreviewArtifact(
+  input: Omit<KamishibaiGraphDocumentViewInput, 'request'> & {kind: string},
+  options: Options,
+) {
+  return duringConversion(() => buildDocumentPreviewArtifact(input, options));
+}
+async function buildDocumentPreviewArtifact(
   input: Omit<KamishibaiGraphDocumentViewInput, 'request'> & {kind: string},
   options: Options,
 ) {

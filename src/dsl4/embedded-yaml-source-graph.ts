@@ -14,7 +14,7 @@ import {
 import {validateDsl4AssetDistributionResolution} from './asset-distribution-profile.js';
 import {hasDsl4SourceFilenameSuffix} from './source-filename.js';
 import {validateEmbeddedYamlRelativePath} from '@kubohiroya/turbowarp-document-source';
-import type {Dsl4SourceFrontend} from './source-frontend.js';
+import {dsl4SourceProjectContext, type Dsl4SourceFrontend} from './source-frontend.js';
 import type {Dsl4SubtleCrypto} from './subtle-crypto.js';
 export interface EmbeddedYamlSourceGraphFile {
   readonly source: string;
@@ -32,6 +32,8 @@ export interface GraphComponentOptions {
   readonly localizedStoryEnabled?: boolean;
   readonly historyNavigationAvailable?: boolean;
   readonly subtleCrypto?: Dsl4SubtleCrypto;
+  /** Lets one editing session check the same raw files again without composing them again. */
+  readonly projections?: GraphProjectionCache;
 }
 export const embeddedYamlSourceGraphLimits = Object.freeze({
   ...dsl4SourceGraphDefaultLimits,
@@ -40,7 +42,9 @@ export const embeddedYamlSourceGraphLimits = Object.freeze({
 type ObjectRecord = Record<string, unknown>;
 const encoder = new TextEncoder(),
   shapeRecords = new WeakSet<object>(),
-  validatedRecords = new WeakSet<object>();
+  validatedRecords = new WeakSet<object>(),
+  verifiedRecords = new WeakSet<object>(),
+  topologies = new WeakMap<object, Map<boolean, ReturnType<typeof composeTopology>>>();
 const plain = (value: unknown): value is ObjectRecord =>
   value !== null &&
   typeof value === 'object' &&
@@ -172,7 +176,19 @@ export function readEmbeddedYamlSourceGraphRecord(input: unknown): EmbeddedYamlS
   shapeRecords.add(result);
   return result;
 }
-async function topology(record: EmbeddedYamlSourceGraphRecord, localizedStoryEnabled = false) {
+/** A record is immutable, so its include graph is read once. */
+function topology(record: EmbeddedYamlSourceGraphRecord, localizedStoryEnabled = false) {
+  let known = topologies.get(record);
+  if (!known) topologies.set(record, (known = new Map()));
+  let graph = known.get(localizedStoryEnabled);
+  if (!graph)
+    known.set(localizedStoryEnabled, (graph = composeTopology(record, localizedStoryEnabled)));
+  return graph;
+}
+async function composeTopology(
+  record: EmbeddedYamlSourceGraphRecord,
+  localizedStoryEnabled: boolean,
+) {
   const covered = new Set<string>();
   let entryGraph: Awaited<ReturnType<typeof createDsl4SourceGraph>> | undefined;
   for (const name of [
@@ -273,11 +289,9 @@ export async function createEmbeddedYamlSourceGraphRecord(
   validatedRecords.add(record);
   return record;
 }
-export async function validateEmbeddedYamlSourceGraphRecord(
-  input: unknown,
-  {subtleCrypto, localizedStoryEnabled}: GraphComponentOptions = {},
-) {
-  if (plain(input) && validatedRecords.has(input))
+/** Check every hash of the raw files without reading their include graph. */
+async function verifiedRecord(input: unknown, {subtleCrypto}: GraphComponentOptions) {
+  if (plain(input) && verifiedRecords.has(input))
     return input as unknown as EmbeddedYamlSourceGraphRecord;
   const record = readEmbeddedYamlSourceGraphRecord(input);
   for (const file of Object.values(record.files))
@@ -291,6 +305,17 @@ export async function validateEmbeddedYamlSourceGraphRecord(
     record.integrity
   )
     fail('K4-SOURCE-DOCUMENTS-INTEGRITY', 'The raw source graph no longer matches its integrity.');
+  verifiedRecords.add(record);
+  return record;
+}
+export async function validateEmbeddedYamlSourceGraphRecord(
+  input: unknown,
+  options: GraphComponentOptions = {},
+) {
+  if (plain(input) && validatedRecords.has(input))
+    return input as unknown as EmbeddedYamlSourceGraphRecord;
+  const record = await verifiedRecord(input, options),
+    {localizedStoryEnabled} = options;
   await topology(record, localizedStoryEnabled);
   validatedRecords.add(record);
   return record;
@@ -323,14 +348,88 @@ const canonical = (value: unknown): unknown =>
             .map((key) => [key, canonical(value[key])]),
         )
       : value;
+/** Equal values are recognized without building their JSON; anything else is compared as JSON. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b))
+    return a.length === b.length && a.every((value, index) => sameValue(value, b[index]));
+  if (!plain(a) || !plain(b)) return false;
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && sameValue(a[key], b[key]))
+  );
+}
+const sameJson = (a: unknown, b: unknown) =>
+  sameValue(a, b) || JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+
+type GraphProjection = Awaited<ReturnType<typeof composeProjection>>;
+/** The last projection of one editing session. It holds a whole story, so never keep it globally. */
+export interface GraphProjectionCache {
+  last?: {
+    readonly frontend: Dsl4SourceFrontend;
+    readonly key: string;
+    readonly projection: Promise<GraphProjection>;
+  };
+}
+
+/** Everything a projection is made from. The raw files are compared as text, not by their hash. */
+function projectionKey(
+  component: ObjectRecord,
+  record: EmbeddedYamlSourceGraphRecord,
+  options: GraphComponentOptions,
+) {
+  const source = plain(component.source) ? component.source : {},
+    artifact = plain(component.artifact) ? component.artifact : {};
+  return JSON.stringify([
+    content(record),
+    source.sourceId,
+    source.displayName,
+    source.cacheIdentity,
+    artifact.controlProfile,
+    artifact.historyNavigationEnabled,
+    component.assetDistribution,
+    options.localizedStoryEnabled,
+    options.historyNavigationAvailable,
+    dsl4SourceProjectContext(options.project),
+  ]);
+}
+
 async function derive(
   component: ObjectRecord,
   input: unknown,
   frontend: Dsl4SourceFrontend,
   options: GraphComponentOptions,
+): Promise<GraphProjection> {
+  // The integrity of the raw files is checked every time; only the composition is reused.
+  const cache = options.projections;
+  if (!cache || options.subtleCrypto)
+    return composeProjection(
+      component,
+      await validateEmbeddedYamlSourceGraphRecord(input, options),
+      frontend,
+      options,
+    );
+  const record = await verifiedRecord(input, options);
+  const key = projectionKey(component, record, options);
+  if (cache.last?.frontend === frontend && cache.last.key === key) return cache.last.projection;
+  const projection = validateEmbeddedYamlSourceGraphRecord(record, options).then((validated) =>
+    composeProjection(component, validated, frontend, options),
+  );
+  const entry = {frontend, key, projection};
+  cache.last = entry;
+  projection.catch(() => {
+    if (cache.last === entry) delete cache.last;
+  });
+  return projection;
+}
+async function composeProjection(
+  component: ObjectRecord,
+  record: EmbeddedYamlSourceGraphRecord,
+  frontend: Dsl4SourceFrontend,
+  options: GraphComponentOptions,
 ) {
-  const record = await validateEmbeddedYamlSourceGraphRecord(input, options),
-    graph = await topology(record, options.localizedStoryEnabled);
+  const graph = await topology(record, options.localizedStoryEnabled);
   if (
     !plain(component.source) ||
     typeof component.source.sourceId !== 'string' ||
@@ -446,10 +545,7 @@ export async function verifyGraphProjection(
   options: GraphComponentOptions = {},
 ) {
   const built = await derive(component, input, frontend, options);
-  if (
-    JSON.stringify(canonical(component.source)) !== JSON.stringify(canonical(built.source)) ||
-    JSON.stringify(canonical(component.artifact)) !== JSON.stringify(canonical(built.artifact))
-  )
+  if (!sameJson(component.source, built.source) || !sameJson(component.artifact, built.artifact))
     fail(
       'K4-SOURCE-DOCUMENTS-PROJECTION',
       'The derived source or runtime artifact no longer matches the raw source files.',

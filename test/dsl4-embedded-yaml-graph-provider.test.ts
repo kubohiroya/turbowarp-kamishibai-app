@@ -931,3 +931,39 @@ test('project conversion applies one live patch and retains an already converted
     unregister();
   }
 });
+
+test('a preview, its check and the switch compose an unchanged story once, and an edited one again', async () => {
+  const f = await fixture();
+  let parses = 0;
+  const sourceFrontend = {
+    parse: (...args: Parameters<typeof f.frontend.parse>) => {
+      parses++;
+      return f.frontend.parse(...args);
+    },
+  };
+  const provider = createKamishibaiEmbeddedYamlProvider(f.vm, {
+    documentViewsEnabled: true,
+    sourceFrontend,
+  });
+  try {
+    const document = provider.open('file:stories/chapters/opening.k4.yml');
+    const snapshot = document.capture();
+    const request = {kind: 'schema-blocks', direction: 'from-source'} as const;
+    const preview = await document.previewRepresentation!(snapshot, request);
+    await document.prepare(snapshot, snapshot.source);
+    assert.equal(parses, 1);
+    assert.deepEqual(await document.previewRepresentation!(snapshot, request), preview);
+    assert.equal(parses, 1);
+    const edited = snapshot.source.replace('wait: 1', 'wait: 3');
+    assert.notEqual(edited, snapshot.source);
+    await document.commit(snapshot, await document.prepare(snapshot, edited));
+    assert.equal(parses, 2);
+    assert.match((f.component().source as {text: string}).text, /wait: 3/u);
+    // Another session does not share what this one composed.
+    const other = provider.open('file:stories/chapters/opening.k4.yml');
+    await other.prepare(other.capture(), edited);
+    assert.equal(parses, 3);
+  } finally {
+    provider.dispose?.();
+  }
+});
