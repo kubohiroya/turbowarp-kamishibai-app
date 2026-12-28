@@ -16,7 +16,7 @@ export const dsl4RuntimeProvenance = Object.freeze([
   {
     title: 'Document Data',
     source: '@kubohiroya/turbowarp-document-data',
-    version: '0.9.1',
+    version: '0.10.0',
     copyright: 'Hiroya Kubo',
     license: 'MPL-2.0',
   },
@@ -37,7 +37,7 @@ export const dsl4RuntimeProvenance = Object.freeze([
   {
     title: 'Asset Cache',
     source: '@kubohiroya/turbowarp-asset-cache',
-    version: '0.10.3',
+    version: '0.11.0',
     copyright: 'Hiroya Kubo',
     license: 'MPL-2.0',
   },
@@ -58,7 +58,7 @@ export const dsl4RuntimeProvenance = Object.freeze([
   {
     title: 'Bubble',
     source: '@kubohiroya/turbowarp-bubble',
-    version: '0.26.0',
+    version: '0.26.1',
     copyright: 'Hiroya Kubo',
     license: 'MPL-2.0',
   },
