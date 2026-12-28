@@ -28,8 +28,14 @@ test('YAML conversion paints indeterminate progress and restores the Editor afte
   const browser = await chromium.launch(executablePath ? {executablePath} : {});
   try {
     const page = await browser.newPage();
-    await page.setContent('<html lang="ja"><dialog><button>ブロック表示</button></dialog></html>');
+    await page.setContent(
+      '<!doctype html><html lang="ja"><dialog><button>ブロック表示</button></dialog><p>台本</p></html>',
+    );
     await page.addScriptTag({content: bundle.outputFiles[0]!.text});
+    // The pointer rests on the button in the open dialog, and moves to the text after the dialog closes.
+    await page.evaluate(() => document.querySelector('dialog')!.showModal());
+    await page.locator('button').hover();
+    await page.waitForFunction(() => document.querySelector('button:hover'));
     const outcome = await page.evaluate(async () => {
       const {createKamishibaiDocumentRepresentationAdapter} = (
         globalThis as unknown as {conversionFeedback: typeof conversionFeedback}
@@ -57,7 +63,6 @@ test('YAML conversion paints indeterminate progress and restores the Editor afte
         },
       });
       const snapshot = adapter.capture();
-      dialog.showModal();
       const preview = adapter.previewRepresentation!(snapshot, request);
       const duringPreview = await new Promise((resolve) => {
         requestAnimationFrame(() => {
@@ -65,6 +70,7 @@ test('YAML conversion paints indeterminate progress and restores the Editor afte
           resolve({
             label: dialog.querySelector('progress:indeterminate')?.getAttribute('aria-label'),
             cursor: getComputedStyle(button).cursor,
+            others: getComputedStyle(document.querySelector('p')!).cursor,
             focused: document.activeElement === button,
           });
         });
@@ -76,26 +82,45 @@ test('YAML conversion paints indeterminate progress and restores the Editor afte
       };
       const candidate = await adapter.prepareRepresentation(snapshot, request);
       dialog.close();
+      const under = document.querySelector('p')!;
       changed = true;
       const commit = adapter.commitRepresentation(snapshot, candidate);
+      under.dispatchEvent(new PointerEvent('pointerover', {bubbles: true}));
       const duringCommit = {
         progress: !!document.querySelector('body > [data-dsl4-yaml-conversion] progress'),
-        cursor: getComputedStyle(document.body).cursor,
+        cursor: getComputedStyle(under).cursor,
       };
       const error = await commit.catch((cause: {code: string}) => cause.code);
       const afterCommit = {
         progress: !!document.querySelector('progress'),
-        cursor: getComputedStyle(document.body).cursor,
+        cursor: getComputedStyle(under).cursor,
       };
-      return {duringPreview, startedAfterFrame, afterPreview, duringCommit, error, afterCommit};
+      const leftovers = document.querySelectorAll(
+        '[data-dsl4-yaml-conversion-cursor], style',
+      ).length;
+      return {
+        duringPreview,
+        startedAfterFrame,
+        afterPreview,
+        duringCommit,
+        error,
+        afterCommit,
+        leftovers,
+      };
     });
     assert.deepEqual(outcome, {
-      duringPreview: {label: 'ブロック表示に切り替えています…', cursor: 'wait', focused: true},
+      duringPreview: {
+        label: 'ブロック表示に切り替えています…',
+        cursor: 'wait',
+        others: 'auto',
+        focused: true,
+      },
       startedAfterFrame: true,
       afterPreview: {progress: false, cursor: 'default'},
       duringCommit: {progress: true, cursor: 'wait'},
       error: 'PROJECT_CONFLICT',
       afterCommit: {progress: false, cursor: 'auto'},
+      leftovers: 0,
     });
   } finally {
     await browser.close();

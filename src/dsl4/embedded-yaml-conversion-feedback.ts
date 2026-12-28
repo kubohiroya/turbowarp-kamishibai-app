@@ -7,7 +7,7 @@ import {kamishibaiProjectSchemaRepresentation} from './embedded-yaml-identity.js
 
 const activeFeedback = new WeakMap<
   Document,
-  {panel: HTMLElement; cursorStyle: HTMLStyleElement; painted: Promise<void>; count: number}
+  {panel: HTMLElement; restoreCursor: () => void; painted: Promise<void>; count: number}
 >();
 
 function afterPaint(view: Window): Promise<void> {
@@ -22,6 +22,32 @@ function afterPaint(view: Window): Promise<void> {
       resolve();
     }, 100);
   });
+}
+
+/**
+ * Shows the wait cursor on the element under the pointer only. A rule for every element would make
+ * the browser restyle all blocks in the Editor, both when it is added and when it is removed.
+ */
+function showWaitCursor(document: Document): () => void {
+  const mark = 'data-dsl4-yaml-conversion-cursor';
+  const style = document.createElement('style');
+  style.textContent = `[${mark}], [${mark}]::backdrop { cursor: wait !important; }`;
+  document.head.append(style);
+  let marked: Element | undefined;
+  const move = (element: Element | undefined) => {
+    if (element === marked) return;
+    marked?.removeAttribute(mark);
+    marked = element;
+    marked?.setAttribute(mark, '');
+  };
+  const follow = (event: Event) => move(event.target as Element);
+  move([...document.querySelectorAll(':hover')].at(-1));
+  document.addEventListener('pointerover', follow, true);
+  return () => {
+    document.removeEventListener('pointerover', follow, true);
+    move(undefined);
+    style.remove();
+  };
 }
 
 async function withFeedback<T>(operation: () => Promise<T>): Promise<T> {
@@ -64,11 +90,9 @@ async function withFeedback<T>(operation: () => Promise<T>): Promise<T> {
     progress.style.width = '100%';
     panel.append(label, progress);
 
-    const cursorStyle = document.createElement('style');
-    cursorStyle.textContent = ':root, body *, dialog::backdrop { cursor: wait !important; }';
-    document.head.append(cursorStyle);
+    const restoreCursor = showWaitCursor(document);
     mount.append(panel);
-    feedback = {panel, cursorStyle, painted: afterPaint(view), count: 0};
+    feedback = {panel, restoreCursor, painted: afterPaint(view), count: 0};
     activeFeedback.set(document, feedback);
   } else if (feedback.panel.parentElement !== mount) {
     mount.append(feedback.panel);
@@ -80,7 +104,7 @@ async function withFeedback<T>(operation: () => Promise<T>): Promise<T> {
   } finally {
     if (--feedback.count === 0) {
       feedback.panel.remove();
-      feedback.cursorStyle.remove();
+      feedback.restoreCursor();
       activeFeedback.delete(document);
     }
   }
