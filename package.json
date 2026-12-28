@@ -273,7 +273,7 @@
     "@kubohiroya/turbowarp-camera-source": "^0.26.2",
     "@kubohiroya/turbowarp-document-data": "0.9.1",
     "@kubohiroya/turbowarp-document-source": "0.4.3",
-    "@kubohiroya/turbowarp-extension-loader": "0.19.6",
+    "@kubohiroya/turbowarp-extension-loader": "0.19.7",
     "@kubohiroya/turbowarp-extension-manifest": "^0.10.2",
     "@kubohiroya/turbowarp-kvs": "^0.7.3",
     "@kubohiroya/turbowarp-live-reload-controller": "^0.4.2",
