@@ -131,43 +131,45 @@ export interface Dsl4SourceParseOptions {
   localization?: Dsl4LocalizationGraph;
 }
 
+/** The part of a project that `parse` reads. */
+export function dsl4SourceProjectContext(project: unknown) {
+  // Keep backdrop identities for distinguishing the App template from authored artwork.
+  return isRecord(project) && Array.isArray(project.targets)
+    ? deepFreeze({
+        targets: project.targets.filter(isRecord).map((target) => ({
+          name: typeof target.name === 'string' ? target.name : undefined,
+          isStage: typeof target.isStage === 'boolean' ? target.isStage : undefined,
+          costumes: Array.isArray(target.costumes)
+            ? target.costumes.filter(isRecord).map((costume) => ({
+                name: typeof costume.name === 'string' ? costume.name : undefined,
+                md5ext: typeof costume.md5ext === 'string' ? costume.md5ext : undefined,
+                bitmapResolution: costume.bitmapResolution === 2 ? 2 : 1,
+              }))
+            : [],
+          sounds: Array.isArray(target.sounds)
+            ? target.sounds
+                .filter(isRecord)
+                .map((sound) => ({name: typeof sound.name === 'string' ? sound.name : undefined}))
+            : [],
+          variables: Object.fromEntries(
+            Object.entries(isRecord(target.variables) ? target.variables : {})
+              .filter(
+                ([, value]) =>
+                  Array.isArray(value) && value[0] === 'actorName' && typeof value[1] === 'string',
+              )
+              .map(([key, value]) => [key, (value as unknown[]).slice(0, 2)]),
+          ),
+        })),
+      })
+    : undefined;
+}
+
 /** Keep project context fixed across a preview session and its reloads. */
 export function bindDsl4ProjectSourceFrontend(
   frontend: Dsl4SourceFrontend,
   project: unknown,
 ): Dsl4SourceFrontend {
-  // Keep backdrop identities for distinguishing the App template from authored artwork.
-  const context =
-    isRecord(project) && Array.isArray(project.targets)
-      ? deepFreeze({
-          targets: project.targets.filter(isRecord).map((target) => ({
-            name: typeof target.name === 'string' ? target.name : undefined,
-            isStage: typeof target.isStage === 'boolean' ? target.isStage : undefined,
-            costumes: Array.isArray(target.costumes)
-              ? target.costumes.filter(isRecord).map((costume) => ({
-                  name: typeof costume.name === 'string' ? costume.name : undefined,
-                  md5ext: typeof costume.md5ext === 'string' ? costume.md5ext : undefined,
-                  bitmapResolution: costume.bitmapResolution === 2 ? 2 : 1,
-                }))
-              : [],
-            sounds: Array.isArray(target.sounds)
-              ? target.sounds
-                  .filter(isRecord)
-                  .map((sound) => ({name: typeof sound.name === 'string' ? sound.name : undefined}))
-              : [],
-            variables: Object.fromEntries(
-              Object.entries(isRecord(target.variables) ? target.variables : {})
-                .filter(
-                  ([, value]) =>
-                    Array.isArray(value) &&
-                    value[0] === 'actorName' &&
-                    typeof value[1] === 'string',
-                )
-                .map(([key, value]) => [key, (value as unknown[]).slice(0, 2)]),
-            ),
-          })),
-        })
-      : undefined;
+  const context = dsl4SourceProjectContext(project);
   return Object.freeze({
     parse: (source: string, options?: Dsl4SourceParseOptions) =>
       frontend.parse(source, {...options, project: context}),

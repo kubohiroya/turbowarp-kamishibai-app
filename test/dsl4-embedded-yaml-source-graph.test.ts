@@ -198,6 +198,55 @@ test('checks raw and derived integrity, artifact binding, and byte counts withou
     });
   }
 });
+test('a remembered composition never hides altered files, projections, artwork or settings', async () => {
+  const record = await create({entryPath: 'main.k4.yml', files});
+  let parses = 0;
+  const counted = {
+    parse: (...args: Parameters<typeof frontend.parse>) => {
+      parses++;
+      return frontend.parse(...args);
+    },
+  };
+  const projections = {},
+    project = {targets: [{isStage: true, name: 'Stage', costumes: [{name: 'a'}], sounds: []}]},
+    options = {projections, project};
+  const composed = await composeGraphComponent(await fixture(), record, counted, options);
+  assert.equal(parses, 1);
+  await verifyProjection(clone(composed), clone(record), counted, options);
+  assert.equal(parses, 1);
+  const badRaw = clone(record);
+  (badRaw.files['main.k4.yml'] as {source: string}).source = main.replace('wait: 1', 'wait: 9');
+  await assert.rejects(verifyProjection(composed, badRaw, counted, options), {
+    code: 'K4-SOURCE-DOCUMENTS-INTEGRITY',
+  });
+  const badText = clone(composed) as typeof composed & {source: {text: string}};
+  badText.source.text += '\n# drift';
+  await assert.rejects(verifyProjection(badText, record, counted, options), {
+    code: 'K4-SOURCE-DOCUMENTS-PROJECTION',
+  });
+  assert.equal(parses, 1);
+  const renamed = clone(project);
+  renamed.targets[0]!.costumes[0]!.name = 'b';
+  await assert.rejects(
+    verifyProjection(composed, record, counted, {projections, project: renamed}),
+    {code: 'K4-SOURCE-DOCUMENTS-PROJECTION'},
+  );
+  assert.equal(parses, 2);
+  await verifyProjection(composed, record, counted, {
+    projections,
+    project,
+    localizedStoryEnabled: true,
+  });
+  assert.equal(parses, 3);
+  const changed = await create({
+    entryPath: 'main.k4.yml',
+    files: {...files, 'parts/next.k4.yml': moduleSource.replace('wait: 2', 'wait: 3')},
+  });
+  await assert.rejects(verifyProjection(composed, changed, counted, options), {
+    code: 'K4-SOURCE-DOCUMENTS-PROJECTION',
+  });
+  assert.equal(parses, 4);
+});
 test.each([
   '../escape.k4.yml',
   '/absolute.k4.yml',
