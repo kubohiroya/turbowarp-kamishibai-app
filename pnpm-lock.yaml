@@ -17,20 +17,20 @@ importers:
         specifier: ^0.6.4
         version: 0.6.4
       '@kubohiroya/turbowarp-asset-cache':
-        specifier: ^0.10.3
-        version: 0.10.3(@kubohiroya/turbowarp-named-data@0.9.1)
+        specifier: ^0.11.0
+        version: 0.11.0(@kubohiroya/turbowarp-named-data@0.10.0)
       '@kubohiroya/turbowarp-async-input':
         specifier: ^0.16.0
         version: 0.16.0
       '@kubohiroya/turbowarp-bubble':
         specifier: ^0.26.0
-        version: 0.26.0(@kubohiroya/turbowarp-asset-cache@0.10.3(@kubohiroya/turbowarp-named-data@0.9.1))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)
+        version: 0.26.0(@kubohiroya/turbowarp-asset-cache@0.11.0(@kubohiroya/turbowarp-named-data@0.10.0))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)
       '@kubohiroya/turbowarp-camera-source':
         specifier: ^0.26.2
         version: 0.26.2
       '@kubohiroya/turbowarp-document-data':
-        specifier: 0.9.1
-        version: 0.9.1(@kubohiroya/turbowarp-named-data@0.9.1)(supports-color@7.2.0)
+        specifier: 0.10.0
+        version: 0.10.0(@kubohiroya/turbowarp-named-data@0.10.0)(supports-color@7.2.0)
       '@kubohiroya/turbowarp-document-source':
         specifier: 0.4.3
         version: 0.4.3
@@ -50,8 +50,8 @@ importers:
         specifier: ^0.3.2
         version: 0.3.2
       '@kubohiroya/turbowarp-named-data':
-        specifier: 0.9.1
-        version: 0.9.1
+        specifier: 0.10.0
+        version: 0.10.0
       '@kubohiroya/turbowarp-runtime-adapter':
         specifier: ^0.6.1
         version: 0.6.1
@@ -462,11 +462,11 @@ packages:
     resolution: {integrity: sha512-jqaWHRIFe2DMXk6wVXM4beZwFl6mbuZke0ElwWEHjtIAOz3f08btZFxgfblIsKLE+fw3YhjJ1vAOrBM4ismvRw==}
     engines: {node: ^22.18.0 || >=24}
 
-  '@kubohiroya/turbowarp-asset-cache@0.10.3':
-    resolution: {integrity: sha512-fYZjunWYaoMYag3EdzTXYvMExrB9aftcqAOai7BiFF4UVdPzZR+C92d7pwIheIPZAw8wE4UZu0Ej8q8diMsHmg==}
+  '@kubohiroya/turbowarp-asset-cache@0.11.0':
+    resolution: {integrity: sha512-GPIwxIJ6A1dZTOQ86CH0bGVv08xJ70SojSrtt63uGARmSsoIXBp/DCqufO1JNYLEupFxrVXvOWNgZ3rmSDqxbA==}
     engines: {node: ^22.18.0 || >=24}
     peerDependencies:
-      '@kubohiroya/turbowarp-named-data': ^0.9.0
+      '@kubohiroya/turbowarp-named-data': ^0.10.0
 
   '@kubohiroya/turbowarp-async-input@0.16.0':
     resolution: {integrity: sha512-O+3pA+HBJ/XRvECx42Rk9P4tDT+NVGD2i0qGiaQRVrcOcQC5slDd1GTWYjrDj6w8L472ldG6icOAYccuDDPEiQ==}
@@ -499,11 +499,11 @@ packages:
     resolution: {integrity: sha512-2Xskx4CuwBl+vEEqbDLClgPo8Adwdlzrdi0qm0o/IV5g8J13c1J2ipWuZb+THRPfAY5HC4bbWzRlENW0WtQeCg==}
     engines: {node: ^22.18.0 || >=24}
 
-  '@kubohiroya/turbowarp-document-data@0.9.1':
-    resolution: {integrity: sha512-DccSVXhHqpDs34pOPsXzQv2BqrKNb+noilnkILEuOTkm8qu9q77rYLM2xSZ5+xY7AmBn4DNfPDysaWW3M04B3w==}
+  '@kubohiroya/turbowarp-document-data@0.10.0':
+    resolution: {integrity: sha512-0nTGwPbLk9ALXzTqoq32pZw8Ocxxw55VFA9+q9dsJpOtlUdIQjqfO6HpZy8yScWN+BUI4dhz0dGMy8CeC+DGTQ==}
     engines: {node: ^22.18.0 || >=24}
     peerDependencies:
-      '@kubohiroya/turbowarp-named-data': 0.9.1
+      '@kubohiroya/turbowarp-named-data': 0.10.0
 
   '@kubohiroya/turbowarp-document-source@0.4.3':
     resolution: {integrity: sha512-kOMTyPXB1AV4gJnm+pQ9rdF+EIqYOFinqA+RGWiCPUQ3Tjed1vIM+qjOuVn4ewkGBAdvhoD8zaIwjmSuCWazeA==}
@@ -517,10 +517,6 @@ packages:
     resolution: {integrity: sha512-EnCeCZOUzMxSZQcWH1JTgDcvehRy5VtQ/GZYQfTZuSbMorwStfcb+26dMPUQSzSnWsSIAsOECUMZARAxFrQ+hg==}
     engines: {node: ^22.18.0 || >=24}
 
-  '@kubohiroya/turbowarp-plus-site-header@0.4.0':
-    resolution: {integrity: sha512-dyCz/EfQ+TWHjqrwNv/YtEMvNvlwBk2wYjU603AfFvbTjYMUCLOgdgNU+5raqrZMozWIzDKy+75try/70POblQ==}
-    engines: {node: '>=22.18.0'}
-
   '@kubohiroya/turbowarp-kvs@0.7.3':
     resolution: {integrity: sha512-uQGq8K8QqVVYWDtuu6lGOW7L4RyvTj9KjacnYBPv4JR4l4lCyzxBzpIHVvoW1qooCxZNrgDP/NgqsxdiOBdIZw==}
     engines: {node: ^22.18.0 || >=24}
@@ -533,12 +529,16 @@ packages:
     resolution: {integrity: sha512-U96RAnmSjS1rRVkMgI/xqaSiVWcgpj5J4j6GBJy6i/OUI8iYsyVHG2tSh/9h+Ci+aJwync3jJqUnxvR2q9jjKA==}
     engines: {node: ^22.18.0 || >=24}
 
-  '@kubohiroya/turbowarp-named-data@0.9.1':
-    resolution: {integrity: sha512-agj53bhUzK7uYxnOpX4KejE4sebL2qvZhBcGfxz9k4istVo2+LR3bxnAtFZyac+iLeWDsRse6gG0CXEGmcQxHg==}
+  '@kubohiroya/turbowarp-named-data@0.10.0':
+    resolution: {integrity: sha512-rp2mBezJTp0kf85Zaz8LeB24eUKSdSyIjUxaf8UQ7YYerrGaZeTY7FXpdyubyih4CDQTwbXWrEFF3goys0pqtA==}
     engines: {node: ^22.18.0 || >=24}
 
   '@kubohiroya/turbowarp-plus-editor-test@0.6.4':
     resolution: {integrity: sha512-i6rkgbIcYG1s0sktgPoD7fBZHZivQcSvG0+p13hmrqsnC+qNAkSo/0gnBvknBymboHZRJRTP4YpygOPq4ngEHw==}
+
+  '@kubohiroya/turbowarp-plus-site-header@0.4.0':
+    resolution: {integrity: sha512-dyCz/EfQ+TWHjqrwNv/YtEMvNvlwBk2wYjU603AfFvbTjYMUCLOgdgNU+5raqrZMozWIzDKy+75try/70POblQ==}
+    engines: {node: '>=22.18.0'}
 
   '@kubohiroya/turbowarp-runtime-adapter@0.6.1':
     resolution: {integrity: sha512-Qrn2k7tY/ILG8scSZ4kKjy00ZRmZmswmYTPBkaviTQHBy+/r26x6HuUPVGD5MZsnn2lhvi4fnZ37sg1AgKNpzw==}
@@ -4016,27 +4016,27 @@ snapshots:
 
   '@kubohiroya/turbowarp-app-shell@0.6.4': {}
 
-  '@kubohiroya/turbowarp-asset-cache@0.10.3(@kubohiroya/turbowarp-named-data@0.9.1)':
+  '@kubohiroya/turbowarp-asset-cache@0.11.0(@kubohiroya/turbowarp-named-data@0.10.0)':
     dependencies:
-      '@kubohiroya/turbowarp-named-data': 0.9.1
+      '@kubohiroya/turbowarp-named-data': 0.10.0
 
   '@kubohiroya/turbowarp-async-input@0.16.0': {}
 
-  '@kubohiroya/turbowarp-bubble@0.26.0(@kubohiroya/turbowarp-asset-cache@0.10.3(@kubohiroya/turbowarp-named-data@0.9.1))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)':
+  '@kubohiroya/turbowarp-bubble@0.26.0(@kubohiroya/turbowarp-asset-cache@0.11.0(@kubohiroya/turbowarp-named-data@0.10.0))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)':
     dependencies:
       '@cto.af/linebreak': 4.0.3
       '@kubohiroya/turbowarp-svg-text': 0.18.0
     optionalDependencies:
-      '@kubohiroya/turbowarp-asset-cache': 0.10.3(@kubohiroya/turbowarp-named-data@0.9.1)
+      '@kubohiroya/turbowarp-asset-cache': 0.11.0(@kubohiroya/turbowarp-named-data@0.10.0)
       '@kubohiroya/turbowarp-async-input': 0.16.0
       '@kubohiroya/turbowarp-runtime-expression': 0.13.2
 
   '@kubohiroya/turbowarp-camera-source@0.26.2': {}
 
-  '@kubohiroya/turbowarp-document-data@0.9.1(@kubohiroya/turbowarp-named-data@0.9.1)(supports-color@7.2.0)':
+  '@kubohiroya/turbowarp-document-data@0.10.0(@kubohiroya/turbowarp-named-data@0.10.0)(supports-color@7.2.0)':
     dependencies:
       '@kubohiroya/turbowarp-document-source': 0.4.3
-      '@kubohiroya/turbowarp-named-data': 0.9.1
+      '@kubohiroya/turbowarp-named-data': 0.10.0
       '@kubohiroya/turbowarp-yaml-json': 0.12.5
       mdast-util-from-markdown: 2.1.0(supports-color@7.2.0)
       mdast-util-to-markdown: 2.2.1
@@ -4050,17 +4050,17 @@ snapshots:
 
   '@kubohiroya/turbowarp-extension-manifest@0.10.2': {}
 
-  '@kubohiroya/turbowarp-plus-site-header@0.4.0': {}
-
   '@kubohiroya/turbowarp-kvs@0.7.3': {}
 
   '@kubohiroya/turbowarp-live-reload-controller@0.4.2': {}
 
   '@kubohiroya/turbowarp-local-preview@0.3.2': {}
 
-  '@kubohiroya/turbowarp-named-data@0.9.1': {}
+  '@kubohiroya/turbowarp-named-data@0.10.0': {}
 
   '@kubohiroya/turbowarp-plus-editor-test@0.6.4': {}
+
+  '@kubohiroya/turbowarp-plus-site-header@0.4.0': {}
 
   '@kubohiroya/turbowarp-runtime-adapter@0.6.1': {}
 
