@@ -25,20 +25,31 @@ function afterPaint(view: Window): Promise<void> {
 }
 
 /**
- * Shows the wait cursor on the element under the pointer only. A rule for every element would make
- * the browser restyle all blocks in the Editor, both when it is added and when it is removed.
+ * Shows the wait cursor on the element under the pointer only, through its own style. A style sheet
+ * would make the browser check every element in the Editor before the first progress appears.
  */
 function showWaitCursor(document: Document): () => void {
-  const mark = 'data-dsl4-yaml-conversion-cursor';
-  const style = document.createElement('style');
-  style.textContent = `[${mark}], [${mark}]::backdrop { cursor: wait !important; }`;
-  document.head.append(style);
-  let marked: Element | undefined;
+  let restore = () => {};
+  let current: Element | undefined;
   const move = (element: Element | undefined) => {
-    if (element === marked) return;
-    marked?.removeAttribute(mark);
-    marked = element;
-    marked?.setAttribute(mark, '');
+    if (element === current) return;
+    restore();
+    restore = () => {};
+    current = element;
+    const style = (element as HTMLElement | SVGElement | undefined)?.style;
+    if (!element || !style) return;
+    const attribute = element.getAttribute('style');
+    const value = style.getPropertyValue('cursor');
+    const priority = style.getPropertyPriority('cursor');
+    style.setProperty('cursor', 'wait', 'important');
+    restore = () => {
+      // Leave a cursor that the Editor has set in the meantime.
+      if (style.getPropertyValue('cursor') !== 'wait') return;
+      if (value) style.setProperty('cursor', value, priority);
+      else style.removeProperty('cursor');
+      // Read it first: the browser writes the attribute late, and would add an empty one afterwards.
+      if (attribute === null && !element.getAttribute('style')) element.removeAttribute('style');
+    };
   };
   const follow = (event: Event) => move(event.target as Element);
   move([...document.querySelectorAll(':hover')].at(-1));
@@ -46,7 +57,6 @@ function showWaitCursor(document: Document): () => void {
   return () => {
     document.removeEventListener('pointerover', follow, true);
     move(undefined);
-    style.remove();
   };
 }
 

@@ -82,6 +82,8 @@ test('YAML conversion paints moving progress until the result is drawn, after su
             cursor: getComputedStyle(button).cursor,
             others: getComputedStyle(document.querySelector('p')!).cursor,
             focused: document.activeElement === button,
+            // A new style sheet would make the browser check every block before the first progress.
+            sheets: document.styleSheets.length,
           });
         });
       });
@@ -99,6 +101,7 @@ test('YAML conversion paints moving progress until the result is drawn, after su
       const candidate = await adapter.prepareRepresentation(snapshot, request);
       dialog.close();
       const under = document.querySelector('p')!;
+      under.style.cursor = 'help';
       changed = true;
       const commit = adapter.commitRepresentation(snapshot, candidate);
       under.dispatchEvent(new PointerEvent('pointerover', {bubbles: true}));
@@ -116,9 +119,7 @@ test('YAML conversion paints moving progress until the result is drawn, after su
         progress: !!document.querySelector('[role="progressbar"]'),
         cursor: getComputedStyle(under).cursor,
       };
-      const leftovers = document.querySelectorAll(
-        '[data-dsl4-yaml-conversion-cursor], style',
-      ).length;
+      const leftovers = document.querySelectorAll('button[style], style').length;
       return {
         duringPreview,
         startedAfterFrame,
@@ -137,13 +138,14 @@ test('YAML conversion paints moving progress until the result is drawn, after su
         cursor: 'wait',
         others: 'auto',
         focused: true,
+        sheets: 0,
       },
       startedAfterFrame: true,
       untilDrawn: true,
       afterPreview: {progress: false, cursor: 'default'},
       duringCommit: {progress: true, panels: 1, cursor: 'wait'},
       error: 'PROJECT_CONFLICT',
-      afterCommit: {progress: false, cursor: 'auto'},
+      afterCommit: {progress: false, cursor: 'help'},
       leftovers: 0,
     });
   } finally {
