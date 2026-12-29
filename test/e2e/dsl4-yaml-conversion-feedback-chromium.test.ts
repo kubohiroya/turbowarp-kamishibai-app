@@ -6,7 +6,7 @@ import {chromium} from 'playwright-core';
 import {test} from 'vitest';
 import type * as conversionFeedback from '../../src/dsl4/embedded-yaml-conversion-feedback.js';
 
-test('YAML conversion paints indeterminate progress and restores the Editor after success and failure', async () => {
+test('YAML conversion paints moving progress until the result is drawn, after success and failure', async () => {
   const bundle = await build({
     entryPoints: [
       fileURLToPath(
@@ -68,7 +68,17 @@ test('YAML conversion paints indeterminate progress and restores the Editor afte
         requestAnimationFrame(() => {
           observedFrame = true;
           resolve({
-            label: dialog.querySelector('progress:indeterminate')?.getAttribute('aria-label'),
+            label: dialog.querySelector('[role="progressbar"]')?.getAttribute('aria-label'),
+            // Only a transform keeps moving while scripts and layout keep the browser busy.
+            moves: dialog
+              .querySelector('[role="progressbar"] > div')
+              ?.getAnimations()
+              .map((animation) => [
+                animation.playState,
+                (animation.effect as KeyframeEffect)
+                  .getKeyframes()
+                  .every((frame) => 'transform' in frame),
+              ]),
             cursor: getComputedStyle(button).cursor,
             others: getComputedStyle(document.querySelector('p')!).cursor,
             focused: document.activeElement === button,
@@ -76,8 +86,14 @@ test('YAML conversion paints indeterminate progress and restores the Editor afte
         });
       });
       await preview;
+      const drawn = async () => {
+        for (let frame = 0; frame < 60 && document.querySelector('[role="progressbar"]'); frame++)
+          await new Promise(requestAnimationFrame);
+      };
+      const untilDrawn = !!dialog.querySelector('[role="progressbar"]');
+      await drawn();
       const afterPreview = {
-        progress: !!dialog.querySelector('progress'),
+        progress: !!dialog.querySelector('[role="progressbar"]'),
         cursor: getComputedStyle(button).cursor,
       };
       const candidate = await adapter.prepareRepresentation(snapshot, request);
@@ -87,12 +103,17 @@ test('YAML conversion paints indeterminate progress and restores the Editor afte
       const commit = adapter.commitRepresentation(snapshot, candidate);
       under.dispatchEvent(new PointerEvent('pointerover', {bubbles: true}));
       const duringCommit = {
-        progress: !!document.querySelector('body > [data-dsl4-yaml-conversion] progress'),
+        progress: !!document.querySelector(
+          'body > [data-dsl4-yaml-conversion] [role="progressbar"]',
+        ),
+        // The panel of the preparation is reused rather than shown twice.
+        panels: document.querySelectorAll('[data-dsl4-yaml-conversion]').length,
         cursor: getComputedStyle(under).cursor,
       };
       const error = await commit.catch((cause: {code: string}) => cause.code);
+      await drawn();
       const afterCommit = {
-        progress: !!document.querySelector('progress'),
+        progress: !!document.querySelector('[role="progressbar"]'),
         cursor: getComputedStyle(under).cursor,
       };
       const leftovers = document.querySelectorAll(
@@ -101,6 +122,7 @@ test('YAML conversion paints indeterminate progress and restores the Editor afte
       return {
         duringPreview,
         startedAfterFrame,
+        untilDrawn,
         afterPreview,
         duringCommit,
         error,
@@ -111,13 +133,15 @@ test('YAML conversion paints indeterminate progress and restores the Editor afte
     assert.deepEqual(outcome, {
       duringPreview: {
         label: 'ブロック表示に切り替えています…',
+        moves: [['running', true]],
         cursor: 'wait',
         others: 'auto',
         focused: true,
       },
       startedAfterFrame: true,
+      untilDrawn: true,
       afterPreview: {progress: false, cursor: 'default'},
-      duringCommit: {progress: true, cursor: 'wait'},
+      duringCommit: {progress: true, panels: 1, cursor: 'wait'},
       error: 'PROJECT_CONFLICT',
       afterCommit: {progress: false, cursor: 'auto'},
       leftovers: 0,

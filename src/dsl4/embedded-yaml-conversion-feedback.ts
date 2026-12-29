@@ -7,7 +7,7 @@ import {kamishibaiProjectSchemaRepresentation} from './embedded-yaml-identity.js
 
 const activeFeedback = new WeakMap<
   Document,
-  {panel: HTMLElement; restoreCursor: () => void; painted: Promise<void>; count: number}
+  {panel: HTMLElement; restoreCursor: () => void; count: number}
 >();
 
 function afterPaint(view: Window): Promise<void> {
@@ -50,6 +50,41 @@ function showWaitCursor(document: Document): () => void {
   };
 }
 
+/**
+ * A bar that keeps moving while the Editor builds the blocks. The browser cannot animate a
+ * `<progress>` element while scripts and layout keep it busy, but it can move a layer.
+ */
+function createProgressBar(document: Document, label: string): HTMLElement {
+  const track = document.createElement('div');
+  track.setAttribute('role', 'progressbar');
+  track.setAttribute('aria-label', label);
+  Object.assign(track.style, {
+    height: '0.375rem',
+    marginTop: '0.5rem',
+    overflow: 'hidden',
+    borderRadius: '0.1875rem',
+    background: 'color-mix(in srgb, CanvasText 18%, Canvas)',
+  });
+  const bar = document.createElement('div');
+  Object.assign(bar.style, {
+    width: '25%',
+    height: '100%',
+    borderRadius: 'inherit',
+    background: '#0075ff',
+    willChange: 'transform, opacity',
+  });
+  track.append(bar);
+  const still = document.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still) bar.style.width = '100%';
+  bar.animate(still ? {opacity: [1, 0.4]} : {transform: ['translateX(0)', 'translateX(300%)']}, {
+    duration: 1000,
+    direction: 'alternate',
+    easing: 'ease-in-out',
+    iterations: Infinity,
+  });
+  return track;
+}
+
 async function withFeedback<T>(operation: () => Promise<T>): Promise<T> {
   const document = globalThis.document;
   const view = document?.defaultView;
@@ -85,28 +120,28 @@ async function withFeedback<T>(operation: () => Promise<T>): Promise<T> {
       ? 'ブロック表示に切り替えています…'
       : 'Switching to Block view…';
     label.setAttribute('role', 'status');
-    const progress = document.createElement('progress');
-    progress.setAttribute('aria-label', label.textContent);
-    progress.style.width = '100%';
-    panel.append(label, progress);
+    panel.append(label, createProgressBar(document, label.textContent));
 
     const restoreCursor = showWaitCursor(document);
     mount.append(panel);
-    feedback = {panel, restoreCursor, painted: afterPaint(view), count: 0};
+    feedback = {panel, restoreCursor, count: 0};
     activeFeedback.set(document, feedback);
   } else if (feedback.panel.parentElement !== mount) {
     mount.append(feedback.panel);
   }
   feedback.count++;
   try {
-    await feedback.painted;
+    await afterPaint(view);
     return await operation();
   } finally {
-    if (--feedback.count === 0) {
+    // The Editor draws the blocks after this returns. Keep the feedback until they are on screen,
+    // without delaying the Editor.
+    void afterPaint(view).then(() => {
+      if (--feedback.count > 0) return;
       feedback.panel.remove();
       feedback.restoreCursor();
       activeFeedback.delete(document);
-    }
+    });
   }
 }
 
