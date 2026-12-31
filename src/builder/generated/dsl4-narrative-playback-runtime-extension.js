@@ -20770,6 +20770,9 @@ loadComponent("kubohiroyacamerasource", function (Scratch) {
 // By: Hiroya Kubo
 // License: MPL-2.0
 // Unsandboxed: required
+// Version: 0.27.0
+// Package: @kubohiroya/turbowarp-camera-source
+// Repository: https://github.com/kubohiroya/turbowarp-camera-source
 // Description[ja]: 1つのカメラ映像を複数のTurboWarp機能拡張で共有します。
 
 (function (Scratch) {
@@ -23742,6 +23745,12 @@ var block_definitions_default = {
 			} }
 		},
 		{
+			"opcode": "followSilentSwitch",
+			"blockType": "COMMAND",
+			"text": "keep sounds silent while this device is set to silent",
+			"arguments": {}
+		},
+		{
 			"opcode": "isCameraRunning",
 			"blockType": "BOOLEAN",
 			"text": "shared camera [CAMERA_ID] is running?",
@@ -24729,6 +24738,22 @@ function requestUserMedia(options) {
 		settled
 	});
 }
+function createSilentSwitch(session = () => globalThis.navigator?.audioSession) {
+	let before;
+	return {
+		follow() {
+			const current = session();
+			if (!current || current.type === "ambient") return;
+			before = current.type;
+			current.type = "ambient";
+		},
+		release() {
+			const current = session();
+			if (current && before !== void 0 && current.type === "ambient") current.type = before;
+			before = void 0;
+		}
+	};
+}
 var videoLayer = "video";
 var haveCurrentData = 2;
 function videoSkinClass(renderer) {
@@ -25196,6 +25221,7 @@ var CameraSourceExtension = class {
 		this.storedProfilesGeneration = 0;
 		this.removeFixedEditors = () => {};
 		this.editorsReleased = false;
+		this.silentSwitch = createSilentSwitch();
 		this.dispose = () => {
 			Scratch.vm.runtime.off?.("RUNTIME_DISPOSED", this.handleRuntimeDisposed);
 			Scratch.vm.runtime.off?.("PROJECT_LOADED", this.restoreEditors);
@@ -25224,6 +25250,7 @@ var CameraSourceExtension = class {
 		};
 		this.handleProjectBoundary = () => {
 			this.stopAllCameras();
+			this.silentSwitch.release();
 			this.profileError = void 0;
 			this.storedProfileOutcomes.clear();
 		};
@@ -25427,6 +25454,9 @@ var CameraSourceExtension = class {
 	stopSharedCamera(args = {}) {
 		this.stopCameraSession(normalizeId(args.CAMERA_ID));
 	}
+	followSilentSwitch() {
+		this.silentSwitch.follow();
+	}
 	async refreshCameraDevices() {
 		this.devices = (await mediaDevices().enumerateDevices()).filter((device) => device.kind === "videoinput");
 	}
@@ -25460,6 +25490,7 @@ var CameraSourceExtension = class {
 		const runtime = Scratch.vm.runtime;
 		if (runtime["kubohiroyaCameraSourceCapability"] === this.capability) delete runtime[cameraSourceCapabilityKey];
 		this.profileChannel?.close();
+		this.silentSwitch.release();
 		Scratch.vm.runtime.off?.("PROJECT_STOP_ALL", this.handleProjectBoundary);
 		Scratch.vm.runtime.off?.("PROJECT_LOADED", this.handleProjectBoundary);
 	}
