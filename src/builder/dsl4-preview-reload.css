@@ -25,10 +25,13 @@
   translate: 0 var(--stage-toolbar-inset);
 }
 
-/* Legacy overlays need to leave room for the story's close button. */
-[data-gui-stage]:has(#dsl4-preview-reload-status-dialog:not([data-layout="editor"]))
-  #dsl4-preview-reload-status-button[data-resolved-anchor="top-right"] {
-  translate: calc(-44px - 2 * var(--stage-overlay-gap)) var(--stage-toolbar-inset);
+/* Legacy overlays need to leave room for the story's close button. The stage hands the shift to the button: a rule
+   for the button after `:has()` would make the browser check every block of the editor whenever anything is added. */
+[data-gui-stage]:has(#dsl4-preview-reload-status-dialog:not([data-layout="editor"])) {
+  --dsl4-preview-reload-status-shift: calc(-44px - 2 * var(--stage-overlay-gap));
+}
+[data-gui-stage] #dsl4-preview-reload-status-button[data-resolved-anchor="top-right"] {
+  translate: var(--dsl4-preview-reload-status-shift, 0) var(--stage-toolbar-inset);
 }
 
 [data-gui-stage] #dsl4-preview-reload-overlay[data-dialog-open="true"]::before {

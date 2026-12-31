@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {test} from 'vitest';
 
 import {
@@ -216,4 +217,17 @@ test('rejects production construction and releases DOM and listeners on dispose'
   await setup.instance.dispose();
   assert.equal(setup.document.listenerCount('keydown'), 0);
   assert.equal(requireFakeElement(setup.instance.element, 'the surface element').parentNode, null);
+});
+
+// Plus Editor loads this file beside its code area. A rule for a descendant after `:has()` would make the browser check
+// every block of a large project whenever anything is added to the page.
+test('the stage hands the shift of the status button on instead of styling it through :has()', async () => {
+  const css = (
+    await readFile(new URL('../src/builder/dsl4-preview-reload.css', import.meta.url), 'utf8')
+  ).replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = css.split('}').map((rule) => rule.split('{')[0]?.trim() ?? '');
+  const having = rules.filter((selector) => selector.includes(':has('));
+  assert.ok(having.length > 0);
+  for (const selector of having) assert.match(selector, /^\S+:has\(.*\)$/s);
+  assert.match(css, /translate: var\(--dsl4-preview-reload-status-shift, 0\)/);
 });
