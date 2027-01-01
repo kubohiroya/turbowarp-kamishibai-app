@@ -50,3 +50,52 @@ for (const [id, point] of Object.entries(places ?? {})) Object.assign(blocks[id]
 | `estimateSize` の3番目の `inputLabelWidth` | 40     | 登場人物を出すブロックのように、ラベル付きの入力欄が多く、幅が足りないとき（灯台は60）  |
 
 値を変えると SB3 の中の配置が変わります。公開済みの作品で同じ結果を保つときは、その作品が使ってきた値を指定してください。
+
+整列した後の SB3 をそのまま渡すなら、`placeSettingsHatsInSb3(archive, options?)` を使います。`estimateSize` の見積もりで配置し、書き直した SB3 を返します。指定できる値は上の表と同じです。設定ハットがなければ、受け取った SB3 の中身を変えません。Stage にコメントがあると、台本と一緒に動かせないのでエラーになります。
+
+## ブロックで編集する SB3 を作る
+
+`author-block-dsl` が作った SB3 を、作者がエディターで開いて編集できる形に仕上げます。
+
+```ts
+import {
+  assertStoryBlocks,
+  attachDocumentSettings,
+  embedBlockDocuments,
+  installStoryAssets,
+  simplifyBlocks,
+} from '@kubohiroya/turbowarp-kamishibai-app/work-sb3';
+
+const simplified = await simplifyBlocks(authored, {assetRoot: storyDirectory});
+const withAssets = await installStoryAssets(attachDocumentSettings(simplified.archive), story);
+const editable = await embedBlockDocuments(withAssets, {entryFile: 'work.k4.yml'});
+await assertStoryBlocks(editable, sourceText, {storyDirectory});
+```
+
+`authored` は `author-block-dsl` の結果、`story` は同じ台本から `build-dsl4` で作った SB3 です。
+
+| 関数                     | 働き                                                                                                           | 要らないとき                                  |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `simplifyBlocks`         | 画像と音のファイルを、プロジェクト自身のコスチューム・背景・音へ移し、App が自分で補う宣言を省く               | 宣言をそのまま見せたいとき                    |
+| `attachDocumentSettings` | 分割した台本の設定を、それぞれの文書に戻す。戻さないと、すべてが最初の文書に集まる                             | 台本が1つのファイルだけのとき                 |
+| `installStoryAssets`     | `author-block-dsl` が書かない素材のファイルを、`build-dsl4` の結果から移す                                     | 土台にした SB3 が、すでに台本の素材を持つとき |
+| `embedBlockDocuments`    | 作者が開く形（名前の付いた文書をブロックで表示する形）にする                                                   |                                               |
+| `assertStoryBlocks`      | ブロックを読み戻し、元の台本と同じ動作・同じ素材になることを確かめる。つながっていない定義があればエラーにする |                                               |
+
+- どの関数も、受け取ったバイト列を変えずに、新しいバイト列を返します。同じ入力からは同じ結果になります。
+- `simplifyBlocks` は、宣言を1つ省くたびに台本を読み直し、動作が変わるものは残します。最後に全体をもう一度比べ、違いがあればエラーにします。戻り値の `materialized` は移した素材の数、`omitted` は省いた宣言の数です。
+- 分割した台本では、シーンだけの文書と、素材の定義だけの文書を扱えます。
+- 「この部分を使う」で一部を止めた台本は、`simplifyBlocks` では扱えません。文書ごと止めたシーンは、そのまま残します。
+- この App で作っていない SB3 は、`simplifyBlocks` では変わりません。
+
+`assertEmbeddedDocuments(project)` は、`project.json` の文書の並び方だけを調べます。根が Stage に1つだけあること、各文書の設定と登場人物がその文書の設定ハットの下にあること、古い形のブロックが残っていないことを確かめます。`embedBlockDocuments` と `assertStoryBlocks` は内部でこの検査をしています。
+
+## 台本を読む・比べる
+
+- `composeStorySource(source, documents, project?)` は、`include` で分けた台本を1つにまとめます。`documents` には、ファイルを置いたディレクトリか、`{entryPath, files}` を渡します。`include` がなければ、受け取った文字列をそのまま返します。
+- `readExportedStory(output, project?)` は、`export-block-dsl --format json` の出力を受け取り、書き出された台本を読みます。1ファイルでも ZIP でも使えます。
+- `describeStory(source, archive, assetRoot)` は、台本の動作を比較用の文字列にします。素材は名前ではなく中身で表します。2つの結果が等しければ、宣言の書き方が違っても同じ動作です。
+
+## 終わりから表紙へ戻る
+
+`installReturnToTitle(archive)` は、台本が `kamishibaiReturnToTitle` を送ったときに表紙を出すスクリプトを、App の土台の SB3 に足します。起動時に表紙を出しているのと同じ命令を使います。すでに入っていれば、受け取ったものをそのまま返します。

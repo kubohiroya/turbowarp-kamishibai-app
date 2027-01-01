@@ -61,6 +61,19 @@ export function wrapDsl4AuthoredRuntimeSource(source: string): string {
   })(Scratch);`;
 }
 
+/** The runtime inside `wrapDsl4AuthoredRuntimeSource`'s output. Any other source is refused. */
+export function unwrapDsl4AuthoredRuntimeSource(source: string): string {
+  const header = source.match(/^(?:\s*\/\/[^\r\n]*\r?\n)*/u)?.[0] ?? '';
+  const opening = '    (function(Scratch){\n';
+  const closing = '\n})(scoped);\n  })(Scratch);';
+  const start = source.indexOf(opening, header.length);
+  const runtime =
+    start < 0 ? source : header + source.slice(start + opening.length, -closing.length);
+  if (start < 0 || wrapDsl4AuthoredRuntimeSource(runtime) !== source)
+    throw new Error('The source is not a runtime written by wrapDsl4AuthoredRuntimeSource.');
+  return runtime;
+}
+
 export interface Dsl4CatalogArtifact {
   /** Path inside the published package. */
   readonly path: string;
