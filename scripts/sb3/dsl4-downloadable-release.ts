@@ -108,7 +108,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyacamerasource',
       name: 'Camera Source',
       package: '@kubohiroya/turbowarp-camera-source',
-      version: '0.26.2',
+      version: '0.27.0',
       artifact: 'dist/camera-source.js',
       // The only member without a `./composition` export: nothing here imports its code. It is
       // bundled so that the Teachable Machine extension finds a camera owner to lease from, which
@@ -149,7 +149,7 @@ const externalExtensionMembers = Object.freeze(
       id: 'kubohiroyatm',
       name: 'Teachable Machine',
       package: '@kubohiroya/turbowarp-teachable-machine',
-      version: '4.6.1',
+      version: '4.6.3',
       // The lightweight extension: the Kamishibai site serves the TensorFlow.js runtime it loads.
       artifact: 'dist/teachable-machine.js',
       sourcePath: fileURLToPath(

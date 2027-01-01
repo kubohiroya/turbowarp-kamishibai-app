@@ -26,8 +26,8 @@ importers:
         specifier: ^0.26.1
         version: 0.26.1(@kubohiroya/turbowarp-asset-cache@0.11.0(@kubohiroya/turbowarp-named-data@0.10.0))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)
       '@kubohiroya/turbowarp-camera-source':
-        specifier: ^0.26.2
-        version: 0.26.2
+        specifier: ^0.27.0
+        version: 0.27.0
       '@kubohiroya/turbowarp-document-data':
         specifier: 0.10.0
         version: 0.10.0(@kubohiroya/turbowarp-named-data@0.10.0)(supports-color@7.2.0)
@@ -65,8 +65,8 @@ importers:
         specifier: ^0.18.0
         version: 0.18.0
       '@kubohiroya/turbowarp-teachable-machine':
-        specifier: ^4.6.1
-        version: 4.6.1
+        specifier: ^4.6.3
+        version: 4.6.3
       '@kubohiroya/turbowarp-yaml-json':
         specifier: 0.12.5
         version: 0.12.5
@@ -179,6 +179,9 @@ importers:
       tm-runtime-4.5.1:
         specifier: npm:@kubohiroya/turbowarp-teachable-machine@4.5.1
         version: '@kubohiroya/turbowarp-teachable-machine@4.5.1'
+      tm-runtime-4.6.1:
+        specifier: npm:@kubohiroya/turbowarp-teachable-machine@4.6.1
+        version: '@kubohiroya/turbowarp-teachable-machine@4.6.1'
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -498,8 +501,8 @@ packages:
       '@kubohiroya/turbowarp-runtime-expression':
         optional: true
 
-  '@kubohiroya/turbowarp-camera-source@0.26.2':
-    resolution: {integrity: sha512-2Xskx4CuwBl+vEEqbDLClgPo8Adwdlzrdi0qm0o/IV5g8J13c1J2ipWuZb+THRPfAY5HC4bbWzRlENW0WtQeCg==}
+  '@kubohiroya/turbowarp-camera-source@0.27.0':
+    resolution: {integrity: sha512-h0OCFz7HV/xT0bLSD2NAf2UqqNUAZw9jUrZhRAEWJrkXTRHeW8azI+g8n0NKmCCcJYTiLL0ed+BMQmsyFAOk6A==}
     engines: {node: ^22.18.0 || >=24}
 
   '@kubohiroya/turbowarp-document-data@0.10.0':
@@ -582,6 +585,10 @@ packages:
 
   '@kubohiroya/turbowarp-teachable-machine@4.6.1':
     resolution: {integrity: sha512-LPa1qvYMW+2uQRd667i7e6RSIjduTcH55zzHzH1xyHeWgOiFApxN1s6GfrSZqLkOWNtY788idXCsGlYaoMH+xQ==}
+    engines: {node: ^22.18.0 || >=24}
+
+  '@kubohiroya/turbowarp-teachable-machine@4.6.3':
+    resolution: {integrity: sha512-MgdlJGt0CmP0oYmY2PklS4GQzhWfShzKmoabfXiy4c6umIwRRj88ZH6FT5CNOiZwDwujWIqs9DHxJYOEHocXLA==}
     engines: {node: ^22.18.0 || >=24}
 
   '@kubohiroya/turbowarp-yaml-json@0.12.5':
@@ -4023,7 +4030,7 @@ snapshots:
       '@kubohiroya/turbowarp-async-input': 0.16.0
       '@kubohiroya/turbowarp-runtime-expression': 0.13.2
 
-  '@kubohiroya/turbowarp-camera-source@0.26.2': {}
+  '@kubohiroya/turbowarp-camera-source@0.27.0': {}
 
   '@kubohiroya/turbowarp-document-data@0.10.0(@kubohiroya/turbowarp-named-data@0.10.0)(supports-color@7.2.0)':
     dependencies:
@@ -4074,6 +4081,8 @@ snapshots:
   '@kubohiroya/turbowarp-teachable-machine@4.5.1': {}
 
   '@kubohiroya/turbowarp-teachable-machine@4.6.1': {}
+
+  '@kubohiroya/turbowarp-teachable-machine@4.6.3': {}
 
   '@kubohiroya/turbowarp-yaml-json@0.12.5':
     dependencies:
