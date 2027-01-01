@@ -1,4 +1,3 @@
-import type {CustomPoseNet, drawKeypoints, drawSkeleton} from '@teachablemachine/pose';
 import {definitionRecord as record} from '../definition-references.js';
 import {parseDsl4RemotePoseJson} from '../remote-pose-directory.js';
 import {createDsl4ProjectTMRuntime} from './posenet-bundle.js';
@@ -9,6 +8,22 @@ type ImageModel = {
   predict(input: HTMLCanvasElement): Promise<Prediction[]>;
   dispose(): void;
 };
+// The host supplies both the model and its drawing functions from the same TM bundle.
+type PoseModel = {
+  estimatePose(input: HTMLCanvasElement): Promise<{
+    pose?: {keypoints: unknown[]} | null;
+    posenetOutput: Float32Array;
+  }>;
+  predict(output: Float32Array): Promise<Prediction[]>;
+  dispose(): void;
+};
+type PoseDrawingArgs = [
+  keypoints: unknown[],
+  minConfidence: number,
+  context: CanvasRenderingContext2D,
+  size: number,
+  color: string,
+];
 type ModelLoader<T> = (model: File, weights: File, metadata: File) => Promise<T>;
 type ModelFiles = {
   model: Uint8Array;
@@ -179,9 +194,9 @@ async function runCamera(
   const host = globalThis as typeof globalThis & {
     tmImage?: {loadFromFiles: ModelLoader<ImageModel>};
     tmPose?: {
-      loadFromFiles: ModelLoader<CustomPoseNet>;
-      drawKeypoints: typeof drawKeypoints;
-      drawSkeleton: typeof drawSkeleton;
+      loadFromFiles: ModelLoader<PoseModel>;
+      drawKeypoints(...args: [...PoseDrawingArgs, strokeColor: string]): void;
+      drawSkeleton(...args: PoseDrawingArgs): void;
     };
   };
   const pose = host.tmPose;
@@ -199,7 +214,7 @@ async function runCamera(
       : pose;
   const poseModel =
     kind === 'pose'
-      ? ((await poseLoader?.loadFromFiles(...files)) as CustomPoseNet | undefined)
+      ? ((await poseLoader?.loadFromFiles(...files)) as PoseModel | undefined)
       : undefined;
   if (!image && !poseModel) throw new Error('Teachable Machine の認識機能を利用できません。');
 

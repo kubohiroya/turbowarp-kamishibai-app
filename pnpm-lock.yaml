@@ -23,8 +23,8 @@ importers:
         specifier: ^0.16.0
         version: 0.16.0
       '@kubohiroya/turbowarp-bubble':
-        specifier: ^0.26.1
-        version: 0.26.1(@kubohiroya/turbowarp-asset-cache@0.11.0(@kubohiroya/turbowarp-named-data@0.10.0))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)
+        specifier: ^0.27.1
+        version: 0.27.1(@kubohiroya/turbowarp-asset-cache@0.11.0(@kubohiroya/turbowarp-named-data@0.10.0))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)
       '@kubohiroya/turbowarp-camera-source':
         specifier: ^0.27.0
         version: 0.27.0
@@ -70,9 +70,6 @@ importers:
       '@kubohiroya/turbowarp-yaml-json':
         specifier: 0.12.5
         version: 0.12.5
-      '@teachablemachine/pose':
-        specifier: 0.8.6
-        version: 0.8.6(@tensorflow/tfjs-converter@3.21.0(@tensorflow/tfjs-core@3.21.0))(@tensorflow/tfjs-core@3.21.0)(@tensorflow/tfjs@4.22.0(seedrandom@3.0.5))
       '@tensorflow/tfjs':
         specifier: 4.22.0
         version: 4.22.0(seedrandom@3.0.5)
@@ -486,11 +483,11 @@ packages:
       '@kubohiroya/turbowarp-zxing':
         optional: true
 
-  '@kubohiroya/turbowarp-bubble@0.26.1':
-    resolution: {integrity: sha512-IAIHYKQQaJA2hLp7Cki/dvKrhjof1VSn5gJ759Lc2blPge1rJqrg4X3X0AkVH0OOjckmUym3TXniwJZAXlkH5Q==}
+  '@kubohiroya/turbowarp-bubble@0.27.1':
+    resolution: {integrity: sha512-QsvEoor1OXSmraf3t11MNOPOKOsAFlkvnfqXYDu6CmLNB0BX3cIkQldhVSIj0sLBVguHsUgk0uJNX8gysxVkFg==}
     engines: {node: ^22.18.0 || >=24}
     peerDependencies:
-      '@kubohiroya/turbowarp-asset-cache': ^0.10.3
+      '@kubohiroya/turbowarp-asset-cache': ^0.11.0
       '@kubohiroya/turbowarp-async-input': ^0.16.0
       '@kubohiroya/turbowarp-runtime-expression': ^0.13.2
     peerDependenciesMeta:
@@ -828,17 +825,6 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@teachablemachine/pose@0.8.6':
-    resolution: {integrity: sha512-72UHof2okPdyKlDMSnFcDk/h7dj4I9BBbGsJs64P+B/WQb1rwFcxAeeUFud5rJ2HFwElLDLEjnyaHZljeWV2Bg==}
-    peerDependencies:
-      '@tensorflow/tfjs': 1.3.1
-
-  '@tensorflow-models/posenet@2.2.2':
-    resolution: {integrity: sha512-0SXIksRet/IdX7WVH+JSD6W3upkGHix1hwtd3xykIoIMGR7zQ4SC5+wZcNt9ofASyxNYQoI+tUULUo4LNw0c3w==}
-    peerDependencies:
-      '@tensorflow/tfjs-converter': ^3.0.0-rc.1
-      '@tensorflow/tfjs-core': ^3.0.0-rc.1
-
   '@tensorflow/tfjs-backend-cpu@4.22.0':
     resolution: {integrity: sha512-1u0FmuLGuRAi8D2c3cocHTASGXOmHc/4OvoVDENJayjYkS119fcTcQf4iHrtLthWyDIPy3JiPhRrZQC9EwnhLw==}
     engines: {yarn: '>= 1.3.2'}
@@ -851,19 +837,10 @@ packages:
     peerDependencies:
       '@tensorflow/tfjs-core': 4.22.0
 
-  '@tensorflow/tfjs-converter@3.21.0':
-    resolution: {integrity: sha512-12Y4zVDq3yW+wSjSDpSv4HnpL2sDZrNiGSg8XNiDE4HQBdjdA+a+Q3sZF/8NV9y2yoBhL5L7V4mMLDdbZBd9/Q==}
-    peerDependencies:
-      '@tensorflow/tfjs-core': 3.21.0
-
   '@tensorflow/tfjs-converter@4.22.0':
     resolution: {integrity: sha512-PT43MGlnzIo+YfbsjM79Lxk9lOq6uUwZuCc8rrp0hfpLjF6Jv8jS84u2jFb+WpUeuF4K33ZDNx8CjiYrGQ2trQ==}
     peerDependencies:
       '@tensorflow/tfjs-core': 4.22.0
-
-  '@tensorflow/tfjs-core@3.21.0':
-    resolution: {integrity: sha512-YSfsswOqWfd+M4bXIhT3hwtAb+IV8+ODwIxwdFR/7jTAPZP1wMVnSlpKnXHAN64HFOiP+Tm3HmKusEZ0+09A0w==}
-    engines: {yarn: '>= 1.3.2'}
 
   '@tensorflow/tfjs-core@4.22.0':
     resolution: {integrity: sha512-LEkOyzbknKFoWUwfkr59vSB68DMJ4cjwwHgicXN0DUi3a0Vh1Er3JQqCI1Hl86GGZQvY8ezVrtDIvqR1ZFW55A==}
@@ -965,9 +942,6 @@ packages:
 
   '@types/unist@3.0.3':
     resolution: {integrity: sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q==}
-
-  '@types/webgl-ext@0.0.30':
-    resolution: {integrity: sha512-LKVgNmBxN0BbljJrVUwkxwRYqzsAEPcZOe6S2T6ZaBDIrFp0qu4FNlpc5sM1tGbXUYFgdVQIoeLk1Y1UoblyEg==}
 
   '@typescript-eslint/eslint-plugin@8.77.0':
     resolution: {integrity: sha512-qmuBlHsAtV301V38eoukXa5A61kTrAk3RCl0CDdoHryCo3z0Sq0+o8KqtYoLFSX5BtSYprI8BabtDa9CYXjyLA==}
@@ -1226,9 +1200,6 @@ packages:
   '@webassemblyjs/wast-printer@1.9.0':
     resolution: {integrity: sha512-2J0nE95rHXHyQ24cWjMKJ1tqB/ds8z/cyeOZxJhcb+rW+SQASVjuznUSmdz5GpVJTzU8JkhYut0D3siFDD6wsA==}
 
-  '@webgpu/types@0.1.16':
-    resolution: {integrity: sha512-9E61voMP4+Rze02jlTXud++Htpjyyk8vw5Hyw9FGRrmhHQg2GqbuOfwf5Klrb8vTxc2XWI3EfO7RUHMpxTj26A==}
-
   '@webgpu/types@0.1.38':
     resolution: {integrity: sha512-7LrhVKz2PRh+DD7+S+PVaFd5HxaWQvoMqBbsV9fNJO1pjUs1P8bM2vQVNfk+3URTqbuTI7gkXi0rfsN0IadoBA==}
 
@@ -1356,10 +1327,6 @@ packages:
     resolution: {integrity: sha512-Wm6ukoaOGJi/73p/cl2GvLjTI5JM1k/O14isD73YML8StrH/7/lRFgmg8nICZgD3bZZvjwCGxtMOD3wWNAu8cg==}
     engines: {node: '>= 4.5.0'}
     hasBin: true
-
-  autobind-decorator@2.4.0:
-    resolution: {integrity: sha512-OGYhWUO72V6DafbF8PM8rm3EPbfuyMZcJhtm5/n26IDwO18pohE4eNazLoCGhPiXOCD0gEGmrbU3849QvM8bbw==}
-    engines: {node: '>=8.10', npm: '>=6.4.1'}
 
   available-typed-arrays@1.0.7:
     resolution: {integrity: sha512-wvUjBtSGN7+7SjNpq/9M2Tg350UZD3q62IFZLbRAR1bSMlCo1ZaeW+BJ+D090e4hIIZLBcTDWe4Mh4jvUDajzQ==}
@@ -4021,7 +3988,7 @@ snapshots:
 
   '@kubohiroya/turbowarp-async-input@0.16.0': {}
 
-  '@kubohiroya/turbowarp-bubble@0.26.1(@kubohiroya/turbowarp-asset-cache@0.11.0(@kubohiroya/turbowarp-named-data@0.10.0))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)':
+  '@kubohiroya/turbowarp-bubble@0.27.1(@kubohiroya/turbowarp-asset-cache@0.11.0(@kubohiroya/turbowarp-named-data@0.10.0))(@kubohiroya/turbowarp-async-input@0.16.0)(@kubohiroya/turbowarp-runtime-expression@0.13.2)':
     dependencies:
       '@cto.af/linebreak': 5.0.0
       '@kubohiroya/turbowarp-svg-text': 0.18.0
@@ -4217,21 +4184,6 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@teachablemachine/pose@0.8.6(@tensorflow/tfjs-converter@3.21.0(@tensorflow/tfjs-core@3.21.0))(@tensorflow/tfjs-core@3.21.0)(@tensorflow/tfjs@4.22.0(seedrandom@3.0.5))':
-    dependencies:
-      '@tensorflow-models/posenet': 2.2.2(@tensorflow/tfjs-converter@3.21.0(@tensorflow/tfjs-core@3.21.0))(@tensorflow/tfjs-core@3.21.0)
-      '@tensorflow/tfjs': 4.22.0(seedrandom@3.0.5)
-      autobind-decorator: 2.4.0
-      seedrandom: 3.0.5
-    transitivePeerDependencies:
-      - '@tensorflow/tfjs-converter'
-      - '@tensorflow/tfjs-core'
-
-  '@tensorflow-models/posenet@2.2.2(@tensorflow/tfjs-converter@3.21.0(@tensorflow/tfjs-core@3.21.0))(@tensorflow/tfjs-core@3.21.0)':
-    dependencies:
-      '@tensorflow/tfjs-converter': 3.21.0(@tensorflow/tfjs-core@3.21.0)
-      '@tensorflow/tfjs-core': 3.21.0
-
   '@tensorflow/tfjs-backend-cpu@4.22.0(@tensorflow/tfjs-core@4.22.0)':
     dependencies:
       '@tensorflow/tfjs-core': 4.22.0
@@ -4246,26 +4198,9 @@ snapshots:
       '@types/seedrandom': 2.4.34
       seedrandom: 3.0.5
 
-  '@tensorflow/tfjs-converter@3.21.0(@tensorflow/tfjs-core@3.21.0)':
-    dependencies:
-      '@tensorflow/tfjs-core': 3.21.0
-
   '@tensorflow/tfjs-converter@4.22.0(@tensorflow/tfjs-core@4.22.0)':
     dependencies:
       '@tensorflow/tfjs-core': 4.22.0
-
-  '@tensorflow/tfjs-core@3.21.0':
-    dependencies:
-      '@types/long': 4.0.2
-      '@types/offscreencanvas': 2019.3.0
-      '@types/seedrandom': 2.4.34
-      '@types/webgl-ext': 0.0.30
-      '@webgpu/types': 0.1.16
-      long: 4.0.0
-      node-fetch: 2.6.13
-      seedrandom: 3.0.5
-    transitivePeerDependencies:
-      - encoding
 
   '@tensorflow/tfjs-core@4.22.0':
     dependencies:
@@ -4404,8 +4339,6 @@ snapshots:
     optional: true
 
   '@types/unist@3.0.3': {}
-
-  '@types/webgl-ext@0.0.30': {}
 
   '@typescript-eslint/eslint-plugin@8.77.0(@typescript-eslint/parser@8.77.0(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3))(eslint@10.17.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)':
     dependencies:
@@ -4670,8 +4603,6 @@ snapshots:
       '@webassemblyjs/wast-parser': 1.9.0
       '@xtuc/long': 4.2.2
 
-  '@webgpu/types@0.1.16': {}
-
   '@webgpu/types@0.1.38': {}
 
   '@xtuc/ieee754@1.2.0': {}
@@ -4783,8 +4714,6 @@ snapshots:
   asynckit@0.4.0: {}
 
   atob@2.1.2: {}
-
-  autobind-decorator@2.4.0: {}
 
   available-typed-arrays@1.0.7:
     dependencies:

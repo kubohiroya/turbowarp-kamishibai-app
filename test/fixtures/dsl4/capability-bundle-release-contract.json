@@ -188,6 +188,7 @@
   "supportPackages": [
     {
       "package": "@teachablemachine/pose",
+      "bundledBy": "@kubohiroya/turbowarp-teachable-machine",
       "version": "0.8.6",
       "license": "Apache-2.0"
     },
