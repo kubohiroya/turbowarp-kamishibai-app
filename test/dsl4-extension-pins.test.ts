@@ -4,6 +4,7 @@ import path from 'node:path';
 import {test} from 'vitest';
 import {fileURLToPath} from 'node:url';
 
+import {poseNetBundleManifest} from '@kubohiroya/turbowarp-teachable-machine/posenet';
 import {parse} from 'yaml';
 
 import {dsl4RuntimeProvenance} from '../src/dsl4/runtime-provenance.ts';
@@ -96,6 +97,18 @@ test('runtime provenance matches the resolved dependency versions', async () => 
     const name = key.slice(0, separator);
     installed.set(name, [...(installed.get(name) ?? []), key.slice(separator + 1)]);
   }
+  // Pose and the PoseNet model are shipped by Teachable Machine, outside this app's lockfile.
+  const {distribution, runtime} = poseNetBundleManifest;
+  const owner = JSON.parse(
+    await readFile(new URL(import.meta.resolve(distribution.package + '/package.json')), 'utf8'),
+  );
+  assert.equal(distribution.version, releasePins.extensions[distribution.package]);
+  assert.equal(owner.version, distribution.version);
+  assert.equal(owner.devDependencies[runtime.package], runtime.version);
+  const bundledVersions = new Map<string, string>([
+    ['@teachablemachine/pose', owner.devDependencies['@teachablemachine/pose']],
+    [runtime.package, runtime.version],
+  ]);
   for (const component of dsl4RuntimeProvenance) {
     // This release's own entry. It is what the published extension advertises as its
     // `// Version:` line, since dsl4PackageMetadata reads the version from here, and it is a
@@ -109,6 +122,12 @@ test('runtime provenance matches the resolved dependency versions', async () => 
       continue;
     }
     const dependency = lockfile.importers['.'].dependencies[component.source];
+    const bundledVersion = bundledVersions.get(component.source);
+    if (bundledVersion !== undefined) {
+      assert.equal(dependency, undefined, `${component.source} must only come from its bundle`);
+      assert.equal(component.version, bundledVersion, `${component.source} bundled provenance`);
+      continue;
+    }
     if (dependency !== undefined) {
       const resolved = dependency.version.split('(')[0];
       // A git dependency resolves to a tarball URL; pnpm records its real version beside it.
