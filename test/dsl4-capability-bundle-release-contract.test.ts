@@ -103,10 +103,19 @@ test('freezes the #266 capability inventory to reviewed lock resolutions and int
 
   for (const dependency of contract.supportPackages) {
     assert.equal(releasePins.supportDependencies[dependency.package], dependency.version);
-    assert.equal(
-      packageJson.dependencies[dependency.package],
-      releasePins.supportDependencies[dependency.package],
-    );
+    if (dependency.bundledBy) {
+      const owner = JSON.parse(
+        await readFile(
+          new URL(import.meta.resolve(dependency.bundledBy + '/package.json')),
+          'utf8',
+        ),
+      );
+      assert.equal(owner.version, sourceExtensionPins[dependency.bundledBy]);
+      assert.equal(owner.devDependencies[dependency.package], dependency.version);
+      assert.equal(packageJson.dependencies[dependency.package], undefined);
+    } else {
+      assert.equal(packageJson.dependencies[dependency.package], dependency.version);
+    }
     assert.match(licenses, new RegExp(`\\| ${dependency.package}\\s+\\|`));
   }
 });

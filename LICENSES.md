@@ -16,10 +16,11 @@ Copyright © 2026 Hiroya Kubo.
 定めたライセンスまたは利用条件が適用されます。個別のライセンス表示がある場合は、
 この一覧より個別表示を優先します。
 
-## DSL 4.0 Standard Runtimeの直接依存
+## DSL 4.0 Standard Runtimeの直接依存と同梱ライブラリ
 
-次の一覧は`package.json`と`pnpm-lock.yaml`で完全固定している直接依存です。各packageに同梱された
-license表示とsource repositoryを正本とします。
+`@teachablemachine/pose` は `@kubohiroya/turbowarp-teachable-machine` がブラウザー用ランタイムに同梱します。
+ほかは紙芝居の `package.json` と `pnpm-lock.yaml` に記録された直接依存です。
+各パッケージに同梱されたライセンス表示とソースリポジトリを正本とします。
 
 | package                                      | version／revision | license      | source repository                              |
 | -------------------------------------------- | ----------------- | ------------ | ---------------------------------------------- |
@@ -27,7 +28,7 @@ license表示とsource repositoryを正本とします。
 | @kubohiroya/turbowarp-asset-cache            | 0.11.0            | MPL-2.0      | `kubohiroya/turbowarp-asset-cache`             |
 | @kubohiroya/turbowarp-kvs                    | 0.7.3             | MPL-2.0      | `kubohiroya/turbowarp-kvs`                     |
 | @kubohiroya/turbowarp-async-input            | 0.16.0            | MPL-2.0      | `kubohiroya/turbowarp-async-input`             |
-| @kubohiroya/turbowarp-bubble                 | 0.26.1            | MPL-2.0      | `kubohiroya/turbowarp-bubble`                  |
+| @kubohiroya/turbowarp-bubble                 | 0.27.1            | MPL-2.0      | `kubohiroya/turbowarp-bubble`                  |
 | @kubohiroya/turbowarp-camera-source          | 0.27.0            | MPL-2.0      | `kubohiroya/turbowarp-camera-source`           |
 | @kubohiroya/turbowarp-extension-manifest     | 0.10.2            | MPL-2.0      | `kubohiroya/turbowarp-extension-manifest`      |
 | @kubohiroya/turbowarp-extension-loader       | 0.19.7            | MPL-2.0      | `kubohiroya/turbowarp-extension-loader`        |
@@ -79,9 +80,9 @@ The DSL 4.0 runtime embeds the Apache-2.0 Teachable Machine Pose 0.8.6 browser r
 its TensorFlow.js 4.22.0 runtime, instead of loading either library from a CDN. The SB3 runtime
 component stores the PoseNet MobileNetV1 0.75 / stride16 checkpoint supplied by
 `tensorflow/tfjs-models` v2.2.2 as explicit model data, outside the runtime JavaScript. The model
-JSON and weight shards are Apache-2.0 material. `@kubohiroya/turbowarp-teachable-machine@4.3.0` publishes the
+JSON and weight shards are Apache-2.0 material. `@kubohiroya/turbowarp-teachable-machine` publishes the
 canonical `./posenet` manifest, upstream URLs, package assets, and SHA-256 values; the local
-[`src/dsl4/platform/posenet-bundle.js`](src/dsl4/platform/posenet-bundle.js) adapter only selects
+[`src/dsl4/platform/posenet-bundle.ts`](src/dsl4/platform/posenet-bundle.ts) adapter only selects
 the SB3 storage channel.
 
 ## DSL 3.2 compatibility extension

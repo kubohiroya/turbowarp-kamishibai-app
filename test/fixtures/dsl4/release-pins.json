@@ -5,13 +5,13 @@
     "repositoryPath": "/kubohiroya/turbowarp-kamishibai-app",
     "series": "4.0",
     "channel": "latest",
-    "version": "4.0.141"
+    "version": "4.0.142"
   },
   "extensions": {
     "@kubohiroya/turbowarp-asset-cache": "0.11.0",
     "@kubohiroya/turbowarp-kvs": "0.7.3",
     "@kubohiroya/turbowarp-async-input": "0.16.0",
-    "@kubohiroya/turbowarp-bubble": "0.26.1",
+    "@kubohiroya/turbowarp-bubble": "0.27.1",
     "@kubohiroya/turbowarp-runtime-expression": "0.13.2",
     "@kubohiroya/turbowarp-svg-text": "0.18.0",
     "@kubohiroya/turbowarp-camera-source": "0.27.0",
@@ -28,6 +28,6 @@
     "@kubohiroya/turbowarp-extension-loader": "0.19.7"
   },
   "artifactFingerprint": {
-    "expected": "sha256-ePYnZb5gKIb+b11qgS1olKHM7dQLmukh3FZ9TrWVht8="
+    "expected": "sha256-pxKCqY/8dMqhFoHX/tzp6axTOmhUvhaedOsivS4d20Y="
   }
 }

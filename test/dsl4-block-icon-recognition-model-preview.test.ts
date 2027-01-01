@@ -121,6 +121,8 @@ test('the asset dialog starts each device explicitly, updates both scores and re
   const poseDispose = vi.fn();
   const audioDispose = vi.fn();
   const audioClose = vi.fn(async () => {});
+  const poseOutput = new Float32Array([0.25, 0.75]);
+  const keypoints = [{part: 'nose', score: 1, position: {x: 8, y: 4}}];
   const drawSkeleton = vi.fn();
   const drawKeypoints = vi.fn();
   const outputDispose = vi.fn();
@@ -138,8 +140,11 @@ test('the asset dialog starts each device explicitly, updates both scores and re
   vi.stubGlobal('tmPose', {
     Webcam: class {},
     loadFromFiles: async () => ({
-      estimatePose: async () => ({pose: {keypoints: []}, posenetOutput: []}),
-      predict: async () => predictions(score),
+      estimatePose: async () => ({pose: {keypoints}, posenetOutput: poseOutput}),
+      async predict(output: Float32Array) {
+        assert.equal(output, poseOutput);
+        return predictions(score);
+      },
       dispose: poseDispose,
     }),
     drawSkeleton,
@@ -211,7 +216,8 @@ test('the asset dialog starts each device explicitly, updates both scores and re
     await vi.waitFor(
       () => {
         assert.ok(drawSkeleton.mock.calls.length > 0, f.panel().children[2]!.textContent);
-        assert.ok(drawKeypoints.mock.calls.length > 0);
+        assert.equal(drawSkeleton.mock.calls[0]?.[0], keypoints);
+        assert.equal(drawKeypoints.mock.calls[0]?.[0], keypoints);
         assert.equal(bars()[0]!.value, '75%');
       },
       {timeout: 2000},
