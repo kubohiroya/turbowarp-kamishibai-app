@@ -150,6 +150,7 @@ try {
   );
   assert.equal(typeof workSb3.placeSettingsHats, 'function');
   assert.equal(typeof workSb3.showScriptAsBlocks, 'function');
+  assert.equal(typeof workSb3.simplifyBlocks, 'function');
 
   const cliVersion = run(process.execPath, ['bin/turbowarp-kamishibai.mjs', '--version'], {
     cwd: packageDirectory,
