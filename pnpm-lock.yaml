@@ -65,8 +65,8 @@ importers:
         specifier: ^0.18.0
         version: 0.18.0
       '@kubohiroya/turbowarp-teachable-machine':
-        specifier: ^4.6.1
-        version: 4.6.1
+        specifier: ^4.6.3
+        version: 4.6.3
       '@kubohiroya/turbowarp-yaml-json':
         specifier: 0.12.5
         version: 0.12.5
@@ -179,6 +179,9 @@ importers:
       tm-runtime-4.5.1:
         specifier: npm:@kubohiroya/turbowarp-teachable-machine@4.5.1
         version: '@kubohiroya/turbowarp-teachable-machine@4.5.1'
+      tm-runtime-4.6.1:
+        specifier: npm:@kubohiroya/turbowarp-teachable-machine@4.6.1
+        version: '@kubohiroya/turbowarp-teachable-machine@4.6.1'
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -582,6 +585,10 @@ packages:
 
   '@kubohiroya/turbowarp-teachable-machine@4.6.1':
     resolution: {integrity: sha512-LPa1qvYMW+2uQRd667i7e6RSIjduTcH55zzHzH1xyHeWgOiFApxN1s6GfrSZqLkOWNtY788idXCsGlYaoMH+xQ==}
+    engines: {node: ^22.18.0 || >=24}
+
+  '@kubohiroya/turbowarp-teachable-machine@4.6.3':
+    resolution: {integrity: sha512-MgdlJGt0CmP0oYmY2PklS4GQzhWfShzKmoabfXiy4c6umIwRRj88ZH6FT5CNOiZwDwujWIqs9DHxJYOEHocXLA==}
     engines: {node: ^22.18.0 || >=24}
 
   '@kubohiroya/turbowarp-yaml-json@0.12.5':
@@ -4074,6 +4081,8 @@ snapshots:
   '@kubohiroya/turbowarp-teachable-machine@4.5.1': {}
 
   '@kubohiroya/turbowarp-teachable-machine@4.6.1': {}
+
+  '@kubohiroya/turbowarp-teachable-machine@4.6.3': {}
 
   '@kubohiroya/turbowarp-yaml-json@0.12.5':
     dependencies:
