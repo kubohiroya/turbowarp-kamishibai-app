@@ -200,7 +200,7 @@
     "registry": "https://registry.npmjs.org/",
     "tag": "latest"
   },
-  "packageManager": "pnpm@11.28.8",
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
     "check": "pnpm verify:release",
     "build": "pnpm run build:site",

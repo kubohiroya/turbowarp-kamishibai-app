@@ -4,7 +4,7 @@ import path from 'node:path';
 import {test} from 'vitest';
 import {fileURLToPath} from 'node:url';
 
-import {parse} from 'yaml';
+import {parseAllDocuments} from 'yaml';
 
 import {downloadCatalog} from '../scripts/download-catalog.ts';
 import {releaseFixtureFile} from './helpers/release-fixture.ts';
@@ -61,7 +61,8 @@ test('freezes the #266 capability inventory to reviewed lock resolutions and int
   assert.equal(packageJson.version, contract.standardArtifact.version);
   assert.equal(packageJson.publishConfig.tag, releasePins.release.channel);
   assert.equal(contract.releaseLifecycle.npmDistTag, releasePins.release.channel);
-  const lockfile = parse(lockfileSource);
+  // pnpm 12 records its own version in a document before the dependency lockfile.
+  const lockfile = parseAllDocuments(lockfileSource).at(-1)!.toJS();
   const ids = new Set();
   const extensionIds = new Set([contract.standardArtifact.extensionId]);
 
