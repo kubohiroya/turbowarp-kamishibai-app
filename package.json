@@ -173,6 +173,10 @@
     "./embedded-yaml": {
       "types": "./dist/dsl4/embedded-yaml-provider.d.ts",
       "import": "./dist/dsl4/embedded-yaml-provider.js"
+    },
+    "./work-sb3": {
+      "types": "./dist/work-sb3/index.d.ts",
+      "import": "./dist/work-sb3/index.js"
     }
   },
   "bin": {
