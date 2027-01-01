@@ -168,7 +168,7 @@ or pin the updated package, then update this repository's dependency.
 - [v4.0.0-rc.81 release notes][rc81]: named SB3 save formats and verified retained copies of remote assets
 - [v4.0.0-rc.71 release notes][rc71]: actionable runtime errors and original block locations
 - [v4.0.0-rc.65 release notes][rc65]: author metadata, family dependencies, and embedded pin updates
-- [Pages deployment](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/pages-deployment.md)
+- [Pages deployment](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/pages-deployment.md) / [API for work repositories (Japanese)](https://github.com/kubohiroya/turbowarp-kamishibai-app/blob/main/docs/work-sb3-api.ja.md)
 - [Issue tracker](https://github.com/kubohiroya/turbowarp-kamishibai-app/issues): bugs, proposals, implementation scope, acceptance criteria, and rollback plans
 
 ## Related Projects

@@ -144,6 +144,12 @@ try {
   assert.equal(typeof browser.createDsl4MemoryFileSystem, 'function');
   assert.equal(typeof browser.addDsl4ImageTargetFiles, 'function');
   assert.equal(browser.dsl4Schema.$schema !== undefined, true);
+  assert.equal(packageJson.exports['./work-sb3'].import, './dist/work-sb3/index.js');
+  const workSb3 = await import(
+    pathToFileURL(path.join(packageDirectory, 'dist/work-sb3/index.js')).href
+  );
+  assert.equal(typeof workSb3.placeSettingsHats, 'function');
+  assert.equal(typeof workSb3.showScriptAsBlocks, 'function');
 
   const cliVersion = run(process.execPath, ['bin/turbowarp-kamishibai.mjs', '--version'], {
     cwd: packageDirectory,

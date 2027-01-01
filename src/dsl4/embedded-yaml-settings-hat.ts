@@ -18,13 +18,14 @@ const rowHeight = 60;
 const hatHeight = 100;
 const gap = 60;
 /** With more rows than this, a story below the settings starts outside a usual window. */
-const maximumStackedRows = 12;
+export const maximumStackedRows = 12;
 /** Wide enough for a settings row in Plus Editor, which shortens long input texts. */
-const settingsWidth = 780;
+export const settingsWidth = 780;
 /** A usual story row; another script this close to the side place keeps the story below. */
 const storyWidth = 980;
 
-function settingsRows(blocks: ObjectRecord, configId: string): number {
+/** Settings rows below a hat: one for each block, and one more for each arm of a C block. */
+export function settingsRows(blocks: ObjectRecord, configId: string): number {
   let rows = 0;
   const pending = [(blocks[configId] as ObjectRecord).next];
   const seen = new Set<string>();
