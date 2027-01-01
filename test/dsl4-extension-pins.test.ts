@@ -5,7 +5,7 @@ import {test} from 'vitest';
 import {fileURLToPath} from 'node:url';
 
 import {poseNetBundleManifest} from '@kubohiroya/turbowarp-teachable-machine/posenet';
-import {parse} from 'yaml';
+import {parse, parseAllDocuments} from 'yaml';
 
 import {dsl4RuntimeProvenance} from '../src/dsl4/runtime-provenance.ts';
 
@@ -21,7 +21,8 @@ test('locks every DSL4 extension to a reviewed npm release with matching caret s
     readFile(path.join(repositoryRoot, 'pnpm-workspace.yaml'), 'utf8'),
   ]);
   const packageJson = JSON.parse(packageJsonSource);
-  const lockfile = parse(lockfileSource);
+  // pnpm 12 records its own version in a document before the dependency lockfile.
+  const lockfile = parseAllDocuments(lockfileSource).at(-1)!.toJS();
   const workspace = parse(workspaceSource);
   const allowedBuilds = Object.keys(workspace.allowBuilds ?? {});
   const ageExclusions = new Set<string>();
@@ -88,7 +89,8 @@ test('runtime provenance matches the resolved dependency versions', async () => 
     readFile(path.join(repositoryRoot, 'pnpm-lock.yaml'), 'utf8'),
     readFile(path.join(repositoryRoot, 'package.json'), 'utf8'),
   ]);
-  const lockfile = parse(lockfileSource);
+  // pnpm 12 records its own version in a document before the dependency lockfile.
+  const lockfile = parseAllDocuments(lockfileSource).at(-1)!.toJS();
   const {version: releaseVersion} = JSON.parse(packageJsonSource) as {version: string};
   // `packages` is keyed `name@version`, and a scoped name carries its own leading '@'.
   const installed = new Map<string, string[]>();
