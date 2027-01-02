@@ -12,6 +12,7 @@ import {fileURLToPath} from 'node:url';
 import {createDeterministicSb3, importSb3} from '@kubohiroya/sb3-toolchain';
 import {strFromU8, unzipSync} from 'fflate';
 
+import packageJson from '../../package.json' with {type: 'json'};
 import {
   assertEmbeddedExtensionLoadedOnceWithProject,
   packagerExtensionLoadProbeEvents,
@@ -19,6 +20,10 @@ import {
 } from '../packager-extension-load-probe.ts';
 import {createKamishibaiSb3} from '../sb3/build.ts';
 import {createDsl4ReleaseSourceFiles} from '../sb3/dsl4-downloadable-release.ts';
+import {
+  readTitleBuildMetadataFromSb3,
+  resolveTitleBuildMetadata,
+} from '../sb3/title-build-metadata.ts';
 import {
   createDsl4ProductionSourceFrontend,
   dsl4PackagerCompatibility,
@@ -841,12 +846,10 @@ async function createRootEntryUrashima(
     await mkdir(path.dirname(outputPath), {recursive: true});
     await writeFile(outputPath, contents);
   }
-  const release = await createKamishibaiSb3({
-    sourceDirectory: releaseSourceDirectory,
-    version: '4.0.0-rc.71',
-    buildDate: '2026-08-16',
-    faviconPath: path.join(repositoryRoot, 'site/favicon.png'),
-  });
+  const now = new Date();
+  const release = await createKamishibaiSb3({sourceDirectory: releaseSourceDirectory, now});
+  const title = readTitleBuildMetadataFromSb3(release.archive);
+  assert.deepEqual(title, resolveTitleBuildMetadata({version: packageJson.version, now}));
   await writeFile(basePath, release.archive);
 
   const baseSourceDirectory = path.join(temporaryDirectory, 'base-source');
@@ -888,7 +891,7 @@ async function createRootEntryUrashima(
     {cwd: repositoryRoot},
   );
   const bytes = await readFile(rootEntryPath);
-  return {bytes, path: rootEntryPath};
+  return {bytes, path: rootEntryPath, title};
 }
 
 function configurePackager(
@@ -1027,6 +1030,7 @@ async function main() {
       }).stdout.trim(),
       rootEntrySb3: {
         filename: path.basename(rootOutput),
+        title: rootEntry.title,
         size: rootEntry.bytes.byteLength,
         sha256: sha256(rootEntry.bytes),
         rootEntryCount: rootEntries.length,
