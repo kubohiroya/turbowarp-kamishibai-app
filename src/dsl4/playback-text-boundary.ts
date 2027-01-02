@@ -22,6 +22,21 @@ export function isPlaybackTextAction(action: Readonly<Record<string, unknown>> |
   );
 }
 
+/**
+ * Whether moving by text stops at this action. A heading set right before a line belongs to that
+ * line: playback never rests on the heading, so a move that stopped there would seem to do nothing.
+ */
+export function isPlaybackTextStop(
+  actions: readonly Readonly<Record<string, unknown>>[] | undefined,
+  index: number,
+) {
+  const action = actions?.[index];
+  if (!isPlaybackTextAction(action)) return false;
+  if (action?.command !== 'setText') return true;
+  const next = actions?.slice(index + 1).find(({command}) => command !== 'setText');
+  return !isPlaybackTextAction(next);
+}
+
 export function isPlaybackChoiceAction(action: Readonly<Record<string, unknown>> | undefined) {
   return (
     action?.handler !== 'custom' &&

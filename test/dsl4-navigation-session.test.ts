@@ -1689,6 +1689,90 @@ scenes:
   await run;
 });
 
+test.each([
+  ['navigation.nextAction', false],
+  ['navigation.nextAction', true],
+  ['rehearsal.skipAction', false],
+  ['rehearsal.skipAction', true],
+] as const)(
+  'a heading set right before a line is not a stop of its own with %s (structured data %s)',
+  async (forwardCommand, structuredDataIntegrationEnabled) => {
+    const storyDocument = parseStory(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      ArrowRight: ${forwardCommand}
+      ArrowLeft: history.previousAction
+assets:
+  HeroIdle: costume:Hero
+  Plate: costume:Heading
+actors: {Hero: HeroIdle, Heading: Plate}
+textStyles: {body: {}}
+scenes:
+  opening:
+    - Heading.setText: {text: heading 1, style: body}
+    - Hero.say: {text: first, waitFor: advance}
+    - Hero.say: {text: second, waitFor: advance}
+  ending:
+    - Heading.setText: {text: heading 2, style: body}
+    - Hero.say: {text: third, waitFor: advance}
+    - Heading.setText: {text: caption, style: body}
+    - wait: 2
+`);
+    const session = requireSession(
+      createDsl4NavigationSession({
+        storyDocument,
+        controlProfile: 'production',
+        historyNavigationAvailable: true,
+        historyLimits: {maxActionEntries: 20, maxSceneVisits: 10},
+        playbackNavigationBoundariesEnabled: true,
+        playbackTextNavigationEnabled: true,
+        speechAdvanceTypewriterEnabled: true,
+        structuredDataIntegrationEnabled,
+        port: {
+          say(_args: unknown, context: {signal: AbortSignal; previewNavigationText?: boolean}) {
+            if (context.previewNavigationText) return;
+            return new Promise<void>((resolve) =>
+              context.signal.addEventListener('abort', () => resolve(), {once: true}),
+            );
+          },
+          setText() {},
+          wait(_args: unknown, {signal}: {signal: AbortSignal}) {
+            return new Promise<void>((resolve) =>
+              signal.addEventListener('abort', () => resolve(), {once: true}),
+            );
+          },
+        },
+      }),
+    );
+    const running = session.start();
+    const at = () => runtimeStateOf(session.getState()).actionPath;
+    async function press(code: string) {
+      assert.equal(session.handleKeyDown(keyEvent(code)), true);
+      await session.whenInputIdle();
+      return at();
+    }
+
+    try {
+      await waitFor(() => at() === '/scenes/opening/actions/1', 'first line did not start');
+      assert.equal(await press('ArrowRight'), '/scenes/opening/actions/2');
+      await press('ArrowRight');
+      await waitFor(() => at() === '/scenes/ending/actions/1', 'third line did not start');
+      assert.equal(await press('ArrowLeft'), '/scenes/opening/actions/2');
+      assert.equal(await press('ArrowLeft'), '/scenes/opening/actions/1');
+      assert.equal(await press('ArrowRight'), '/scenes/opening/actions/2');
+      assert.equal(await press('ArrowRight'), '/scenes/ending/actions/1');
+      // The caption is followed by a wait, so the player reads it on its own.
+      assert.equal(await press('ArrowRight'), '/scenes/ending/actions/2');
+      assert.equal(await press('ArrowLeft'), '/scenes/ending/actions/1');
+    } finally {
+      await session.dispose();
+      await running;
+    }
+  },
+);
+
 test.each(['navigation.nextAction', 'rehearsal.skipAction'])(
   'one playback key moves between readable text and commits intervening state with %s',
   async (forwardCommand) => {
