@@ -23,22 +23,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
+  scope:
     runs-on: ubuntu-latest
-    # Bound both normal checks and explicitly requested full release validation.
-    timeout-minutes: 30
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # The frozen snapshot can predate the base. Fetch history without downloading old blobs.
           fetch-depth: 0
           filter: blob:none
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
       # A pull request that changes the package version is a release: it gets the full release
       # validation here, before the merge, and Release reuses that result for the same tree
       # instead of finding a failure only after main is tagged.
@@ -59,15 +53,35 @@ jobs:
             echo "package version: $base -> $head"
           fi
           echo "full=$full" >> "$GITHUB_OUTPUT"
+
+  # For a release, this job, `e2e` and `package` together run every step of `pnpm verify:full`, side
+  # by side instead of one after another. Keep them in step with that script.
+  verify:
+    needs: scope
+    runs-on: ubuntu-latest
+    # Bound both normal checks and explicitly requested full release validation.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The frozen snapshot can predate the base. Fetch history without downloading old blobs.
+          fetch-depth: 0
+          filter: blob:none
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       # Node 22 covers the quick suite on every PR. Node 26 also tests releases, main and manual runs.
       - name: Run PR checks
         id: pr_checks
-        if: ${{ steps.scope.outputs.full != 'true' }}
+        if: ${{ needs.scope.outputs.full != 'true' }}
         env:
           DSL4_RELEASE_REFERENCE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
         run: pnpm verify:pr:checks
       - name: Run Node.js 26 unit tests on main and manual runs
-        if: ${{ github.event_name != 'pull_request' && steps.scope.outputs.full == 'false' }}
+        if: ${{ github.event_name != 'pull_request' && needs.scope.outputs.full == 'false' }}
         run: node scripts/test/run-suite.mjs quick
       - name: Collect failed release source diagnostics
         if: ${{ failure() && steps.pr_checks.outcome == 'failure' }}
@@ -154,22 +168,81 @@ jobs:
           path: tmp/release-source-debug/
           if-no-files-found: warn
           retention-days: 7
-      - name: Run full release checks
-        if: ${{ steps.scope.outputs.full == 'true' }}
+      - name: Run full release checks and unit tests
+        if: ${{ needs.scope.outputs.full == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: pnpm verify:full
-      # Record the exact tree the full validation passed. Release compares it with the tag's tree
-      # and skips repeating the same checks; any difference makes Release run them itself.
-      - name: Record the fully verified tree
-        if: ${{ steps.scope.outputs.full == 'true' }}
         run: |
+          set -euo pipefail
+          pnpm sb3:check
+          pnpm lint
+          pnpm format
+          pnpm typecheck
+          node scripts/test/run-suite.mjs full
+
+  # Each shard has its own runner, so the browser tests inside one still run one file at a time.
+  e2e:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm e2e:chromium --shard=${{ matrix.shard }}/3
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  package:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the site and verify the npm package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pnpm build:lib
+          pnpm build
+          node scripts/verify-package.ts
+
+  # Record the exact tree the full validation passed, once every part of it has. Release compares it
+  # with the tag's tree and skips repeating the same checks; any difference makes Release run them.
+  record:
+    needs: [verify, e2e, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
           mkdir -p "$RUNNER_TEMP/verified"
           git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/verified/tree.txt"
           cat "$RUNNER_TEMP/verified/tree.txt"
-      - name: Upload the fully verified tree
-        if: ${{ steps.scope.outputs.full == 'true' }}
-        uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7
         with:
           name: verified-full-tree
           path: ${{ runner.temp }}/verified/tree.txt
@@ -227,15 +300,34 @@ jobs:
   # Only a push to main may skip Node 22. Manual runs on main still require both jobs.
   test:
     if: always()
-    needs: [verify, node22]
+    needs: [scope, verify, e2e, package, record, node22]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - run: |
-          printf 'verify: %s\nnode22: %s\n' '${{ needs.verify.result }}' '${{ needs.node22.result }}'
-          test '${{ needs.verify.result }}' = success
+          printf 'scope: %s (full: %s)\nverify: %s\ne2e: %s\npackage: %s\nrecord: %s\nnode22: %s\n' \
+            "$SCOPE" "$FULL" "$VERIFY" "$E2E" "$PACKAGE" "$RECORD" "$NODE22"
+          test "$SCOPE" = success
+          test "$VERIFY" = success
+          # A release needs every part of the full validation. Any other run must have skipped them.
+          case "$FULL" in
+            true) full=success ;;
+            false) full=skipped ;;
+            *) exit 1 ;;
+          esac
+          test "$E2E" = "$full"
+          test "$PACKAGE" = "$full"
+          test "$RECORD" = "$full"
           if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
-            test '${{ needs.node22.result }}' = skipped
+            test "$NODE22" = skipped
           else
-            test '${{ needs.node22.result }}' = success
+            test "$NODE22" = success
           fi
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          FULL: ${{ needs.scope.outputs.full }}
+          VERIFY: ${{ needs.verify.result }}
+          E2E: ${{ needs.e2e.result }}
+          PACKAGE: ${{ needs.package.result }}
+          RECORD: ${{ needs.record.result }}
+          NODE22: ${{ needs.node22.result }}

@@ -315,6 +315,8 @@ test(
       await resolveChromeExecutable(),
       [
         '--headless=new',
+        // The default window follows the host's display; these checks need a known size.
+        '--window-size=1280,900',
         '--no-first-run',
         '--no-sandbox',
         '--remote-debugging-port=0',
@@ -2872,6 +2874,8 @@ test(
       chromeExecutable,
       [
         '--headless=new',
+        // The default window follows the host's display; these checks need a known size.
+        '--window-size=1280,900',
         '--disable-background-networking',
         '--disable-dev-shm-usage',
         '--disable-gpu',

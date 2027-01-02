@@ -102,8 +102,9 @@ jobs:
           set -euo pipefail
           main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
           test "$main" = "$GITHUB_SHA"
-          git fetch --tags origin
-          if git rev-parse --verify --quiet "refs/tags/$RELEASE_TAG"; then
+          # Ask for this tag alone: fetching every tag also downloads the history behind each one.
+          if [ -n "$(git ls-remote origin "refs/tags/$RELEASE_TAG")" ]; then
+            git fetch --depth=1 --no-tags origin "+refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
             test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
           else
             name="$(node -p "require('./package.json').name")"
@@ -126,6 +127,12 @@ jobs:
           pnpm run build:lib
           node scripts/sb3/dsl4-published-assets.ts stage "$RUNNER_TEMP/dsl4-release"
           git diff --exit-code
+      # A release may already be on Pages, published from a verified local checkout. Nothing goes to
+      # npm unless this independent build produced the same SB3 and runtimes.
+      - name: Confirm the release files already on Pages
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          node scripts/pages-first.ts confirm-release "$RUNNER_TEMP/dsl4-release/kamishibai-$version.sb3"
       - name: Bundle the frozen Standard SB3 as the CLI's default base
         # build-dsl4 and preview-dsl4 use it when --base is omitted (#1391).
         run: |
@@ -307,7 +314,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build:lib
-      - name: Publish the verified current release site
+      - name: Build the site and compare it with the one already on Pages
+        id: live
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -315,6 +323,13 @@ jobs:
           node scripts/assert-current-release.ts
           pnpm run build:site
           git diff --exit-code
+          node scripts/pages-first.ts confirm-site
+      - name: Publish the verified current release site
+        if: steps.live.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
           node scripts/assert-current-release.ts
           node --input-type=module <<'NODE'
           import {deploySite} from './scripts/deploy-site.ts';

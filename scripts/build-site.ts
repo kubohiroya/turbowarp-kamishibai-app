@@ -7,10 +7,11 @@ import {findHtmlFiles, installSiteHeaders} from './site-headers.ts';
 import {renderSiteVersion} from './site-version.ts';
 import {buildReleasePlayer} from './build-release-player.ts';
 import {preparePublishedSite} from './sb3/dsl4-published-assets.ts';
+import {writeReleaseManifest} from './pages-release-manifest.ts';
 import {writePoseNetSiteAssets} from './sb3/posenet-site-assets.ts';
 import {writeTMRuntimeSiteAssets} from './sb3/tm-runtime-site-assets.ts';
 
-await preparePublishedSite();
+const localRelease = await preparePublishedSite();
 const {recommendedDownload, renderDownloadCards} = await import('./download-catalog.ts');
 const {buildDownloadableReleaseSb3, downloadableReleases} =
   await import('./sb3/downloadable-releases.ts');
@@ -78,6 +79,15 @@ const releaseBuilds = await Promise.all(
   downloadableReleases.map(async (release) => {
     const build = await buildDownloadableReleaseSb3(release, {
       outputPath: path.join(outputPath, 'downloads', release.filename),
+      ...(release.url === localRelease?.url
+        ? {
+            fetchImpl: async () => ({
+              ok: true,
+              status: 200,
+              arrayBuffer: async () => new Uint8Array(localRelease.archive).buffer,
+            }),
+          }
+        : {}),
     });
     console.log(`Downloaded verified ${release.series} SB3: ${build.outputPath}`);
     return {release, titleBuildMetadata: build.titleBuildMetadata};
@@ -93,5 +103,7 @@ for (const release of downloadableReleases.filter(({series}) => series === '4.0'
     path.join(outputPath, 'player', 'index.html'),
   );
   console.log(`Packaged release HTML: ${JSON.stringify(player)}`);
+  const manifest = await writeReleaseManifest(outputPath, release);
+  console.log(`Published runtimes: ${JSON.stringify(manifest.runtimes)}`);
 }
 console.log('Built GitHub Pages content in site-dist/');

@@ -8,9 +8,13 @@ Pagesには現在の版だけを置きます。版ごとのファイルはPages�
 - サイトのページ（トップ・ダウンロード・ライセンスなど）
 - `downloads/`：現在の版のSB3（`kamishibai-<version>.sb3`）と、3.1・3.2の系列SB3
 - `player/`：現在の版のWeb再生版
+- `runtime/<version>/`：現在の版のランタイム。npmに出る前でも取得できるようにする
+- `release.json`：載せている版と、SB3・ランタイムのサイズとSHA-256
 - Teachable Machine・PoseNetのファイル（ランタイムが読み込む共有ファイル）
 
-通常の公開は、リリースのワークフロー（`release.yml`の`site`）が行います。
+手元で全検証に通した版は、`node scripts/pages-first.ts publish`でnpmより先に載せられます。
+手順は[releaseの手順](releases/README.md#pagesへ先に載せる)にあります。
+先に載せなかった版は、リリースのワークフロー（`release.yml`の`site`）が載せます。
 `scripts/deploy-site.ts`は、生成した`site-dist/`をそのままgh-pagesへ公開します。
 生成物にないファイルは公開先からも消えます。手元から公開するときは`pnpm run deploy`を使います。
 `pnpm deploy`はpnpm自身のworkspace用コマンドなので使いません。
@@ -35,7 +39,7 @@ GitHub Releaseから選び、jsDelivrのデータAPI（`data.jsdelivr.com`）が
 npmへの公開がまだの版は飛ばします。
 
 4.0.81以前のエディターは、Pagesの`runtime/<version>/`から取得するURLを埋め込んでいます。
-Pagesにはそのファイルを置かないため、これらの版のエディターで配布用SB3を作ると、再生用ランタイムを取得できません。
+Pagesには現在の版のファイルだけを置くため、これらの版のエディターで配布用SB3を作ると、再生用ランタイムを取得できません。
 組み立ては止まらず、制作用のランタイムを積んだまま配布用SB3を作ります。作品の動きは同じですが、SB3が約0.5 MB大きくなります。
 4.0.82以前のエディターでは画面には何も出ず、コンソール（デバッガーを開いていればそのLogs）に警告を出すだけです。4.0.83以降のエディターは、保存した後にエラーを伝える共通のダイアログでも知らせます。
 軽い配布用SB3が必要なときは、4.0.82以降のエディターを使ってください。

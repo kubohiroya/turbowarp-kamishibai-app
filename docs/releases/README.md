@@ -111,6 +111,32 @@ npm側のtrusted publisher設定はworkflow先頭のコメントに従います�
 
 `next`はこの経路では触りません。次の版の公開で`latest`とともに揃います。
 
+### Pagesへ先に載せる
+
+npmへの反映を待たずに最新版を使えるようにする手順です。手元で全検証に通ったSB3とサイトを、そのままgh-pagesへ載せます。タグ・GitHub Release・npmは、Release workflowが後から進めます。
+
+```sh
+# cutのPRを出したら、CIと並行して手元でも全検証を通す
+node scripts/pages-first.ts verify
+
+# merge後、いまのmainで実行する（公開操作。承認を得てから）
+git fetch origin main && git checkout --detach origin/main
+node scripts/pages-first.ts publish
+```
+
+`publish`は次のどれかに当てはまると、何も載せずに止まります。
+
+- 未コミットの変更がある。またはcheckoutが現在のremote mainの先頭ではない。
+- 手元で全検証に通ったGitツリーと、mainのツリーが違う。
+- 作り直したSB3が凍結記録と違う。
+- Pagesに新しい版がある。または同じ版が違う内容で載っている。
+
+載せた後は、公開URLのSB3と再生ランタイムが手元のものと一致するまで待ちます。サイトだけを作って確かめるときは`build`を使います。これは何も公開しません。
+
+Release workflowは、自分で作り直したSB3と再生ランタイムをPagesの内容と照合し、違えばnpmへ公開せずに止まります。サイトも全ファイルを照合し、同じなら載せ直しません。
+
+止まったときは、`publish`が表示した1つ前のgh-pagesのcommitの内容を新しいcommitとして載せて戻し、次の版で直します。同じ版を違う内容で載せ直しません。
+
 ## 3. 公開結果を確認する
 
 Release workflowの成功後、次の実物を確認して対象Issueへ結果とURLを記録します。
