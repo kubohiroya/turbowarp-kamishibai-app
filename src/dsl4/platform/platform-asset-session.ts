@@ -22,6 +22,10 @@ import {
 import {validateDsl4CacheIdentity} from '../cache-identity.js';
 import type {Dsl4SubtleCrypto} from '../subtle-crypto.js';
 import {createDsl4AssetManagerAdapter} from './asset-manager-adapter.js';
+import {
+  supportsDsl4AudioAutoplayFallback,
+  withDsl4AudioAutoplayFallback,
+} from './audio-autoplay-fallback.js';
 import {createDsl4VideoAssetAdapter} from './video-asset-adapter.js';
 import {createDsl4ObjectUrlOwner, type Dsl4ObjectUrlOwner} from './object-url-owner.js';
 import {createDsl4PlatformAssetAdapter} from './asset-adapter-router.js';
@@ -502,6 +506,7 @@ export function createDsl4PlatformAssetSession(options: {
           }
         : {}),
     };
+    const storyRuntime = (options.runtimeHost as {runtime?: unknown} | undefined)?.runtime;
     const assetManagerCandidate = verifiedRemoteEnabled
       ? // The package declares its nested option bags without `| undefined`, and this builds
         // them by spreading the session's own optional records, so the shapes agree on every
@@ -538,7 +543,7 @@ export function createDsl4PlatformAssetSession(options: {
     ] as const;
     // The feature flags decide what has to be present, while the type names every method the
     // session can reach; each optional group is behind the same flag at its call sites.
-    const assetManagerComposition = validateCompositionMethods<
+    const validatedAssetManager = validateCompositionMethods<
       (typeof assetManagerBaseMethods)[number] | (typeof verifiedRemoteMethods)[number],
       // Crossfade audio is used when the composition offers it and falls back when it does not.
       'createAudioVoice' | 'createAudioPlayback'
@@ -546,6 +551,9 @@ export function createDsl4PlatformAssetSession(options: {
       ...assetManagerBaseMethods,
       ...(verifiedRemoteEnabled ? verifiedRemoteMethods : []),
     ]);
+    const assetManagerComposition = supportsDsl4AudioAutoplayFallback(storyRuntime)
+      ? withDsl4AudioAutoplayFallback(validatedAssetManager, storyRuntime)
+      : validatedAssetManager;
     const binaryAssetBacking = binaryEntryEnabled
       ? (() => {
           if (cacheIdentity === null) {
