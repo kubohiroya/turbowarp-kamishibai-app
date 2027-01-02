@@ -182,12 +182,40 @@ async function readCurrentSource() {
   );
 }
 
-/** Set an in-memory overlay before importing the catalog; never edit tracked metadata. */
-export async function preparePublishedSite() {
+/**
+ * The release as the site describes it before its GitHub Release exists. The bytes come from a
+ * local rebuild, so they must be exactly the ones the frozen record names.
+ */
+export function prepareLocalRecord(source: unknown, archive: Uint8Array): Snapshot {
+  const frozen = snapshot(source);
+  assert.equal(frozen.state, 'frozen', 'Only a frozen release can be published to Pages first.');
+  assert.equal(archive.byteLength, frozen.artifact.size, 'The local SB3 has an unexpected size.');
+  assert.equal(sha256(archive), frozen.artifact.sha256, 'The local SB3 differs from the record.');
+  return verifyPublishedRecord(frozen, {
+    ...frozen,
+    state: 'published',
+    publication: {...frozen.publication, urls: publicationUrls(frozen.version)},
+  });
+}
+
+/**
+ * Set an in-memory overlay before importing the catalog; never edit tracked metadata. With
+ * `KAMISHIBAI_LOCAL_RELEASE` naming a staged release directory, return that SB3: the site is then
+ * built without the GitHub Release or npm, which follow later.
+ */
+export async function preparePublishedSite(): Promise<{url: string; archive: Buffer} | undefined> {
   const source = await readCurrentSource();
+  const local = process.env.KAMISHIBAI_LOCAL_RELEASE;
+  if (local) {
+    assert(path.isAbsolute(local), 'The local release directory must be absolute.');
+    const archive = await readFile(path.join(local, source.artifact.filename));
+    siteOverlay = {source, published: prepareLocalRecord(source, archive)};
+    return {url: source.artifact.url, archive};
+  }
   const token = process.env.GH_TOKEN;
   const published = await prepareSiteRecord(source, token ? {token} : {});
   if (published) siteOverlay = {source, published};
+  return undefined;
 }
 
 async function main() {
