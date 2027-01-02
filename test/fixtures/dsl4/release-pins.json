@@ -5,7 +5,7 @@
     "repositoryPath": "/kubohiroya/turbowarp-kamishibai-app",
     "series": "4.0",
     "channel": "latest",
-    "version": "4.0.144"
+    "version": "4.0.145"
   },
   "extensions": {
     "@kubohiroya/turbowarp-asset-cache": "0.11.0",
@@ -28,6 +28,6 @@
     "@kubohiroya/turbowarp-extension-loader": "0.19.7"
   },
   "artifactFingerprint": {
-    "expected": "sha256-8cWvTiOmG2HqKOatvOHeuwO+wCFLlYZr13FaeiQZQ3w="
+    "expected": "sha256-l1V/EOUzd2FYRF9hsWPLDUh9K8GJrZ+25FpR+gmubVU="
   }
 }
