@@ -3,7 +3,11 @@ import {
   dsl4CaptionStyleName,
   type Dsl4CaptionSelection,
 } from './caption-mode.js';
-import {isPlaybackChoiceAction, isPlaybackTextAction} from './playback-text-boundary.js';
+import {
+  isPlaybackChoiceAction,
+  isPlaybackTextAction,
+  isPlaybackTextStop,
+} from './playback-text-boundary.js';
 import {normalizeDsl4ContentRuns} from './content-run.js';
 import {evaluateDsl4TextInterpolation, isDsl4TextInterpolation} from './text-interpolation.js';
 import {
@@ -694,6 +698,15 @@ export function createDsl4RuntimeController({
       Readonly<Record<string, unknown>>
     >;
     return actions[currentActionIndex] ?? null;
+  }
+
+  function atPlaybackTextStop() {
+    // Read the story, not the bound structured action, which does not show what follows it.
+    return isPlaybackTextStop(
+      scenes[currentSceneIndex]?.actions as
+        readonly Readonly<Record<string, unknown>>[] | undefined,
+      currentActionIndex,
+    );
   }
 
   function isRehearsalSceneStatefulAction(action: Readonly<Record<string, unknown>> | null) {
@@ -2389,7 +2402,7 @@ export function createDsl4RuntimeController({
           !pendingSkip.stopAt &&
           (pendingSkip.toNextText
             ? isPlaybackChoiceAction(currentAction() ?? undefined) ||
-              (pendingSkip.committed && isPlaybackTextAction(currentAction() ?? undefined))
+              (pendingSkip.committed && atPlaybackTextStop())
             : pendingSkip.committed)
         ) {
           reposition(String(scene.id), {
@@ -2419,7 +2432,7 @@ export function createDsl4RuntimeController({
         if (
           pendingSkip?.toNextText &&
           (isPlaybackChoiceAction(currentAction() ?? undefined) ||
-            (pendingSkip.committed && isPlaybackTextAction(currentAction() ?? undefined)))
+            (pendingSkip.committed && atPlaybackTextStop()))
         ) {
           settleNavigationSkip(pendingSkip);
         }

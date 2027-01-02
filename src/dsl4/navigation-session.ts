@@ -1,7 +1,11 @@
 import {dsl4PlaybackCommands, normalizeDsl4PlaybackKeyBindings} from './playback-controls.js';
 import {dsl4PlainTextFromContentRuns, normalizeDsl4ContentRuns} from './content-run.js';
 import {evaluateDsl4TextInterpolation, isDsl4TextInterpolation} from './text-interpolation.js';
-import {isPlaybackChoiceAction, isPlaybackTextAction} from './playback-text-boundary.js';
+import {
+  isPlaybackChoiceAction,
+  isPlaybackTextAction,
+  isPlaybackTextStop,
+} from './playback-text-boundary.js';
 import {createDsl4CaptionSelection} from './caption-mode.js';
 import {resolveDsl4PlaybackFeatures} from './playback-features.js';
 import {createDsl4SessionSavePort} from './session-save.js';
@@ -415,7 +419,7 @@ export function createDsl4NavigationSession({
               const scene = scenes.find(({id}) => id === sceneId);
               const actions = scene?.actions as
                 readonly Readonly<Record<string, unknown>>[] | undefined;
-              return isPlaybackTextAction(actions?.[actionIndex]);
+              return isPlaybackTextStop(actions, actionIndex);
             },
           }
         : {}),
