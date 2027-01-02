@@ -83,7 +83,7 @@ scenes:
 
 ## autoplayとエラー
 
-音声再生にはブラウザがユーザー操作を要求する場合があります。Chromeの実測では、audio要素はmutedがtrueでも操作なしでは拒否されました。動画のミュートautoplayと同じ許可条件は保証しません。[Chromiumの設計文書](https://github.com/chromium/chromium/blob/main/docs/media/autoplay.md)も、ミュート例外をvideo要素について説明しています。許可されない場合、`K4-AUDIO-AUTOPLAY` と元の `NotAllowedError` を診断へ残し、失敗したinstanceを解放します。デコード失敗は `K4-AUDIO-PLAY`、不明IDは `K4-AUDIO-ID` です。ブラウザの許可条件を回避するスイッチは追加しません。
+音声再生にはブラウザがユーザー操作を要求する場合があります。Chromeの実測では、audio要素はmutedがtrueでも操作なしでは拒否されました。動画のミュートautoplayと同じ許可条件は保証しません。[Chromiumの設計文書](https://github.com/chromium/chromium/blob/main/docs/media/autoplay.md)も、ミュート例外をvideo要素について説明しています。埋め込み素材が許可されない場合は、[代替再生](#ブラウザが再生を拒否したとき)で上演を続けます。直接URLや代替再生できない素材では、`K4-AUDIO-AUTOPLAY` と元の `NotAllowedError` を診断へ残し、失敗したinstanceを解放します。デコード失敗は `K4-AUDIO-PLAY`、不明IDは `K4-AUDIO-ID` です。ブラウザの許可条件を回避するスイッチは追加しません。
 
 ## 導入・検証・切り戻し
 
@@ -92,3 +92,12 @@ scenes:
 検証対象はcontrollerの再利用・abort・自然終了・解放、素材参照とSchema、2種類の構造化ブロックの往復、旧BGM/SE、scene寿命、オフラインURL拒否、Editor/Player/Packagerの実再生です。実画面の測定ログはIssueへ記録します。
 
 切り戻す場合はアプリの追加と依存更新を先にrevertし、必要なら共通ライブラリの依存も前版へ戻します。新構文を含む台本は旧版では読めないため、台本を旧4コマンドへ戻すか、対応版を継続利用してください。既存4.0台本には書き換えを要求しません。
+
+## ブラウザが再生を拒否したとき
+
+iPad などのブラウザは、直前のタップから時間が経った音声要素の再生を `NotAllowedError` で拒否することがあります。埋め込み素材の `bgm`・`sound`・`audio` とポーズの効果音は、拒否されたときだけ、次の順で上演を続けます（[#1517](https://github.com/kubohiroya/turbowarp-kamishibai-app/issues/1517)）。
+
+1. 開始操作で有効になった Scratch の AudioContext で、同じ素材を再生します。音量・フェード・ループ・停止などの操作は同じように使えます。
+2. AudioContext も止まっているときは、無音のまま台本を進め、「タップして音を出す」と案内します。操作があると、その時点の位置から音を出します。音の終わりを待つ台本は、音声の長さだけ待って先へ進みます。
+
+ブラウザが再生を許可したときの経路は変わりません。素材を復号できないときは、元の拒否をエラーとして報告します。`audio` の `url` で指定した直接URLは代替再生の対象外で、従来どおり `AUTOPLAY` の診断になります。
