@@ -43,7 +43,7 @@ export function createDsl4AudioUnlock(
     if (wanted === waiting) return;
     waiting = wanted;
     if (waiting) {
-      for (const name of gestures) view?.addEventListener(name, resume, true);
+      for (const name of gestures) view?.addEventListener(name, resume, {capture: true});
       noticeTimer = setTimeout(() => {
         const document = view?.document;
         if (!document?.body) return;
@@ -52,7 +52,7 @@ export function createDsl4AudioUnlock(
       }, noticeDelayMilliseconds);
       resume();
     } else {
-      for (const name of gestures) view?.removeEventListener(name, resume, true);
+      for (const name of gestures) view?.removeEventListener(name, resume, {capture: true});
       clearTimeout(noticeTimer);
       notice?.remove();
       notice = null;

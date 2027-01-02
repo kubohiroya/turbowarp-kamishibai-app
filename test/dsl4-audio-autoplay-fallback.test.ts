@@ -80,7 +80,7 @@ function refusal() {
   return new Error('Failed to play', {cause: new DOMException('not allowed', 'NotAllowedError')});
 }
 
-function setup({state = 'running', error = refusal() as Error | null} = {}) {
+async function setup({state = 'running', error = refusal() as Error | null} = {}) {
   const context = new FakeContext(state);
   const bytes = new Uint8Array([1, 2, 3]);
   const runtime = {
@@ -104,9 +104,7 @@ function setup({state = 'running', error = refusal() as Error | null} = {}) {
       playedSounds.push([name, options]);
       if (error) throw error;
     },
-    getNamedBodyProvider: () => ({
-      openBody: async () => ({body: new Uint8Array([7, 8]), release() {}}),
-    }),
+    registerEmbeddedAsset: async ({name}: {name: string}) => ({name, mimeType: 'audio/wav'}),
     createAudioVoice: async () => {
       if (error) throw error;
       return nativeVoice;
@@ -132,6 +130,9 @@ function setup({state = 'running', error = refusal() as Error | null} = {}) {
     },
   } as unknown as Composition;
   const wrapped = withDsl4AudioAutoplayFallback(composition, runtime);
+  for (const name of ['Embedded', 'First', 'Second', 'Charge', 'Chime']) {
+    await wrapped.registerEmbeddedAsset({name, bytes: new Uint8Array([7, 8])});
+  }
   return {
     bytes,
     context,
@@ -167,21 +168,21 @@ test('needs a runtime AudioContext', () => {
 });
 
 test('leaves an accepted audio element alone', async () => {
-  const {context, nativeVoice, voice} = setup({error: null});
+  const {context, nativeVoice, voice} = await setup({error: null});
   assert.equal(await voice(), nativeVoice);
   assert.equal(context.decoded.length, 0);
 });
 
 test('reports an error that is not an autoplay refusal unchanged', async () => {
   const error = new Error('broken', {cause: new DOMException('bad', 'NotSupportedError')});
-  const {context, voice, playback} = setup({error});
+  const {context, voice, playback} = await setup({error});
   await assert.rejects(voice(), (actual) => actual === error);
   await assert.rejects((await playback()).play(), (actual) => actual === error);
   assert.equal(context.decoded.length, 0);
 });
 
 test('plays a refused BGM through the story AudioContext and ends it on time', async () => {
-  const {bytes, context, register, voice} = setup();
+  const {bytes, context, register, voice} = await setup();
   await register();
   const playing = await voice();
   assert.deepEqual(context.decoded, [[1, 2, 3]]);
@@ -197,7 +198,7 @@ test('plays a refused BGM through the story AudioContext and ends it on time', a
 });
 
 test('reports the refusal when the sound cannot be decoded', async () => {
-  const {context, voice} = setup();
+  const {context, voice} = await setup();
   context.decodeAudioData = async () => {
     throw new Error('unsupported');
   };
@@ -207,7 +208,7 @@ test('reports the refusal when the sound cannot be decoded', async () => {
 test('keeps time in silence while the context is suspended, then is heard from there', async () => {
   const view = new EventTarget();
   vi.stubGlobal('window', view);
-  const {context, voice} = setup({state: 'suspended'});
+  const {context, voice} = await setup({state: 'suspended'});
   const playing = await voice('Embedded');
   assert.equal(context.sources.length, 0);
   assert.equal(context.resumes, 1);
@@ -224,7 +225,7 @@ test('keeps time in silence while the context is suspended, then is heard from t
 });
 
 test('does not hold a story that waits for a sound nobody can hear', async () => {
-  const {context, playback} = setup({state: 'suspended'});
+  const {context, playback} = await setup({state: 'suspended'});
   const playing = await playback();
   await playing.play({loop: false, signal: new AbortController().signal});
   let ended = false;
@@ -237,7 +238,7 @@ test('does not hold a story that waits for a sound nobody can hear', async () =>
 });
 
 test('keeps the controls of a refused playback', async () => {
-  const {context, nativeDisposals, playback} = setup();
+  const {context, nativeDisposals, playback} = await setup();
   const playing = await playback();
   await playing.play({loop: true, gain: 0.8});
   assert.deepEqual(context.decoded, [[7, 8]]);
@@ -265,7 +266,7 @@ test('keeps the controls of a refused playback', async () => {
 });
 
 test('an abort stops the replacement and rejects its end', async () => {
-  const {context, playback} = setup();
+  const {context, playback} = await setup();
   const playing = await playback();
   const controller = new AbortController();
   await playing.play({signal: controller.signal});
@@ -275,7 +276,7 @@ test('an abort stops the replacement and rejects its end', async () => {
 });
 
 test('releases replacements with their asset and with the session', async () => {
-  const {context, voice, wrapped} = setup();
+  const {context, voice, wrapped} = await setup();
   const first = await voice('First');
   const second = await voice('Second');
   wrapped.releaseAsset('First');
@@ -290,7 +291,7 @@ test('releases replacements with their asset and with the session', async () => 
 });
 
 test('a playback disposed while its replacement is prepared never starts', async () => {
-  const {context, playback} = setup();
+  const {context, playback} = await setup();
   const playing = await playback();
   const started = playing.play();
   playing.dispose();
@@ -299,7 +300,7 @@ test('a playback disposed while its replacement is prepared never starts', async
 });
 
 test('a direct URL keeps reporting the refusal', async () => {
-  const {playback} = setup();
+  const {playback} = await setup();
   await assert.rejects(
     (await playback({url: 'https://example.com/a.mp3'})).play(),
     /Failed to play/u,
@@ -307,7 +308,7 @@ test('a direct URL keeps reporting the refusal', async () => {
 });
 
 test('plays a refused pose sound and stops it by name', async () => {
-  const {context, wrapped} = setup();
+  const {context, wrapped} = await setup();
   let ended = false;
   const finished = Promise.resolve(wrapped.playSound('Charge', {untilDone: true})).then(
     () => (ended = true),
@@ -321,7 +322,7 @@ test('plays a refused pose sound and stops it by name', async () => {
 });
 
 test('a pose sound stopped while its replacement is prepared never starts', async () => {
-  const {context, wrapped} = setup();
+  const {context, wrapped} = await setup();
   const finished = wrapped.playSound('Charge', {untilDone: true});
   wrapped.stopSound('Charge');
   await finished;
@@ -329,7 +330,7 @@ test('a pose sound stopped while its replacement is prepared never starts', asyn
 });
 
 test('a background sound returns at once, and a project sound keeps its own path', async () => {
-  const {context, playedSounds, register, wrapped} = setup();
+  const {context, playedSounds, register, wrapped} = await setup();
   await wrapped.playSound('Chime');
   await vi.advanceTimersByTimeAsync(10);
   assert.equal(context.sources.length, 1);

@@ -16,9 +16,9 @@ interface AudioComposition {
   isRegistered: Dsl4CompositionMethod;
   getMimeType: Dsl4CompositionMethod;
   registerProjectAsset: Dsl4CompositionMethod;
+  registerEmbeddedAsset: Dsl4CompositionMethod;
   createAudioVoice?: Dsl4CompositionMethod;
   createAudioPlayback?: Dsl4CompositionMethod;
-  getNamedBodyProvider?: Dsl4CompositionMethod;
 }
 
 interface ProjectSound {
@@ -34,14 +34,6 @@ interface AudioRuntime {
     readonly isStage?: boolean;
     readonly sprite?: {readonly name?: string; readonly sounds?: readonly ProjectSound[]};
   }[];
-}
-
-interface NamedBodyProvider {
-  openBody(
-    reference: object,
-    representation: 'raw',
-    context: object,
-  ): Promise<{readonly body: Uint8Array; release(reason?: string): void}>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -86,6 +78,8 @@ export function withDsl4AudioAutoplayFallback<Composition extends AudioCompositi
   const destination = runtime.audioEngine!.inputNode ?? context.destination;
   const unlock = createDsl4AudioUnlock(context);
   const projectSounds = new Map<string, {name: unknown; target?: unknown}>();
+  /** Embedded sounds, as blobs so that the browser can keep the second copy out of memory. */
+  const embeddedSounds = new Map<string, Blob>();
   const live = new Map<AssetManagerAudioPlayback, string>();
   /** The replacements `stopSound` stops; an explicit playback belongs to its own caller. */
   const stoppable = new Set<AssetManagerAudioPlayback>();
@@ -105,18 +99,8 @@ export function withDsl4AudioAutoplayFallback<Composition extends AudioCompositi
       const stored = sound?.assetId ? runtime.storage?.get?.(sound.assetId) : undefined;
       return (sound?.asset ?? stored)?.data?.slice();
     }
-    const provider = composition.getNamedBodyProvider?.() as NamedBodyProvider | null | undefined;
-    const opened = await provider?.openBody(
-      {namespace: 'asset', name: assetId, kind: 'asset', scope: 'project'},
-      'raw',
-      {project: runtime},
-    );
-    if (!opened) return undefined;
-    try {
-      return opened.body.slice();
-    } finally {
-      opened.release();
-    }
+    const embedded = embeddedSounds.get(assetId);
+    return embedded && new Uint8Array(await embedded.arrayBuffer());
   }
 
   /** Prepare the replacement, or report the browser's own refusal when there is none. */
@@ -129,7 +113,7 @@ export function withDsl4AudioAutoplayFallback<Composition extends AudioCompositi
     try {
       const bytes = await readBytes(assetId);
       if (!bytes) throw refusal;
-      // `slice` above copied the bytes: decoding takes its buffer away from the owner.
+      // These bytes are a copy: decoding takes the buffer away from its owner.
       buffer = await context.decodeAudioData(bytes.buffer as ArrayBuffer);
     } catch {
       throw refusal;
@@ -261,7 +245,16 @@ export function withDsl4AudioAutoplayFallback<Composition extends AudioCompositi
       if (locator?.kind === 'sound') projectSounds.set(name, locator);
       return registration;
     },
+    async registerEmbeddedAsset(input: unknown) {
+      const registration = (await composition.registerEmbeddedAsset(input)) as {mimeType?: unknown};
+      const {name, bytes} = input as {name: string; bytes: BlobPart};
+      if (String(registration?.mimeType).startsWith('audio/')) {
+        embeddedSounds.set(name, new Blob([bytes]));
+      }
+      return registration;
+    },
     releaseAsset(name: unknown) {
+      embeddedSounds.delete(String(name));
       projectSounds.delete(String(name));
       disposeLive((assetId) => assetId === name);
       return composition.releaseAsset(name);
@@ -269,6 +262,7 @@ export function withDsl4AudioAutoplayFallback<Composition extends AudioCompositi
     releaseAll() {
       allStops++;
       projectSounds.clear();
+      embeddedSounds.clear();
       disposeLive(() => true);
       unlock.dispose();
       return composition.releaseAll();

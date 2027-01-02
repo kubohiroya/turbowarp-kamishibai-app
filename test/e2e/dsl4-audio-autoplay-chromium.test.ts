@@ -163,10 +163,14 @@ scenes:
           })()`);
           await start.click();
           if (mode === 'held') {
+            // The tap is still starting the context; suspending it before that settles is undone.
+            const state = 'Scratch.vm.runtime.audioEngine.audioContext.state';
+            await page.waitForFunction(`${state} === 'running'`, null, {timeout: 5_000});
             await page.evaluate(`(async () => {
               globalThis.contextHeld = true;
               await Scratch.vm.runtime.audioEngine.audioContext.suspend();
             })()`);
+            assert.equal(await page.evaluate(state), 'suspended');
           }
           // Reaching the last wait means that neither the BGM nor the awaited chime stopped it.
           await page.waitForFunction(

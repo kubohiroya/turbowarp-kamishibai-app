@@ -507,26 +507,15 @@ export function createDsl4PlatformAssetSession(options: {
         : {}),
     };
     const storyRuntime = (options.runtimeHost as {runtime?: unknown} | undefined)?.runtime;
-    const audioFallbackSupported = supportsDsl4AudioAutoplayFallback(storyRuntime);
-    // The fallback decodes a refused embedded sound, and the provider is how its bytes are read.
-    const assetManagerFlags = audioFallbackSupported
-      ? {
-          ENABLE_LIVE_ASSET_REPLACEMENT: false,
-          ENABLE_STRICT_ASSET_KIND_REPLACEMENT: false,
-          NAMED_ASSET_BODY_PROVIDER: true,
-        }
-      : undefined;
     const assetManagerCandidate = verifiedRemoteEnabled
       ? // The package declares its nested option bags without `| undefined`, and this builds
         // them by spreading the session's own optional records, so the shapes agree on every
         // key but not on `exactOptionalPropertyTypes`.
         createAssetManager(
-          assetManagerFlags,
+          undefined,
           compositionOptions as Parameters<typeof createAssetManager>[1],
         )
-      : assetManagerFlags
-        ? createAssetManager(assetManagerFlags)
-        : createAssetManager();
+      : createAssetManager();
     created.push(assetManagerCandidate);
     const assetManagerBaseMethods = [
       'registerProjectAsset',
@@ -562,7 +551,7 @@ export function createDsl4PlatformAssetSession(options: {
       ...assetManagerBaseMethods,
       ...(verifiedRemoteEnabled ? verifiedRemoteMethods : []),
     ]);
-    const assetManagerComposition = audioFallbackSupported
+    const assetManagerComposition = supportsDsl4AudioAutoplayFallback(storyRuntime)
       ? withDsl4AudioAutoplayFallback(validatedAssetManager, storyRuntime)
       : validatedAssetManager;
     const binaryAssetBacking = binaryEntryEnabled

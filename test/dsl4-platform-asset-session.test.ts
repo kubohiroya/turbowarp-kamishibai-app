@@ -1601,3 +1601,39 @@ test('refuses a story preview placement outside the schema range', () => {
     /recognition\.preview\.opacity must be a finite number from 0 to 1/u,
   );
 });
+
+test('a replay creates a second session on a runtime that has an AudioContext', async () => {
+  const audioContext = Object.assign(new EventTarget(), {
+    state: 'running',
+    destination: {},
+    decodeAudioData() {},
+  });
+  const runtime = {
+    audioEngine: {audioContext},
+    renderer: {},
+    targets: [],
+    on() {},
+    off() {},
+  };
+  const runtimeHost = {runtime, spriteTargets: () => [], getStageTarget: () => null};
+  const scratch = Object.getOwnPropertyDescriptor(globalThis, 'Scratch');
+  Object.defineProperty(globalThis, 'Scratch', {configurable: true, value: {vm: {runtime}}});
+  try {
+    for (let run = 0; run < 2; run++) {
+      // No `createAssetManagerComposition`: the real one is what could not be created twice.
+      const {value} = options(runtimeComponent(), []);
+      const session = createDsl4PlatformAssetSession({
+        runtimeComponent: value.runtimeComponent,
+        tmPoseRuntime: value.tmPoseRuntime,
+        createTMComposition: value.createTMComposition,
+        setLoading: value.setLoading,
+        runtimeHost,
+      });
+      assert.equal(typeof session.assetManagerComposition.createAudioVoice, 'function');
+      await session.dispose();
+    }
+  } finally {
+    if (scratch) Object.defineProperty(globalThis, 'Scratch', scratch);
+    else Reflect.deleteProperty(globalThis, 'Scratch');
+  }
+});
