@@ -3583,6 +3583,7 @@ export function createDsl4RuntimeController({
     invokeAction,
     queueVariableWrite,
     rejectActionInvocation,
+    isPoseNavigationAdvance,
     canAdvance,
     canRehearsalSkip,
     acceptAdvanceInput,

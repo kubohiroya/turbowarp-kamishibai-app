@@ -91,26 +91,23 @@ function hex(bytes: ArrayBuffer) {
 /** Find the offline runtime a work carries, in either storage channel. */
 export function readDsl4TMOfflineRuntime(extensionStorage: unknown): unknown {
   if (!isRecord(extensionStorage)) return undefined;
-  const unbundled = isRecord(extensionStorage.kubohiroyakamishibairuntime4)
-    ? extensionStorage.kubohiroyakamishibairuntime4
-    : {};
-  const bundled = isRecord(extensionStorage.kubohiroyakamishibai4)
-    ? extensionStorage.kubohiroyakamishibai4
-    : {};
-  const components = isRecord(bundled.components) ? bundled.components : {};
-  const bundledRuntime = isRecord(components.kubohiroyakamishibairuntime4)
-    ? components.kubohiroyakamishibairuntime4
-    : {};
-  const found = [unbundled.tmRuntime, bundledRuntime.tmRuntime].filter(
-    (value) => value !== undefined,
+  const member = 'kubohiroyakamishibairuntime4';
+  const direct = extensionStorage[member];
+  const bundle = extensionStorage.kubohiroyakamishibai4;
+  const components = isRecord(bundle) ? bundle.components : undefined;
+  const bundled = isRecord(components) ? components[member] : undefined;
+  const directRuntime = isRecord(direct) ? direct.tmRuntime : undefined;
+  const bundledRuntime = isRecord(bundled) ? bundled.tmRuntime : undefined;
+  if (directRuntime === undefined) return bundledRuntime;
+  if (bundledRuntime === undefined) return directRuntime;
+
+  // sb3-toolchain exposes the bundled component through a non-enumerable getter on the live VM.
+  const descriptor = Object.getOwnPropertyDescriptor(extensionStorage, member);
+  if (direct === bundled && descriptor?.get && !descriptor.enumerable) return bundledRuntime;
+  throw runtimeError(
+    'K4-TM-RUNTIME-003',
+    'The Teachable Machine runtime is stored in both storage channels',
   );
-  if (found.length > 1) {
-    throw runtimeError(
-      'K4-TM-RUNTIME-003',
-      'The Teachable Machine runtime is stored in both storage channels',
-    );
-  }
-  return found[0];
 }
 
 /** Check the shape of an offline runtime; the bytes are verified when it is loaded. */

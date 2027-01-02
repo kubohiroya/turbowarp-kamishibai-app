@@ -2101,3 +2101,105 @@ scenes:
     assert.equal(session.skipPose(), false);
   },
 );
+
+test.each([false, true])(
+  'standard ArrowRight advances only the allowed pose step before text navigation (seen: %s)',
+  async (seen) => {
+    const storyDocument = parseStory(`
+kamishibai: '4.0'
+controls:
+  keymaps:
+    production:
+      Space: rehearsal.skipPose
+      ArrowRight: rehearsal.skipAction
+      ArrowDown: rehearsal.skipScene
+assets:
+  HeroIdle: costume:Hero
+  RescuePose: {kind: recognitionModel, file: pose-models/rescue}
+actors: {Hero: HeroIdle}
+recognition:
+  navigation: {allowSkip: true}
+scenes:
+  rescue:
+    recognitionModel: RescuePose
+    actions:
+      - Hero.pose: {steps: [{pose: first}, {pose: second}]}
+      - wait: 30
+      - Hero.say: {text: Thanks, seconds: 1}
+`);
+    const poses: string[] = [];
+    let override: boolean | null = null;
+    let blocked = 0;
+    let waits = 0;
+    const events: string[] = [];
+    const untilAbort = (signal: AbortSignal) =>
+      new Promise<void>((resolve) =>
+        signal.addEventListener('abort', () => resolve(), {once: true}),
+      );
+    const session = requireSession(
+      createDsl4NavigationSession({
+        storyDocument,
+        controlProfile: 'production',
+        defaultNavigationKeysEnabled: true,
+        playbackNavigationBoundariesEnabled: true,
+        playbackTextNavigationEnabled: true,
+        poseNavigationPolicyEnabled: true,
+        skipOverride: () => override,
+        sceneProgress: {hasCompleted: () => seen, complete() {}, onBlocked: () => blocked++},
+        onEvent: (event) => events.push(String(event.type)),
+        port: {
+          waitForPose({pose}: {pose: string}, {signal}: {signal: AbortSignal}) {
+            poses.push(pose);
+            return untilAbort(signal);
+          },
+          wait(_payload: unknown, {signal}: {signal: AbortSignal}) {
+            waits++;
+            return untilAbort(signal);
+          },
+        },
+      }),
+    );
+    const run = session.start();
+    try {
+      await waitFor(() => poses.length === 1, 'first pose did not start');
+      if (!seen) {
+        session.handleKeyDown(keyEvent('ArrowDown'));
+        await session.whenInputIdle();
+        assert.equal(blocked, 1);
+      }
+      const before = blocked;
+      assert.equal(session.handleKeyDown(keyEvent('ArrowRight')), true);
+      // A second press during the same step's cleanup must not queue a skip for the next one.
+      assert.equal(session.handleKeyDown(keyEvent('ArrowRight')), false);
+      await session.whenInputIdle();
+      await waitFor(() => poses.length === 2, 'ArrowRight did not advance the first pose');
+      assert.deepEqual(poses, ['first', 'second']);
+      assert.equal(blocked, before);
+      assert.equal(waits, 0);
+      const held = keyEvent('ArrowRight');
+      held.repeat = true;
+      assert.equal(session.handleKeyDown(held), true);
+      await session.whenInputIdle();
+      override = false;
+      assert.equal(session.handleKeyDown(keyEvent('ArrowRight')), false);
+      await session.whenInputIdle();
+      assert.equal(events.filter((type) => type === 'pose.step.skip').length, 1);
+      override = true;
+      assert.equal(session.handleKeyDown(keyEvent('ArrowRight')), true);
+      await session.whenInputIdle();
+      await waitFor(() => waits === 1, 'the wait before the next speech was skipped');
+      assert.equal(events.filter((type) => type === 'pose.step.skip').length, 2);
+      assert.equal(events.includes('action.cancel'), false);
+      if (!seen) {
+        session.handleKeyDown(keyEvent('ArrowRight'));
+        await session.whenInputIdle();
+        assert.equal(blocked, before + 1);
+        assert.equal(runtimeStateOf(session.getState()).actionIndex, 1);
+      }
+    } finally {
+      session.stop('test-cleanup');
+      await run;
+      await session.dispose();
+    }
+  },
+);

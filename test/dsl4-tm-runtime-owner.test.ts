@@ -181,6 +181,29 @@ test('a network-free work loads the runtime it carries, after checking its diges
   await assert.rejects(otherVersion.ensure(), {code: 'K4-TM-RUNTIME-002'});
 });
 
+test('the static bundle alias exposes one offline runtime, not a second storage channel', () => {
+  const component = {tmRuntime: {formatVersion: 1}};
+  const components = {kubohiroyakamishibairuntime4: component};
+  const storage = {kubohiroyakamishibai4: {components}};
+  const member = 'kubohiroyakamishibairuntime4';
+  Object.defineProperty(storage, member, {
+    configurable: true,
+    enumerable: false,
+    get: () => components[member],
+  });
+  assert.equal(readDsl4TMOfflineRuntime(storage), component.tmRuntime);
+  const replacement = {tmRuntime: {formatVersion: 1}};
+  components[member] = replacement;
+  assert.equal(readDsl4TMOfflineRuntime(storage), replacement.tmRuntime);
+
+  // A detached component or a second serialized entry is still a conflict.
+  Object.defineProperty(storage, member, {get: () => component});
+  assert.throws(() => readDsl4TMOfflineRuntime(storage), {code: 'K4-TM-RUNTIME-003'});
+  assert.throws(() => readDsl4TMOfflineRuntime({...storage, [member]: replacement}), {
+    code: 'K4-TM-RUNTIME-003',
+  });
+});
+
 test('reads the stored runtime from either storage channel, but not from both', () => {
   const runtime = {formatVersion: 1};
   assert.equal(readDsl4TMOfflineRuntime(undefined), undefined);

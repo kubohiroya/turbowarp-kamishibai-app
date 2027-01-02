@@ -12,6 +12,7 @@ import {
   type Dsl4ContentRun,
 } from '../content-run.js';
 import {normalizeDsl4BubbleMotions} from '../bubble-motion.js';
+import {dsl4DefaultFeatureFlags} from '../feature-flags.js';
 import {applyDsl4MoveEasing, dsl4MoveEasingNames, isDsl4MoveEasing} from '../move-easing.js';
 import {
   dsl4RotationStyleNames,
@@ -27,6 +28,8 @@ import {
 } from './actor-animation-timeline.js';
 
 const defaultFrameMilliseconds = 1000 / 60;
+// Avoid allocating both name maps for short lists such as two-way choices.
+const minimumIndexedActors = 4;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -287,6 +290,7 @@ export function createDsl4TurboWarpActorPlatform(options: {
   /** Injected `@kubohiroya/turbowarp-runtime-adapter` adapter. */
   runtimeHost: unknown;
   implicitProjectActors?: readonly string[];
+  batchActorResolution?: boolean;
   scheduler?: unknown;
   frameMilliseconds?: number;
   speechAdvanceTypewriterEnabled?: boolean;
@@ -319,6 +323,8 @@ export function createDsl4TurboWarpActorPlatform(options: {
   )
     throw new TypeError('implicitProjectActors must be a string array');
   const implicitProjectActors = new Set(options.implicitProjectActors ?? []);
+  const batchActorResolution =
+    options.batchActorResolution ?? dsl4DefaultFeatureFlags.dsl4BatchActorResolution;
   const bubbleComposition = options.bubbleComposition;
   if (
     !isRecord(bubbleComposition) ||
@@ -372,11 +378,15 @@ export function createDsl4TurboWarpActorPlatform(options: {
     }
   }
 
-  function resolveActor(actorId: string) {
+  function checkActorId(actorId: string) {
     ensureActive();
     if (typeof actorId !== 'string' || actorId.length === 0) {
       throw adapterError('K4-TW-ACTOR-001', 'actorId must be a non-empty string');
     }
+  }
+
+  function resolveActor(actorId: string) {
+    checkActorId(actorId);
     // The Stage is a distinct DSL 4.0 type, so an actor target must carry isStage === false. That
     // is stricter than the shared spriteTargets() predicate, which only excludes isStage === true.
     const targets = runtimeHost.targets();
@@ -404,6 +414,65 @@ export function createDsl4TurboWarpActorPlatform(options: {
       throw adapterError('K4-TW-ACTOR-001', `TurboWarp actor is ambiguous: ${actorId}`);
     }
     return validateActor(matches[0]);
+  }
+
+  // Never retain this lookup across an await, a renderer call or another input event.
+  // Both actorName and sprite names can change without any target lifecycle event.
+  function lookupForBatch(ids: readonly string[]) {
+    if (!batchActorResolution || ids.length < minimumIndexedActors) return resolveActor;
+    checkActorId(ids[0]!);
+    type Matches = Map<string, Record<string, unknown> | null>;
+    const explicit: Matches = new Map();
+    const physical: Matches = new Map();
+    function add(index: Matches, name: string, target: Record<string, unknown>) {
+      // Defer ambiguity and validation until that ID is actually visited in story order.
+      index.set(name, index.has(name) ? null : target);
+    }
+    for (const target of runtimeHost.targets()) {
+      if (!isRecord(target) || target.isStage !== false) continue;
+      if (typeof target.lookupVariableByNameAndType === 'function') {
+        const variable = target.lookupVariableByNameAndType('actorName', '');
+        if (
+          isRecord(variable) &&
+          typeof variable.value === 'string' &&
+          !implicitProjectActors.has(variable.value)
+        )
+          add(explicit, variable.value, target);
+      }
+      const name = projectTargetName(target);
+      if (name !== null && (target.isOriginal !== false || !implicitProjectActors.has(name))) {
+        add(physical, name, target);
+      }
+    }
+    return (id: string) => {
+      checkActorId(id);
+      const match = explicit.has(id) ? explicit.get(id) : physical.get(id);
+      if (match === undefined) return null;
+      if (match === null) {
+        throw adapterError('K4-TW-ACTOR-001', `TurboWarp actor is ambiguous: ${id}`);
+      }
+      return validateActor(match);
+    };
+  }
+
+  function resolveActors(ids: readonly string[], missing?: (id: string) => never) {
+    const lookup = lookupForBatch(ids);
+    return ids.map((id) => {
+      const actor = lookup(id);
+      if (!actor && missing) missing(id);
+      return actor;
+    });
+  }
+
+  function findActorId(ids: readonly string[], target: unknown) {
+    // A hit on the first actor costs just one scan even in a large cast.
+    if (!batchActorResolution || ids.length <= minimumIndexedActors) {
+      return ids.find((id) => resolveActor(id) === target);
+    }
+    if (resolveActor(ids[0]!) === target) return ids[0];
+    const rest = ids.slice(1);
+    const lookup = lookupForBatch(rest);
+    return rest.find((id) => lookup(id) === target);
   }
 
   function createSpeech(
@@ -1416,6 +1485,8 @@ export function createDsl4TurboWarpActorPlatform(options: {
   return Object.freeze({
     host,
     resolveActor,
+    resolveActors,
+    findActorId,
     resetImplicitActorCostumes() {
       for (const actorId of implicitProjectActors) {
         const actor = resolveActor(actorId);

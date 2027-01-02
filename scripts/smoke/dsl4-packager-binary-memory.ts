@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {spawn, spawnSync} from 'node:child_process';
 import type {ChildProcess, SpawnSyncOptions} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {access, mkdir, mkdtemp, readFile, rm, stat, writeFile} from 'node:fs/promises';
+import {access, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
@@ -22,6 +22,7 @@ import {createDsl4ReleaseSourceFiles} from '../sb3/dsl4-downloadable-release.ts'
 import {
   createDsl4ProductionSourceFrontend,
   dsl4PackagerCompatibility,
+  generateDsl4AssetDistributionLockFile,
   packageDsl4WithTurboWarpPackager,
 } from '../../dist/builder/index.js';
 import {loadDsl4BinaryEntryRuntimeComponent} from '../../dist/dsl4/runtime-artifact-loader.js';
@@ -526,6 +527,11 @@ async function waitForRuntimeCondition(
   while (Date.now() < deadline) {
     const diagnostics = (await client.evaluate(runtimeDiagnosticsExpression)) as
       RuntimeDiagnostics | null | undefined;
+    if (diagnostics?.runtime?.status === 'failed') {
+      throw new Error(
+        `Story failed while waiting for ${label}: ${JSON.stringify(diagnostics.runtime)}`,
+      );
+    }
     if (diagnostics && predicate(diagnostics)) return diagnostics;
     await sleep(50);
   }
@@ -775,8 +781,57 @@ function verifyPackagedLogicalEntries(
   return {entrySourceMode: 'direct', logicalEntryCount: rootEntries.length};
 }
 
-async function createRootEntryUrashima(samplesRoot: string, temporaryDirectory: string) {
-  const storyDirectory = path.join(samplesRoot, 'stories/urashima');
+// The browser scenarios block the network, so the work must carry both the TM runtime and PoseNet.
+// The builder requires a project-local profile and lock. Only write them in the temporary copy.
+async function offlineBuildArguments(
+  storyDirectory: string,
+  sourceFrontend: ReturnType<typeof createDsl4ProductionSourceFrontend>,
+) {
+  const assetConfig = path.join(storyDirectory, 'smoke.assets.json');
+  const output = path.join(storyDirectory, 'smoke.assets.lock.json');
+  const maxAssetConfigBytes = 64 * 1024;
+  await writeFile(
+    assetConfig,
+    JSON.stringify({
+      formatVersion: 1,
+      profiles: {offline: {network: 'forbidden', defaultDelivery: 'embedded'}},
+      providers: {},
+    }),
+    {flag: 'wx'},
+  );
+  await generateDsl4AssetDistributionLockFile({
+    ...runtimeLimits,
+    projectRoot: storyDirectory,
+    sourceManifest: path.join(storyDirectory, 'project.source.json'),
+    sourceFrontend,
+    assetConfig,
+    output,
+    maxAssetConfigBytes,
+    maxSourceManifestBytes: runtimeLimits.maxSourceBytes,
+    allowedHosts: ['example.invalid'],
+    timeoutMs: 1000,
+    maxRedirects: 0,
+    fetchImplementation: () => assert.fail('The offline fixture must only use local assets'),
+  });
+  return [
+    '--asset-config',
+    assetConfig,
+    '--asset-lock',
+    output,
+    '--asset-profile',
+    'offline',
+    '--max-asset-config-bytes',
+    String(maxAssetConfigBytes),
+    '--max-asset-lock-bytes',
+    String(64 * 1024),
+  ];
+}
+
+async function createRootEntryUrashima(
+  storyDirectory: string,
+  temporaryDirectory: string,
+  distributionArguments: string[],
+) {
   const basePath = path.join(temporaryDirectory, 'kamishibai-4.0-current.sb3');
   const actorBasePath = path.join(temporaryDirectory, 'urashima-actor-base.sb3');
   const rootEntryPath = path.join(temporaryDirectory, 'urashima-root-entry.sb3');
@@ -826,6 +881,7 @@ async function createRootEntryUrashima(samplesRoot: string, temporaryDirectory: 
       String(runtimeLimits.maxAssetFiles),
       '--max-total-asset-bytes',
       String(runtimeLimits.maxTotalAssetBytes),
+      ...distributionArguments,
       '--enable-root-binary-entries',
       '--replace-existing',
     ],
@@ -862,10 +918,18 @@ async function main() {
   await mkdir(options.outputDirectory, {recursive: true});
   const temporaryDirectory = await mkdtemp(path.join(tmpdir(), 'dsl4-packager-smoke-'));
   try {
-    const rootEntry = await createRootEntryUrashima(options.samplesRoot, temporaryDirectory);
+    const frontend = createDsl4ProductionSourceFrontend(schema);
+    const projectRoot = options.measureBrowser
+      ? path.join(temporaryDirectory, 'urashima')
+      : storyDirectory;
+    if (options.measureBrowser) await cp(storyDirectory, projectRoot, {recursive: true});
+    const rootEntry = await createRootEntryUrashima(
+      projectRoot,
+      temporaryDirectory,
+      options.measureBrowser ? await offlineBuildArguments(projectRoot, frontend) : [],
+    );
     const archive = unzipSync(rootEntry.bytes);
     const project = JSON.parse(strFromU8(archive['project.json'] ?? new Uint8Array()));
-    const frontend = createDsl4ProductionSourceFrontend(schema);
     const component = await loadDsl4BinaryEntryRuntimeComponent(project, frontend, runtimeLimits);
     assert.equal(component.ok, true, JSON.stringify(component.diagnostics));
     const rootEntries = Object.keys(archive)

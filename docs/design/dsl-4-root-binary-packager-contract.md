@@ -294,11 +294,13 @@ pnpm smoke:dsl4-packager-binary-memory -- \
 ```
 
 samples repositoryが隣接していない場合は`--samples-root /absolute/path/to/turbowarp-kamishibai-samples`を指定します。
-`--measure-browser`はChrome／Chromiumを使用し、必要なら`CHROME_BIN`で実行ファイルを指定します。ローカルorigin以外の
-名前解決をloopbackへ固定し、観測したrequest URLにも外部originがないことを検証します。
+`--measure-browser` は作品を一時ディレクトリに複製し、そこにネットワーク禁止の配布プロファイルと素材ロックを生成します。
+Teachable Machine ランタイムと PoseNet を作品に埋め込み、Chrome／Chromium で確認します。必要なら
+`CHROME_BIN` で実行ファイルを指定します。ローカル origin 以外の名前解決を loopback へ固定し、
+観測した request URL にも外部 origin がないことを検証します。元作品と、ブラウザ計測を指定しない場合のビルド設定は変更しません。
 
-各成果物について、54件のroot binary entryと55件のlogical file（3 poseModel、合計9 model file）の
-entry名、size、SHA-256、bytesを検証します。ブラウザ計測は次を確認します。
+元の SB3 に含まれる logical file が55件（3 poseModel、合計9 model file）であることを確認します。
+各成果物の root binary entry は元の SB3 と entry 名、size、SHA-256、bytes を照合します。ブラウザ計測は次を確認します。
 
 - Plain HTMLの`prefer`がsession backingを確立し、元providerを解放する
 - IndexedDBを利用不能にしたPlain HTMLが同じ未解放sourceからdirectへfallbackし、警告を表示する

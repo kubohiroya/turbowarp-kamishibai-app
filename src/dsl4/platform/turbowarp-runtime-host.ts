@@ -828,6 +828,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     }
     actorPlatform = createDsl4TurboWarpActorPlatform({
       runtimeHost: turboWarpHost,
+      batchActorResolution: featureFlags.dsl4BatchActorResolution,
       implicitProjectActors: (isRecord(component.storyDocument.metadata) &&
       Array.isArray(component.storyDocument.metadata.implicitProjectActors)
         ? component.storyDocument.metadata.implicitProjectActors
@@ -972,6 +973,9 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
             renderer: isRecord(options.runtime) ? options.runtime.renderer : undefined,
             targets: () => turboWarpHost.targets(),
             resolveActor: actorPlatform.resolveActor,
+            ...(featureFlags.dsl4BatchActorResolution
+              ? {resolveActors: actorPlatform.resolveActors}
+              : {}),
           })
         : undefined;
     const actorTouchSource = options.actorTouchSource ?? choicePointer?.source;
@@ -1177,9 +1181,7 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       },
       async applyToTarget(name: string, target: unknown) {
         await imageComposition.applyToTarget(name, target);
-        const key = Object.keys(storyActors).find(
-          (key) => actorPlatform?.resolveActor(key) === target,
-        );
+        const key = actorPlatform?.findActorId(Object.keys(storyActors), target);
         if (key) {
           displayBindings.set(key, name);
           // A new skin covers the text drawn on the actor, so a save must not draw it again.
@@ -1436,23 +1438,20 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
       ? component.storyDocument.actors
       : {};
     const hideStoryActors = () => {
-      const actors = Object.keys(storyActors).map((actorId) => {
-        const actor = activeActorPlatform.resolveActor(actorId);
-        if (actor === null) {
-          throw hostError(
-            'K4-HOST-ACTOR-RESET-001',
-            `TurboWarp actor is unavailable at the scene boundary: ${actorId}`,
-          );
-        }
-        return {actorId, actor};
+      const ids = Object.keys(storyActors);
+      const actors = activeActorPlatform.resolveActors(ids, (actorId) => {
+        throw hostError(
+          'K4-HOST-ACTOR-RESET-001',
+          `TurboWarp actor is unavailable at the scene boundary: ${actorId}`,
+        );
       });
-      for (const {actorId, actor} of actors) {
+      for (const [index, actor] of actors.entries()) {
         try {
           activeActorPlatform.host.hideActor(actor);
         } catch (cause) {
           const error = hostError(
             'K4-HOST-ACTOR-RESET-002',
-            `TurboWarp actor could not be hidden at the scene boundary: ${actorId}`,
+            `TurboWarp actor could not be hidden at the scene boundary: ${ids[index]}`,
           );
           Object.defineProperty(error, 'cause', {value: cause});
           throw error;
@@ -1472,16 +1471,15 @@ export async function createDsl4TurboWarpRuntimeEnvironment(
     addPortMethods(port, audioPort, ['audio', 'audioControl'], 'audio action port');
     if (videoPort) addPortMethods(port, videoPort, ['video', 'videoControl'], 'video action port');
     const presentationSave = createDsl4PresentationSavePort({
-      targets: () => [
-        ...turboWarpHost
+      targets: () => {
+        const stages = turboWarpHost
           .targets()
           .filter((target: unknown) => isRecord(target) && target.isStage === true)
-          .map((target) => ({key: '$stage', target})),
-        ...Object.keys(storyActors).map((key) => ({
-          key,
-          target: activeActorPlatform.resolveActor(key),
-        })),
-      ],
+          .map((target) => ({key: '$stage', target}));
+        const ids = Object.keys(storyActors);
+        const actors = activeActorPlatform.resolveActors(ids);
+        return [...stages, ...ids.map((key, index) => ({key, target: actors[index]}))];
+      },
       ...(poseDimOthers === null ? {} : {readEffects: poseDimOthers.readOwnEffects}),
       video: () => videoPort,
       stageOverlay: activeStageOverlay,

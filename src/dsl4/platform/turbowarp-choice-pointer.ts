@@ -23,10 +23,12 @@ export function createDsl4TurboWarpChoicePointer({
   renderer: candidate,
   targets,
   resolveActor,
+  resolveActors,
 }: {
   renderer: unknown;
   targets: () => readonly unknown[];
   resolveActor: (actorId: string) => unknown;
+  resolveActors?: (actorIds: readonly string[]) => readonly unknown[];
 }) {
   const renderer = candidate as Partial<ChoiceRenderer> | undefined;
   if (
@@ -51,9 +53,9 @@ export function createDsl4TurboWarpChoicePointer({
     if (x < 0 || y < 0 || x >= canvas.clientWidth || y >= canvas.clientHeight) return undefined;
     let hit = pick(x, y);
     const layers = new Set(
-      labelActors
-        .filter((actorId) => !actors.includes(actorId))
-        .map((actorId) => drawableId(resolveActor(actorId))),
+      resolveActors
+        ? resolveActors(labelActors).map(drawableId)
+        : labelActors.map((id) => drawableId(resolveActor(id))),
     );
     if (layers.has(hit)) {
       const drawables = targets()
@@ -63,7 +65,10 @@ export function createDsl4TurboWarpChoicePointer({
       hit = pick(x, y, 1, 1, drawables);
     }
     if (hit < 0) return undefined;
-    const matches = actors.filter((actorId) => drawableId(resolveActor(actorId)) === hit);
+    const candidates = resolveActors?.(actors);
+    const matches = actors.filter(
+      (id, index) => drawableId(candidates ? candidates[index] : resolveActor(id)) === hit,
+    );
     return matches.length === 1 ? matches[0] : undefined;
   }
 
@@ -111,7 +116,9 @@ export function createDsl4TurboWarpChoicePointer({
   };
   return {
     source,
-    begin(scope: ChoicePointerScope) {
+    begin({actors, labelActors}: ChoicePointerScope) {
+      const accepted = new Set(actors);
+      const scope = {actors, labelActors: labelActors.filter((id) => !accepted.has(id))};
       current = scope;
       const stopHover = trackHover(scope);
       return () => {

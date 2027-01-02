@@ -6306,3 +6306,99 @@ scenes:
     }
   });
 }
+
+test.each(['missing', 'ambiguous'])(
+  'indexed scene reset is atomic for a late %s actor',
+  async (failure) => {
+    const project = await packagedProject(`
+kamishibai: '4.0'
+assets:
+  Skin: costume:Hero
+  TwoSkin: costume:Two
+  ThreeSkin: costume:Three
+  LastSkin: costume:Last
+actors: {Hero: Skin, Two: TwoSkin, Three: ThreeSkin, Last: LastSkin}
+controls:
+  keymaps:
+    production:
+      Space: navigation.nextAction
+scenes:
+  opening: []
+`);
+    const log: LogEntry[] = [];
+    const fixture = platformFixture(log);
+    const hero = fixtureTarget(fixture.runtime, 1);
+    for (const name of ['Two', 'Three', ...(failure === 'missing' ? [] : ['Last', 'Last'])]) {
+      fixture.runtime.targets.push({
+        ...hero,
+        id: name,
+        lookupVariableByNameAndType: () => ({value: name}),
+      });
+    }
+    const host = hostOf(await createDsl4TurboWarpRuntimeHost(enabledOptions(project, fixture)));
+    const state = reported(await host.start(), 'state');
+    assert.equal(state.status, 'failed');
+    assert.equal(
+      requireRecord(state.diagnostic, 'diagnostic').code,
+      failure === 'missing' ? 'K4-HOST-ACTOR-RESET-001' : 'K4-TW-ACTOR-001',
+    );
+    assert.equal(
+      log.some(([event]) => event === 'actor.visible'),
+      false,
+    );
+    await host.dispose();
+  },
+);
+
+test('choice pointer resolves new drawables after a replacement and stops observing at wait end', () => {
+  const canvas = Object.assign(new EventTarget(), {
+    clientWidth: 100,
+    clientHeight: 100,
+    style: {cursor: 'auto'},
+    getBoundingClientRect: () => ({left: 0, top: 0, width: 100, height: 100}),
+  });
+  const ids = new Map([
+    ['Door', 1],
+    ['Label', 2],
+  ]);
+  let hit = 1;
+  let reads = 0;
+  const pointer = createDsl4TurboWarpChoicePointer({
+    renderer: {canvas, getDrawableOrder: (id: number) => id, pick: () => hit},
+    targets: () => [],
+    resolveActor: () => assert.fail('use batch resolution'),
+    resolveActors: (actors) => {
+      reads++;
+      return actors.map((id) => ({drawableID: ids.get(id)}));
+    },
+  });
+  assert(pointer);
+  const input: string[] = [];
+  const stop = pointer.source.subscribeActorTouchCandidate(({actorId}) => input.push(actorId));
+  const end = pointer.begin({
+    actors: ['Door', 'Wall', 'Step', 'Window'],
+    labelActors: ['Door', 'Label'],
+  });
+  const send = (type = 'pointerdown') =>
+    canvas.dispatchEvent(Object.assign(new Event(type), {button: 0, clientX: 5, clientY: 5}));
+  send('pointermove');
+  assert.equal(canvas.style.cursor, 'pointer');
+  ids.delete('Door');
+  send();
+  send('pointermove');
+  assert.equal(canvas.style.cursor, 'auto');
+  ids.set('Door', 3);
+  send();
+  hit = 3;
+  send();
+  ids.set('Wall', 3);
+  send();
+  assert.deepEqual(input, ['Door']);
+  end();
+  stop();
+  const count = reads;
+  send('pointermove');
+  send();
+  assert.equal(reads, count);
+  assert.equal(canvas.style.cursor, 'auto');
+});
