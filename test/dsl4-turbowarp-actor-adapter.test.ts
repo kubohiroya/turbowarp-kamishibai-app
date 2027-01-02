@@ -1731,3 +1731,118 @@ test('ordinary speech installs the validated figure and releases its lease on ad
   assert.equal(closed, 1);
   assert.equal(released, 1);
 });
+
+test('batch lookup preserves precedence, strict names, ambiguity and ordered reverse binding', () => {
+  const original = {
+    ...fakeActor({actorName: null}).target,
+    sprite: {name: 'Hero'},
+    isOriginal: true,
+  };
+  const clone = {...original, id: 'clone', isOriginal: false};
+  const alias = fakeActor({id: 'alias', actorName: 'Hero', name: 'Alias'}).target;
+  const spaced = fakeActor({id: 'space', actorName: ' Hero '}).target;
+  const duplicate = fakeActor({id: 'dupe', actorName: 'Other'}).target;
+  const fake = fakeRuntime([
+    original,
+    clone,
+    alias,
+    spaced,
+    duplicate,
+    duplicate,
+    {...alias, isStage: true},
+  ]);
+  for (const implicitProjectActors of [[], ['Hero']]) {
+    const platform = createDsl4TurboWarpActorPlatform({
+      ...fake,
+      implicitProjectActors,
+      batchActorResolution: true,
+    });
+    const ids = ['Missing', 'Hero', ' Hero ', 'Alias', 'hero'];
+    const hero = implicitProjectActors.length ? original : alias;
+    assert.deepEqual(platform.resolveActors(ids), [null, hero, spaced, alias, null]);
+    assert.deepEqual(platform.resolveActors(ids), ids.map(platform.resolveActor));
+    assert.equal(platform.findActorId([...ids, 'Other'], alias), hero === alias ? 'Hero' : 'Alias');
+    assert.throws(() => platform.findActorId(['Missing', 'Other', ...ids], alias), {
+      code: 'K4-TW-ACTOR-001',
+      message: 'TurboWarp actor is ambiguous: Other',
+    });
+    assert.throws(
+      () =>
+        platform.resolveActors(['Missing', 'Other', ...ids], (id) => {
+          throw new Error(id);
+        }),
+      /^Error: Missing$/,
+    );
+    assert.throws(() => platform.resolveActors([...ids, '']), {code: 'K4-TW-ACTOR-001'});
+    platform.dispose();
+    assert.throws(() => platform.resolveActors(ids), {code: 'K4-TW-ACTOR-004'});
+  }
+});
+
+test.each([undefined, false, true])(
+  'refreshes actor identity between batches (indexed: %s)',
+  (batchActorResolution) => {
+    const actor = fakeActor({actorName: null, name: 'First'}).target;
+    const variable = {value: 'A'};
+    actor.lookupVariableByNameAndType = () => variable;
+    const fake = fakeRuntime([actor]);
+    let copies = 0;
+    const platform = createDsl4TurboWarpActorPlatform({
+      ...fake,
+      ...(batchActorResolution === undefined ? {} : {batchActorResolution}),
+      runtimeHost: {
+        runtime: fake.runtime,
+        targets: () => {
+          copies++;
+          return fake.runtimeHost.targets();
+        },
+      },
+    });
+    copies = 0;
+    const ids = ['First', 'Second', 'A', 'B'];
+    assert.deepEqual(platform.resolveActors(ids), [actor, null, actor, null]);
+    assert.equal(copies, batchActorResolution === false ? 4 : 1);
+    variable.value = 'B';
+    actor.name = 'Second';
+    assert.deepEqual(platform.resolveActors(ids), [null, actor, null, actor]);
+    const replacement = {...actor, id: 'replacement'};
+    fake.runtime.targets = [actor, replacement];
+    assert.throws(() => platform.resolveActors(ids), {code: 'K4-TW-ACTOR-001'});
+    fake.runtime.targets = [];
+    assert.deepEqual(platform.resolveActors(ids), [null, null, null, null]);
+    fake.runtime.targets = [replacement];
+    assert.deepEqual(platform.resolveActors(ids), [null, replacement, null, replacement]);
+    assert.equal(platform.findActorId([...ids, 'C'], actor), undefined);
+    fake.runtime.targets = [{...replacement, setXY: null}];
+    assert.throws(() => platform.resolveActors(ids), {code: 'K4-TW-ACTOR-002'});
+    platform.dispose();
+  },
+);
+
+test('reverse binding scans once for a first hit and at most twice for a late hit', () => {
+  const ids = Array.from({length: 32}, (_, i) => 'actor' + i);
+  const targets = ids.map((id) => fakeActor({id, actorName: id}).target);
+  const fake = fakeRuntime(targets);
+  let copies = 0;
+  const platform = createDsl4TurboWarpActorPlatform({
+    ...fake,
+    batchActorResolution: true,
+    runtimeHost: {
+      runtime: fake.runtime,
+      targets: () => {
+        copies++;
+        return fake.runtimeHost.targets();
+      },
+    },
+  });
+  copies = 0;
+  assert.equal(platform.findActorId(ids, targets[0]), ids[0]);
+  assert.equal(copies, 1);
+  copies = 0;
+  assert.equal(platform.findActorId(ids, targets.at(-1)), ids.at(-1));
+  assert.equal(copies, 2);
+  copies = 0;
+  assert.equal(platform.findActorId(ids, {}), undefined);
+  assert.equal(copies, 2);
+  platform.dispose();
+});

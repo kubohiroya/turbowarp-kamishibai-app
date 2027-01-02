@@ -196,6 +196,7 @@ const enabledOptions = (project: unknown, extra: Record<string, unknown> = {}) =
 
 test('defaults OFF and does not inspect runtime inputs or adapters', async () => {
   assert.deepEqual(dsl4DefaultFeatureFlags, {
+    dsl4BatchActorResolution: true,
     dsl4NarrativeControl: false,
     dsl4ActionMacros: false,
     dsl4LocalizedStory: false,
@@ -392,6 +393,7 @@ test('DSL 4.0 presentation effects fail closed before host creation unless opted
 
 test('strictly resolves one immutable startup flag snapshot', async () => {
   assert.deepEqual(dsl4StandardProductionFeatureFlags, {
+    dsl4BatchActorResolution: true,
     dsl4ActionMacros: true,
     dsl4CompletedSceneNavigation: true,
     structuredDataIntegrationEnabled: true,
@@ -428,6 +430,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     true,
   );
   assert.deepEqual(dsl4NonEmbeddedDevelopmentFeatureFlags, {
+    dsl4BatchActorResolution: true,
     dsl4ActionMacros: true,
     dsl4CompletedSceneNavigation: true,
     structuredDataIntegrationEnabled: true,
@@ -480,6 +483,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     /requires dsl4Runtime/u,
   );
   const disabledFlags = {
+    dsl4BatchActorResolution: true,
     dsl4NarrativeControl: false,
     dsl4ActionMacros: false,
     dsl4LocalizedStory: false,
@@ -549,6 +553,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4TurboWarpBubbleAdvancedPresentation: false,
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
+    dsl4BatchActorResolution: true,
     dsl4NarrativeControl: false,
     dsl4ActionMacros: false,
     dsl4LocalizedStory: false,
@@ -586,6 +591,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4TurboWarpBubbleAdvancedPresentation: false,
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
+    dsl4BatchActorResolution: true,
     dsl4NarrativeControl: false,
     dsl4ActionMacros: false,
     dsl4LocalizedStory: false,
@@ -623,6 +629,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4TurboWarpBubbleAdvancedPresentation: false,
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
+    dsl4BatchActorResolution: true,
     dsl4NarrativeControl: false,
     dsl4ActionMacros: false,
     dsl4LocalizedStory: false,
@@ -660,6 +667,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
     dsl4TurboWarpBubbleAdvancedPresentation: false,
     dsl4TurboWarpActionSurface: false,
     dsl4TurboWarpStateSurface: false,
+    dsl4BatchActorResolution: true,
     dsl4NarrativeControl: false,
     dsl4ActionMacros: false,
     dsl4LocalizedStory: false,
@@ -703,6 +711,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
       dsl4TurboWarpBubbleAdvancedPresentation: false,
       dsl4TurboWarpActionSurface: false,
       dsl4TurboWarpStateSurface: false,
+      dsl4BatchActorResolution: true,
       dsl4NarrativeControl: false,
       dsl4ActionMacros: false,
       dsl4LocalizedStory: false,
@@ -850,6 +859,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
       dsl4TurboWarpBubbleAdvancedPresentation: false,
       dsl4TurboWarpActionSurface: false,
       dsl4TurboWarpStateSurface: false,
+      dsl4BatchActorResolution: true,
       dsl4NarrativeControl: false,
       dsl4ActionMacros: false,
       dsl4LocalizedStory: false,
@@ -921,6 +931,7 @@ test('strictly resolves one immutable startup flag snapshot', async () => {
   assert.equal(result.ok, true);
   assert.equal(result.enabled, true);
   assert.deepEqual(result.featureFlags, {
+    dsl4BatchActorResolution: true,
     dsl4NarrativeControl: false,
     dsl4ActionMacros: false,
     dsl4LocalizedStory: false,
@@ -1110,6 +1121,7 @@ test('enables internal Structured Data independently without exposing a generic 
 
   assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
   assert.deepEqual(result.featureFlags, {
+    dsl4BatchActorResolution: true,
     dsl4NarrativeControl: false,
     dsl4ActionMacros: false,
     dsl4LocalizedStory: false,
@@ -1208,6 +1220,7 @@ test('creates a component-aware asset lifecycle after validation and releases it
   assert.deepEqual(receivedContext, {
     channel: 'unbundled',
     featureFlags: {
+      dsl4BatchActorResolution: true,
       dsl4NarrativeControl: false,
       dsl4ActionMacros: false,
       dsl4LocalizedStory: false,
@@ -1367,6 +1380,7 @@ test('creates an atomic runtime environment only after component validation', as
   assert.deepEqual(receivedContext, {
     channel: 'unbundled',
     featureFlags: {
+      dsl4BatchActorResolution: true,
       dsl4NarrativeControl: false,
       dsl4ActionMacros: false,
       dsl4LocalizedStory: false,
@@ -1809,4 +1823,19 @@ test('pose cycle availability defaults on without starting the runtime and suppo
       .dsl4PoseCycles,
     false,
   );
+});
+
+test('batch actor lookup defaults on and accepts an explicit rollback at startup', () => {
+  for (const profile of [
+    {dsl4Runtime: true},
+    dsl4StandardProductionFeatureFlags,
+    dsl4NonEmbeddedDevelopmentFeatureFlags,
+  ]) {
+    assert.equal(resolveDsl4FeatureFlags(profile).dsl4BatchActorResolution, true);
+    assert.equal(
+      resolveDsl4FeatureFlags({...profile, dsl4BatchActorResolution: false})
+        .dsl4BatchActorResolution,
+      false,
+    );
+  }
 });

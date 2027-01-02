@@ -15,6 +15,7 @@ type Wait = {
 };
 
 function choiceHarness() {
+  const writes: unknown[] = [];
   const waits: Wait[] = [];
   const dispatcher = createDsl4RuntimeActionDispatcher({
     invokePort(method, payload, context) {
@@ -27,14 +28,17 @@ function choiceHarness() {
         });
       });
     },
-    writeVariable: () => ({accepted: true, code: ''}),
+    writeVariable(request) {
+      writes.push(request);
+      return {accepted: true, code: ''};
+    },
     resolveBranch: async () => 'unused',
     resolveSpeechStyle: (_command, args) => args,
     getRecognitionModel: () => 'Model',
     poseSelectionRecognition: {scoreThreshold: 0.5},
     async dispatchPose() {},
   });
-  return {dispatcher, waits};
+  return {dispatcher, waits, writes};
 }
 
 const options = {
@@ -543,4 +547,36 @@ test('option labels require the runtime capability for their text expression', a
     dsl4TextFormattingRuntimeCapability,
   );
   assert.equal(dsl4RequiredTextInterpolationRuntimeCapability(choice('plain')), undefined);
+});
+
+test('button, key, touch, pose and timeout in the same turn commit only one choice', async () => {
+  const {dispatcher, waits, writes} = choiceHarness();
+  const result = dispatcher.dispatch(
+    {
+      command: 'choice',
+      target: null,
+      handler: 'core',
+      args: {
+        options: {
+          stairs: {
+            ...options.stairs,
+            button: {labelId: 'stairs'},
+            variables: [{toggleVariable: 'brave'}],
+          },
+          door: {...options.door, variables: [{toggleVariable: 'timid'}]},
+        },
+        timeout: {seconds: 3, option: 'door'},
+      },
+    },
+    {signal: new AbortController().signal} as ActionContext,
+  );
+  await settle();
+  waitFor(waits, 'touchInputToChangeScene').resolve('StairsButton');
+  waitFor(waits, 'keyInputToChangeScene').resolve('KeyB');
+  waitFor(waits, 'choiceButtonInput').resolve('door');
+  waitFor(waits, 'poseInputToChangeScene').resolve('raiseRight');
+  waitFor(waits, 'wait').resolve(undefined);
+  assert.deepEqual(await result, {sceneId: 'upstairs', reason: 'choice'});
+  assert.deepEqual(writes, [{operation: 'toggle', name: 'brave'}]);
+  assert(waits.every(({signal}) => signal.aborted));
 });

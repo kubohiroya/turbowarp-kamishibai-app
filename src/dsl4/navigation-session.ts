@@ -681,6 +681,16 @@ export function createDsl4NavigationSession({
     );
   }
 
+  // Standard playback maps the forward key to nextAction. While waiting for a pose it
+  // advances one step, even on a first visit, without seeking to the next line of text.
+  function isPoseStepForward(command: string) {
+    return (
+      defaultNavigationKeysEnabled &&
+      command === 'navigation.nextAction' &&
+      controller.isPoseNavigationAdvance(command)
+    );
+  }
+
   function blockedForwardCommand(command: string) {
     return (
       forwardCommands.has(command) &&
@@ -992,6 +1002,12 @@ export function createDsl4NavigationSession({
         String(sessionDiagnostic.code),
         'Navigation session stopped after a history failure',
       );
+    }
+
+    if (isPoseStepForward(command)) {
+      const changed = controller.canAdvance(command);
+      if (changed) void controller.advance(command);
+      return deepFreeze({ok: true, changed, state: snapshot(), diagnostics: []});
     }
 
     if (sceneProgress && blockedForwardCommand(command)) {
@@ -1361,6 +1377,7 @@ export function createDsl4NavigationSession({
       : {}),
     shouldConsumeCommand(command) {
       if (navigationOperation) return true;
+      if (isPoseStepForward(command)) return controller.canAdvance(command);
       if (sceneProgress && blockedForwardCommand(command)) return true;
       if (
         playbackNavigationBoundariesEnabled &&
@@ -1644,7 +1661,7 @@ export function createDsl4NavigationSession({
     dispatchCommand,
     /**
      * Finish the active pose step from the guide panel's own button. The button only shows where the
-     * story allows skipping, so unlike a key it also works while a scene is seen for the first time.
+     * story allows skipping. Like standard nextAction, it can skip a step on a first visit.
      */
     skipPose() {
       if (disposed || persistence.isBusy() || navigationOperation || sessionDiagnostic)
